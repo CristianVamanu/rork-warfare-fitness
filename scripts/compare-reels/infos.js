@@ -41,4 +41,26 @@ window.INFOS = {
     { type:'take', d:1.8, big:['Pick your','goal.'], sub:'Building muscle: both work if you push close to failure. Getting stronger: lift heavy.', small:'Light sets only work when they are hard.' },
     { type:'cta', d:1.6, line:['Save this','for your next session'], sub:'Send it to your gym partner' },
   ]},
+  sleep: { sections: [
+    { type:'hook', d:2.4, big:['Bad sleep','steals your gains'], sub:'Same diet. Different sleep.' },
+    { type:'bars', d:7.2, title:['14 days','on a diet'], study:'10 adults · same calories · Nedeltcheva et al., 2010', keys:['5.5 h sleep','8.5 h sleep'],
+      rows:[{name:'Fat lost',unit:'kg',a:0.6,b:1.4,pre:'',suf:' kg'},{name:'Lean mass lost',unit:'kg',a:2.4,b:1.5,pre:'',suf:' kg'},{name:'Total weight lost',unit:'kg',a:3.0,b:2.9,pre:'',suf:' kg'}], foot:'Same weight lost. Short sleep made more of it muscle, not fat.' },
+    { type:'take', d:3.8, big:['Sleep is','training.'], sub:'Cutting? Protect your sleep or you lose muscle instead of fat.', small:'Small study: 10 people, 2 weeks each way.' },
+    { type:'cta', d:1.6, line:['Save this','before your cut'], sub:'Send it to someone who sleeps 5 hours' },
+  ]},
+  stretch: { sections: [
+    { type:'hook', d:2.4, big:['Stop stretching','before you lift'], sub:'What 104 studies found', clip:{fr:'fr_Classic_Barbell_Squat',from:0,to:196} },
+    { type:'versus', d:6.4, title:['Static stretch','right before'], study:'Meta-analysis · 104 studies · Simic et al., 2013', keys:['No stretch','Stretch first'],
+      rows:[{name:'Max strength',a:'Baseline',b:'-5.4%',win:'a'},{name:'Explosive power',a:'Baseline',b:'-2.0%',win:'a'},{name:'Short holds 45s or less',a:'',b:'Smallest drop',win:'tie'}], foot:'The longer you hold a stretch, the bigger the drop.' },
+    { type:'take', d:4.6, big:['Warm up','instead.'], sub:'Do light sets of the lift itself. If you stretch, keep each hold under 45 seconds.', small:'Effects are short-term, right after stretching.' },
+    { type:'cta', d:1.6, line:['Save this','for your warm-up'], sub:'Send it to your gym partner' },
+  ]},
+  frequency: { sections: [
+    { type:'hook', d:2.4, big:['Train each muscle','once a week?'], sub:'Research says twice', clip:{fr:'fr_flatbench',from:0,to:196} },
+    { type:'pair', d:3.2, title:['Once','vs twice'], a:{name:'1x a week',note:'Bro split',fr:'fr_flatbench',from:0,to:196}, b:{name:'2x a week',note:'Each muscle',fr:'fr_flatbench',from:0,to:196} },
+    { type:'versus', d:5.8, title:['What the','research found'], study:'Meta-analysis · 10 studies · Schoenfeld et al., 2016', keys:['1x a week','2x a week'],
+      rows:[{name:'Muscle growth',a:'Less',b:'More',win:'b'},{name:'Same total sets',a:'Similar',b:'Similar',win:'tie'}], foot:'Twice a week makes it easier to fit in enough sets.' },
+    { type:'take', d:2.0, big:['Hit it','twice.'], sub:'Split your weekly sets for each muscle over 2 sessions.', small:'Total weekly sets matter most.' },
+    { type:'cta', d:1.6, line:['Save this','for your next split'], sub:'Send it to the bro split guy' },
+  ]},
 };
