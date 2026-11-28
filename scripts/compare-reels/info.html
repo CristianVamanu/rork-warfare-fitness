@@ -1,9 +1,7 @@
 <!doctype html><html><head><meta charset="utf-8">
-<!-- "Useful info" reel, 15 s, 1080x1920. A realistic cold open (hook/f_XXXX.jpg,
-     frames from an AI clip; a dark plate stands in when absent), then the
-     claim shown with library clips, then the study result as bars, the
-     takeaway and the save prompt. Content in INFO below; every number must
-     come from the cited source. render_panels.mjs drives setT (PAGE=info.html). -->
+<!-- "Useful info" reels, 15 s, 1080x1920: info.html?c=<key>. Sections and content
+     in infos.js. Optional realistic cold open: frames in hook/ and ?hookn=N.
+     render_panels.mjs drives setT (PAGE=info.html). -->
 <style>
 @font-face{font-family:Kanit;src:url(kanit-800-italic.woff2)}
 @font-face{font-family:Barlow;src:url(barlow-condensed-700.woff2)}
@@ -11,12 +9,15 @@
 *{margin:0;box-sizing:border-box}
 html,body{width:1080px;height:1920px;background:#0A0A0C;overflow:hidden;font-family:Inter,"Helvetica Neue",system-ui,sans-serif;color:#fff}
 .bg{position:absolute;inset:0;background:radial-gradient(900px 700px at 100% 0%,rgba(255,122,26,.18),transparent 60%),radial-gradient(800px 700px at 0% 100%,rgba(255,122,26,.14),transparent 60%),linear-gradient(180deg,#0E0E11,#08080A)}
+.streak{position:absolute;height:14px;background:linear-gradient(90deg,transparent,var(--o),var(--o2));transform:rotate(-38deg);border-radius:8px;filter:drop-shadow(0 0 14px rgba(255,122,26,.7))}
 .kan{font-family:Kanit;font-style:italic;font-weight:800;text-transform:uppercase;line-height:.94}
 .or{background:linear-gradient(180deg,var(--o2),var(--o));-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:.06em}
 .lab{font:700 24px Inter;letter-spacing:.24em;color:var(--o);text-transform:uppercase}
 .abs{position:absolute}.L{position:absolute;inset:0}
 #r{position:absolute;inset:0;transform:scale(.88);transform-origin:50% 50%}
-.panel{position:absolute;top:470px;width:470px;height:470px;background:#fff;border-radius:32px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.logo{position:absolute;left:50%;transform:translateX(-50%);top:200px;height:54px}
+.ttl{position:absolute;left:0;right:0;top:300px;text-align:center;font-size:88px}
+.panel{position:absolute;width:470px;height:470px;background:#fff;border-radius:32px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 .panel img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .pname{position:absolute;top:980px;width:470px;text-align:center;font-size:58px}
 .pnote{position:absolute;top:1050px;width:470px;text-align:center;font:600 28px Inter;color:#C9C9D0}
@@ -26,81 +27,91 @@ html,body{width:1080px;height:1920px;background:#0A0A0C;overflow:hidden;font-fam
 .row .t span{font:600 26px Inter;color:#A7A7B0}
 .bar{position:relative;height:44px;border-radius:12px;background:#1C1C21;margin-top:12px;overflow:hidden}
 .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:12px}
-.bar em{position:absolute;right:16px;top:50%;transform:translateY(-50%);font:800 28px Inter;font-style:normal;color:#fff!important;text-shadow:0 1px 6px rgba(0,0,0,.8)}
+.bar em{position:absolute;right:16px;top:50%;transform:translateY(-50%);font:800 28px Inter;font-style:normal;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.8)}
 .full i{background:linear-gradient(90deg,#E87900,#FFA51E,#FFC45A);box-shadow:0 0 20px rgba(255,150,20,.6)}
 .half i{background:#55555E}
 .key{display:flex;gap:30px;justify-content:center;font:700 26px Inter;color:#D8D8DE}
 .key i{display:inline-block;width:26px;height:26px;border-radius:7px;vertical-align:-5px;margin-right:10px}
+.vs{position:absolute;left:60px;right:60px;display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:14px;align-items:center}
+.vs .n{font-family:Kanit;font-style:italic;font-weight:800;text-transform:uppercase;font-size:40px;line-height:1}
+.vs .c{height:96px;border-radius:20px;display:grid;place-items:center;font:800 32px Inter;background:#17171B;border:2px solid #2A2A30;color:#8E8E98}
+.vs .c.w{background:linear-gradient(180deg,#2a1a08,#1a1209);border-color:#FFA51E;color:#FFC45A;box-shadow:0 0 30px rgba(255,140,0,.35)}
+.vs .c.t{color:#E6E6EA;border-color:#4a4a52}
+.vhead{position:absolute;left:60px;right:60px;display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:14px;font:800 26px Inter;letter-spacing:.06em;text-transform:uppercase;text-align:center;color:#D8D8DE}
+.calc{position:absolute;left:150px;right:150px;display:flex;justify-content:space-between;padding:20px 32px;border-radius:20px;background:#141418;border:1px solid #2A2A30;font:800 40px Inter}
+.calc span{color:#C9C9D0;font-weight:600}
+.calc b{color:#FFC45A}
 #hookimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 </style></head><body><div class="bg"></div><div id="r"></div>
+<script src="infos.js"></script>
 <script>
-const INFO={
-  hook:['Your squat','stops working here'],
-  a:{name:'Half squat',note:'Stops well above parallel',fr:'fr_Classic_Barbell_Squat',from:0,to:55},
-  b:{name:'Full squat',note:'Thighs past parallel',fr:'fr_Classic_Barbell_Squat',from:0,to:196},
-  studyTitle:['Same lift.','Different results.'],
-  study:'10 weeks · MRI scans · Kubo et al., 2019',
-  rows:[
-    {name:'Glutes',a:2.2,b:6.7,unit:'% bigger'},
-    {name:'Inner thighs',a:2.7,b:6.2,unit:'% bigger'},
-    {name:'Full squat strength',a:11.3,b:31.8,unit:'% stronger'},
-  ],
-  quads:'Quads grew about the same in both groups',
-  take:['Go deep.','Own the bottom.'],
-  takeSub:'Squat as low as you can control with good form. Thighs at least to parallel.',
-  small:'Small study: 17 men, 10 weeks.',
-};
-const Q=new URLSearchParams(location.search), r=document.getElementById('r');
+const Q=new URLSearchParams(location.search), C=window.INFOS[Q.get('c')||'squat_depth'], r=document.getElementById('r');
 const h=(s,root=r)=>{root.insertAdjacentHTML('beforeend',s);return root.lastElementChild;};
-const cl=x=>Math.min(1,Math.max(0,x)), ease=x=>{x=cl(x);return 1-Math.pow(1-x,3);}, win=(t,a,b,fi=.3,fo=.3)=>cl((t-a)/fi)*(1-cl((t-(b-fo))/fo));
-const T={hook:0,cmp:2.4,res:6.0,take:11.6,cta:13.4,end:15}; window.DUR=T.end;
-const HOOKN=+(Q.get('hookn')||0), HSP=+(Q.get('hsp')||1.25);
-// hook: full-bleed footage (outside the safe-zone scale) with the line on top
-const hook=h(`<div class="L" style="z-index:30;background:#060606">${HOOKN?'<img id="hookimg">':''}
- <div class="L" style="background:linear-gradient(180deg,rgba(0,0,0,.55) 0%,rgba(0,0,0,0) 30%,rgba(0,0,0,0) 55%,rgba(0,0,0,.75) 100%)"></div>
- <div class="abs kan" style="left:60px;right:60px;top:300px;text-align:center;font-size:118px;text-shadow:0 6px 30px rgba(0,0,0,.6)">${INFO.hook[0]}<br><span class="or">${INFO.hook[1]}</span></div></div>`,document.body);
-const himg=hook.querySelector('#hookimg');
-// comparison
-const cmp=h(`<div class="L"><img src="logo-wf.webp" class="abs" style="left:50%;transform:translateX(-50%);top:200px;height:54px">
- <div class="abs kan" style="left:0;right:0;top:300px;text-align:center;font-size:84px">Half <span class="or">vs</span> full</div></div>`);
-const X=[45,565], P=[INFO.a,INFO.b];
-const imgs=P.map((p,i)=>{const e=h(`<div class="panel" style="left:${X[i]}px"><img></div>`,cmp);h(`<div class="pname kan ${i?'or':''}" style="left:${X[i]}px">${p.name}</div>`,cmp);h(`<div class="pnote" style="left:${X[i]}px">${p.note}</div>`,cmp);return e.querySelector('img');});
-// results
-const res=h(`<div class="L"><img src="logo-wf.webp" class="abs" style="left:50%;transform:translateX(-50%);top:200px;height:54px">
- <div class="abs kan" style="left:0;right:0;top:300px;text-align:center;font-size:90px">${INFO.studyTitle[0]}<br><span class="or">${INFO.studyTitle[1]}</span></div>
- <div class="abs lab" style="left:0;right:0;top:500px;text-align:center;font-size:22px">${INFO.study}</div>
- <div class="abs key" style="left:0;right:0;top:560px"><span><i style="background:#55555E"></i>Half squat</span><span><i style="background:#FFA51E"></i>Full squat</span></div></div>`);
-// each row on its own scale, so every comparison reads at full width
-const mxOf=x=>x.b*1.22;
-const bars=INFO.rows.map((x,i)=>{const y=650+i*250; const e=h(`<div class="row" style="top:${y}px"><div class="t"><b>${x.name}</b><span>${x.unit}</span></div>
- <div class="bar half"><i></i><em style="color:#E6E6EA"></em></div><div class="bar full"><i></i><em style="color:#140800"></em></div></div>`,res); return e;});
-const quads=h(`<div class="abs" style="left:70px;right:70px;top:1415px;text-align:center;font:600 30px Inter;color:#C9C9D0">${INFO.quads}</div>`,res);
-// takeaway
-const take=h(`<div class="L"><img src="logo-wf.webp" class="abs" style="left:50%;transform:translateX(-50%);top:200px;height:54px">
- <div class="abs kan" style="left:0;right:0;top:560px;text-align:center;font-size:128px">${INFO.take[0]}<br><span class="or">${INFO.take[1]}</span></div>
- <div class="abs" style="left:90px;right:90px;top:1060px;text-align:center;font:600 38px/1.35 Inter;color:#E6E6EA">${INFO.takeSub}</div>
- <div class="abs" style="left:90px;right:90px;top:1240px;text-align:center;font:500 26px Inter;color:#8E8E98">${INFO.small}</div></div>`);
-// save prompt
-const cta=h(`<div class="L" style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(8,8,10,.96);z-index:40">
- <img src="logo-wf.webp" style="height:70px;margin-bottom:60px">
- <div class="kan" style="font-size:110px">Save this<br><span class="or">for leg day</span></div>
- <div style="margin-top:40px;font:700 44px Barlow;text-transform:uppercase;color:#E6E6EA">Send it to your gym partner</div>
- <div style="margin-top:70px;padding:24px 40px;border:2px solid #FF7A1A;border-radius:26px;background:#121215;box-shadow:0 0 40px rgba(255,122,26,.35)">
-  <div style="font:700 26px Inter;letter-spacing:.18em;color:#FF7A1A;text-transform:uppercase">Follow for more</div>
-  <div class="kan" style="font-size:58px;margin-top:10px">@warfarefitnessapp</div></div></div>`,document.body);
-const fade=(el,t,a,b)=>{const o=win(t,a,b,.3,.25);el.style.opacity=o;el.style.visibility=o>0?'visible':'hidden';el.style.transform=`translateY(${(1-ease((t-a)/.4))*30}px)`;};
-const SP=2.6;
+const cl=x=>Math.min(1,Math.max(0,x)), ease=x=>{x=cl(x);return 1-Math.pow(1-x,3);}, win=(t,a,b,fi=.3,fo=.25)=>cl((t-a)/fi)*(1-cl((t-(b-fo))/fo));
+const HOOKN=+(Q.get('hookn')||0), HSP=+(Q.get('hsp')||1.25), SP=2.6;
+h(`<div class="streak" style="width:460px;left:-170px;top:110px"></div>`);h(`<div class="streak" style="width:460px;right:-170px;top:60px"></div>`);h(`<div class="streak" style="width:520px;left:-240px;top:1710px"></div>`);
+let t0=0; const S=C.sections.map(s=>{const o={...s,t0,t1:t0+s.d};t0+=s.d;return o;}); window.DUR=t0;
+const clipSrc=(c,t)=>{const span=c.to-c.from, k=Math.floor(t*29.97*SP)%(span*2); return c.fr+'/f_'+String(c.from+(k<span?k:2*span-k)).padStart(4,'0')+'.jpg';};
+const ttl=(a,b,top=300,size=88)=>`<img src="logo-wf.webp" class="logo"><div class="abs kan" style="left:0;right:0;top:${top}px;text-align:center;font-size:${size}px">${a}<br><span class="or">${b}</span></div>`;
+S.forEach(s=>{
+  if(s.type==='hook'){
+    const foot=HOOKN>0;
+    s.el=h(`<div class="L" style="z-index:30;background:${foot?'#060606':'transparent'}">${foot?'<img id="hookimg"><div class="L" style="background:linear-gradient(180deg,rgba(0,0,0,.55) 0%,rgba(0,0,0,0) 30%,rgba(0,0,0,0) 55%,rgba(0,0,0,.75) 100%)"></div>':''}
+      <div class="abs" style="left:0;right:0;top:${foot?300:330}px;text-align:center">${foot?'':'<img src="logo-wf.webp" style="height:60px;margin-bottom:70px">'}
+      <div class="kan" style="font-size:${foot?118:120}px;text-shadow:0 6px 30px rgba(0,0,0,.6)">${s.big[0]}<br><span class="or">${s.big[1]}</span></div>
+      ${s.sub?`<div style="margin-top:34px;font:700 46px Barlow;text-transform:uppercase;letter-spacing:.03em;color:#E6E6EA">${s.sub}</div>`:''}</div>
+      ${!foot&&s.clip?'<div class="panel" style="left:305px;top:1080px;width:470px;height:470px"><img class="hc"></div>':''}</div>`, foot?document.body:r);
+    s.img=s.el.querySelector('#hookimg'); s.hc=s.el.querySelector('.hc');
+  } else if(s.type==='pair'){
+    s.el=h(`<div class="L">${ttl(s.title[0],s.title[1],300,84)}</div>`);
+    s.imgs=[s.a,s.b].map((p,i)=>{const X=[45,565][i]; const e=h(`<div class="panel" style="left:${X}px;top:510px"><img></div>`,s.el); h(`<div class="pname kan ${i?'or':''}" style="left:${X}px">${p.name}</div>`,s.el); h(`<div class="pnote" style="left:${X}px">${p.note}</div>`,s.el); return e.querySelector('img');});
+  } else if(s.type==='bars'){
+    s.el=h(`<div class="L">${ttl(s.title[0],s.title[1],300,90)}<div class="abs lab" style="left:0;right:0;top:500px;text-align:center;font-size:22px">${s.study}</div>
+      <div class="abs key" style="left:0;right:0;top:560px"><span><i style="background:#55555E"></i>${s.keys[0]}</span><span><i style="background:#FFA51E"></i>${s.keys[1]}</span></div></div>`);
+    s.bars=s.rows.map((x,i)=>h(`<div class="row" style="top:${650+i*250}px"><div class="t"><b>${x.name}</b><span>${x.unit}</span></div><div class="bar half"><i></i><em></em></div><div class="bar full"><i></i><em></em></div></div>`,s.el));
+    s.ft=h(`<div class="abs" style="left:70px;right:70px;top:1415px;text-align:center;font:600 30px Inter;color:#C9C9D0">${s.foot||''}</div>`,s.el);
+  } else if(s.type==='versus'){
+    s.el=h(`<div class="L">${ttl(s.title[0],s.title[1],300,90)}<div class="abs lab" style="left:0;right:0;top:500px;text-align:center;font-size:22px">${s.study}</div>
+      <div class="vhead" style="top:600px"><span></span><span>${s.keys[0]}</span><span style="color:#FFA51E">${s.keys[1]}</span></div></div>`);
+    s.rws=s.rows.map((x,i)=>h(`<div class="vs" style="top:${660+i*130}px"><div class="n">${x.name}</div><div class="c ${x.win==='a'?'w':x.win==='tie'?'t':''}">${x.a||'·'}</div><div class="c ${x.win==='b'?'w':x.win==='tie'?'t':''}">${x.b||'·'}</div></div>`,s.el));
+    s.ft=h(`<div class="abs" style="left:70px;right:70px;top:${700+s.rows.length*130}px;text-align:center;font:600 30px Inter;color:#C9C9D0">${s.foot||''}</div>`,s.el);
+  } else if(s.type==='calc'){
+    s.el=h(`<div class="L"><img src="logo-wf.webp" class="logo">
+      <div class="abs kan" style="left:0;right:0;top:300px;text-align:center;font-size:250px;line-height:1"><span class="or">${s.big}</span></div>
+      <div class="abs" style="left:0;right:0;top:560px;text-align:center;font:800 40px Inter">${s.unit}</div>
+      <div class="abs" style="left:110px;right:110px;top:630px;text-align:center;font:600 30px/1.35 Inter;color:#C9C9D0">${s.sub}</div></div>`);
+    s.rws=s.rows.map((x,i)=>h(`<div class="calc" style="top:${780+i*112}px"><span>${x[0]}</span><b>${x[1]}</b></div>`,s.el));
+    s.ft=h(`<div class="abs" style="left:70px;right:70px;top:${800+s.rows.length*112}px;text-align:center;font:700 30px Inter;color:#FFA51E">${s.foot||''}</div>`,s.el);
+  } else if(s.type==='take'){
+    s.el=h(`<div class="L"><img src="logo-wf.webp" class="logo">
+      <div class="abs kan" style="left:0;right:0;top:560px;text-align:center;font-size:124px">${s.big[0]}<br><span class="or">${s.big[1]}</span></div>
+      <div class="abs" style="left:90px;right:90px;top:1060px;text-align:center;font:600 38px/1.35 Inter;color:#E6E6EA">${s.sub}</div>
+      <div class="abs" style="left:90px;right:90px;top:1260px;text-align:center;font:500 26px Inter;color:#8E8E98">${s.small||''}</div></div>`);
+  } else if(s.type==='cta'){
+    s.el=h(`<div class="L" style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;background:rgba(8,8,10,.96);z-index:40">
+      <img src="logo-wf.webp" style="height:70px;margin-bottom:60px"><div class="kan" style="font-size:104px">${s.line[0]}<br><span class="or">${s.line[1]}</span></div>
+      <div style="margin-top:40px;font:700 44px Barlow;text-transform:uppercase;color:#E6E6EA;padding:0 60px">${s.sub}</div>
+      <div style="margin-top:70px;padding:24px 40px;border:2px solid #FF7A1A;border-radius:26px;background:#121215;box-shadow:0 0 40px rgba(255,122,26,.35)">
+       <div style="font:700 26px Inter;letter-spacing:.18em;color:#FF7A1A;text-transform:uppercase">Follow for more</div>
+       <div class="kan" style="font-size:58px;margin-top:10px">@warfarefitnessapp</div></div></div>`,document.body);
+  }
+});
 window.setT=async(t)=>{
-  const ho=1-cl((t-(T.cmp-.3))/.3); hook.style.opacity=ho; hook.style.visibility=ho>0?'visible':'hidden'; hook.style.transform=`scale(${1+.05*cl(t/T.cmp)})`;
-  const jobs=[];
-  if(himg&&ho>0){himg.src='hook/f_'+String(Math.min(HOOKN-1,Math.floor(t*30*HSP))).padStart(4,'0')+'.jpg';jobs.push(himg.decode().catch(()=>{}));}
-  fade(cmp,t,T.cmp,T.res); fade(res,t,T.res,T.take); fade(take,t,T.take,T.cta+.2);
-  if(t>=T.cmp-.1&&t<T.res){P.forEach((p,i)=>{const span=p.to-p.from, k=Math.floor((t-T.cmp)*29.97*SP)%(span*2), f=p.from+(k<span?k:2*span-k); imgs[i].src=p.fr+'/f_'+String(f).padStart(4,'0')+'.jpg'; jobs.push(imgs[i].decode().catch(()=>{}));});}
-  bars.forEach((e,i)=>{const x=INFO.rows[i], k=ease((t-T.res-.6-i*.45)/.9), hb=e.querySelector('.half'), fb=e.querySelector('.full');
-    hb.querySelector('i').style.width=(x.a/mxOf(x)*100*k)+'%'; fb.querySelector('i').style.width=(x.b/mxOf(x)*100*k)+'%';
-    hb.querySelector('em').textContent=k>.05?'+'+(x.a*k).toFixed(1)+'%':''; fb.querySelector('em').textContent=k>.05?'+'+(x.b*k).toFixed(1)+'%':'';});
-  quads.style.opacity=ease((t-T.res-2.4)/.6);
-  { const k=ease((t-T.cta)/.35); cta.style.opacity=k; cta.style.visibility=k>0?'visible':'hidden'; }
+  const jobs=[], dec=(im,src)=>{im.src=src;jobs.push(im.decode().catch(()=>{}));};
+  S.forEach((s,si)=>{
+    const last=si===S.length-1, lt=t-s.t0;
+    if(s.type==='hook'){ const o=1-cl((t-(s.t1-.3))/.3); s.el.style.opacity=o; s.el.style.visibility=o>0?'visible':'hidden'; s.el.style.transform=`scale(${1+.05*cl(t/s.t1)})`;
+      if(o>0&&s.img) dec(s.img,'hook/f_'+String(Math.min(HOOKN-1,Math.floor(t*30*HSP))).padStart(4,'0')+'.jpg');
+      if(o>0&&s.hc) dec(s.hc,clipSrc(s.clip,t)); return; }
+    if(s.type==='cta'){ const k=ease((t-s.t0)/.35); s.el.style.opacity=k; s.el.style.visibility=k>0?'visible':'hidden'; return; }
+    const o=win(t,s.t0,s.t1+(S[si+1]&&S[si+1].type==='cta'?.2:0),.3,.25); s.el.style.opacity=o; s.el.style.visibility=o>0?'visible':'hidden'; s.el.style.transform=`translateY(${(1-ease(lt/.4))*30}px)`;
+    if(o<=0) return;
+    if(s.type==='pair') [s.a,s.b].forEach((p,i)=>dec(s.imgs[i],clipSrc(p,lt)));
+    if(s.type==='bars'){ s.bars.forEach((e,i)=>{const x=s.rows[i], mx=x.b*1.22, k=ease((lt-.6-i*.45)/.9), hb=e.querySelector('.half'), fb=e.querySelector('.full');
+      hb.querySelector('i').style.width=(x.a/mx*100*k)+'%'; fb.querySelector('i').style.width=(x.b/mx*100*k)+'%';
+      hb.querySelector('em').textContent=k>.05?'+'+(x.a*k).toFixed(1)+'%':''; fb.querySelector('em').textContent=k>.05?'+'+(x.b*k).toFixed(1)+'%':'';}); s.ft.style.opacity=ease((lt-2.4)/.6); }
+    if(s.type==='versus'||s.type==='calc'){ s.rws.forEach((e,i)=>{const k=ease((lt-.5-i*.45)/.45); e.style.opacity=k; e.style.transform=`translateX(${(1-k)*60}px)`;}); s.ft.style.opacity=ease((lt-.6-s.rws.length*.45)/.5); }
+  });
   await Promise.all(jobs);
 };
 setT(+(Q.get('t')||0));
