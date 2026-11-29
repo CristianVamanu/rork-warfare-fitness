@@ -760,7 +760,6 @@ export default function DashboardPage() {
             { icon: Camera, label: 'Scan & Go', href: '/training/scan-go', tone: '' },
             { icon: CheckSquare, label: 'Habits', href: '/habits', tone: '' },
             { icon: Sparkles, label: 'Meal ideas', href: '/nutrition/meal-planner', tone: '' },
-            { icon: TrendingUp, label: 'Progress', href: '/progress', tone: '' },
             { icon: Medal, label: 'Strength ranks', href: '/strength', tone: '' },
             { icon: Trophy, label: 'Achievements', href: '/achievements', tone: '' },
             { icon: Swords, label: 'Quests', href: '/quests', tone: '' },
