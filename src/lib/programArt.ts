@@ -11,6 +11,7 @@ export type ArtGroup = 'muscle' | 'fatloss' | 'strength' | 'endurance' | 'genera
 
 /** Photos present in /public/training. Add the file, then add its name here. */
 export const ART: ReadonlySet<string> = new Set<string>([
+  'general-f', 'general-m', 'endurance-f', 'endurance-m', 'strength-f',
 ]);
 
 const GROUP: Record<string, ArtGroup> = { hypertrophy: 'muscle', 'weight-loss': 'fatloss', strength: 'strength', endurance: 'endurance', general: 'general' };
