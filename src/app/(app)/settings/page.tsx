@@ -27,6 +27,7 @@ import { getStoredConsent, resetCookieConsent, COOKIE_CONSENT_EVENT } from '@/co
 export default function SettingsPage() {
   const router = useRouter();
   const { user, profile, refreshProfile } = useAuth();
+  const [savingSex, setSavingSex] = useState(false);
   const [signOutModal, setSignOutModal] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [updatingUnit, setUpdatingUnit] = useState(false);
@@ -363,6 +364,29 @@ export default function SettingsPage() {
         <div className="wf-rise">
           <h2 className="text-xs font-medium text-text-tertiary uppercase tracking-wider mb-2 px-1">Appearance</h2>
           <Card className="p-3"><ThemeGrid cols={4} /></Card>
+          <Card className="p-4 mt-2">
+            <p className="text-sm font-bold text-white">Sex</p>
+            <p className="text-xs text-text-secondary mt-0.5">Picks the athlete on your home screen and the strength standards your lifts are ranked against.</p>
+            <div className="grid grid-cols-2 gap-2 mt-3" role="radiogroup" aria-label="Sex">
+              {(['female', 'male'] as const).map((v) => {
+                const cur = (profile as { sex?: string } | null)?.sex ?? profile?.onboarding?.sex;
+                const on = cur === v;
+                return (
+                  <button key={v} type="button" role="radio" aria-checked={on} disabled={savingSex}
+                    onClick={async () => {
+                      if (!user || on) return;
+                      setSavingSex(true);
+                      try { await updateUserDoc(user.uid, { sex: v }); await refreshProfile(); toast.success('Saved'); }
+                      catch { toast.error('Could not save. Try again.'); }
+                      setSavingSex(false);
+                    }}
+                    className={`h-11 rounded-xl border text-sm font-bold transition-colors disabled:opacity-60 ${on ? 'bg-accent text-black border-accent' : 'border-border text-text-secondary hover:bg-[var(--hover-overlay)]'}`}>
+                    {v === 'female' ? 'Female' : 'Male'}
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
         </div>
         {sections.map(({ title, items }) => (
           <div key={title} className="wf-rise">
