@@ -7,7 +7,8 @@ import { Header } from '@/components/layout/Header';
 import { Card } from '@/components/ui/Card';
 import { getStrengthMe, type StrengthMe } from '@/lib/strength/client';
 import { rankIndex, scoreSet, loadForScore, toKg, LBS_PER_KG } from '@/lib/strength/engine';
-import { matchExercisesToVideos } from '@/lib/firestore';
+import { getExerciseVideos } from '@/lib/firestore';
+import { exerciseKey } from '@/lib/exerciseName';
 import { useAuth } from '@/contexts/AuthContext';
 import Link from 'next/link';
 import { RankBadge, RankProgress, Leaderboard } from '@/components/strength/StrengthBits';
@@ -25,7 +26,16 @@ export default function LiftStrengthPage() {
 
   useEffect(() => { getStrengthMe().then(setMe).catch((e) => setError((e as Error).message)); }, []);
   const model = me?.config.exercises[id];
-  useEffect(() => { if (model) matchExercisesToVideos([model.name]).then((m) => setVideo(m[model.name] ?? '')).catch(() => {}); }, [model]);
+  // Only a clip that is this exact lift. A near match (a different grip or
+  // variation) is worse than no demo at all.
+  useEffect(() => {
+    if (!model) return;
+    const wanted = new Set([...model.keys, exerciseKey(model.name)]);
+    getExerciseVideos().then((lib) => {
+      const hit = lib.find((v) => [v.name, ...(v.aliases ?? [])].some((n) => wanted.has(exerciseKey(n))));
+      setVideo(hit?.videoUrl ?? '');
+    }).catch(() => {});
+  }, [model]);
 
   const show = (kg: number) => `${Math.round(unit === 'lbs' ? kg * LBS_PER_KG : kg)} ${unit}`;
   const calc = useMemo(() => {
