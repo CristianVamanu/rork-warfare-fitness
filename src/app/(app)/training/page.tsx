@@ -4,7 +4,8 @@ export const dynamic = 'force-dynamic';
 import { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import toast from 'react-hot-toast';
-import { Moon, Dumbbell, Play, ChevronRight, Crown, CheckCircle2, RotateCcw, Lock, Flame, Mountain, Activity, MousePointerClick, X as XIcon } from 'lucide-react';
+import { Moon, Dumbbell, Play, ChevronRight, Crown, CheckCircle2, RotateCcw, Lock, Flame, Mountain, Activity, MousePointerClick, X as XIcon, BicepsFlexed, Sprout, CalendarDays, BarChart3, Zap } from 'lucide-react';
+import { programArt, artPath } from '@/lib/programArt';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getPrograms, resolveProgram, peekResolvedProgram, getDeletedMockIds, getSystemConfig, getUserCustomPrograms, skipRestDay, peekProgramList, selectPublicPrograms, selectCustomPrograms } from '@/lib/firestore';
@@ -27,7 +28,7 @@ import { NextPhasePanel } from '@/components/training/NextPhasePanel';
 import type { Program } from '@/types';
 
 const GOAL_ICON: Record<string, React.ElementType> = {
-  strength: Dumbbell, hypertrophy: Flame, endurance: Mountain, 'weight-loss': Flame, general: Activity,
+  strength: Dumbbell, hypertrophy: BicepsFlexed, endurance: Mountain, 'weight-loss': Flame, general: Activity,
 };
 const GOAL_LABEL: Record<string, string> = {
   strength: 'Strength', hypertrophy: 'Muscle', endurance: 'Selection', 'weight-loss': 'Fat loss', general: 'General',
@@ -49,49 +50,37 @@ function ProgramRow({ prog, isActive, saved, locked, index }: {
   const GoalIcon = GOAL_ICON[prog.goal] ?? Dumbbell;
   const gender = (prog as { targetGender?: string }).targetGender;
   const premium = (prog as { isPremium?: boolean }).isPremium;
+  const art = programArt(prog as { imageUrl?: string; goal?: string; targetGender?: string });
+  const inProgress = !isActive && !!saved && saved.completedWorkouts > 0;
   return (
     <div className="wf-rise" style={{ animationDelay: `${Math.min(index, 6) * 0.04}s` }}>
-      <Link href={`/training/${prog.id}`} className="block">
-        <Card glass className={`relative overflow-hidden p-4 flex gap-3.5 card-float ${isActive ? 'border-accent/40 shadow-glow-sm' : ''}`}>
-          {/* Ember edge-light on the active program only. Green is
-              reserved for trained sessions everywhere else in the app, so
-              a paused program does not get a green wash just for
-              existing. */}
-          {isActive && (
-            <div
-              className="pointer-events-none absolute inset-0"
-              style={{ background: 'radial-gradient(120% 140% at 0% 50%, rgb(var(--accent-rgb) / 0.18) 0%, transparent 60%)' }}
-            />
-          )}
-          <span
-            className="relative w-12 h-12 rounded-2xl flex items-center justify-center text-accent flex-shrink-0 border border-accent/25"
-            style={{ background: 'linear-gradient(135deg, rgba(var(--accent-rgb) / 0.32), rgba(var(--accent-rgb) / 0.06))' }}
-          >
-            <GoalIcon className="w-6 h-6" strokeWidth={2} />
-          </span>
-          <div className="relative flex-1 min-w-0">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-text-tertiary">
-                  {GOAL_LABEL[prog.goal] ?? prog.goal}{gender && gender !== 'anyone' ? ` · ${gender}` : ''}
-                </p>
-                <h3 className="text-[15px] font-extrabold text-white leading-tight mt-0.5 truncate">{prog.name}</h3>
-              </div>
-              <ChevronRight className="w-4 h-4 text-text-tertiary flex-shrink-0 mt-1" />
+      <Link href={`/training/${prog.id}`} className={`tr-card wf-dark ${isActive ? 'is-active' : ''} ${art ? 'has-art' : ''}`}>
+        {art && <span className="tr-card-art" style={{ backgroundImage: `url(${art})` }} aria-hidden />}
+        <span className="tr-card-ic" aria-hidden><GoalIcon className="w-5 h-5" strokeWidth={2} /></span>
+        <div className="tr-card-body">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="tr-card-cat">{GOAL_LABEL[prog.goal] ?? prog.goal}{gender && gender !== 'anyone' ? ` · ${gender}` : ''}</p>
+              <h3 className="tr-card-name">{prog.name}</h3>
             </div>
-            <p className="text-xs text-text-secondary mt-1.5 line-clamp-2 leading-relaxed">{prog.description}</p>
-            <div className="flex items-center gap-1.5 mt-2.5 flex-wrap">
-              <span className="inline-flex items-center h-6 px-2 rounded-full bg-white/6 text-[11px] font-semibold text-text-secondary tabular-nums">{prog.weeks} wk</span>
-              <span className="inline-flex items-center h-6 px-2 rounded-full bg-white/6 text-[11px] font-semibold text-text-secondary tabular-nums">{prog.daysPerWeek} d/wk</span>
-              <Badge variant={levelTone[prog.level] === 'ok' ? 'success' : levelTone[prog.level] === 'danger' ? 'danger' : 'accent'}>{prog.level}</Badge>
-              {isActive && <Badge variant="success">Active</Badge>}
-              {!isActive && saved && saved.completedWorkouts > 0 && <Badge variant="muted">Continue · {saved.completedWorkouts} done</Badge>}
-              {locked
-                ? <Badge variant="accent"><Lock className="w-3 h-3 inline mr-0.5" />Upgrade to unlock</Badge>
-                : premium && !isActive && <Badge variant="info"><Crown className="w-3 h-3 inline mr-0.5" />Premium</Badge>}
-            </div>
+            <ChevronRight className="w-5 h-5 text-white/70 flex-shrink-0 mt-0.5" aria-hidden />
           </div>
-        </Card>
+          <p className="tr-card-desc">{prog.description}</p>
+          <div className="tr-card-meta">
+            <span><CalendarDays className="w-3.5 h-3.5" aria-hidden />{prog.weeks} wk</span>
+            <span><BarChart3 className="w-3.5 h-3.5" aria-hidden />{prog.daysPerWeek} d/wk</span>
+            <span className={`tr-chip tr-lv-${levelTone[prog.level] ?? 'accent'}`}>{levelTone[prog.level] === 'accent' && <Zap className="w-3 h-3" aria-hidden />}{prog.level}</span>
+            {isActive && <span className="tr-chip tr-active">Active<i aria-hidden /></span>}
+          </div>
+          {(inProgress || locked || (premium && !isActive)) && (
+            <div className="tr-card-meta">
+              {inProgress && <span className="tr-chip tr-continue">Continue · {saved!.completedWorkouts} done<ChevronRight className="w-3.5 h-3.5" aria-hidden /></span>}
+              {locked
+                ? <span className="tr-chip tr-lv-accent"><Lock className="w-3 h-3" aria-hidden />Upgrade to unlock</span>
+                : premium && !isActive && <span className="tr-chip tr-premium"><Crown className="w-3 h-3" aria-hidden />Premium</span>}
+            </div>
+          )}
+        </div>
       </Link>
     </div>
   );
@@ -300,7 +289,12 @@ export default function TrainingPage() {
     <div className="relative">
       <div className="relative">
       <Header title="Training" />
-      <div className="px-4 py-4 space-y-4">
+      <div className="px-4 pb-4 space-y-4">
+        <section className="tr-hero wf-dark" aria-label="Training" style={artPath('hero') ? { ['--tr-hero' as string]: `url(${artPath('hero')})` } : undefined}>
+          <h1>Training</h1>
+          <p>Plan. Train. Progress.</p>
+          <i aria-hidden />
+        </section>
         {/* Active program */}
         <div className="wf-rise">
           {activeProgram && activeResolved && !resolvedActive ? (
@@ -441,14 +435,22 @@ export default function TrainingPage() {
 
         {/* Train your own way */}
         <div className="grid grid-cols-2 gap-2.5">
-          <Link href="/training/free" className="block"><Card className="p-3.5 h-full"><p className="text-sm font-bold text-white">Free workout</p><p className="text-[11px] text-text-secondary mt-0.5">Pick today&apos;s exercises and go</p></Card></Link>
-          <Link href="/training/build" className="block"><Card className="p-3.5 h-full"><p className="text-sm font-bold text-white">Build a programme</p><p className="text-[11px] text-text-secondary mt-0.5">Your own weekly plan, fully tracked</p></Card></Link>
+          <Link href="/training/free" className="tr-quick wf-dark">
+            {artPath('free') ? <span className="tr-quick-art" style={{ backgroundImage: `url(${artPath('free')})` }} aria-hidden /> : <span className="tr-quick-ic" aria-hidden><Dumbbell className="w-6 h-6" /></span>}
+            <span className="tr-quick-txt"><b>Free workout</b><small>Pick today&apos;s exercises and go</small></span>
+            <span className="tr-go" aria-hidden><ChevronRight className="w-4 h-4" /></span>
+          </Link>
+          <Link href="/training/build" className="tr-quick wf-dark">
+            <span className="tr-cal" aria-hidden>{Array.from({ length: 12 }, (_, i) => <i key={i} className={[1, 2, 4, 5, 7, 9, 10].includes(i) ? 'on' : ''} />)}</span>
+            <span className="tr-quick-txt"><b>Build a programme</b><small>Your own weekly plan, fully tracked</small></span>
+            <span className="tr-go" aria-hidden><ChevronRight className="w-4 h-4" /></span>
+          </Link>
         </div>
 
         {/* My Built Programs */}
         {customPrograms.length > 0 && (
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-text-tertiary px-0.5 mb-2">My built programs</p>
+            <p className="sr-h mb-2">My built programs</p>
             <div className="space-y-2.5">
               {customPrograms.map((prog, i) => (
                 <div key={prog.id}>
@@ -464,25 +466,12 @@ export default function TrainingPage() {
         {/* Free-standing chips, no track around them: the lit one is the
             filter, the rest sit quietly on glass. */}
         <div className="-mx-4 px-4 overflow-x-auto no-scrollbar">
-          <div className="flex gap-2 w-max pb-0.5">
-            {['all', 'strength', 'hypertrophy', 'weight-loss', 'beginner', 'intermediate', 'advanced'].map((f) => {
-              const on = filter === f;
-              return (
-                <button
-                  key={f}
-                  onClick={() => setFilter(f)}
-                  aria-pressed={on}
-                  className={`h-9 px-4 rounded-full text-xs font-semibold whitespace-nowrap transition-all ${
-                    on
-                      ? 'bg-accent text-black shadow-glow-sm'
-                      : 'text-text-secondary hover:text-white backdrop-blur-xl'
-                  }`}
-                  style={on ? undefined : { backgroundColor: 'var(--card-glass-bg)', border: '1px solid var(--card-glass-border)' }}
-                >
-                  {f === 'all' ? 'All' : f === 'weight-loss' ? 'Fat loss' : f === 'hypertrophy' ? 'Muscle' : f.charAt(0).toUpperCase() + f.slice(1)}
-                </button>
-              );
-            })}
+          <div className="flex gap-2 w-max pb-0.5" role="group" aria-label="Filter programmes">
+            {([['all', 'All', null], ['strength', 'Strength', Dumbbell], ['hypertrophy', 'Muscle', BicepsFlexed], ['weight-loss', 'Fat loss', Flame], ['beginner', 'Beginner', Sprout], ['intermediate', 'Intermediate', Zap], ['advanced', 'Advanced', Mountain]] as const).map(([f, label, Icon]) => (
+              <button key={f} onClick={() => setFilter(f)} aria-pressed={filter === f} className={`tr-filter ${filter === f ? 'on' : ''}`}>
+                {Icon && <Icon className="w-4 h-4" aria-hidden />}{label}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -532,7 +521,7 @@ export default function TrainingPage() {
 
           <div className="flex items-center justify-between px-0.5 mb-2">
             <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-text-tertiary">Programs</p>
+              <p className="sr-h">Programs</p>
               {/* The standing affordance, for everyone — not just people who
                   arrived via the switch button. The rows always were
                   tappable; nothing on screen ever said so. */}
@@ -545,7 +534,7 @@ export default function TrainingPage() {
               {[1, 2, 3].map((i) => <Skeleton key={i} className="h-28 rounded-2xl" />)}
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="tr-grid">
               {visible.map((prog, i) => {
                 const isActive = activeProgram?.programId === prog.id;
                 // Locked programs stay in the list, badged, with their real
@@ -556,11 +545,13 @@ export default function TrainingPage() {
                 const isLockedByPlan = programsLockedByPlan && switchesLeft === 0 && !isActive;
                 return <ProgramRow key={prog.id} prog={prog} index={i} isActive={isActive} saved={savedProgressMap[prog.id]} locked={isLockedByPlan} />;
               })}
-              {remaining > 0 && (
-                <Button fullWidth variant="secondary" onClick={() => setVisibleCount((n) => n + PROGRAMS_PAGE)}>
-                  Load more ({remaining})
-                </Button>
-              )}
+            </div>
+          )}
+          {!loading && remaining > 0 && (
+            <div className="mt-2.5">
+              <Button fullWidth variant="secondary" onClick={() => setVisibleCount((n) => n + PROGRAMS_PAGE)}>
+                Load more ({remaining})
+              </Button>
             </div>
           )}
         </div>
