@@ -5,7 +5,7 @@ import { SessionKit } from '@/components/training/SessionPreview';
 import { useState, useEffect, useRef, useMemo, Suspense } from 'react';
 import { InstallAppStrip } from '@/components/app/InstallAppStrip';
 import { motion } from 'framer-motion';
-import { Moon, Flame, Crosshair, Wind, Dumbbell, Apple, Camera, ChevronRight, Play, RefreshCw, RotateCcw, AlertTriangle, TrendingUp, Trophy, CheckSquare, Swords, Sparkles, Plus, Minus, Target, ClipboardCheck, Droplets, CheckCircle2 } from 'lucide-react';
+import { Moon, Flame, Crosshair, Wind, Dumbbell, Apple, Camera, ChevronRight, Play, RefreshCw, RotateCcw, AlertTriangle, TrendingUp, Trophy, Medal, CheckSquare, Swords, Sparkles, Plus, Minus, Target, ClipboardCheck, Droplets, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocalDate } from '@/hooks/useLocalDate';
 import { getUserWorkouts, skipRestDay, getClientGoals, subscribeTodayCalories, subscribeTodayProtein, subscribeTodayWater, getTodayWaterLogs, deleteWaterLog, getTodayMeals, deleteMeal, getPersonalBest, markFlameIgnited, resolveProgram, peekResolvedProgram, type PersonalBest } from '@/lib/firestore';
@@ -761,6 +761,7 @@ export default function DashboardPage() {
             { icon: CheckSquare, label: 'Habits', href: '/habits', tone: '' },
             { icon: Sparkles, label: 'Meal ideas', href: '/nutrition/meal-planner', tone: '' },
             { icon: TrendingUp, label: 'Progress', href: '/progress', tone: '' },
+            { icon: Medal, label: 'Strength ranks', href: '/strength', tone: '' },
             { icon: Trophy, label: 'Achievements', href: '/achievements', tone: '' },
             { icon: Swords, label: 'Quests', href: '/quests', tone: '' },
           ].map((action) => (

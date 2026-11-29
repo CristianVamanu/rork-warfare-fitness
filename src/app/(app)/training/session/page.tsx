@@ -27,6 +27,9 @@ import { getProgramDayLimit } from '@/lib/membership';
 import { completeWorkout } from '@/lib/actions';
 import { trackEvent } from '@/lib/analytics';
 import { WorkoutShareCard } from '@/components/workout/WorkoutShareCard';
+import { StrengthResults } from '@/components/strength/StrengthResults';
+import { scoreWorkoutRemote } from '@/lib/strength/client';
+import type { WorkoutScore } from '@/lib/strength/server';
 import toast from 'react-hot-toast';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
@@ -1487,6 +1490,7 @@ function WorkoutSessionPageInner() {
   const [quitModal, setQuitModal] = useState(false);
   const [completeModal, setCompleteModal] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [strengthScore, setStrengthScore] = useState<WorkoutScore | null>(null);
   const [saved, setSaved] = useState(false);
   // Seeded from sessionStorage when resuming an interrupted session (tab
   // closed/reloaded) so the logged duration still reflects when the workout
@@ -2049,6 +2053,9 @@ function WorkoutSessionPageInner() {
       // (background + flusher) count once: the event doc is written by id,
       // XP is guarded by lastXpEventId, program days by dayIndex.
       queueWorkout(queued);
+      // Strength ranks: the server rates the ranked lifts. Independent of the
+      // upload below, and safe to repeat (the outbox flusher calls it again).
+      scoreWorkoutRemote(eventId, logs, unit, queued.finishedAt).then(setStrengthScore).catch(() => {});
       draftStore.remove(sessionKey);
       const doneSets = logs.reduce((n, l) => n + l.sets.filter((x) => x.completed).length, 0);
       const liftedRaw = logs.reduce((n, l) => n + l.sets.filter((x) => x.completed).reduce((m, x) => m + x.weight * x.reps, 0), 0);
@@ -2430,6 +2437,8 @@ function WorkoutSessionPageInner() {
       {/* ── Complete Modal ────────────────────────────────────────────── */}
       <Modal open={completeModal} onClose={() => !saving && setCompleteModal(false)} title={saved ? '🎉 Saved!' : 'Workout Complete!'}>
         {saved && workoutResult ? (
+          <>
+          <StrengthResults score={strengthScore} />
           <WorkoutShareCard
             duration={workoutResult.duration}
             completedSets={completedSets}
@@ -2441,6 +2450,7 @@ function WorkoutSessionPageInner() {
             newQuests={workoutResult.newQuests}
             onContinue={() => { refreshProfile().catch(() => {}); router.replace('/dashboard'); }}
           />
+          </>
         ) : (
           <div className="space-y-4">
             <div className="text-center py-4">

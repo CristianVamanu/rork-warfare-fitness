@@ -57,7 +57,7 @@ export function resolveTheme(input: {
 export const APP_SHELL_PREFIXES: readonly string[] = [
   '/achievements', '/banned', '/body', '/breathing', '/community', '/dashboard', '/fasting', '/goals', '/habits',
   '/messages', '/notifications', '/nutrition', '/profile', '/progress', '/pt-test', '/quests',
-  '/settings', '/support', '/training', '/verify-2fa',
+  '/settings', '/strength', '/support', '/training', '/verify-2fa',
   // Only the member pages under /ripz; /ripz itself is the public page.
   '/ripz/play', '/ripz/challenge',
   '/admin',

@@ -783,6 +783,23 @@ export default function ProfilePage() {
           </motion.div>
         )}
 
+        {/* Strength ranks */}
+        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.16 }}>
+          <Link href="/strength">
+            <Card className="pf-card p-4 flex items-center gap-3 hover:bg-white/5 transition-colors">
+              <div className="pf-ic">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/strength/badges/wf_rank_4_gold_sm.webp" alt="" className="w-9 h-9" />
+              </div>
+              <div className="flex-1">
+                <p className="text-base font-bold text-white">My strength</p>
+                <p className="text-xs text-text-secondary">Ranks for every lift, leaderboards</p>
+              </div>
+              <ChevronRight className="w-5 h-5 text-text-tertiary" />
+            </Card>
+          </Link>
+        </motion.div>
+
         {/* Achievements */}
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.17 }}>
           <Link href="/achievements">

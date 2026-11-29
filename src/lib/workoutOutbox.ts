@@ -75,6 +75,8 @@ export async function flushWorkouts(uid: string): Promise<number> {
           eventId: w.eventId,
           completedAt: new Date(w.finishedAt),
         });
+        // Rate the ranked lifts too (no-op if the session screen already did).
+        import('./strength/client').then((m) => m.scoreWorkoutRemote(w.eventId, w.logs, w.unit, w.finishedAt)).catch(() => {});
         write(read().filter((x) => x.eventId !== w.eventId));
         sent++;
       } catch (e) {
