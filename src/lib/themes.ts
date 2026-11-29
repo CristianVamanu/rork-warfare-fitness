@@ -23,7 +23,7 @@ export interface ThemeDef {
 
 export const THEMES: readonly ThemeDef[] = [
   { id: 'signature', name: 'Signature Orange', mode: 'light', swatch: ['#FFF9ED', '#FFFFFF', '#F59E0B'] },
-  { id: 'obsidian', name: 'Obsidian', mode: 'dark', swatch: ['#101113', '#1D2025', '#F59E0B'] },
+  { id: 'obsidian', name: 'Obsidian', mode: 'dark', swatch: ['#0A0A0A', '#1A1A1A', '#F5A623'] },
   { id: 'neon', name: 'Neon Blue', mode: 'dark', swatch: ['#071426', '#102641', '#168BFF'] },
   { id: 'matrix', name: 'Matrix Green', mode: 'dark', swatch: ['#0B1510', '#18271D', '#22C55E'] },
   { id: 'cyber', name: 'Cyber Purple', mode: 'dark', swatch: ['#12091D', '#251536', '#A855F7'] },
