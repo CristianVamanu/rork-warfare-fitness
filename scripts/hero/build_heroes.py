@@ -62,9 +62,16 @@ for sex, src in (('male', sys.argv[1]), ('female', sys.argv[2])):
         o = Image.fromarray(out.astype(np.uint8), 'RGBA')
         # phone framing per model: her face sits lower in the photo, so she is drawn a little
         # smaller and higher, which brings her top and the logo into the visible strip
-        hgt, top, dx = {'male': (1240, 30, 20), 'female': (1080, -55, -110)}[sex]
+        hgt, top, dx = {'male': (1240, 30, 20), 'female': (1040, -40, 0)}[sex]
         m = o.resize((int(o.width * hgt / o.height), hgt), Image.LANCZOS)
-        ph = Image.new('RGBA', (1100, 917), (0, 0, 0, 0)); ph.alpha_composite(m, (1100 - m.width + dx, top))
+        x = 1100 - m.width + dx
+        if sex == 'female':
+            # line her face up with his: her cut-out has empty space at the side, so the
+            # picture's edge is no guide. Centre of her head (top 18% of her outline) -> HEAD_X.
+            A = np.asarray(m.getchannel('A')) > 128; ys = np.where(A.any(1))[0]
+            head = A[ys[0]:ys[0] + int((ys[-1] - ys[0]) * .18)]; xs = np.where(head.any(0))[0]
+            x = 636 - int((xs[0] + xs[-1]) / 2); top = 37 - int(ys[0])  # his head centre and top
+        ph = Image.new('RGBA', (1100, 917), (0, 0, 0, 0)); ph.alpha_composite(m, (x, top))
         ph.save(OUT / f'hero-{sex}-{th}.webp', quality=86, method=6)
         m = o.resize((int(o.width * 1180 / o.height), 1180), Image.LANCZOS)
         dk = Image.new('RGBA', (1983, 794), (0, 0, 0, 0)); dk.alpha_composite(m, (1983 - m.width - 40, 24))
