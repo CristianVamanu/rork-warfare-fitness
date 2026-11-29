@@ -24,7 +24,7 @@ async function api(method: 'POST' | 'DELETE', path: string, body?: unknown) {
   return json as { id?: string };
 }
 
-/** Build (or edit) your own programme: a weekly plan that repeats for the chosen number of weeks. */
+/** Build (or edit) your own program: a weekly plan that repeats for the chosen number of weeks. */
 export default function BuildProgramPage() {
   const router = useRouter();
   const editId = useSearchParams().get('id');
@@ -41,11 +41,11 @@ export default function BuildProgramPage() {
     if (!editId || !user) return;
     getProgram(editId).then((p) => {
       const prog = p as { name?: string; weeks?: number; ownerId?: string; schedule?: CustomDay[] } | null;
-      if (!prog || prog.ownerId !== user.uid) { toast.error('Programme not found'); router.replace('/training'); return; }
+      if (!prog || prog.ownerId !== user.uid) { toast.error('Program not found'); router.replace('/training'); return; }
       setName(prog.name ?? ''); setWeeks(prog.weeks ?? 8);
       setWeek(DAY_NAMES.map((_, i) => { const d = prog.schedule?.[i]; return d ? { label: d.isRest ? '' : d.label, isRest: !!d.isRest, exercises: (d.exercises ?? []).map((e) => ({ name: e.name, sets: Number(e.sets) || 3, reps: Number(e.reps) || 10, restSeconds: Number(e.restSeconds) || 90 })) } : { label: '', isRest: true, exercises: [] }; }));
       setLoading(false);
-    }).catch(() => { toast.error('Could not load the programme'); router.replace('/training'); });
+    }).catch(() => { toast.error('Could not load the program'); router.replace('/training'); });
   }, [editId, user, router]);
 
   const setDay = (i: number, patch: Partial<CustomDay>) => setWeek((w) => w.map((d, k) => (k === i ? { ...d, ...patch } : d)));
@@ -58,7 +58,7 @@ export default function BuildProgramPage() {
     try {
       const { id } = await api('POST', '/api/programs/custom', { ...value, ...(editId ? { id: editId } : {}) });
       invalidateProgramsCache();
-      toast.success(editId ? 'Programme updated' : 'Programme created');
+      toast.success(editId ? 'Program updated' : 'Program created');
       router.replace(`/training/${id}`);
     } catch (e) { toast.error((e as Error).message); }
     finally { setBusy(''); }
@@ -66,19 +66,19 @@ export default function BuildProgramPage() {
   const remove = async () => {
     if (!editId || !window.confirm(`Delete "${name}"? Your logged workouts stay in your history.`)) return;
     setBusy('delete');
-    try { await api('DELETE', `/api/programs/custom?id=${editId}`); invalidateProgramsCache(); toast.success('Programme deleted'); router.replace('/training'); }
+    try { await api('DELETE', `/api/programs/custom?id=${editId}`); invalidateProgramsCache(); toast.success('Program deleted'); router.replace('/training'); }
     catch (e) { toast.error((e as Error).message); }
     finally { setBusy(''); }
   };
 
   return (
     <div className="min-h-screen pb-28">
-      <Header title={editId ? 'Edit programme' : 'Build a programme'} showBack />
+      <Header title={editId ? 'Edit program' : 'Build a program'} showBack />
       <div className="px-4 py-5 space-y-4 max-w-2xl mx-auto">
         {loading ? <div className="h-40 rounded-2xl bg-surface-elevated animate-pulse" /> : (
           <>
             <Card className="p-4">
-              <label className="block text-xs text-text-secondary">Programme name<input className={field} value={name} maxLength={60} placeholder="My upper / lower split" onChange={(e) => setName(e.target.value)} /></label>
+              <label className="block text-xs text-text-secondary">Program name<input className={field} value={name} maxLength={60} placeholder="My upper / lower split" onChange={(e) => setName(e.target.value)} /></label>
               <label className="block text-xs text-text-secondary mt-3">How many weeks
                 <select className={field} value={weeks} onChange={(e) => setWeeks(Number(e.target.value))}>{[4, 6, 8, 10, 12, 16, 20, 24].map((n) => <option key={n} value={n}>{n} weeks</option>)}</select>
               </label>
@@ -109,9 +109,9 @@ export default function BuildProgramPage() {
                 )}
               </Card>
             ))}
-            <Button fullWidth size="lg" loading={busy === 'save'} onClick={save}>{editId ? 'Save changes' : 'Create programme'}</Button>
-            {editId && <Button fullWidth variant="ghost" loading={busy === 'delete'} onClick={remove}>Delete programme</Button>}
-            <p className="text-[11px] text-text-tertiary text-center">Only you can see this programme. Once you start it, it is tracked like any other: progress, streak, XP and strength ranks.</p>
+            <Button fullWidth size="lg" loading={busy === 'save'} onClick={save}>{editId ? 'Save changes' : 'Create program'}</Button>
+            {editId && <Button fullWidth variant="ghost" loading={busy === 'delete'} onClick={remove}>Delete program</Button>}
+            <p className="text-[11px] text-text-tertiary text-center">Only you can see this program. Once you start it, it is tracked like any other: progress, streak, XP and strength ranks.</p>
           </>
         )}
       </div>

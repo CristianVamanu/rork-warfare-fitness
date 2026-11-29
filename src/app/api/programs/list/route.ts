@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
 
     // 1-to-1 coaching programs go only to staff and to the member a trainer
     // put on them. Everyone else never receives them, not even by name.
-    // A member's own "Build Your Own" programme goes to its owner (and staff) only.
+    // A member's own "Build Your Own" program goes to its owner (and staff) only.
     const othersPersonal = (x: FirebaseFirestore.DocumentData) => x.visibility === 'personal' && x.ownerId !== check.uid;
     const visible = snap.docs.filter((d) => staff || ((!isCoachingProgram(d.data()) || memberHasCoachingProgram(me, d.id)) && !othersPersonal(d.data())));
     const programs = visible.map((d) => {

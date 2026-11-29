@@ -3,9 +3,9 @@ import { programArt } from './programArt';
 
 const all = new Set(['muscle-m', 'muscle-f', 'fatloss-m', 'general-m', 'general-f']);
 
-describe('programme photos', () => {
-  it('uses the programme cover when the admin set one', () => expect(programArt({ imageUrl: 'https://x/y.jpg', goal: 'strength' }, all)).toBe('https://x/y.jpg'));
-  it('shows a woman for a women\'s programme and a man otherwise', () => {
+describe('program photos', () => {
+  it('uses the program cover when the admin set one', () => expect(programArt({ imageUrl: 'https://x/y.jpg', goal: 'strength' }, all)).toBe('https://x/y.jpg'));
+  it('shows a woman for a women\'s program and a man otherwise', () => {
     expect(programArt({ goal: 'hypertrophy', targetGender: 'female' }, all)).toBe('/training/muscle-f.webp');
     expect(programArt({ goal: 'hypertrophy', targetGender: 'male' }, all)).toBe('/training/muscle-m.webp');
     expect(programArt({ goal: 'hypertrophy' }, all)).toBe('/training/muscle-m.webp');

@@ -15,7 +15,7 @@ import type { Program, ProgramDay } from '@/types';
  *    page printed two complete sessions with sets and reps in the name of
  *    "proving the program is real", which is a good instinct aimed at the wrong
  *    target: nobody has ever ranked a page by listing "3 × 8 back squat", and
- *    anyone who wanted the programme could simply read it.
+ *    anyone who wanted the program could simply read it.
  *
  * What ranks is substantial, specific, unique prose that answers what the
  * searcher actually asked — who it is for, what it does to you, what the

@@ -1095,7 +1095,7 @@ export default function ProfilePage() {
           />
           <div className="pt-1 border-t border-white/8" />
           <p className="text-xs text-text-secondary">
-            The questions below help your trainer build a programme around any
+            The questions below help your trainer build a program around any
             medical considerations. All optional — answer what you&apos;re
             comfortable sharing.
           </p>

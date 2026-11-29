@@ -210,7 +210,7 @@ export function intelBreakFor(a: {
  */
 export function shortProgramName(name: string): string {
   const cut = name.split(/\s[:\u2013\u2014-]\s|:\s/)[0].trim();
-  const stripped = cut.replace(/\s+(program|programme|plan)$/i, '').trim();
+  const stripped = cut.replace(/\s+(program|program|plan)$/i, '').trim();
   return stripped || name;
 }
 

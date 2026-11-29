@@ -354,7 +354,7 @@ function PartnerPageInner() {
             ...(me.tips ?? []),
             ...(me.tips?.length ? [] : [
               { title: 'Link in bio, link in the first comment', body: 'Put the link in your bio and in the first comment of every post that mentions the app. In a video, say "link in my bio" once near the start and once at the end.' },
-              { title: 'Lead with a result, not the app', body: 'Post your own session, a PR, a before/after. Mention the app as the thing that programmed it. An ad for an app gets skipped; a result with a tool behind it gets asked about.' },
+              { title: 'Lead with a result, not the app', body: 'Post your own session, a PR, a before/after. Mention the app as the thing that programd it. An ad for an app gets skipped; a result with a tool behind it gets asked about.' },
               { title: 'Use the study videos', body: 'The research clips in Resources are made to be reposted. Add one line in your voice on top and your link below. They already did 80k+ views on our account.' },
               { title: 'Do not promise a discount', body: 'Your link is not a coupon. Explain the free start and what the program does for you. People trust a recommendation more than a deal.' },
               { title: 'Renewals are where the money is', body: 'You are paid every month a member stays. Check in on the people you sent. A message in week two keeps more members than any post.' },

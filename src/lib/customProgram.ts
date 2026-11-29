@@ -1,9 +1,9 @@
 /**
- * A member's own programme ("Build Your Own"): what they may enter, checked
+ * A member's own program ("Build Your Own"): what they may enter, checked
  * the same way in the builder and on the server. Stored in `programs` with
  * visibility 'personal' and ownerId, which the rest of the app already
  * understands: it never appears in anyone else's list, and once enrolled it
- * is tracked exactly like a library programme (progress, streaks, XP, ranks).
+ * is tracked exactly like a library program (progress, streaks, XP, ranks).
  */
 export interface CustomExercise { name: string; sets: number; reps: number; restSeconds: number }
 export interface CustomDay { label: string; isRest: boolean; exercises: CustomExercise[] }
@@ -31,7 +31,7 @@ export function cleanCustomProgram(input: unknown): { value: CustomProgramInput;
   const src = (input ?? {}) as Partial<CustomProgramInput>;
   const problems: string[] = [];
   const name = text(src.name, 60);
-  if (name.length < 3) problems.push('Give your programme a name of at least 3 characters.');
+  if (name.length < 3) problems.push('Give your program a name of at least 3 characters.');
   const weeks = int(src.weeks, 1, 52, 8);
   const days = Array.isArray(src.schedule) ? src.schedule : [];
   const schedule: CustomDay[] = DAY_NAMES.map((dayName, i) => {
@@ -45,7 +45,7 @@ export function cleanCustomProgram(input: unknown): { value: CustomProgramInput;
   return { value: { name, weeks, schedule }, problems };
 }
 
-/** The `programs` document fields for a member's programme. */
+/** The `programs` document fields for a member's program. */
 export function customProgramDoc(v: CustomProgramInput, uid: string) {
   const withIds = v.schedule.map((d, di) => ({ ...d, exercises: d.exercises.map((e, ei) => ({ id: `d${di}e${ei}`, ...e })) }));
   const daysPerWeek = withIds.filter((d) => !d.isRest).length;

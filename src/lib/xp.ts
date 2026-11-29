@@ -31,9 +31,9 @@ export function calcWorkoutXP(
   // Minutes are capped. Duration is the session timer, and a timer left
   // running — a phone in a locker, a tab left open — paid 5 XP a minute
   // with no ceiling, so one forgotten session could be worth more than a
-  // month of real ones. Ninety minutes is longer than any programmed
+  // month of real ones. Ninety minutes is longer than any programd
   // session here; past that the extra time is not training.
-  // Sets are capped too, at sixty: no programmed day has more, and ticking
+  // Sets are capped too, at sixty: no programd day has more, and ticking
   // through a session without entering weights still earns the set XP,
   // which is why a high level can sit beside a tiny lifted total.
   const minutes = Math.min(Math.max(0, durationMinutes), 90);

@@ -3,7 +3,7 @@ import { cleanCustomProgram, customProgramDoc, cleanExercise, blankWeek } from '
 
 const week = () => { const w = blankWeek(); w[0] = { label: 'Push', isRest: false, exercises: [{ name: ' Bench  Press ', sets: 4, reps: 8, restSeconds: 120 }, { name: '', sets: 3, reps: 10, restSeconds: 90 }] }; return w; };
 
-describe('custom programme', () => {
+describe('custom program', () => {
   it('accepts a simple week and tidies it', () => {
     const { value, problems } = cleanCustomProgram({ name: 'My split', weeks: 6, schedule: week() });
     expect(problems).toEqual([]);
@@ -24,7 +24,7 @@ describe('custom programme', () => {
     const w = week(); w[0].exercises = Array.from({ length: 40 }, (_, i) => ({ name: `Lift ${i}`, sets: 3, reps: 10, restSeconds: 60 }));
     expect(cleanCustomProgram({ name: 'Many', weeks: 4, schedule: w }).value.schedule[0].exercises).toHaveLength(15);
   });
-  it('builds a private programme document owned by the member', () => {
+  it('builds a private program document owned by the member', () => {
     const doc = customProgramDoc(cleanCustomProgram({ name: 'My split', weeks: 6, schedule: week() }).value, 'u1');
     expect(doc).toMatchObject({ ownerId: 'u1', createdBy: 'u1', visibility: 'personal', isPublic: false, daysPerWeek: 1, weeks: 6 });
     expect(doc.schedule[0].exercises[0].id).toBe('d0e0');

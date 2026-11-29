@@ -1,7 +1,7 @@
 // Small in-process cache for expensive public reads.
 //
-// The public programme catalogue was read from Firestore in full on every
-// request (every programme document, schedules included), which capped the
+// The public program catalogue was read from Firestore in full on every
+// request (every program document, schedules included), which capped the
 // /programs pages at about three requests a second in a load test. Callers
 // now share one result for a short time. While a refresh is running, the
 // previous value is served, so a burst of visitors costs one read, not one

@@ -5,7 +5,7 @@ import { blankExercise, MAX_EXERCISES_PER_DAY, type CustomExercise } from '@/lib
 
 const cell = 'w-full rounded-lg bg-surface-elevated border border-white/10 px-2 py-2 text-sm text-white text-center';
 
-/** Editable list of exercises (name, sets, reps, rest). Used by the free workout and the programme builder. */
+/** Editable list of exercises (name, sets, reps, rest). Used by the free workout and the program builder. */
 export function ExerciseListEditor({ value, onChange, listId }: { value: CustomExercise[]; onChange: (v: CustomExercise[]) => void; listId: string }) {
   const set = (i: number, patch: Partial<CustomExercise>) => onChange(value.map((e, k) => (k === i ? { ...e, ...patch } : e)));
   const move = (i: number, d: number) => { const n = [...value]; const [x] = n.splice(i, 1); n.splice(i + d, 0, x); onChange(n); };

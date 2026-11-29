@@ -442,7 +442,7 @@ export default function TrainingPage() {
           </Link>
           <Link href="/training/build" className="tr-quick">
             <span className="tr-cal" aria-hidden>{Array.from({ length: 12 }, (_, i) => <i key={i} className={[1, 2, 4, 5, 7, 9, 10].includes(i) ? 'on' : ''} />)}</span>
-            <span className="tr-quick-txt"><b>Build a programme</b><small>Your own weekly plan, fully tracked</small></span>
+            <span className="tr-quick-txt"><b>Build a program</b><small>Your own weekly plan, fully tracked</small></span>
             <span className="tr-go" aria-hidden><ChevronRight className="w-4 h-4" /></span>
           </Link>
         </div>
@@ -466,7 +466,7 @@ export default function TrainingPage() {
         {/* Free-standing chips, no track around them: the lit one is the
             filter, the rest sit quietly on glass. */}
         <div className="-mx-4 px-4 overflow-x-auto no-scrollbar">
-          <div className="flex gap-2 w-max pb-0.5" role="group" aria-label="Filter programmes">
+          <div className="flex gap-2 w-max pb-0.5" role="group" aria-label="Filter programs">
             {([['all', 'All', null], ['strength', 'Strength', Dumbbell], ['hypertrophy', 'Muscle', BicepsFlexed], ['weight-loss', 'Fat loss', Flame], ['beginner', 'Beginner', Sprout], ['intermediate', 'Intermediate', Zap], ['advanced', 'Advanced', Mountain]] as const).map(([f, label, Icon]) => (
               <button key={f} onClick={() => setFilter(f)} aria-pressed={filter === f} className={`tr-filter ${filter === f ? 'on' : ''}`}>
                 {Icon && <Icon className="w-4 h-4" aria-hidden />}{label}

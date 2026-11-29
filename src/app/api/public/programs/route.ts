@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
 }
 
 // The catalogue cards. Cached for a minute across requests (see ttlCache):
-// reading every public programme document per visitor capped this route at a
+// reading every public program document per visitor capped this route at a
 // few requests a second.
 async function loadCards() {
   {
