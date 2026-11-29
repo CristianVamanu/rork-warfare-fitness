@@ -60,8 +60,11 @@ for sex, src in (('male', sys.argv[1]), ('female', sys.argv[2])):
         lc = np.clip(hexrgb(logo_hex) * np.clip(llum, .45, 1.35)[..., None], 0, 255)
         out[..., :3] = out[..., :3] * (1 - lsoft[..., None]) + lc * lsoft[..., None]
         o = Image.fromarray(out.astype(np.uint8), 'RGBA')
-        m = o.resize((int(o.width * 1240 / o.height), 1240), Image.LANCZOS)
-        ph = Image.new('RGBA', (1100, 917), (0, 0, 0, 0)); ph.alpha_composite(m, (1100 - m.width + 20, 30))
+        # phone framing per model: her face sits lower in the photo, so she is drawn a little
+        # smaller and higher, which brings her top and the logo into the visible strip
+        hgt, top, dx = {'male': (1240, 30, 20), 'female': (1000, -15, -230)}[sex]
+        m = o.resize((int(o.width * hgt / o.height), hgt), Image.LANCZOS)
+        ph = Image.new('RGBA', (1100, 917), (0, 0, 0, 0)); ph.alpha_composite(m, (1100 - m.width + dx, top))
         ph.save(OUT / f'hero-{sex}-{th}.webp', quality=86, method=6)
         m = o.resize((int(o.width * 1180 / o.height), 1180), Image.LANCZOS)
         dk = Image.new('RGBA', (1983, 794), (0, 0, 0, 0)); dk.alpha_composite(m, (1983 - m.width - 40, 24))

@@ -116,11 +116,11 @@ export function HomeCommand({ name, kcal, kcalGoal, protein, proteinGoal, waterM
       {/* The hero is dark in dark themes and light in light themes, like the rest of the page. */}
       <div className={themeById(theme).mode === 'dark' ? 'wf-dark' : ''}>
       {/* Hero: runs up under the transparent header; greeting left, athlete right */}
-      <div className="home-hero-box relative -mx-[11px] h-[214px] overflow-hidden">
+      <div className="home-hero-box relative -mx-[11px] h-[250px] overflow-hidden">
         {/* The theme's colour glowing behind the model, like a studio backlight. */}
         <div aria-hidden className="absolute inset-0" style={{ background: 'radial-gradient(55% 80% at 80% 34%, rgb(var(--accent-rgb)/0.5), rgb(var(--accent-rgb)/0.12) 45%, transparent 72%)' }} />
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={hero.phone} alt="" fetchPriority="high" className="home-hero-img absolute top-[46px] h-[230px] w-auto max-w-none object-cover" style={{ right: '-30px', ['--hero-light' as string]: `url(${hero.phoneLight})` }} />
+        <img src={hero.phone} alt="" fetchPriority="high" className="home-hero-img absolute top-[46px] h-[260px] w-auto max-w-none object-cover" style={{ right: '-30px', ['--hero-light' as string]: `url(${hero.phoneLight})` }} />
         <div aria-hidden className="home-hero-shade absolute inset-0" style={{ background: 'linear-gradient(90deg, var(--background) 18%, rgb(var(--background-rgb)/0) 55%)' }} />
         {/* Darkens the corner under the bell / chat / settings buttons so they read over the art. */}
         <div aria-hidden className="home-hero-shade absolute right-0 top-0 w-[70%] h-[120px] pointer-events-none" style={{ background: 'radial-gradient(ellipse 60% 70% at 80% 25%, rgba(0,0,0,0.65), transparent 75%)' }} />

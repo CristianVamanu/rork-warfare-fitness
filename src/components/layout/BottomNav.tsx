@@ -113,16 +113,22 @@ function usePinToVisibleBottom(ref: React.RefObject<HTMLElement | null>) {
     const fix = () => {
       raf = 0;
       const gap = vv.offsetTop + vv.height - window.innerHeight;
-      el.style.bottom = gap > 1 ? `${-Math.round(gap)}px` : '';
+      // Only a toolbar's worth. After the keyboard closes iOS can report a
+      // stale offset for a moment, and a larger value pushed the bar off screen.
+      el.style.bottom = gap > 1 && gap < 90 ? `${-Math.round(gap)}px` : '';
     };
     const queue = () => { if (!raf) raf = requestAnimationFrame(fix); };
     vv.addEventListener('resize', queue); vv.addEventListener('scroll', queue);
     window.addEventListener('scroll', queue, { passive: true }); window.addEventListener('resize', queue);
+    // Keyboard closed: measure again once iOS has settled.
+    const late = () => setTimeout(queue, 350);
+    window.addEventListener('focusout', late);
     fix();
     return () => {
       if (raf) cancelAnimationFrame(raf);
       vv.removeEventListener('resize', queue); vv.removeEventListener('scroll', queue);
       window.removeEventListener('scroll', queue); window.removeEventListener('resize', queue);
+      window.removeEventListener('focusout', late);
     };
   }, [ref]);
 }
