@@ -87,7 +87,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   // before the session is known would strip it and flash.
   useEffect(() => {
     const t = resolveTheme({ preference, signedIn, inAppShell, authResolved: !loading });
-    if (t) applyTheme(t);
+    if (!t) return;
+    // Public pages keep the site's own dark look: no theme attribute at all.
+    if (!signedIn || !inAppShell) { document.documentElement.removeAttribute('data-theme'); document.documentElement.classList.remove('light'); return; }
+    applyTheme(t);
   }, [preference, signedIn, inAppShell, loading]);
 
   // The account's saved theme is the authority; localStorage only makes the

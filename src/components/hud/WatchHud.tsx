@@ -24,7 +24,7 @@ const C = {
   sleep: '#A5B4FC',
   heart: '#F87171',
   steps: '#4ADE80',
-  kcal: '#FB923C',
+  kcal: 'var(--accent)',
   ok: '#4ADE80',
   alert: '#F87171',
 };

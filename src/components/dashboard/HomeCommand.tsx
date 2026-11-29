@@ -11,6 +11,8 @@ import Link from 'next/link';
 import { Sparkles, Play, ChevronRight, Flame, Droplet, Dumbbell, Trophy, Utensils, Flower2, Plus, Minus, Beef, Footprints, CalendarCheck } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getHeroImage } from '@/lib/hero';
+import { useTheme } from '@/contexts/ThemeContext';
+import { themeById } from '@/lib/themes';
 import { useHealthHistory } from '@/lib/useHealthHistory';
 import { readiness } from '@/lib/healthTrends';
 import { useHomeChallenge } from './HomeHero';
@@ -35,8 +37,8 @@ function Gauge({ value, size = 124 }: { value: number; size?: number }) {
         strokeDasharray={`${ARC} ${C}`} transform="rotate(135 75 75)" />
       <circle cx="75" cy="75" r={R} fill="none" stroke="url(#gArc)" strokeWidth="11" strokeLinecap="round"
         strokeDasharray={`${(Math.max(0, Math.min(100, value)) / 100) * ARC} ${C}`} transform="rotate(135 75 75)"
-        style={{ filter: 'drop-shadow(0 0 6px rgba(245,150,30,0.85))' }} />
-      <defs><linearGradient id="gArc" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#FF8A1A" /><stop offset="1" stopColor="#FFB547" /></linearGradient></defs>
+        style={{ filter: 'drop-shadow(0 0 6px rgb(var(--accent-rgb) / 0.85))' }} />
+      <defs><linearGradient id="gArc" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="var(--accent)" /><stop offset="1" stopColor="var(--accent-light)" /></linearGradient></defs>
       <text x="75" y="86" textAnchor="middle" fontSize="44" fontWeight={900} fontStyle="italic" fill="#fff">{value}</text>
       <text x="75" y="111" textAnchor="middle" fontSize="15" fill="rgba(255,255,255,0.6)">/100</text>
     </svg>
@@ -71,7 +73,8 @@ export function HomeCommand({ name, kcal, kcalGoal, protein, proteinGoal, waterM
   /** +10 g protein, logged as a quick food entry. */ onAddProtein?: () => void; onRemoveProtein?: () => void; proteinBusy?: boolean;
 }) {
   const { user, profile } = useAuth();
-  const hero = getHeroImage(profile?.onboarding?.sex);
+  const { theme } = useTheme();
+  const hero = getHeroImage(profile?.onboarding?.sex, theme);
   const { days, loaded } = useHealthHistory(user?.uid, 15);
   const ready = readiness(days);
   const todayKey = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
@@ -110,9 +113,12 @@ export function HomeCommand({ name, kcal, kcalGoal, protein, proteinGoal, waterM
       challenge={challenge ? { id: challenge.id, title: challenge.title } : null}
       onAddWater={onAddWater} onRemoveWater={onRemoveWater} waterBusy={waterBusy} onAddProtein={onAddProtein} onRemoveProtein={onRemoveProtein} proteinBusy={proteinBusy} />
     <div className="hc-root -mx-[5px] wf-only-mobile" style={{ ['--hero-desktop' as string]: `url(${hero.desktop})` }}>
-      <div className="wf-dark">
+      {/* The hero is dark in dark themes and light in light themes, like the rest of the page. */}
+      <div className={themeById(theme).mode === 'dark' ? 'wf-dark' : ''}>
       {/* Hero: runs up under the transparent header; greeting left, athlete right */}
       <div className="home-hero-box relative -mx-[11px] h-[182px] overflow-hidden">
+        {/* The theme's colour glowing behind the model, like a studio backlight. */}
+        <div aria-hidden className="absolute inset-0" style={{ background: 'radial-gradient(55% 80% at 80% 34%, rgb(var(--accent-rgb)/0.5), rgb(var(--accent-rgb)/0.12) 45%, transparent 72%)' }} />
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={hero.phone} alt="" fetchPriority="high" className="home-hero-img absolute top-0 h-[230px] w-auto max-w-none object-cover" style={{ right: '-30px', ['--hero-light' as string]: `url(${hero.phoneLight})` }} />
         <div aria-hidden className="home-hero-shade absolute inset-0" style={{ background: 'linear-gradient(90deg, var(--background) 18%, rgb(var(--background-rgb)/0) 55%)' }} />
@@ -153,7 +159,7 @@ export function HomeCommand({ name, kcal, kcalGoal, protein, proteinGoal, waterM
           <p className="text-[17px] font-bold text-white leading-[1.15]">{headline}</p>
           <p className="text-[11px] text-white/60 mt-[8px] leading-[1.3]">{sub}</p>
           <Link href={startHref} className="mt-[13px] h-[37px] rounded-full flex items-center justify-center gap-[10px] whitespace-nowrap text-[9.5px] font-bold text-black active:scale-[.98] transition-transform"
-            style={{ background: 'linear-gradient(180deg, #FFBA4D, #F59A1F)', boxShadow: '0 0 16px rgba(245,150,30,0.55), inset 0 1px 0 rgba(255,255,255,0.4)' }}>
+            style={{ background: 'linear-gradient(180deg, var(--accent-light), var(--accent))', boxShadow: '0 0 16px rgb(var(--accent-rgb) / 0.55), inset 0 1px 0 rgba(255,255,255,0.4)' }}>
             <Play className="w-[13px] h-[13px] fill-black" /> START WORKOUT <ChevronRight className="w-[13px] h-[13px]" strokeWidth={2.6} />
           </Link>
         </div>

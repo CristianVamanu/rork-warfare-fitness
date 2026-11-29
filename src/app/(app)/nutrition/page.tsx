@@ -364,7 +364,7 @@ function NutritionPageInner() {
               {[
                 { label: 'Protein', value: totals.protein, goal: goals.protein, color: '#EF4444' },
                 { label: 'Carbs', value: totals.carbs, goal: goals.carbs, color: 'var(--accent)' },
-                { label: 'Fat', value: totals.fat, goal: goals.fat, color: '#F97316' },
+                { label: 'Fat', value: totals.fat, goal: goals.fat, color: 'var(--accent)' },
               ].map(({ label, value, goal, color }) => (
                 <div key={label} className="flex flex-col items-center text-center gap-1.5">
                   <Ring value={goal > 0 ? value / goal : 0} size={52} stroke={5} color={color}>

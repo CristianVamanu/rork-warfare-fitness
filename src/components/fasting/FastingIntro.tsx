@@ -90,7 +90,7 @@ export function FastingIntro({ onDone, onClose, initialStep = 0 }: { onDone: (r:
         </div>
         <h1 className="text-3xl font-black text-[color:var(--ft)] leading-tight mt-2 mb-4">{s.title}</h1>
         <div className="flex-1 flex flex-col">{s.body}</div>
-        <div className="pt-5"><button type="button" onClick={s.onNext ?? next} className="w-full h-14 rounded-2xl bg-accent text-[#1A0D00] text-base font-black uppercase tracking-wide shadow-[0_8px_24px_rgb(var(--accent-rgb)/0.35)] active:scale-[0.99] transition">{s.cta}</button></div>
+        <div className="pt-5"><button type="button" onClick={s.onNext ?? next} className="w-full h-14 rounded-2xl bg-accent text-[color-mix(in_srgb,var(--accent-deep)_45%,#000)] text-base font-black uppercase tracking-wide shadow-[0_8px_24px_rgb(var(--accent-rgb)/0.35)] active:scale-[0.99] transition">{s.cta}</button></div>
       </div>
     </div>
   );

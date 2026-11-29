@@ -498,7 +498,7 @@ function CardioTimerRow({
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-accent/15">
         <div className="flex items-center gap-2">
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'linear-gradient(180deg, #5a3510, #3a220a)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.1)' }}>
+          <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'linear-gradient(180deg, color-mix(in srgb, var(--accent-deep) 45%, #000), color-mix(in srgb, var(--accent-deep) 45%, #000))', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.1)' }}>
             <span className="text-xl font-black text-accent">{setNum}</span>
           </div>
           <span className="text-sm font-semibold text-foreground">Set {setNum} — Active</span>
@@ -734,7 +734,7 @@ function DistanceLogRow({
     >
       <div className="flex items-center justify-between px-4 py-3 border-b border-accent/15">
         <div className="flex items-center gap-2">
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'linear-gradient(180deg, #5a3510, #3a220a)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.1)' }}>
+          <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'linear-gradient(180deg, color-mix(in srgb, var(--accent-deep) 45%, #000), color-mix(in srgb, var(--accent-deep) 45%, #000))', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.1)' }}>
             <span className="text-xl font-black text-accent">{setNum}</span>
           </div>
           <span className="text-sm font-semibold text-foreground">Target: {targetDistanceValue}{targetDistanceUnit}</span>
@@ -1157,7 +1157,7 @@ function SetRow({
       {/* Set header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-accent/15">
         <div className="flex items-center gap-2">
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'linear-gradient(180deg, #5a3510, #3a220a)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.1)' }}>
+          <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'linear-gradient(180deg, color-mix(in srgb, var(--accent-deep) 45%, #000), color-mix(in srgb, var(--accent-deep) 45%, #000))', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.1)' }}>
             <span className="text-xl font-black text-accent">{setNum}</span>
           </div>
           <span className="text-sm font-semibold text-foreground">Set {setNum} — Active</span>

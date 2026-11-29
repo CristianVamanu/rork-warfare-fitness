@@ -4,22 +4,22 @@
  *
  * One dashboard; only the picture changes. `phone` is the cut-out used on the
  * phone layout in dark themes, `phoneLight` the same in light themes, and
- * `desktop` the wide banner. A sex with no artwork of its own yet falls back
- * to the neutral set, and the neutral set to the original art, so a missing
- * file can never leave the hero empty. To add artwork, drop the files in
- * public/home/ and fill in the entry below.
+ * `desktop` the wide banner. Files are public/home/hero-{male|female}-{theme}[-desktop].webp;
+ * a test checks every combination exists.
  */
+import { THEMES, DEFAULT_THEME, type ThemeId } from './themes';
+
 export interface HeroArt { phone: string; phoneLight: string; desktop: string }
 export type HeroSex = 'male' | 'female' | null | undefined;
 
-const ORIGINAL: HeroArt = { phone: '/home/hero.webp', phoneLight: '/home/hero-light.webp', desktop: '/home/hero-desktop.webp' };
-const ART: Record<'male' | 'female' | 'neutral', HeroArt | null> = {
-  male: ORIGINAL,
-  female: null,    // waiting for the female artwork
-  neutral: null,   // waiting for the neutral artwork
-};
+// Transparent cut-outs, one per theme: the model's top is dyed in that theme's
+// colour (logo untouched), and the theme's background and glow show behind them.
+const set = (sex: 'male' | 'female', theme: ThemeId): HeroArt => ({
+  phone: `/home/hero-${sex}-${theme}.webp`, phoneLight: `/home/hero-${sex}-${theme}.webp`, desktop: `/home/hero-${sex}-${theme}-desktop.webp`,
+});
 
-export function getHeroImage(sex: HeroSex): HeroArt {
-  const own = sex === 'male' || sex === 'female' ? ART[sex] : null;
-  return own ?? ART.neutral ?? ORIGINAL;
+/** No neutral artwork yet, so an unanswered sex gets the brand's own model in the Warfare tee. */
+export function getHeroImage(sex: HeroSex, theme: ThemeId = DEFAULT_THEME): HeroArt {
+  const t = THEMES.some((x) => x.id === theme) ? theme : DEFAULT_THEME;
+  return set(sex === 'female' ? 'female' : 'male', t);
 }

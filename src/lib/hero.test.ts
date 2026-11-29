@@ -1,14 +1,19 @@
 import { describe, it, expect } from 'vitest';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { getHeroImage } from './hero';
+import { THEMES } from './themes';
 
 describe('getHeroImage', () => {
-  it('gives every member a complete set of artwork, whatever they answered', () => {
-    for (const s of ['male', 'female', null, undefined] as const) {
-      const a = getHeroImage(s);
-      expect(a.phone && a.phoneLight && a.desktop).toBeTruthy();
+  it('has artwork on disk for every sex and theme', () => {
+    for (const sex of ['male', 'female', null, undefined] as const) for (const t of THEMES) {
+      const a = getHeroImage(sex, t.id);
+      for (const f of [a.phone, a.phoneLight, a.desktop]) expect(existsSync(join(process.cwd(), 'public', f))).toBe(true);
     }
   });
-  it('uses the male artwork for male members', () => {
-    expect(getHeroImage('male').phone).toBe('/home/hero.webp');
+  it('picks the model by the member\'s answer and the outfit by the theme', () => {
+    expect(getHeroImage('female', 'blush').phone).toBe('/home/hero-female-blush.webp');
+    expect(getHeroImage('male', 'neon').phone).toBe('/home/hero-male-neon.webp');
+    expect(getHeroImage(undefined, 'mint').phone).toBe('/home/hero-male-mint.webp');
   });
 });

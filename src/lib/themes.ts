@@ -22,14 +22,14 @@ export interface ThemeDef {
 }
 
 export const THEMES: readonly ThemeDef[] = [
-  { id: 'signature', name: 'Signature Orange', mode: 'light', swatch: ['#FFF9EE', '#FFFFFF', '#F5A623'] },
-  { id: 'obsidian', name: 'Obsidian', mode: 'dark', swatch: ['#0A0A0A', '#1A1A1A', '#F5A623'] },
-  { id: 'neon', name: 'Neon Blue', mode: 'dark', swatch: ['#060B1A', '#132042', '#2F8BFF'] },
-  { id: 'matrix', name: 'Matrix Green', mode: 'dark', swatch: ['#070B08', '#15201A', '#22C55E'] },
-  { id: 'cyber', name: 'Cyber Purple', mode: 'dark', swatch: ['#09060F', '#1B1230', '#A855F7'] },
-  { id: 'blush', name: 'Blush Pink', mode: 'light', swatch: ['#FDF1F3', '#FFFFFF', '#E0567A'] },
-  { id: 'lavender', name: 'Lavender Dream', mode: 'light', swatch: ['#F5F0FE', '#FFFFFF', '#7C5CF0'] },
-  { id: 'mint', name: 'Mint Calm', mode: 'light', swatch: ['#EEFAF7', '#FFFFFF', '#14A38B'] },
+  { id: 'signature', name: 'Signature Orange', mode: 'light', swatch: ['#FFF9ED', '#FFFFFF', '#F59E0B'] },
+  { id: 'obsidian', name: 'Obsidian', mode: 'dark', swatch: ['#101113', '#1D2025', '#F59E0B'] },
+  { id: 'neon', name: 'Neon Blue', mode: 'dark', swatch: ['#071426', '#102641', '#168BFF'] },
+  { id: 'matrix', name: 'Matrix Green', mode: 'dark', swatch: ['#0B1510', '#18271D', '#22C55E'] },
+  { id: 'cyber', name: 'Cyber Purple', mode: 'dark', swatch: ['#12091D', '#251536', '#A855F7'] },
+  { id: 'blush', name: 'Blush Pink', mode: 'light', swatch: ['#FFF0F3', '#FFFFFF', '#F4729B'] },
+  { id: 'lavender', name: 'Lavender Dream', mode: 'light', swatch: ['#F5F0FF', '#FFFFFF', '#A78BFA'] },
+  { id: 'mint', name: 'Mint Calm', mode: 'light', swatch: ['#E9FBF7', '#FFFFFF', '#14B8A6'] },
 ];
 
 /** New members start here. */

@@ -322,7 +322,7 @@ export default function BreathingPage() {
 
       {step === 'method' && (
         <div className="relative px-4 py-4 space-y-3 max-w-lg md:max-w-2xl mx-auto">
-          <p className="text-center text-[11px] font-medium tracking-[0.5em] pl-[0.5em] text-[#FFE2B4]/70 pt-2">FOLLOW THE CIRCLE</p>
+          <p className="text-center text-[11px] font-medium tracking-[0.5em] pl-[0.5em] text-[var(--accent-light)]/70 pt-2">FOLLOW THE CIRCLE</p>
           <p className="text-center text-sm text-white/50 pb-3">Pick a method. The circle does the rest.</p>
           {METHODS.map((m, i) => (
             <motion.button
@@ -338,7 +338,7 @@ export default function BreathingPage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <p className="font-semibold text-white tracking-wide">{m.name}</p>
-                    <span className="text-[10px] tracking-[0.2em] text-[#FFE2B4]/70 border border-[#FFE2B4]/20 px-1.5 py-0.5 rounded">{m.pattern}</span>
+                    <span className="text-[10px] tracking-[0.2em] text-[var(--accent-light)]/70 border border-[var(--accent-light)]/20 px-1.5 py-0.5 rounded">{m.pattern}</span>
                     {m.featured && <span className="text-[10px] tracking-[0.2em] text-black bg-accent px-1.5 py-0.5 rounded font-bold">NEW</span>}
                   </div>
                   <p className="text-xs text-white/50 mt-1 leading-relaxed">{m.description}</p>
@@ -352,7 +352,7 @@ export default function BreathingPage() {
       {step === 'setup' && method && (
         <div className="relative px-4 py-4 max-w-lg md:max-w-2xl mx-auto">
           <button onClick={() => setStep('method')} className="text-xs text-white/50 mb-5 tracking-wide">← Choose a different method</button>
-          <p className="text-[11px] font-medium tracking-[0.5em] pl-[0.5em] text-[#FFE2B4]/70">{isRounds ? 'THE PROTOCOL' : 'SESSION'}</p>
+          <p className="text-[11px] font-medium tracking-[0.5em] pl-[0.5em] text-[var(--accent-light)]/70">{isRounds ? 'THE PROTOCOL' : 'SESSION'}</p>
           <h2 className="text-2xl font-semibold text-white mt-2 mb-1 tracking-wide">{method.name}</h2>
           <p className="text-white/50 text-sm mb-6 leading-relaxed">{method.description}</p>
 
@@ -370,7 +370,7 @@ export default function BreathingPage() {
             <div className="rounded-2xl border border-white/10 bg-white/[0.03] overflow-hidden divide-y divide-white/[0.06] mb-6">
               {method.rounds.map((r, i) => (
                 <div key={i} className="flex items-center gap-3 px-4 py-3 text-sm">
-                  <span className="text-[10px] tracking-[0.2em] text-[#FFE2B4]/70 w-16">ROUND {i + 1}</span>
+                  <span className="text-[10px] tracking-[0.2em] text-[var(--accent-light)]/70 w-16">ROUND {i + 1}</span>
                   <span className="flex-1 text-white/85">{r.breaths} breaths</span>
                   <span className="text-white font-semibold tabular-nums">hold {fmt(r.holdSeconds)}</span>
                 </div>
@@ -413,7 +413,7 @@ export default function BreathingPage() {
                   <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
                     {tracks.map((t) => (
                       <button key={t.id} type="button" onClick={() => pickTrack(t.id)} className={`flex-shrink-0 rounded-xl border px-3 py-2 text-left transition-colors ${t.id === track.id ? 'border-accent/60 bg-accent/10' : 'border-white/10 bg-white/[0.02]'}`}>
-                        <p className={`text-xs font-semibold ${t.id === track.id ? 'text-[#FFE2B4]' : 'text-white/75'}`}>{t.title}</p>
+                        <p className={`text-xs font-semibold ${t.id === track.id ? 'text-[var(--accent-light)]' : 'text-white/75'}`}>{t.title}</p>
                         {t.durationSeconds ? <p className="text-[10px] text-white/35 tabular-nums">{fmt(t.durationSeconds)}</p> : null}
                       </button>
                     ))}
@@ -446,7 +446,7 @@ export default function BreathingPage() {
           <CosmicBackdrop drive={size} />
           <div className="relative w-full max-w-lg px-4 flex items-center justify-between">
             <button onClick={requestQuit} className="p-2 rounded-xl text-white/50 hover:text-white transition-colors" aria-label="End session"><X className="w-5 h-5" /></button>
-            <p className="text-[11px] font-medium tracking-[0.5em] pl-[0.5em] text-[#FFE2B4]/70">{method.name.toUpperCase()}</p>
+            <p className="text-[11px] font-medium tracking-[0.5em] pl-[0.5em] text-[var(--accent-light)]/70">{method.name.toUpperCase()}</p>
             <div className="flex items-center gap-1">
               <button onClick={() => music.toggle(playableUrl(track))} className="p-2 rounded-xl text-white/50 hover:text-white transition-colors" aria-label={music.enabled ? 'Mute music' : 'Play music'}>
                 {music.loading ? <Loader2 className="w-5 h-5 animate-spin" /> : music.enabled ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
@@ -472,7 +472,7 @@ export default function BreathingPage() {
             />
           </div>
 
-          <p className="relative text-[11px] tracking-[0.5em] pl-[0.5em] text-[#FFE2B4]/40">WARFARE FITNESS</p>
+          <p className="relative text-[11px] tracking-[0.5em] pl-[0.5em] text-[var(--accent-light)]/40">WARFARE FITNESS</p>
 
           <Modal open={quitConfirmOpen} onClose={cancelQuit} title="End this session?">
             <div className="space-y-4">
@@ -491,7 +491,7 @@ export default function BreathingPage() {
           <div className="w-full max-w-[300px] mb-2">
             <BreathCircle size={0.4} word="" sessionProgress={1} phaseProgress={0} t={0} />
           </div>
-          <p className="text-3xl font-normal tracking-[0.3em] pl-[0.3em] text-[#FFE2B4]">RESET</p>
+          <p className="text-3xl font-normal tracking-[0.3em] pl-[0.3em] text-[var(--accent-light)]">RESET</p>
           <p className="mt-3 text-[11px] tracking-[0.5em] pl-[0.5em] text-white/50">{method.name.toUpperCase()} · {fmt(total)}{repeats > 1 ? ` · ×${repeats}` : ''}</p>
           <p className="mt-6 text-sm text-white/50 max-w-xs leading-relaxed">Come back tomorrow. A few minutes a day is what makes the difference.</p>
           <div className="flex gap-3 w-full max-w-xs mt-8">
@@ -515,15 +515,15 @@ function CalmBackdrop({ breath = 0.4 }: { breath?: number }) {
   const k = Math.max(0, Math.min(1, (breath - 0.3) / 0.7));
   return (
     <div aria-hidden className="wf-breath-calm pointer-events-none absolute inset-0 overflow-hidden">
-      <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 60% 40% at 50% 45%, rgba(214,140,50,.22), rgba(214,140,50,0) 70%)', opacity: 0.5 + k * 0.5, transition: 'opacity .6s linear' }} />
-      <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 45% 32% at 55% 55%, rgba(120,70,30,.26), rgba(120,70,30,0) 70%)', opacity: 0.6 + k * 0.2, transition: 'opacity .6s linear' }} />
+      <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 60% 40% at 50% 45%, rgb(var(--accent-rgb) / .22), rgb(var(--accent-rgb) / 0) 70%)', opacity: 0.5 + k * 0.5, transition: 'opacity .6s linear' }} />
+      <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 45% 32% at 55% 55%, color-mix(in srgb, color-mix(in srgb, var(--accent-deep) 45%, #000) 26%, transparent), color-mix(in srgb, color-mix(in srgb, var(--accent-deep) 45%, #000) 0%, transparent) 70%)', opacity: 0.6 + k * 0.2, transition: 'opacity .6s linear' }} />
       <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 80% 65% at 50% 50%, transparent 40%, rgba(0,0,0,.85) 100%)' }} />
     </div>
   );
 }
 
 function MiniRing({ featured, ice }: { featured: boolean; ice: boolean }) {
-  const c = ice ? '#BFE3FF' : '#FFD9A0'; const g = ice ? '56,189,248' : '245,166,35';
+  const c = ice ? '#BFE3FF' : 'var(--accent-light)'; const g = ice ? '56,189,248' : '245,166,35';
   return (
     <div className="relative w-12 h-12 flex-shrink-0 flex items-center justify-center">
       <span className="absolute inset-0 rounded-full" style={{ background: `radial-gradient(circle, rgba(${g},.35), transparent 70%)`, opacity: featured ? 1 : 0.6 }} />
@@ -536,7 +536,7 @@ function MiniRing({ featured, ice }: { featured: boolean; ice: boolean }) {
 function Pick({ active, onClick, big, small }: { active: boolean; onClick: () => void; big: string; small: string }) {
   return (
     <button type="button" onClick={onClick} className={`rounded-2xl border px-3 py-4 text-center transition-colors ${active ? 'border-accent/60 bg-accent/10 shadow-[0_0_30px_rgb(var(--accent-rgb)/0.15)]' : 'border-white/10 bg-white/[0.03] hover:border-white/20'}`}>
-      <p className={`text-2xl font-semibold tabular-nums ${active ? 'text-[#FFE2B4]' : 'text-white/80'}`}>{big}</p>
+      <p className={`text-2xl font-semibold tabular-nums ${active ? 'text-[var(--accent-light)]' : 'text-white/80'}`}>{big}</p>
       <p className="text-[10px] tracking-[0.3em] pl-[0.3em] text-white/40 mt-1 tabular-nums">{small}</p>
     </button>
   );

@@ -20,7 +20,7 @@ import {
   type FastLogEntry,
 } from '@/lib/fasting';
 
-const STAGE_COLOR: Record<string, string> = { fed: '#E5584A', settle: '#3B82F6', burn: '#F0862B', ketosis: '#8B5CF6', repair: '#22A565' };
+const STAGE_COLOR: Record<string, string> = { fed: '#E5584A', settle: '#3B82F6', burn: 'var(--accent)', ketosis: '#8B5CF6', repair: '#22A565' };
 const STAGE_ICON: Record<string, React.ElementType> = { fed: Utensils, settle: Droplet, burn: Flame, ketosis: Zap, repair: Sparkles };
 interface Prefs { planId?: string; startTime?: string; introDone?: boolean }
 
@@ -185,8 +185,8 @@ export function FastingScreen({ demo }: { demo?: { startedAgoH: number } } = {})
 
             <div className="mt-4">
               {fasting
-                ? <button type="button" onClick={() => setStopModal(true)} className={`w-full h-14 rounded-2xl text-base font-black uppercase tracking-wide ${reached ? 'bg-accent text-[#1A0D00] shadow-[0_8px_24px_rgb(var(--accent-rgb)/0.35)]' : 'bg-[var(--fc2)] text-[color:var(--ft)]'}`}>{reached ? 'End fast' : 'Stop fasting'}</button>
-                : <button type="button" onClick={start} className="w-full h-14 rounded-2xl bg-accent text-[#1A0D00] text-base font-black uppercase tracking-wide shadow-[0_8px_24px_rgb(var(--accent-rgb)/0.35)]">Start fasting</button>}
+                ? <button type="button" onClick={() => setStopModal(true)} className={`w-full h-14 rounded-2xl text-base font-black uppercase tracking-wide ${reached ? 'bg-accent text-[color-mix(in_srgb,var(--accent-deep)_45%,#000)] shadow-[0_8px_24px_rgb(var(--accent-rgb)/0.35)]' : 'bg-[var(--fc2)] text-[color:var(--ft)]'}`}>{reached ? 'End fast' : 'Stop fasting'}</button>
+                : <button type="button" onClick={start} className="w-full h-14 rounded-2xl bg-accent text-[color-mix(in_srgb,var(--accent-deep)_45%,#000)] text-base font-black uppercase tracking-wide shadow-[0_8px_24px_rgb(var(--accent-rgb)/0.35)]">Start fasting</button>}
             </div>
           </div>
         </div>

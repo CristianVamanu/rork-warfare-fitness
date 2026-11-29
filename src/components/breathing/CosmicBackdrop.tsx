@@ -58,9 +58,9 @@ export function CosmicBackdrop({ drive = 0.4, className = '' }: { drive?: number
       const L = document.documentElement.classList.contains('light');
       const ink = L ? '170,98,0' : '255,217,160', dot = L ? '190,112,0' : '255,228,190';
       // space
-      ctx.fillStyle = L ? '#FFF9EE' : '#040302'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = L ? 'var(--accent-soft, var(--surface-elevated))' : '#040302'; ctx.fillRect(0, 0, w, h);
       const neb = ctx.createRadialGradient(cx + Math.sin(t * 0.05) * w * 0.08, cy + Math.cos(t * 0.04) * h * 0.05, 0, cx, cy, Math.max(w, h) * 0.75);
-      neb.addColorStop(0, `rgba(${L ? '255,176,60' : '214,140,50'},${(L ? 0.16 : 0.10) + k * 0.08})`); neb.addColorStop(0.45, L ? 'rgba(255,196,110,0.10)' : 'rgba(120,70,30,0.08)'); neb.addColorStop(1, L ? 'rgba(255,249,238,0)' : 'rgba(4,3,2,0)');
+      neb.addColorStop(0, `rgba(${L ? '255,176,60' : '214,140,50'},${(L ? 0.16 : 0.10) + k * 0.08})`); neb.addColorStop(0.45, L ? 'rgb(var(--accent-light-rgb) / 0.10)' : 'color-mix(in srgb, color-mix(in srgb, var(--accent-deep) 45%, #000) 8%, transparent)'); neb.addColorStop(1, L ? 'color-mix(in srgb, var(--accent-soft, var(--surface-elevated)) 0%, transparent)' : 'rgba(4,3,2,0)');
       ctx.fillStyle = neb; ctx.fillRect(0, 0, w, h);
       // horizon grid, perspective lines fading up to the vanishing point
       const hy = h * 0.78; ctx.lineWidth = 1 * dpr;
@@ -90,7 +90,7 @@ export function CosmicBackdrop({ drive = 0.4, className = '' }: { drive?: number
       }
       // vignette so the edges stay dark and the circle owns the middle
       const v = ctx.createRadialGradient(cx, h * 0.5, Math.min(w, h) * 0.25, cx, h * 0.5, Math.max(w, h) * 0.75);
-      v.addColorStop(0, L ? 'rgba(255,249,238,0)' : 'rgba(0,0,0,0)'); v.addColorStop(1, L ? 'rgba(240,206,150,0.55)' : 'rgba(0,0,0,0.85)');
+      v.addColorStop(0, L ? 'color-mix(in srgb, var(--accent-soft, var(--surface-elevated)) 0%, transparent)' : 'rgba(0,0,0,0)'); v.addColorStop(1, L ? 'rgb(var(--accent-light-rgb) / 0.55)' : 'rgba(0,0,0,0.85)');
       ctx.fillStyle = v; ctx.fillRect(0, 0, w, h);
     };
 

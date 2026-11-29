@@ -63,9 +63,9 @@ export function WeeklyReportCard() {
     { label: 'Sets done', value: String(s.sets), sub: null, icon: Layers, color: 'var(--accent)' },
     s.minutes ? { label: 'Training', value: s.minutes >= 60 ? hm(s.minutes) : `${s.minutes} min`, sub: null, icon: Timer, color: '#60A5FA' } : null,
     vol > 0 ? { label: `${unit} lifted`, value: vol >= 10000 ? `${+(vol / 1000).toFixed(vol >= 100000 ? 0 : 1)}k` : vol.toLocaleString(), sub: null, icon: Weight, color: 'var(--accent)' } : null,
-    s.avgKcal != null ? { label: 'Calories / day', value: s.avgKcal.toLocaleString(), sub: goal(s.avgKcal, s.kcalGoal, 'kcal'), icon: Flame, color: '#FB923C', pct: pct(s.avgKcal, s.kcalGoal) } : null,
+    s.avgKcal != null ? { label: 'Calories / day', value: s.avgKcal.toLocaleString(), sub: goal(s.avgKcal, s.kcalGoal, 'kcal'), icon: Flame, color: 'var(--accent)', pct: pct(s.avgKcal, s.kcalGoal) } : null,
     s.avgProtein != null ? { label: 'Protein / day', value: `${s.avgProtein} g`, sub: goal(s.avgProtein, s.proteinGoal, 'g'), icon: Beef, color: '#F87171', pct: pct(s.avgProtein, s.proteinGoal) } : null,
-    s.avgCarbs != null ? { label: 'Carbs / day', value: `${s.avgCarbs} g`, sub: null, icon: Wheat, color: '#FACC15' } : null,
+    s.avgCarbs != null ? { label: 'Carbs / day', value: `${s.avgCarbs} g`, sub: null, icon: Wheat, color: 'var(--accent)' } : null,
     s.avgFat != null ? { label: 'Fat / day', value: `${s.avgFat} g`, sub: null, icon: Droplet, color: '#A78BFA' } : null,
     s.mealDays ? { label: 'Logged', value: `${s.mealDays} of 7`, sub: 'days', icon: Utensils, color: '#4ADE80', pct: Math.round((s.mealDays / 7) * 100) } : null,
     s.weightStartKg != null && s.weightEndKg != null ? { label: 'Weight change', value: (() => { const d = (s.weightEndKg! - s.weightStartKg!) * (lbs ? 2.20462 : 1); return `${d > 0 ? '+' : ''}${d.toFixed(1)} ${unit}`; })(), sub: null, icon: Scale, color: '#38BDF8' } : null,
@@ -137,7 +137,7 @@ export function WeeklyReportCard() {
               { k: 'Calories', v: `${s.avgKcal.toLocaleString()}${s.kcalGoal ? ` / ${s.kcalGoal.toLocaleString()}` : ''}`, p: kcalPct, c: 'var(--accent)', I: Flame },
               { k: 'Protein', v: s.avgProtein != null ? `${s.avgProtein}${s.proteinGoal ? ` / ${s.proteinGoal}` : ''} g` : '—', p: protPct, c: '#F87171', I: BicepsFlexed },
               ...(open ? [
-                { k: 'Carbs', v: s.avgCarbs != null ? `${s.avgCarbs}${carbGoal ? ` / ${carbGoal}` : ''} g` : '—', p: pct(s.avgCarbs, carbGoal), c: '#FACC15', I: Wheat },
+                { k: 'Carbs', v: s.avgCarbs != null ? `${s.avgCarbs}${carbGoal ? ` / ${carbGoal}` : ''} g` : '—', p: pct(s.avgCarbs, carbGoal), c: 'var(--accent)', I: Wheat },
                 { k: 'Fat', v: s.avgFat != null ? `${s.avgFat}${fatGoal ? ` / ${fatGoal}` : ''} g` : '—', p: pct(s.avgFat, fatGoal), c: '#60A5FA', I: Droplet },
               ] : []),
             ].map((m) => (

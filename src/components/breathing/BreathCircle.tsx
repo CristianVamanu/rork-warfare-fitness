@@ -54,8 +54,8 @@ export function BreathCircle({ size, word, hint, sessionProgress, phaseProgress,
     sync(); const mo = new MutationObserver(sync); mo.observe(el, { attributes: true, attributeFilter: ['class'] });
     return () => mo.disconnect();
   }, []);
-  const line = light ? (gold ? '#1F6FA8' : '#B26A00') : gold ? '#BFE3FF' : '#FFD9A0';
-  const glow = light ? (gold ? '#0E8FD6' : '#F08A00') : gold ? '#38BDF8' : 'var(--accent)';
+  const line = light ? (gold ? '#1F6FA8' : 'color-mix(in srgb, var(--accent-deep) 45%, #000)') : gold ? '#BFE3FF' : 'var(--accent-light)';
+  const glow = light ? (gold ? '#0E8FD6' : 'var(--accent)') : gold ? '#38BDF8' : 'var(--accent)';
   const glowRgb = gold ? '56,189,248' : '245,166,35';
 
   const ticks = useMemo(() => Array.from({ length: 72 }, (_, i) => {
@@ -117,19 +117,19 @@ export function BreathCircle({ size, word, hint, sessionProgress, phaseProgress,
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
         <p
           className="font-medium tracking-[0.55em] pl-[0.55em] text-[clamp(18px,5.2vw,26px)] transition-opacity duration-500"
-          style={{ color: light ? (gold ? '#124E78' : '#2A1C08') : gold ? 'rgba(220,240,255,.9)' : 'rgba(255,240,220,.88)', opacity: word ? 1 : 0 }}
+          style={{ color: light ? (gold ? '#124E78' : 'color-mix(in srgb, var(--accent-deep) 45%, #000)') : gold ? 'rgba(220,240,255,.9)' : 'color-mix(in srgb, var(--accent-soft, var(--surface-elevated)) 88%, transparent)', opacity: word ? 1 : 0 }}
         >
           {shownWord}
         </p>
         <p
           className="mt-3 font-medium tracking-[0.4em] pl-[0.4em] text-[clamp(10px,2.6vw,13px)] transition-opacity duration-500"
-          style={{ color: light ? (gold ? 'rgba(18,78,120,.75)' : 'rgba(110,66,0,.8)') : gold ? 'rgba(191,227,255,.55)' : 'rgba(255,226,180,.55)', opacity: word && hint ? 1 : 0 }}
+          style={{ color: light ? (gold ? 'rgba(18,78,120,.75)' : 'color-mix(in srgb, color-mix(in srgb, var(--accent-deep) 45%, #000) 80%, transparent)') : gold ? 'rgba(191,227,255,.55)' : 'rgb(var(--accent-light-rgb) / .55)', opacity: word && hint ? 1 : 0 }}
         >
           {hint}
         </p>
       </div>
       {/* readouts */}
-      <div className="absolute inset-x-0 -top-2 flex items-center justify-between font-medium text-[11px] tracking-[0.34em] tabular-nums" style={{ color: light ? 'rgba(110,66,0,.8)' : 'rgba(255,226,180,.55)' }}>
+      <div className="absolute inset-x-0 -top-2 flex items-center justify-between font-medium text-[11px] tracking-[0.34em] tabular-nums" style={{ color: light ? 'color-mix(in srgb, color-mix(in srgb, var(--accent-deep) 45%, #000) 80%, transparent)' : 'rgb(var(--accent-light-rgb) / .55)' }}>
         <span>{topLeft}</span><span>{topRight}</span>
       </div>
     </div>

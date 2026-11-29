@@ -32,7 +32,7 @@ export function RipzLevelPicker({ level, onChange }: { level: RipzLevel; onChang
             role="radio"
             aria-checked={level === l.id}
             onClick={() => onChange(l.id)}
-            className={`h-10 rounded-full border text-sm font-semibold transition-colors ${level === l.id ? 'border-accent bg-accent/10 text-white shadow-[0_0_16px_-4px_rgba(255,140,0,.7)]' : 'border-white/12 text-text-secondary hover:text-white'}`}
+            className={`h-10 rounded-full border text-sm font-semibold transition-colors ${level === l.id ? 'border-accent bg-accent/10 text-white shadow-[0_0_16px_-4px_rgb(var(--accent-rgb)/.7)]' : 'border-white/12 text-text-secondary hover:text-white'}`}
           >
             {l.label}
           </button>
