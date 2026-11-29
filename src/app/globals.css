@@ -2786,3 +2786,9 @@ html.light .tr-premium { color: #1D4ED8; background: rgba(59,130,246,.1); border
 .wf-award-next { margin-top: 8px; font-size: 13px; color: rgba(255,255,255,.65); }
 .wf-award-btn { margin-top: 26px; width: 100%; max-width: 300px; height: 52px; border-radius: 999px; font-size: 16px; font-weight: 800; color: #1A1206; background: linear-gradient(180deg, #FFC45A, #F5A623 55%, #E88A0C); box-shadow: 0 12px 30px -10px rgba(245,166,35,.9); }
 @media (prefers-reduced-motion: reduce) { .wf-award-glow { animation: none; } }
+/* Light mode: the card that overlaps the dark banner must be solid, or its heading sits on the artwork. */
+html.light .sr-main { background: linear-gradient(180deg, #FFFFFF, #FFFBF3) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: 0 0 0 1px rgba(245,166,35,.35), 0 14px 30px -18px rgba(160,90,10,.45) !important; }
+html.light .sr-h { color: #B86E00; }
+html.light .sr-pill { background: linear-gradient(180deg, #FFFFFF, #FFF8EC); border-color: rgba(245,166,35,.45); box-shadow: 0 8px 18px -14px rgba(160,90,10,.5); }
+html.light .sr-demo { background: #FFFFFF; border-color: rgba(245,166,35,.4); }
+html.light .sr-you { background: linear-gradient(90deg, rgba(245,166,35,.22), rgba(245,166,35,.07)); }
