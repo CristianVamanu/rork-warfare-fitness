@@ -2600,7 +2600,7 @@ html.light .logo-on-dark { display: none; }
 html.light .home-hero-box { background: var(--background); }
 html.light .home-hero-shade { display: none; }
 html.light .home-hero-img { content: var(--hero-light, url('/home/hero-light.webp')); }
-html.light .home-hero-box::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, var(--background) 20%, rgb(var(--background-rgb) / 0) 58%), linear-gradient(180deg, color-mix(in srgb, var(--accent-soft, var(--surface-elevated)) 0%, transparent) 65%, var(--background) 100%); }
+html.light .home-hero-box::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, var(--background) 8%, rgb(var(--background-rgb) / 0) 36%), linear-gradient(180deg, color-mix(in srgb, var(--accent-soft, var(--surface-elevated)) 0%, transparent) 65%, var(--background) 100%); }
 html.light .home-hero-box > div:last-child { z-index: 1; }
 html.light .home-hero-box h1.text-white { color: var(--foreground) !important; }
 html.light .home-hero-box p { color: var(--text-secondary) !important; }
