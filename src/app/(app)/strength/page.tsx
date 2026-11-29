@@ -78,8 +78,8 @@ export default function StrengthPage() {
           )}
         </Card>
 
-        <nav aria-label="Strength sections" className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {[['/strength/friends', 'Friends', 'Compare lift by lift'], ['/strength/challenges', 'Challenges', 'Monthly competitions'], ...(role === 'trainer' || role === 'admin' ? [['/strength/team', 'Team', 'Your clients']] : [])].map(([href, title, sub]) => (
+        <nav aria-label="Strength sections" className={`grid gap-2 ${role === 'trainer' || role === 'admin' ? 'grid-cols-3' : 'grid-cols-2'}`}>
+          {[['/strength/friends', 'Friends', 'Compare lifts'], ['/strength/challenges', 'Challenges', 'Monthly'], ...(role === 'trainer' || role === 'admin' ? [['/strength/team', 'Team', 'Your clients']] : [])].map(([href, title, sub]) => (
             <Link key={href} href={href} className="block"><Card className="p-3.5"><p className="text-sm font-bold text-white">{title}</p><p className="text-[11px] text-text-secondary">{sub}</p></Card></Link>
           ))}
         </nav>
