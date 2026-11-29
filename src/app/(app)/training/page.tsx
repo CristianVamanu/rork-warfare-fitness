@@ -439,13 +439,22 @@ export default function TrainingPage() {
           )}
         </div>
 
+        {/* Train your own way */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <Link href="/training/free" className="block"><Card className="p-3.5 h-full"><p className="text-sm font-bold text-white">Free workout</p><p className="text-[11px] text-text-secondary mt-0.5">Pick today&apos;s exercises and go</p></Card></Link>
+          <Link href="/training/build" className="block"><Card className="p-3.5 h-full"><p className="text-sm font-bold text-white">Build a programme</p><p className="text-[11px] text-text-secondary mt-0.5">Your own weekly plan, fully tracked</p></Card></Link>
+        </div>
+
         {/* My Built Programs */}
         {customPrograms.length > 0 && (
           <div>
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-text-tertiary px-0.5 mb-2">My built programs</p>
             <div className="space-y-2.5">
               {customPrograms.map((prog, i) => (
-                <ProgramRow key={prog.id} prog={prog} index={i} isActive={activeProgram?.programId === prog.id} saved={savedProgressMap[prog.id]} />
+                <div key={prog.id}>
+                  <ProgramRow prog={prog} index={i} isActive={activeProgram?.programId === prog.id} saved={savedProgressMap[prog.id]} />
+                  <Link href={`/training/build?id=${prog.id}`} className="inline-block mt-1 ml-1 text-xs font-bold text-accent">Edit</Link>
+                </div>
               ))}
             </div>
           </div>

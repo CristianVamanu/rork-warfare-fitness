@@ -12,6 +12,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { rankIndex } from '@/lib/strength/engine';
 import { STRENGTH_ACHIEVEMENTS } from '@/lib/strength/achievements';
 import { RankBadge, RankProgress, Leaderboard } from '@/components/strength/StrengthBits';
+import { LogLift } from '@/components/strength/LogLift';
 
 export default function StrengthPage() {
   const role = useAuth().profile?.role;
@@ -108,7 +109,10 @@ export default function StrengthPage() {
         )}
 
         <section aria-labelledby="lifts-h">
-          <h2 id="lifts-h" className="text-xs font-semibold text-text-tertiary uppercase tracking-wide mb-2">Ranked lifts</h2>
+          <div className="flex items-center justify-between gap-3 mb-2">
+            <h2 id="lifts-h" className="text-xs font-semibold text-text-tertiary uppercase tracking-wide">Ranked lifts</h2>
+            {!needsProfile && <LogLift lifts={lifts} onLogged={() => { getStrengthMe().then(setMe).catch(() => {}); }} />}
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {lifts.map((m) => {
               const r = byId[m.id]; const rank = r ? rankIndex(r.best.score, cfg.ranks) : null;

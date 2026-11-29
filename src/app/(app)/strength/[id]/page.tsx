@@ -12,6 +12,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import Link from 'next/link';
 import { RankBadge, RankProgress, Leaderboard } from '@/components/strength/StrengthBits';
 import { StrengthShare } from '@/components/strength/StrengthShare';
+import { LogLift } from '@/components/strength/LogLift';
 
 export default function LiftStrengthPage() {
   const { id } = useParams<{ id: string }>();
@@ -73,6 +74,7 @@ export default function LiftStrengthPage() {
                 {rating.review && <p className="text-xs text-accent mt-1.5">Your latest result is being checked before it appears on leaderboards.</p>}
                 <div className="flex gap-2 mt-3">
                   <StrengthShare data={{ lift: model.name, score: rating.best.score, rank, rankName: cfg.ranks[rank].name, rankColor: cfg.ranks[rank].color, est: rating.best.e1rmKg === null ? null : model.metric === 'system' ? (rating.best.e1rmKg <= 0 ? 'Bodyweight' : `BW + ${show(rating.best.e1rmKg)}`) : show(rating.best.e1rmKg), bodyweight: rating.best.bodyweightKg ? show(rating.best.bodyweightKg) : null, date: new Date(rating.best.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }), name: me.profile.name, photo: me.profile.photo }} />
+                  <LogLift lifts={[model]} fixed={id} label="Log" onLogged={() => { getStrengthMe().then(setMe).catch(() => {}); }} />
                   <Link href={`/strength/${id}/history`} className="inline-flex items-center px-3 py-2 rounded-xl border border-white/10 text-xs font-bold text-white">Full history</Link>
                 </div>
               </>
@@ -80,6 +82,7 @@ export default function LiftStrengthPage() {
               <>
                 <p className="text-lg font-black text-white">Not rated yet</p>
                 <p className="text-sm text-text-secondary mt-1">Log a working set of {model.name.toLowerCase()} in any workout and it is rated automatically.</p>
+                {sex && (bw || model.metric === 'reps') && <div className="mt-3"><LogLift lifts={[model]} fixed={id} label={`Log ${model.name.toLowerCase()}`} onLogged={() => { getStrengthMe().then(setMe).catch(() => {}); }} /></div>}
               </>
             )}
           </div>

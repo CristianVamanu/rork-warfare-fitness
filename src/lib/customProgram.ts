@@ -1,0 +1,57 @@
+/**
+ * A member's own programme ("Build Your Own"): what they may enter, checked
+ * the same way in the builder and on the server. Stored in `programs` with
+ * visibility 'personal' and ownerId, which the rest of the app already
+ * understands: it never appears in anyone else's list, and once enrolled it
+ * is tracked exactly like a library programme (progress, streaks, XP, ranks).
+ */
+export interface CustomExercise { name: string; sets: number; reps: number; restSeconds: number }
+export interface CustomDay { label: string; isRest: boolean; exercises: CustomExercise[] }
+export interface CustomProgramInput { name: string; weeks: number; schedule: CustomDay[] }
+
+export const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+export const MAX_CUSTOM_PROGRAMS = 10;
+export const MAX_EXERCISES_PER_DAY = 15;
+
+export const blankExercise = (): CustomExercise => ({ name: '', sets: 3, reps: 10, restSeconds: 90 });
+export const blankWeek = (): CustomDay[] => DAY_NAMES.map(() => ({ label: '', isRest: true, exercises: [] }));
+
+const int = (v: unknown, lo: number, hi: number, fallback: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback; };
+const text = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+
+/** Cleans one exercise; null when it has no name. */
+export function cleanExercise(e: Partial<CustomExercise> | undefined): CustomExercise | null {
+  const name = text(e?.name, 60);
+  if (name.length < 2) return null;
+  return { name, sets: int(e?.sets, 1, 10, 3), reps: int(e?.reps, 1, 100, 10), restSeconds: int(e?.restSeconds, 0, 600, 90) };
+}
+
+/** Cleans what was entered and lists what is wrong. `value` is safe to store when `problems` is empty. */
+export function cleanCustomProgram(input: unknown): { value: CustomProgramInput; problems: string[] } {
+  const src = (input ?? {}) as Partial<CustomProgramInput>;
+  const problems: string[] = [];
+  const name = text(src.name, 60);
+  if (name.length < 3) problems.push('Give your programme a name of at least 3 characters.');
+  const weeks = int(src.weeks, 1, 52, 8);
+  const days = Array.isArray(src.schedule) ? src.schedule : [];
+  const schedule: CustomDay[] = DAY_NAMES.map((dayName, i) => {
+    const d = (days[i] ?? {}) as Partial<CustomDay>;
+    const exercises = (Array.isArray(d.exercises) ? d.exercises : []).map(cleanExercise).filter((e): e is CustomExercise => !!e).slice(0, MAX_EXERCISES_PER_DAY);
+    const isRest = d.isRest === true || exercises.length === 0;
+    if (d.isRest === false && exercises.length === 0) problems.push(`${dayName} is a training day but has no exercises. Add one or mark it as rest.`);
+    return { label: isRest ? 'Rest' : text(d.label, 30) || `${dayName} workout`, isRest, exercises: isRest ? [] : exercises };
+  });
+  if (!schedule.some((d) => !d.isRest)) problems.push('Add at least one training day.');
+  return { value: { name, weeks, schedule }, problems };
+}
+
+/** The `programs` document fields for a member's programme. */
+export function customProgramDoc(v: CustomProgramInput, uid: string) {
+  const withIds = v.schedule.map((d, di) => ({ ...d, exercises: d.exercises.map((e, ei) => ({ id: `d${di}e${ei}`, ...e })) }));
+  const daysPerWeek = withIds.filter((d) => !d.isRest).length;
+  return {
+    name: v.name, description: 'Built by you.', level: 'intermediate', goal: 'general', weeks: v.weeks, daysPerWeek,
+    schedule: withIds, exercises: withIds.find((d) => !d.isRest)?.exercises ?? [],
+    createdBy: uid, ownerId: uid, visibility: 'personal', isPublic: false,
+  };
+}

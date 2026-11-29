@@ -1487,12 +1487,14 @@ function WorkoutSessionPageInner() {
   // tied to a program — the exercise list itself travels via sessionStorage
   // (set by the scan-go results screen) rather than a programId/dow pair.
   const isScanGo = searchParams.get('source') === 'scan-go';
+  // Free workout: the member's own list for today, handed over by /training/free.
+  const isFree = searchParams.get('source') === 'free';
 
   // Lighter session the member accepted on a low-readiness day (dashboard
   // watch panel). Only ever set by that explicit choice. Part of the draft
   // key so a full-volume draft and a lighter one never overwrite each other.
-  const eased = searchParams.get('ease') === '1' && !isScanGo;
-  const sessionKey = `workout_session_${isScanGo ? 'scan-go' : (programId ?? 'free')}_${dow ?? 'x'}${eased ? '_ease' : ''}`;
+  const eased = searchParams.get('ease') === '1' && !isScanGo && !isFree;
+  const sessionKey = `workout_session_${isScanGo ? 'scan-go' : isFree ? 'own-list' : (programId ?? 'free')}_${dow ?? 'x'}${eased ? '_ease' : ''}`;
 
   // Defense-in-depth: the training/[id] detail page already prevents
   // navigating here for a day beyond the trial's day limit, but this route
@@ -1605,6 +1607,18 @@ function WorkoutSessionPageInner() {
           return;
         }
         exercises = scanGoExercises;
+      } else if (isFree) {
+        let own: Exercise[] | null = null;
+        try {
+          const parsed = JSON.parse(sessionStorage.getItem('free_workout_exercises') ?? 'null') as Exercise[] | null;
+          if (parsed && parsed.length > 0) own = parsed;
+        } catch { /* handled below */ }
+        if (!own) {
+          toast.error('Your exercise list is gone. Pick your exercises again.');
+          router.replace('/training/free');
+          return;
+        }
+        exercises = own;
       } else if (programId) {
         // Shared resolver (Firestore-first, seed fallback) — the same one
         // every other program-rendering screen uses, so this session can
