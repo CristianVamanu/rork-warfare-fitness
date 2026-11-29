@@ -113,6 +113,12 @@ describe('qualifying sets', () => {
     expect(q.map((x) => x.index)).toEqual([1, 2]);
     expect(q[1].rir).toBe(2);
   });
+  it('a workout saved without the warm-up switch falls back to the 60% rule, reps in reserve kept', () => {
+    const sets = [{ weight: 40, reps: 10, completed: true }, { weight: 60, reps: 8, completed: true }, { weight: 100, reps: 5, completed: true, rir: 1 }, { weight: 95, reps: 6, completed: true }];
+    const q = qualifyingSets(bench, sets, 'kg', C);
+    expect(q.map((x) => x.index)).toEqual([1, 2, 3]);
+    expect(q[1].rir).toBe(1);
+  });
   it('applies reps in reserve the same way for every loaded lift, capped', () => {
     for (const m of [bench, C.exercises.squat, pull]) {
       expect(s(m, 'male', 80, 60, 5, 2).score).toBe(s(m, 'male', 80, 60, 7).score);
