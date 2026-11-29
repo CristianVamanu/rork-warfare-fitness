@@ -831,6 +831,9 @@ function OnboardingPageInner() {
         ...(problemAreas.length ? { problemAreas } : {}),
         ...(blocker ? { blocker } : {}),
         ...(priority ? { priority } : {}),
+        // Sex is kept even when the measurements are incomplete: the dashboard picture and the
+        // strength standards use it on its own.
+        ...(sex ? { sex } : {}),
         ...(biometricsValid ? { sex: sex!, age: ageNum, heightCm: heightNum, targetWeightKg: targetWeightNum } : {}),
         ...(Object.keys(cleanedMedicalHistory).length > 0 ? { medicalHistory: cleanedMedicalHistory } : {}),
       };
