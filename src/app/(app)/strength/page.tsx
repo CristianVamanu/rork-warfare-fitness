@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic';
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Lock, ChevronRight } from 'lucide-react';
+import { Lock, ChevronRight, ChevronDown, Trophy, Mountain, Users, ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Header } from '@/components/layout/Header';
 import { Card } from '@/components/ui/Card';
@@ -20,6 +20,7 @@ export default function StrengthPage() {
   const [error, setError] = useState('');
   const [board, setBoard] = useState('overall');
   const [saving, setSaving] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
 
   useEffect(() => { getStrengthMe().then(setMe).catch((e) => setError((e as Error).message)); }, []);
 
@@ -46,9 +47,13 @@ export default function StrengthPage() {
   return (
     <div className="min-h-screen pb-28">
       <Header title="Strength Ranks" showBack />
-      <div className="px-4 py-5 space-y-5 max-w-3xl mx-auto">
-        <Card className="p-5">
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-accent">My strength</p>
+      <div className="px-4 pb-5 space-y-5 max-w-3xl mx-auto">
+        <section className="sr-hero wf-dark" aria-label="Strength Ranks">
+          <h1><span className="sr-hero-a">Strength</span><span className="sr-hero-b">Ranks</span></h1>
+          <p>Train. Improve. Climb.</p>
+        </section>
+        <Card className="p-5 sr-main">
+          <p className="sr-h">My strength</p>
           <div className="flex items-center gap-4 mt-3">
             <RankBadge rank={overallRank ?? 0} size={96} name={overallRank !== null ? cfg.ranks[overallRank].name : undefined} className={overallRank === null ? 'opacity-30 grayscale' : ''} />
             <div className="flex-1 min-w-0">
@@ -80,8 +85,12 @@ export default function StrengthPage() {
         </Card>
 
         <nav aria-label="Strength sections" className={`grid gap-2 ${role === 'trainer' || role === 'admin' ? 'grid-cols-3' : 'grid-cols-2'}`}>
-          {[['/strength/friends', 'Friends', 'Compare lifts'], ['/strength/challenges', 'Challenges', 'Monthly'], ...(role === 'trainer' || role === 'admin' ? [['/strength/team', 'Team', 'Your clients']] : [])].map(([href, title, sub]) => (
-            <Link key={href} href={href} className="block"><Card className="p-3.5"><p className="text-sm font-bold text-white">{title}</p><p className="text-[11px] text-text-secondary">{sub}</p></Card></Link>
+          {([['/strength/friends', 'Friends', 'Compare lifts', Trophy], ['/strength/challenges', 'Challenges', 'Monthly', Mountain], ...(role === 'trainer' || role === 'admin' ? [['/strength/team', 'Team', 'Your clients', Users] as const] : [])] as const).map(([href, title, sub, Icon]) => (
+            <Link key={href} href={href} className={`sr-pill ${role === 'trainer' || role === 'admin' ? 'sr-pill-3' : ''}`}>
+              <Icon className="w-5 h-5 text-accent shrink-0" aria-hidden />
+              <span className="min-w-0 flex-1"><b>{title}</b><small>{sub}</small></span>
+              <ChevronRight className="w-4 h-4 text-accent shrink-0" aria-hidden />
+            </Link>
           ))}
         </nav>
 
@@ -110,7 +119,7 @@ export default function StrengthPage() {
 
         <section aria-labelledby="lifts-h">
           <div className="flex items-center justify-between gap-3 mb-2">
-            <h2 id="lifts-h" className="text-xs font-semibold text-text-tertiary uppercase tracking-wide">Ranked lifts</h2>
+            <h2 id="lifts-h" className="sr-h">Ranked lifts</h2>
             {!needsProfile && <LogLift lifts={lifts} onLogged={() => { getStrengthMe().then(setMe).catch(() => {}); }} />}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -118,8 +127,8 @@ export default function StrengthPage() {
               const r = byId[m.id]; const rank = r ? rankIndex(r.best.score, cfg.ranks) : null;
               return (
                 <Link key={m.id} href={`/strength/${m.id}`} className="block">
-                  <Card className={`p-3.5 flex items-center gap-3 ${r ? '' : 'opacity-70'}`}>
-                    {rank !== null ? <RankBadge rank={rank} size={56} /> : <span className="w-14 h-14 rounded-full bg-surface-elevated flex items-center justify-center"><Lock className="w-4 h-4 text-text-tertiary" aria-hidden /></span>}
+                  <Card className="p-3.5 flex items-center gap-3 sr-lift">
+                    {rank !== null ? <RankBadge rank={rank} size={56} /> : <span className="relative w-14 h-14 shrink-0"><RankBadge rank={0} size={56} className="opacity-25 grayscale" /><Lock className="absolute inset-0 m-auto w-4 h-4 text-text-secondary" aria-hidden /></span>}
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-bold text-white truncate">{m.name}</p>
                       {r && rank !== null ? (
@@ -129,7 +138,7 @@ export default function StrengthPage() {
                         </>
                       ) : <p className="text-xs text-text-secondary">Log a working set to get rated</p>}
                     </div>
-                    <ChevronRight className="w-4 h-4 text-text-tertiary" aria-hidden />
+                    <ChevronRight className="w-4 h-4 text-accent" aria-hidden />
                   </Card>
                 </Link>
               );
@@ -139,7 +148,7 @@ export default function StrengthPage() {
         </section>
 
         <section aria-labelledby="board-h">
-          <h2 id="board-h" className="text-xs font-semibold text-text-tertiary uppercase tracking-wide mb-2">Leaderboards</h2>
+          <h2 id="board-h" className="sr-h mb-2">Leaderboards</h2>
           <Card className="p-4">
             {!profile.public && (
               <div className="mb-3 rounded-xl bg-accent/10 border border-accent/30 p-3">
@@ -159,7 +168,7 @@ export default function StrengthPage() {
         </section>
 
         <section aria-labelledby="ach-h">
-          <h2 id="ach-h" className="text-xs font-semibold text-text-tertiary uppercase tracking-wide mb-2">Strength achievements</h2>
+          <h2 id="ach-h" className="sr-h mb-2">Strength achievements</h2>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             {STRENGTH_ACHIEVEMENTS.map((a) => {
               const got = !!profile.achievements[a.id];
@@ -175,8 +184,14 @@ export default function StrengthPage() {
         </section>
 
         <section aria-labelledby="set-h">
-          <h2 id="set-h" className="text-xs font-semibold text-text-tertiary uppercase tracking-wide mb-2">Privacy and notifications</h2>
-          <Card className="p-4 space-y-3">
+          <Card className="p-0 overflow-hidden">
+            <button type="button" onClick={() => setShowSettings((v) => !v)} aria-expanded={showSettings} aria-controls="sr-settings" className="w-full flex items-center gap-3 px-4 py-4 text-left">
+              <ShieldCheck className="w-5 h-5 text-accent shrink-0" aria-hidden />
+              <h2 id="set-h" className="flex-1 text-base font-bold text-white">Privacy and notifications</h2>
+              <ChevronDown className={`w-4 h-4 text-accent transition-transform ${showSettings ? 'rotate-180' : ''}`} aria-hidden />
+            </button>
+            {showSettings && (
+              <div id="sr-settings" className="px-4 pb-4 space-y-3 border-t border-white/5 pt-3">
             {([['Show me on leaderboards', profile.public, (v: boolean) => save({ public: v })],
               ['Notify me when I reach a new rank', profile.notify.rankUp, (v: boolean) => save({ notify: { ...profile.notify, rankUp: v } })],
               ['Notify me when I am close to the next rank', profile.notify.near, (v: boolean) => save({ notify: { ...profile.notify, near: v } })]] as const).map(([label, on, set]) => (
@@ -191,6 +206,8 @@ export default function StrengthPage() {
                 {COUNTRY_CODES.map((c) => [c, countryName(c)] as const).sort((a, b) => a[1].localeCompare(b[1])).map(([c, n]) => <option key={c} value={c}>{n}</option>)}
               </select>
             </label>
+              </div>
+            )}
           </Card>
         </section>
       </div>
