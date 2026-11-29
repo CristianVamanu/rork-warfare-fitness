@@ -38,8 +38,8 @@ async function inviteFriend() {
 }
 
 /** A paged leaderboard for one lift (or "overall"). Loads 25 rows at a time. */
-export function Leaderboard({ me, exercise }: { me: StrengthMe; exercise: string }) {
-  const [scope, setScope] = useState<(typeof SCOPES)[number][0]>('all');
+export function Leaderboard({ me, exercise, initialScope = 'all' }: { me: StrengthMe; exercise: string; initialScope?: (typeof SCOPES)[number][0] }) {
+  const [scope, setScope] = useState<(typeof SCOPES)[number][0]>(initialScope);
   const [page, setPage] = useState<BoardPage | null>(null);
   const [rows, setRows] = useState<BoardPage['rows']>([]);
   const [busy, setBusy] = useState(false);

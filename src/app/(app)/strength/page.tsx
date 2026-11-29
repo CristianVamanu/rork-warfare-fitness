@@ -17,6 +17,7 @@ export default function StrengthPage() {
   const role = useAuth().profile?.role;
   const [me, setMe] = useState<StrengthMe | null>(null);
   const [error, setError] = useState('');
+  const [friendsView, setFriendsView] = useState(0);
   const [board, setBoard] = useState('overall');
   const [saving, setSaving] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -141,7 +142,10 @@ export default function StrengthPage() {
         </section>
 
         <section aria-labelledby="board-h">
-          <h2 id="board-h" className="sr-h mb-2">Leaderboards</h2>
+          <div className="flex items-center justify-between mb-2 scroll-mt-24" id="board-top">
+            <h2 id="board-h" className="sr-h">Leaderboards</h2>
+            <button type="button" onClick={() => setFriendsView((n) => n + 1)} className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-accent text-black text-xs font-black"><Users className="w-3.5 h-3.5" aria-hidden />Friends</button>
+          </div>
           <Card className="p-4">
             {!profile.public && (
               <div className="mb-3 rounded-xl bg-accent/10 border border-accent/30 p-3">
@@ -156,11 +160,12 @@ export default function StrengthPage() {
                 {lifts.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
               </select>
             </label>
-            <Leaderboard key={`${board}-${profile.public}-${profile.country}`} me={me} exercise={board} />
+            <Leaderboard key={`${board}-${profile.public}-${profile.country}-${friendsView}`} me={me} exercise={board} initialScope={friendsView ? 'friends' : 'all'} />
           </Card>
         </section>
 
         <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => { setFriendsView((n) => n + 1); document.getElementById('board-top')?.scrollIntoView({ behavior: 'smooth' }); }} className="sr-pill col-span-2 text-left"><Users className="w-5 h-5 text-accent shrink-0" aria-hidden /><span className="min-w-0 flex-1"><b>Friends</b><small>Invite a friend and compare ranks</small></span></button>
           <Link href="/achievements" className="sr-pill"><Trophy className="w-5 h-5 text-accent shrink-0" aria-hidden /><span className="min-w-0 flex-1"><b>Achievements</b><small>{Object.keys(profile.achievements).length} strength unlocked</small></span></Link>
           <Link href="/community/challenges" className="sr-pill"><Mountain className="w-5 h-5 text-accent shrink-0" aria-hidden /><span className="min-w-0 flex-1"><b>Challenges</b><small>In Community</small></span></Link>
         </div>
