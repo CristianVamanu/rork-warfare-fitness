@@ -2741,3 +2741,28 @@ html.light { --hd-card: #FFFFFF; --hd-card2: #FFF6E8; --hd-border: rgba(214,150,
 .tr-premium { color: #7DB5FF; background: rgba(59,130,246,.14); border-color: rgba(59,130,246,.38); }
 @media (min-width: 640px) { .tr-hero { margin: 0; border-radius: 0 0 24px 24px; min-height: 230px; padding: 44px 34px; } .tr-hero::before { background-size: auto 190%; background-position: right 4% top 12%; } .tr-quick { min-height: 104px; padding: 16px; } .tr-quick-txt b { font-size: 16px; } .tr-quick-txt small { font-size: 12.5px; } }
 @media (min-width: 1024px) { .tr-grid { grid-template-columns: 1fr 1fr; } }
+
+/* Training page, light mode: the cards become light surfaces; the hero stays dark artwork. */
+.tr-chev { color: rgba(255,255,255,.7); }
+html.light .tr-chev { color: #7B6B5F; }
+html.light .tr-quick { background: linear-gradient(160deg, #FFFFFF, #FBF5EA); border-color: #E9DFD0; box-shadow: inset 0 1px 0 #fff, 0 12px 22px -16px rgba(200,110,10,.5); }
+html.light .tr-quick-txt b { color: var(--foreground); }
+html.light .tr-quick-txt small { color: var(--text-secondary); }
+html.light .tr-quick-ic { color: #C77700; background: linear-gradient(135deg, rgba(245,166,35,.3), rgba(245,166,35,.08)); border-color: rgba(245,166,35,.45); }
+html.light .tr-go { color: #C77700; border-color: rgba(199,119,0,.55); }
+html.light .tr-cal { background: linear-gradient(180deg, #F5A623 0 9px, #FFF6E6 9px); border-color: #E9DFD0; box-shadow: 0 6px 12px -8px rgba(200,110,10,.5); }
+html.light .tr-cal i { background: #E7DAC5; }
+html.light .tr-cal i.on { background: #F5A623; }
+html.light .tr-card { background: linear-gradient(160deg, #FFFFFF, #FBF5EA 70%); border-color: #E9DFD0; box-shadow: inset 0 1px 0 #fff, 0 14px 26px -18px rgba(120,70,10,.45); }
+html.light .tr-card.is-active { border-color: rgba(245,166,35,.85); box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgba(245,166,35,.25), 0 16px 30px -18px rgba(245,150,20,.7); }
+html.light .tr-card-ic { color: #C77700; background: rgba(255,255,255,.9); border-color: rgba(245,166,35,.7); }
+html.light .tr-card-cat { color: #C77700; }
+html.light .tr-card-name { color: var(--foreground); }
+html.light .tr-card-desc { color: var(--text-secondary); }
+html.light .tr-card-meta { color: #4A3A2E; }
+html.light .tr-lv-ok, html.light .tr-active { color: #15803D; background: rgba(34,197,94,.12); border-color: rgba(21,128,61,.35); }
+html.light .tr-active i { background: #16A34A; box-shadow: none; }
+html.light .tr-lv-accent { color: #A85F00; background: rgba(245,166,35,.16); border-color: rgba(199,119,0,.4); }
+html.light .tr-lv-danger { color: #B91C1C; background: rgba(239,68,68,.1); border-color: rgba(185,28,28,.35); }
+html.light .tr-continue { color: var(--foreground); background: rgba(43,27,18,.05); border-color: rgba(43,27,18,.16); }
+html.light .tr-premium { color: #1D4ED8; background: rgba(59,130,246,.1); border-color: rgba(29,78,216,.35); }

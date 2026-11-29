@@ -54,7 +54,7 @@ function ProgramRow({ prog, isActive, saved, locked, index }: {
   const inProgress = !isActive && !!saved && saved.completedWorkouts > 0;
   return (
     <div className="wf-rise" style={{ animationDelay: `${Math.min(index, 6) * 0.04}s` }}>
-      <Link href={`/training/${prog.id}`} className={`tr-card wf-dark ${isActive ? 'is-active' : ''} ${art ? 'has-art' : ''}`}>
+      <Link href={`/training/${prog.id}`} className={`tr-card ${isActive ? 'is-active' : ''} ${art ? 'has-art' : ''}`}>
         {art && <span className="tr-card-art" style={{ backgroundImage: `url(${art})` }} aria-hidden />}
         <span className="tr-card-ic" aria-hidden><GoalIcon className="w-5 h-5" strokeWidth={2} /></span>
         <div className="tr-card-body">
@@ -63,7 +63,7 @@ function ProgramRow({ prog, isActive, saved, locked, index }: {
               <p className="tr-card-cat">{GOAL_LABEL[prog.goal] ?? prog.goal}{gender && gender !== 'anyone' ? ` · ${gender}` : ''}</p>
               <h3 className="tr-card-name">{prog.name}</h3>
             </div>
-            <ChevronRight className="w-5 h-5 text-white/70 flex-shrink-0 mt-0.5" aria-hidden />
+            <ChevronRight className="tr-chev w-5 h-5 flex-shrink-0 mt-0.5" aria-hidden />
           </div>
           <p className="tr-card-desc">{prog.description}</p>
           <div className="tr-card-meta">
@@ -435,12 +435,12 @@ export default function TrainingPage() {
 
         {/* Train your own way */}
         <div className="grid grid-cols-2 gap-2.5">
-          <Link href="/training/free" className="tr-quick wf-dark">
+          <Link href="/training/free" className="tr-quick">
             {artPath('free') ? <span className="tr-quick-art" style={{ backgroundImage: `url(${artPath('free')})` }} aria-hidden /> : <span className="tr-quick-ic" aria-hidden><Dumbbell className="w-6 h-6" /></span>}
             <span className="tr-quick-txt"><b>Free workout</b><small>Pick today&apos;s exercises and go</small></span>
             <span className="tr-go" aria-hidden><ChevronRight className="w-4 h-4" /></span>
           </Link>
-          <Link href="/training/build" className="tr-quick wf-dark">
+          <Link href="/training/build" className="tr-quick">
             <span className="tr-cal" aria-hidden>{Array.from({ length: 12 }, (_, i) => <i key={i} className={[1, 2, 4, 5, 7, 9, 10].includes(i) ? 'on' : ''} />)}</span>
             <span className="tr-quick-txt"><b>Build a programme</b><small>Your own weekly plan, fully tracked</small></span>
             <span className="tr-go" aria-hidden><ChevronRight className="w-4 h-4" /></span>
