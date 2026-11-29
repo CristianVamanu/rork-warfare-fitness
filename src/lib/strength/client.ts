@@ -35,7 +35,7 @@ export const getBoard = (p: { exercise: string; sex?: string; country?: string; 
 };
 
 export const RANK_KEYS = ['recruit', 'bronze', 'silver', 'gold', 'platinum', 'diamond', 'elite', 'titan', 'apex'];
-/** Rendered badge for a rank index (0 to 8). `sm` is the 160 px thumbnail. */
+/** Rendered badge for a rank index (0 to 8): 1024 px, or the 320 px thumbnail when `sm`. */
 export const badgeSrc = (rank: number, sm = false) => `/strength/badges/wf_rank_${rank + 1}_${RANK_KEYS[rank]}${sm ? '_sm' : ''}.webp`;
 
 export const flagEmoji = (cc: string | null) => (cc && /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : '');

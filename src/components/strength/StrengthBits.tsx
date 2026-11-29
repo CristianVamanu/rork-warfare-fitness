@@ -9,7 +9,7 @@ import type { StrengthConfig } from '@/lib/strength/engine';
 /** The rendered 3D badge for a rank index. Decorative when a label sits next to it. */
 export function RankBadge({ rank, size = 64, name, className = '' }: { rank: number; size?: number; name?: string; className?: string }) {
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={badgeSrc(rank, size <= 56)} width={size} height={size} alt={name ? `${name} badge` : ''} aria-hidden={name ? undefined : true} className={`select-none ${className}`} style={{ width: size, height: size }} draggable={false} loading="lazy" />;
+  return <img src={badgeSrc(rank, size <= 104)} width={size} height={size} alt={name ? `${name} badge` : ''} aria-hidden={name ? undefined : true} className={`select-none ${className}`} style={{ width: size, height: size }} draggable={false} loading="lazy" />;
 }
 
 /** Progress within the current rank toward the next one. */
