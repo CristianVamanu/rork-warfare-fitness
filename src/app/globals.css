@@ -1482,7 +1482,7 @@ html.light .wf-art svg { filter: drop-shadow(0 0 3px #FFFDF8) drop-shadow(0 0 8p
 .wx-h1, .wx-h2, .wx-h3, .wx-card h3, .wx-strip b { font-family: 'Kanit', 'Barlow Condensed', sans-serif; font-style: italic; font-weight: 800; text-transform: uppercase; letter-spacing: -.01em; }
 .wx-h1 > span, .wx-h2 > span { display: block; }
 .wx-h1 > span:not(.wx-o), .wx-h2 > span:not(.wx-o) { background: linear-gradient(180deg, #fff 35%, #c9c9c9); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.wx-eyebrow { font-family: 'Barlow Condensed', 'DM Sans', sans-serif; font-weight: 700; text-transform: uppercase; letter-spacing: .2em; color: var(--wx-o1); font-size: 15px; }
+.wx-eyebrow { text-shadow: 0 1px 8px rgba(0,0,0,.85); font-family: 'Barlow Condensed', 'DM Sans', sans-serif; font-weight: 700; text-transform: uppercase; letter-spacing: .2em; color: var(--wx-o1); font-size: 15px; }
 .wx-cta { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 60px; padding: 0 28px; border-radius: 999px; font-weight: 800; font-size: 17px; letter-spacing: .02em; text-transform: uppercase; color: #1a0d00; white-space: nowrap;
   background: linear-gradient(180deg, #FFC45A, var(--wx-o1) 45%, var(--wx-o3)); box-shadow: 0 0 0 1px rgba(255,214,140,.6) inset, 0 10px 30px -8px rgba(255,140,0,.75), 0 0 46px -10px rgba(255,150,20,.7); transition: transform .2s, box-shadow .25s, filter .2s; }
 .wx-cta svg { width: 20px; height: 20px; }
@@ -1502,14 +1502,14 @@ html.light .wf-art svg { filter: drop-shadow(0 0 3px #FFFDF8) drop-shadow(0 0 8p
 .wx-hero-bg img { width: 100%; height: 100%; object-fit: cover; object-position: 66% 12%; }
 .wx-hero-bg::after { content: ''; position: absolute; inset: 0; background:
   radial-gradient(70% 45% at 85% 70%, rgba(255,120,0,.35), transparent 70%),
-  linear-gradient(90deg, rgba(8,8,8,.82) 0%, rgba(8,8,8,.45) 55%, rgba(8,8,8,0) 80%),
+  linear-gradient(90deg, rgba(8,8,8,.93) 0%, rgba(8,8,8,.7) 50%, rgba(8,8,8,0) 82%),
   linear-gradient(180deg, rgba(8,8,8,.3) 0%, rgba(8,8,8,0) 18%, rgba(8,8,8,0) 75%, #080808 100%); }
 .wx-hero-desk { display: none; }
 .wx-hero-mob { position: relative; z-index: 2; }
 .wx-hero-mob .wx-eyebrow { font-size: 14px; letter-spacing: .14em; }
 .wx-hero-mob .wx-h1 { font-size: 47px; line-height: .98; margin-top: 10px; }
 .wx-hero-mob .wx-h1 > span { white-space: nowrap; }
-.wx-hero-sub { color: #ececec; font-size: 16px; line-height: 1.5; margin-top: 14px; text-shadow: 0 2px 14px rgba(0,0,0,.9); }
+.wx-hero-sub { color: #fff; font-weight: 500; font-size: 16px; line-height: 1.5; margin-top: 14px; text-shadow: 0 1px 2px rgba(0,0,0,.95), 0 2px 14px rgba(0,0,0,.9); }
 .wx-hero-mob .wx-hero-sub { max-width: 62%; font-size: 15.5px; }
 .wx-hero-mob .wx-cta, .wx-hero-mob .wx-ghost { width: 54%; min-width: 196px; height: 54px; padding: 0 14px; font-size: 14px; margin-top: 18px; display: flex; }
 .wx-hero-mob .wx-ghost { margin-top: 12px; height: 50px; }
@@ -1623,7 +1623,7 @@ html.light .wf-art svg { filter: drop-shadow(0 0 3px #FFFDF8) drop-shadow(0 0 8p
   .wx-hero { margin-top: -80px; padding: 0; min-height: max(700px, 54vw); height: auto; }
   .wx-hero-bg img { object-position: center top; }
   .wx-hero-bg::after { background:
-    linear-gradient(90deg, rgba(8,8,8,.9) 0%, rgba(8,8,8,.72) 24%, rgba(8,8,8,.15) 44%, rgba(8,8,8,0) 56%),
+    linear-gradient(90deg, rgba(8,8,8,.94) 0%, rgba(8,8,8,.82) 26%, rgba(8,8,8,.3) 46%, rgba(8,8,8,0) 58%),
     linear-gradient(180deg, rgba(8,8,8,.45) 0%, rgba(8,8,8,0) 14%, rgba(8,8,8,0) 82%, #080808 100%); }
   .wx-hero-mob { display: none; }
   .wx-hero-desk { display: block; position: relative; z-index: 2; margin-left: 4.9vw; padding-top: calc(80px + 1.6vw); padding-bottom: 3.2vw; width: 40vw; }
@@ -1740,7 +1740,7 @@ html.light .wf-art svg { filter: drop-shadow(0 0 3px #FFFDF8) drop-shadow(0 0 8p
 @media (max-width: 599px) {
   .wx-hero { min-height: 0; height: 372px; padding: 78px 16px 0; }
   .wx-hero-bg img { object-position: 64% 8%; }
-  .wx-hero-bg::after { background: radial-gradient(70% 45% at 80% 80%, rgba(255,120,0,.4), transparent 70%), linear-gradient(90deg, rgba(8,8,8,.85) 0%, rgba(8,8,8,.5) 50%, rgba(8,8,8,0) 75%), linear-gradient(180deg, rgba(8,8,8,.25) 0%, rgba(8,8,8,0) 20%, rgba(8,8,8,0) 82%, #080808 100%); }
+  .wx-hero-bg::after { background: radial-gradient(70% 45% at 80% 80%, rgba(255,120,0,.4), transparent 70%), linear-gradient(90deg, rgba(8,8,8,.94) 0%, rgba(8,8,8,.74) 48%, rgba(8,8,8,0) 78%), linear-gradient(180deg, rgba(8,8,8,.25) 0%, rgba(8,8,8,0) 20%, rgba(8,8,8,0) 82%, #080808 100%); }
   .wx-hero-mob .wx-eyebrow { font-size: 11px; letter-spacing: .12em; }
   .wx-hero-mob .wx-h1 { font-size: 35px; line-height: .98; margin-top: 6px; }
   .wx-hero-mob .wx-hero-sub { font-size: 12.5px; line-height: 1.4; max-width: 50%; margin-top: 8px; }
