@@ -1087,8 +1087,8 @@ html:not(.light) .wf-art::after {
    Desktop/tablet: its own wide banner image (hero-desktop.webp). */
 .home-hero-box { background: var(--background); }
 .home-hero-img {
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 40%);
-  mask-image: linear-gradient(90deg, transparent 0%, #000 40%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 18%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 18%);
 }
 @media (min-width: 768px) {
   /* Desktop: a wide banner made for this width. */

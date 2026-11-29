@@ -62,7 +62,7 @@ for sex, src in (('male', sys.argv[1]), ('female', sys.argv[2])):
         o = Image.fromarray(out.astype(np.uint8), 'RGBA')
         # phone framing per model: her face sits lower in the photo, so she is drawn a little
         # smaller and higher, which brings her top and the logo into the visible strip
-        hgt, top, dx = {'male': (1240, 30, 20), 'female': (840, -10, -300)}[sex]
+        hgt, top, dx = {'male': (1240, 30, 20), 'female': (1080, -55, -110)}[sex]
         m = o.resize((int(o.width * hgt / o.height), hgt), Image.LANCZOS)
         ph = Image.new('RGBA', (1100, 917), (0, 0, 0, 0)); ph.alpha_composite(m, (1100 - m.width + dx, top))
         ph.save(OUT / f'hero-{sex}-{th}.webp', quality=86, method=6)
