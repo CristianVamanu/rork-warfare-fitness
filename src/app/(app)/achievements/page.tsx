@@ -4,7 +4,7 @@ export const dynamic = 'force-dynamic';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { getStrengthMe } from '@/lib/strength/client';
+import { getStrengthMe, badgeSrc } from '@/lib/strength/client';
 import { STRENGTH_ACHIEVEMENTS } from '@/lib/strength/achievements';
 import { Lock } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -77,11 +77,10 @@ export default function AchievementsPage() {
               const got = !!strength?.[a.id];
               return (
                 <Card key={a.id} className={`p-3.5 text-center ${got ? 'border-accent/30 bg-accent/5' : 'opacity-50'}`}>
-                  <div className="w-10 h-10 mx-auto mb-2 flex items-center justify-center">
-                    {got
-                      // eslint-disable-next-line @next/next/no-img-element
-                      ? <img src="/strength/badges/wf_rank_4_gold_sm.webp?v=2" alt="" className="w-10 h-10" />
-                      : <div className="w-10 h-10 rounded-full bg-surface-elevated flex items-center justify-center"><Lock className="w-4 h-4 text-text-tertiary" /></div>}
+                  <div className="relative w-14 h-14 mx-auto mb-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={badgeSrc(a.badge, true)} alt="" className={`w-14 h-14 ${got ? '' : 'grayscale opacity-40'}`} />
+                    {!got && <Lock className="absolute inset-0 m-auto w-4 h-4 text-text-secondary" aria-hidden />}
                   </div>
                   <p className="text-xs font-bold text-white">{a.name}</p>
                   <p className="text-[10px] text-text-secondary mt-0.5 leading-snug">{a.desc}</p>

@@ -2,16 +2,17 @@ import type { StrengthConfig } from './engine';
 import { rankIndex } from './engine';
 
 /** Strength achievements. Separate from ranks: some reward showing up, most reward being strong. */
-export interface StrengthAchievement { id: string; name: string; desc: string }
+/** `badge` is the rank badge (0 Recruit … 8 Apex) shown for it, so each one looks different. */
+export interface StrengthAchievement { id: string; name: string; desc: string; badge: number }
 export const STRENGTH_ACHIEVEMENTS: StrengthAchievement[] = [
-  { id: 'first_blood', name: 'First Lift', desc: 'Log your first qualifying working set.' },
-  { id: 'first_rank', name: 'First Rank', desc: 'Reach Bronze or higher in any lift.' },
-  { id: 'rank_up', name: 'Rank Up', desc: 'Move into a higher strength tier.' },
-  { id: 'iron_will', name: 'Iron Will', desc: 'Beat your own best rating in a lift.' },
-  { id: 'triple_threat', name: 'Triple Threat', desc: 'Reach Gold or higher in bench press, squat and deadlift.' },
-  { id: 'elite_status', name: 'Elite Status', desc: 'Reach Elite in three ranked lifts.' },
-  { id: 'apex_predator', name: 'Apex Predator', desc: 'Reach Apex in a ranked lift.' },
-  { id: 'consistency', name: 'Consistency', desc: 'Log ranked sets in four different weeks.' },
+  { id: 'first_blood', name: 'First Lift', desc: 'Log your first qualifying working set.', badge: 0 },
+  { id: 'first_rank', name: 'First Rank', desc: 'Reach Bronze or higher in any lift.', badge: 1 },
+  { id: 'rank_up', name: 'Rank Up', desc: 'Move into a higher strength tier.', badge: 2 },
+  { id: 'iron_will', name: 'Iron Will', desc: 'Beat your own best rating in a lift.', badge: 4 },
+  { id: 'triple_threat', name: 'Triple Threat', desc: 'Reach Gold or higher in bench press, squat and deadlift.', badge: 3 },
+  { id: 'elite_status', name: 'Elite Status', desc: 'Reach Elite in three ranked lifts.', badge: 6 },
+  { id: 'apex_predator', name: 'Apex Predator', desc: 'Reach Apex in a ranked lift.', badge: 8 },
+  { id: 'consistency', name: 'Consistency', desc: 'Log ranked sets in four different weeks.', badge: 5 },
 ];
 
 export interface AchievementState { bests: Record<string, number>; rankUps: number; prs: number; weeks: string[]; sets: number }
