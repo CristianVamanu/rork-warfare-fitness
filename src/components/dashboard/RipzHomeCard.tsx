@@ -21,7 +21,7 @@ export function RipzHomeCard() {
   const card = (
     <Link href={active ? '/ripz/challenge' : '/ripz/play'} className="flex items-center gap-3 p-3 rounded-2xl border border-accent/30 bg-accent/[0.07] wf-rise">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/ripz/gold_sm.webp" alt="" className="w-9 h-auto -rotate-6 drop-shadow-[0_4px_10px_rgba(245,166,35,0.45)]" />
+      <img src="/ripz/gold_sm.webp" alt="" className="w-9 h-auto -rotate-6 drop-shadow-[0_4px_10px_rgb(var(--accent-rgb)/0.45)]" />
       <span className="flex-1">
         {active ? (
           <>

@@ -41,7 +41,7 @@ function Ring({ pct, goalHours, hours, active, children }: { pct: number; goalHo
     <div className="relative mx-auto w-full max-w-[320px] aspect-square">
       <svg viewBox="0 0 300 300" className="w-full h-full" aria-hidden>
         <path d={arc(1)} fill="none" stroke="var(--ftrack)" strokeWidth="14" strokeLinecap="round" />
-        {pct > 0 && <path d={arc(Math.min(1, pct))} fill="none" stroke="#F5A623" strokeWidth="14" strokeLinecap="round" />}
+        {pct > 0 && <path d={arc(Math.min(1, pct))} fill="none" stroke="var(--accent)" strokeWidth="14" strokeLinecap="round" />}
       </svg>
       {marks.map((s) => {
         const p = pt(START + SWEEP * (s.from / goalHours));
@@ -185,8 +185,8 @@ export function FastingScreen({ demo }: { demo?: { startedAgoH: number } } = {})
 
             <div className="mt-4">
               {fasting
-                ? <button type="button" onClick={() => setStopModal(true)} className={`w-full h-14 rounded-2xl text-base font-black uppercase tracking-wide ${reached ? 'bg-[#F5A623] text-[#1A0D00] shadow-[0_8px_24px_rgba(245,166,35,0.35)]' : 'bg-[var(--fc2)] text-[color:var(--ft)]'}`}>{reached ? 'End fast' : 'Stop fasting'}</button>
-                : <button type="button" onClick={start} className="w-full h-14 rounded-2xl bg-[#F5A623] text-[#1A0D00] text-base font-black uppercase tracking-wide shadow-[0_8px_24px_rgba(245,166,35,0.35)]">Start fasting</button>}
+                ? <button type="button" onClick={() => setStopModal(true)} className={`w-full h-14 rounded-2xl text-base font-black uppercase tracking-wide ${reached ? 'bg-accent text-[#1A0D00] shadow-[0_8px_24px_rgb(var(--accent-rgb)/0.35)]' : 'bg-[var(--fc2)] text-[color:var(--ft)]'}`}>{reached ? 'End fast' : 'Stop fasting'}</button>
+                : <button type="button" onClick={start} className="w-full h-14 rounded-2xl bg-accent text-[#1A0D00] text-base font-black uppercase tracking-wide shadow-[0_8px_24px_rgb(var(--accent-rgb)/0.35)]">Start fasting</button>}
             </div>
           </div>
         </div>
@@ -223,7 +223,7 @@ export function FastingScreen({ demo }: { demo?: { startedAgoH: number } } = {})
                 <div key={i} className="flex-1 h-full flex flex-col items-center justify-end gap-1.5">
                   {h > 0 && <span className="text-[10px] font-bold text-[color:var(--ft)] tabular-nums">{Math.round(h)}h</span>}
                   <div className="w-full max-w-[22px] rounded-full bg-[var(--fc2)] flex-1 flex items-end overflow-hidden">
-                    <div className={`w-full rounded-full ${h >= goalHours ? 'bg-accent' : 'bg-[#F5A623]/50'}`} style={{ height: `${(h / maxBar) * 100}%` }} />
+                    <div className={`w-full rounded-full ${h >= goalHours ? 'bg-accent' : 'bg-accent/50'}`} style={{ height: `${(h / maxBar) * 100}%` }} />
                   </div>
                   <span className="text-[10px] text-[color:var(--fm2)]">{'MTWTFSS'[i]}</span>
                 </div>

@@ -20,7 +20,7 @@ import { Ring, Bars, Line, Meter } from './HudCharts';
 export const STEP_GOAL = 10_000;
 
 const C = {
-  amber: '#F5A623',
+  amber: 'var(--accent)',
   sleep: '#A5B4FC',
   heart: '#F87171',
   steps: '#4ADE80',

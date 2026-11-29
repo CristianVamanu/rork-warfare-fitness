@@ -29,7 +29,7 @@ export function FastingIntro({ onDone, onClose, initialStep = 0 }: { onDone: (r:
   const start = startTime || lastMeal;
 
   const next = () => setStep((s) => Math.min(TOTAL - 1, s + 1));
-  const timeInput = 'block w-full min-w-0 max-w-full box-border appearance-none bg-[var(--fc2)] border border-[color:var(--fl)] rounded-2xl px-2 py-4 text-xl font-black text-[color:var(--ft)] text-center tabular-nums focus:outline-none focus:border-[#F5A623]';
+  const timeInput = 'block w-full min-w-0 max-w-full box-border appearance-none bg-[var(--fc2)] border border-[color:var(--fl)] rounded-2xl px-2 py-4 text-xl font-black text-[color:var(--ft)] text-center tabular-nums focus:outline-none focus:border-accent';
 
   const screens: { title: string; cta: string; body: React.ReactNode; onNext?: () => void }[] = [
     { title: 'Welcome to fasting', cta: 'Sounds good', body: <><p className="text-[15px] text-[color:var(--fm)] leading-relaxed">A simple way to manage your weight by changing when you eat. Here is how it works.</p><Art name="plate" /></> },
@@ -90,7 +90,7 @@ export function FastingIntro({ onDone, onClose, initialStep = 0 }: { onDone: (r:
         </div>
         <h1 className="text-3xl font-black text-[color:var(--ft)] leading-tight mt-2 mb-4">{s.title}</h1>
         <div className="flex-1 flex flex-col">{s.body}</div>
-        <div className="pt-5"><button type="button" onClick={s.onNext ?? next} className="w-full h-14 rounded-2xl bg-[#F5A623] text-[#1A0D00] text-base font-black uppercase tracking-wide shadow-[0_8px_24px_rgba(245,166,35,0.35)] active:scale-[0.99] transition">{s.cta}</button></div>
+        <div className="pt-5"><button type="button" onClick={s.onNext ?? next} className="w-full h-14 rounded-2xl bg-accent text-[#1A0D00] text-base font-black uppercase tracking-wide shadow-[0_8px_24px_rgb(var(--accent-rgb)/0.35)] active:scale-[0.99] transition">{s.cta}</button></div>
       </div>
     </div>
   );

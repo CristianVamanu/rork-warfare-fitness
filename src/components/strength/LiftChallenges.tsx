@@ -137,7 +137,7 @@ export function LiftChallenges() {
               <label className="min-w-0 text-xs text-text-secondary">Ends<input type="date" className={`${field} block min-w-0 appearance-none`} value={form.end} onChange={(e) => setForm({ ...form, end: e.target.value })} /></label>
             </div>
             {data.canCreate === 'any'
-              ? <label className="flex items-center gap-2 text-sm text-white mt-3"><input type="checkbox" checked={form.team} onChange={(e) => setForm({ ...form, team: e.target.checked })} className="w-4 h-4 accent-[#F5A623]" /> Private: only my own clients</label>
+              ? <label className="flex items-center gap-2 text-sm text-white mt-3"><input type="checkbox" checked={form.team} onChange={(e) => setForm({ ...form, team: e.target.checked })} className="w-4 h-4 accent-accent" /> Private: only my own clients</label>
               : <p className="text-xs text-text-secondary mt-3">Only your own clients can see and join this challenge.</p>}
             <Button className="mt-3" loading={busy === 'create'} disabled={form.title.trim().length < 3} onClick={async () => {
               const ok = await act('create', { action: 'create', title: form.title, type: form.type, exerciseId: form.exerciseId, startAt: new Date(`${form.start}T00:00:00`).getTime(), endAt: new Date(`${form.end}T23:59:59`).getTime(), team: form.team }, 'Challenge created');

@@ -304,7 +304,7 @@ export default function TrainingPage() {
               <p className="text-text-secondary text-sm mt-1">Your progress is safe. Pick another program below to carry on.</p>
             </Card>
           ) : activeProgram ? (
-            <Card glass className="relative overflow-hidden p-5 border-accent/40 shadow-[0_0_44px_-10px_rgba(245,166,35,0.5)]">
+            <Card glass className="relative overflow-hidden p-5 border-accent/40 shadow-[0_0_44px_-10px_rgb(var(--accent-rgb)/0.5)]">
               {/* Ember wash + hairline grid — the home hero's surface, so the
                   active program is unmistakably the live object on this tab
                   and the browse list below reads as the library. */}

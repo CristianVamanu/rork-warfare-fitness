@@ -5,6 +5,7 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/contexts/AuthContext';
 import { resolveTheme, type Theme } from '@/lib/theme';
+import { DEFAULT_THEME, normalizeTheme, themeById, type ThemeId } from '@/lib/themes';
 
 /**
  * The member's theme preference, and where it is allowed to show.
@@ -30,19 +31,25 @@ import { resolveTheme, type Theme } from '@/lib/theme';
 interface ThemeContextValue {
   /** The saved preference — what the toggle shows, not what is on screen. */
   theme: Theme;
+  /** Apply and save a theme. Instant: no reload, no navigation, no remount. */
+  setTheme: (id: ThemeId) => void;
+  /** The old light/dark switch: Signature Orange <-> Obsidian. */
   toggleTheme: () => void;
   /** Set by AppThemeScope. Not for pages. */
   setInAppShell: (v: boolean) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
-  theme: 'dark',
+  theme: DEFAULT_THEME,
+  setTheme: () => {},
   toggleTheme: () => {},
   setInAppShell: () => {},
 });
 
-function applyTheme(t: Theme) {
-  document.documentElement.classList.toggle('light', t === 'light');
+function applyTheme(t: ThemeId) {
+  const d = document.documentElement;
+  d.setAttribute('data-theme', t);
+  d.classList.toggle('light', themeById(t).mode === 'light');
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
@@ -50,11 +57,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   // the preference, rather than deciding 'dark' and correcting a tick later.
   // Renders no markup from this value, so there is nothing to mismatch.
   const [preference, setPreference] = useState<Theme>(() => {
-    if (typeof window === 'undefined') return 'dark';
-    try {
-      const local = localStorage.getItem('theme');
-      return local === 'light' ? 'light' : 'dark';
-    } catch { return 'dark'; }
+    if (typeof window === 'undefined') return DEFAULT_THEME;
+    try { return normalizeTheme(localStorage.getItem('theme')) ?? DEFAULT_THEME; } catch { return DEFAULT_THEME; }
   });
   const [inAppShell, setInAppShell] = useState(false);
   const { user, loading } = useAuth();
@@ -66,8 +70,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     getDoc(doc(db, 'userPreferences', user.uid))
       .then((snap) => {
         if (!snap.exists()) return;
-        const saved = snap.data()?.theme as Theme | undefined;
-        if (saved === 'light' || saved === 'dark') {
+        const saved = normalizeTheme(snap.data()?.theme);
+        if (saved) {
           setPreference(saved);
           try { localStorage.setItem('theme', saved); } catch { /* ignore */ }
         }
@@ -86,21 +90,19 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     if (t) applyTheme(t);
   }, [preference, signedIn, inAppShell, loading]);
 
-  const toggleTheme = useCallback(() => {
-    setPreference((prev) => {
-      const next = prev === 'dark' ? 'light' : 'dark';
-      try { localStorage.setItem('theme', next); } catch { /* ignore */ }
-      // Persist so other browsers/devices pick it up.
-      if (user) {
-        setDoc(doc(db, 'userPreferences', user.uid), { theme: next }, { merge: true })
-          .catch(() => {});
-      }
-      return next;
-    });
+  // The account's saved theme is the authority; localStorage only makes the
+  // first paint right before Firestore answers.
+  const setTheme = useCallback((id: ThemeId) => {
+    setPreference(id);
+    try { localStorage.setItem('theme', id); } catch { /* ignore */ }
+    if (user) setDoc(doc(db, 'userPreferences', user.uid), { theme: id }, { merge: true }).catch(() => {});
   }, [user]);
+  const toggleTheme = useCallback(() => {
+    setTheme(themeById(preference).mode === 'light' ? 'obsidian' : 'signature');
+  }, [preference, setTheme]);
 
   return (
-    <ThemeContext.Provider value={{ theme: preference, toggleTheme, setInAppShell }}>
+    <ThemeContext.Provider value={{ theme: preference, setTheme, toggleTheme, setInAppShell }}>
       {children}
     </ThemeContext.Provider>
   );

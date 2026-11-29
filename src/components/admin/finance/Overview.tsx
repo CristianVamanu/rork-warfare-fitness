@@ -73,7 +73,7 @@ export function Overview({ params }: { params: Record<string, string | number> }
       {/* A. Revenue performance */}
       <Panel title="Revenue performance" icon={TrendingUp} action={
         <div className="flex items-center gap-2">
-          <label className="hidden sm:flex items-center gap-1.5 text-xs text-text-secondary"><input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} className="accent-[#F5A623]" />Compare previous</label>
+          <label className="hidden sm:flex items-center gap-1.5 text-xs text-text-secondary"><input type="checkbox" checked={compare} onChange={(e) => setCompare(e.target.checked)} className="accent-accent" />Compare previous</label>
           <Segmented value={gran} onChange={setGran} options={[{ id: 'auto', label: 'Auto' }, { id: 'day', label: 'Day' }, { id: 'week', label: 'Week' }, { id: 'month', label: 'Month' }, { id: 'year', label: 'Year' }]} />
         </div>}>
         {rev.some((r) => r.gross || r.prevNet) ? (

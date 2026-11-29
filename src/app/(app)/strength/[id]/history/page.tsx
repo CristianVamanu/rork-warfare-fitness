@@ -77,7 +77,7 @@ export default function LiftHistoryPage() {
                 <h2 className="text-sm font-bold text-white">Strength rating</h2>
                 {mixed && (
                   <label className="flex items-center gap-2 text-[11px] text-text-secondary">
-                    <input type="checkbox" checked={current} onChange={(e) => setCurrent(e.target.checked)} className="w-4 h-4 accent-[#F5A623]" /> Use today&apos;s standards
+                    <input type="checkbox" checked={current} onChange={(e) => setCurrent(e.target.checked)} className="w-4 h-4 accent-accent" /> Use today&apos;s standards
                   </label>
                 )}
               </div>
@@ -91,7 +91,7 @@ export default function LiftHistoryPage() {
             {model.metric !== 'reps' && (
               <Card className="p-4">
                 <h2 className="text-sm font-bold text-white mb-1">Estimated one-rep max{model.metric === 'system' ? ' (added weight)' : ''}</h2>
-                <LineChart title="Estimated max" unit={unit} color="#FFC45A" points={win.filter((r) => r.e1rmKg !== null).map((r) => ({ x: r.at, y: conv(r.e1rmKg!), label: `${date(r.at)}: ${Math.round(conv(r.e1rmKg!))} ${unit} from ${Math.round(conv(r.weightKg))} ${unit} x ${r.reps}` }))} />
+                <LineChart title="Estimated max" unit={unit} color="var(--accent-light)" points={win.filter((r) => r.e1rmKg !== null).map((r) => ({ x: r.at, y: conv(r.e1rmKg!), label: `${date(r.at)}: ${Math.round(conv(r.e1rmKg!))} ${unit} from ${Math.round(conv(r.weightKg))} ${unit} x ${r.reps}` }))} />
                 <p className="text-xs text-text-secondary mt-2">This never depends on the scoring standards: it is your own lifting, in {unit}.</p>
               </Card>
             )}

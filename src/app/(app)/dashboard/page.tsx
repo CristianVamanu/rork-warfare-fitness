@@ -768,7 +768,7 @@ export default function DashboardPage() {
               <Link href={action.href} className="block">
                 {/* Glass tool tile with the amber edge glow; white line icon, amber for the reward tools. */}
                 <div className="wf-glow rounded-[18px] h-[84px] flex flex-col items-center justify-center gap-2 card-float">
-                  <action.icon className={`w-6 h-6 ${action.tone || 'text-foreground'}`} strokeWidth={1.6} style={{ filter: 'drop-shadow(0 0 6px rgba(245,166,35,0.35))' }} />
+                  <action.icon className={`w-6 h-6 ${action.tone || 'text-foreground'}`} strokeWidth={1.6} style={{ filter: 'drop-shadow(0 0 6px rgb(var(--accent-rgb)/0.35))' }} />
                   <span className="text-[10px] font-semibold text-foreground/85 text-center leading-tight px-1">{action.label}</span>
                 </div>
               </Link>

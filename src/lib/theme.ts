@@ -16,7 +16,10 @@
  * kept, so it is back the instant they sign in again.
  */
 
-export type Theme = 'dark' | 'light';
+import { PUBLIC_THEME, THEMES, DEFAULT_THEME, type ThemeId } from './themes';
+
+/** The member's chosen theme (lib/themes). The old 'light'/'dark' values are read through normalizeTheme. */
+export type Theme = ThemeId;
 
 /**
  * Null means "leave the document alone for now".
@@ -29,14 +32,14 @@ export type Theme = 'dark' | 'light';
  * once the answer is known.
  */
 export function resolveTheme(input: {
-  preference: Theme;
+  preference: ThemeId;
   signedIn: boolean;
   inAppShell: boolean;
   authResolved?: boolean;
-}): Theme | null {
+}): ThemeId | null {
   const { preference, signedIn, inAppShell, authResolved = true } = input;
   if (!authResolved) return null;
-  if (!signedIn || !inAppShell) return 'dark';
+  if (!signedIn || !inAppShell) return PUBLIC_THEME;
   return preference;
 }
 
@@ -80,9 +83,16 @@ export const APP_SHELL_BOOTSTRAP_EXCLUDED: Readonly<Record<string, string>> = {
  */
 export function themeBootstrapScript(): string {
   const prefixes = JSON.stringify(APP_SHELL_PREFIXES);
+  const light = JSON.stringify(THEMES.filter((t) => t.mode === 'light').map((t) => t.id));
+  const ids = JSON.stringify(THEMES.map((t) => t.id));
+  // Sets data-theme (and the light class for light themes) before React runs,
+  // only for a signed-in session on an app-shell path. The stored value may be
+  // the old 'light'/'dark'; no value at all means the default theme.
   return (
-    "try{if(localStorage.getItem('theme')==='light'&&localStorage.getItem('wf:session')==='1'){" +
-    `var p=location.pathname,a=${prefixes};` +
-    "for(var i=0;i<a.length;i++){if(p===a[i]||p.indexOf(a[i]+'/')===0){document.documentElement.classList.add('light');break}}}}catch(e){}"
+    "try{if(localStorage.getItem('wf:session')==='1'){" +
+    `var p=location.pathname,a=${prefixes},L=${light},I=${ids};` +
+    "for(var i=0;i<a.length;i++){if(p===a[i]||p.indexOf(a[i]+'/')===0){" +
+    `var t=localStorage.getItem('theme');t=t==='light'?'signature':t==='dark'?'obsidian':I.indexOf(t)<0?'${DEFAULT_THEME}':t;` +
+    "var d=document.documentElement;d.setAttribute('data-theme',t);if(L.indexOf(t)>=0)d.classList.add('light');break}}}}catch(e){}"
   );
 }

@@ -15,7 +15,7 @@ export const HUD = {
   fg: 'var(--foreground)',
   dim: 'var(--text-secondary)',
   faint: 'var(--text-tertiary)',
-  amber: '#F5A623',
+  amber: 'var(--accent)',
   signal: '#4FE3C1',
   alert: '#FF6B5B',
   ok: '#7BE07B',

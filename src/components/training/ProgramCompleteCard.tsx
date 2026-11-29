@@ -137,7 +137,7 @@ export function ProgramCompleteCard({
   }
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-accent/45 bg-surface p-5 shadow-[0_0_44px_-10px_rgba(245,166,35,0.55)] wf-rise">
+    <div className="relative overflow-hidden rounded-2xl border border-accent/45 bg-surface p-5 shadow-[0_0_44px_-10px_rgb(var(--accent-rgb)/0.55)] wf-rise">
       {/* Same ember-and-dots surface as the workout card, so the biggest
           moment in the app belongs to the app. */}
       <div aria-hidden className="wf-ember pointer-events-none absolute inset-0" />

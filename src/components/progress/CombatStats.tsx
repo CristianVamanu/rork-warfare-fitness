@@ -56,7 +56,7 @@ export function CombatStatsCard({ workouts, daysPerWeek }: { workouts: StatWorko
               <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--progress-track)' }}
                 role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={stat.value} aria-label={label}>
                 <div className="h-full rounded-full transition-[width] duration-700"
-                  style={{ width: `${stat.value}%`, background: 'linear-gradient(90deg, #C9760A, #F5A623)', boxShadow: stat.value > 0 ? '0 0 10px rgba(245,166,35,0.45)' : undefined }} />
+                  style={{ width: `${stat.value}%`, background: 'linear-gradient(90deg, #C9760A, var(--accent))', boxShadow: stat.value > 0 ? '0 0 10px rgb(var(--accent-rgb)/0.45)' : undefined }} />
               </div>
             </div>
           );

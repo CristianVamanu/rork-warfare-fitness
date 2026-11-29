@@ -15,6 +15,7 @@ import { subscribeToPush, unsubscribeFromPush, getCurrentSubscription } from '@/
 import { isNativeApp } from '@/lib/native/health';
 import { nativePushEnabled, nativePushEnable, nativePushDisable } from '@/lib/native/push';
 import { Header } from '@/components/layout/Header';
+import { ThemeGrid } from '@/components/ui/ThemePicker';
 import { HealthSettings } from '@/components/settings/HealthSettings';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -359,6 +360,10 @@ export default function SettingsPage() {
     <div>
       <Header title="Settings" />
       <div className="px-4 py-4 space-y-5">
+        <div className="wf-rise">
+          <h2 className="text-xs font-medium text-text-tertiary uppercase tracking-wider mb-2 px-1">Appearance</h2>
+          <Card className="p-3"><ThemeGrid cols={4} /></Card>
+        </div>
         {sections.map(({ title, items }) => (
           <div key={title} className="wf-rise">
             <h2 className="text-xs font-medium text-text-tertiary uppercase tracking-wider mb-2 px-1">{title}</h2>

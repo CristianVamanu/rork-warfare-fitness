@@ -55,7 +55,7 @@ export function BreathCircle({ size, word, hint, sessionProgress, phaseProgress,
     return () => mo.disconnect();
   }, []);
   const line = light ? (gold ? '#1F6FA8' : '#B26A00') : gold ? '#BFE3FF' : '#FFD9A0';
-  const glow = light ? (gold ? '#0E8FD6' : '#F08A00') : gold ? '#38BDF8' : '#F5A623';
+  const glow = light ? (gold ? '#0E8FD6' : '#F08A00') : gold ? '#38BDF8' : 'var(--accent)';
   const glowRgb = gold ? '56,189,248' : '245,166,35';
 
   const ticks = useMemo(() => Array.from({ length: 72 }, (_, i) => {

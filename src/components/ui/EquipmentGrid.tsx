@@ -20,7 +20,7 @@ export function EquipmentGrid({ selected, onToggle, compact = false }: { selecte
             type="button"
             onClick={() => onToggle(id)}
             aria-pressed={on}
-            className={`text-left rounded-2xl border overflow-hidden transition-all ${on ? 'border-accent shadow-[0_0_0_1px_rgba(245,166,35,0.25)]' : 'border-white/8 hover:border-white/20'}`}
+            className={`text-left rounded-2xl border overflow-hidden transition-all ${on ? 'border-accent shadow-[0_0_0_1px_rgb(var(--accent-rgb)/0.25)]' : 'border-white/8 hover:border-white/20'}`}
             style={{ backgroundColor: 'var(--card-glass-bg)' }}
           >
             <div className={`${compact ? 'aspect-[4/3] p-3' : 'aspect-square p-5'} flex items-center justify-center`} style={{ background: 'radial-gradient(ellipse 70% 60% at 50% 55%, rgba(var(--accent-rgb) / 0.10), transparent 75%)' }}>

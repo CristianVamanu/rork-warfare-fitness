@@ -184,7 +184,7 @@ export default function StrengthPage() {
               ['Notify me when I am close to the next rank', profile.notify.near, (v: boolean) => save({ notify: { ...profile.notify, near: v } })]] as const).map(([label, on, set]) => (
               <label key={label} className="flex items-center justify-between gap-3 text-sm text-white">
                 <span>{label}</span>
-                <input type="checkbox" checked={on} disabled={saving} onChange={(e) => set(e.target.checked)} className="w-5 h-5 accent-[#F5A623]" />
+                <input type="checkbox" checked={on} disabled={saving} onChange={(e) => set(e.target.checked)} className="w-5 h-5 accent-accent" />
               </label>
             ))}
             <label className="block text-sm text-white">Country (for country leaderboards)

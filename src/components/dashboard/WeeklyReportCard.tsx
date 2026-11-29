@@ -59,10 +59,10 @@ export function WeeklyReportCard() {
   type Tile = { label: string; value: string; sub: string | null; icon: LucideIcon; color: string; pct?: number | null };
   const pct = (v: number | null | undefined, g: number | null | undefined) => (v != null && g ? Math.min(100, Math.round((v / g) * 100)) : null);
   const tiles = ([
-    { label: 'Workouts', value: String(s.workouts), sub: s.prevWorkouts ? `${s.prevWorkouts} the week before` : null, icon: Dumbbell, color: '#F5A623' },
-    { label: 'Sets done', value: String(s.sets), sub: null, icon: Layers, color: '#F5A623' },
+    { label: 'Workouts', value: String(s.workouts), sub: s.prevWorkouts ? `${s.prevWorkouts} the week before` : null, icon: Dumbbell, color: 'var(--accent)' },
+    { label: 'Sets done', value: String(s.sets), sub: null, icon: Layers, color: 'var(--accent)' },
     s.minutes ? { label: 'Training', value: s.minutes >= 60 ? hm(s.minutes) : `${s.minutes} min`, sub: null, icon: Timer, color: '#60A5FA' } : null,
-    vol > 0 ? { label: `${unit} lifted`, value: vol >= 10000 ? `${+(vol / 1000).toFixed(vol >= 100000 ? 0 : 1)}k` : vol.toLocaleString(), sub: null, icon: Weight, color: '#F5A623' } : null,
+    vol > 0 ? { label: `${unit} lifted`, value: vol >= 10000 ? `${+(vol / 1000).toFixed(vol >= 100000 ? 0 : 1)}k` : vol.toLocaleString(), sub: null, icon: Weight, color: 'var(--accent)' } : null,
     s.avgKcal != null ? { label: 'Calories / day', value: s.avgKcal.toLocaleString(), sub: goal(s.avgKcal, s.kcalGoal, 'kcal'), icon: Flame, color: '#FB923C', pct: pct(s.avgKcal, s.kcalGoal) } : null,
     s.avgProtein != null ? { label: 'Protein / day', value: `${s.avgProtein} g`, sub: goal(s.avgProtein, s.proteinGoal, 'g'), icon: Beef, color: '#F87171', pct: pct(s.avgProtein, s.proteinGoal) } : null,
     s.avgCarbs != null ? { label: 'Carbs / day', value: `${s.avgCarbs} g`, sub: null, icon: Wheat, color: '#FACC15' } : null,
@@ -89,8 +89,8 @@ export function WeeklyReportCard() {
   return (
     <Card className="p-0 overflow-hidden relative">
       {/* AI panel: amber hairline on top, faint scan glow behind the dial */}
-      <div aria-hidden className="absolute inset-x-0 top-0 h-px" style={{ background: 'linear-gradient(90deg, transparent, #F5A623, transparent)' }} />
-      <div aria-hidden className="absolute -top-16 -left-10 w-48 h-48 rounded-full pointer-events-none" style={{ background: 'radial-gradient(closest-side, rgba(245,166,35,0.18), transparent)' }} />
+      <div aria-hidden className="absolute inset-x-0 top-0 h-px" style={{ background: 'linear-gradient(90deg, transparent, var(--accent), transparent)' }} />
+      <div aria-hidden className="absolute -top-16 -left-10 w-48 h-48 rounded-full pointer-events-none" style={{ background: 'radial-gradient(closest-side, rgb(var(--accent-rgb)/0.18), transparent)' }} />
       <div className="relative p-3.5">
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5">
@@ -106,8 +106,8 @@ export function WeeklyReportCard() {
           {ws.score != null && (
             <svg width="72" height="72" viewBox="0 0 72 72" className="flex-shrink-0" role="img" aria-label={`Week score ${sc} of 100`}>
               <circle cx="36" cy="36" r={R} fill="none" stroke="var(--progress-track)" strokeWidth="5" />
-              <circle cx="36" cy="36" r={R} fill="none" stroke="#F5A623" strokeWidth="5" strokeLinecap="round"
-                strokeDasharray={`${(sc / 100) * C} ${C}`} transform="rotate(-90 36 36)" style={{ filter: 'drop-shadow(0 0 4px rgba(245,166,35,0.6))' }} />
+              <circle cx="36" cy="36" r={R} fill="none" stroke="var(--accent)" strokeWidth="5" strokeLinecap="round"
+                strokeDasharray={`${(sc / 100) * C} ${C}`} transform="rotate(-90 36 36)" style={{ filter: 'drop-shadow(0 0 4px rgb(var(--accent-rgb)/0.6))' }} />
               <text x="36" y="39" textAnchor="middle" fontSize="20" fontWeight={900} fill="var(--foreground)">{sc}</text>
               <text x="36" y="51" textAnchor="middle" fontSize="7" fontWeight={700} letterSpacing="1.2" fill="var(--text-tertiary)">SCORE</text>
             </svg>
@@ -134,7 +134,7 @@ export function WeeklyReportCard() {
         {s.avgKcal != null && (
           <div className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2">
             {[
-              { k: 'Calories', v: `${s.avgKcal.toLocaleString()}${s.kcalGoal ? ` / ${s.kcalGoal.toLocaleString()}` : ''}`, p: kcalPct, c: '#F5A623', I: Flame },
+              { k: 'Calories', v: `${s.avgKcal.toLocaleString()}${s.kcalGoal ? ` / ${s.kcalGoal.toLocaleString()}` : ''}`, p: kcalPct, c: 'var(--accent)', I: Flame },
               { k: 'Protein', v: s.avgProtein != null ? `${s.avgProtein}${s.proteinGoal ? ` / ${s.proteinGoal}` : ''} g` : '—', p: protPct, c: '#F87171', I: BicepsFlexed },
               ...(open ? [
                 { k: 'Carbs', v: s.avgCarbs != null ? `${s.avgCarbs}${carbGoal ? ` / ${carbGoal}` : ''} g` : '—', p: pct(s.avgCarbs, carbGoal), c: '#FACC15', I: Wheat },

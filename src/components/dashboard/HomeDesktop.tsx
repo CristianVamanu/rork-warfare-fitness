@@ -13,6 +13,8 @@ import { useHeaderData } from '@/contexts/HeaderDataContext';
  * which renders this and passes everything in. Hidden below 1024px by CSS.
  */
 export interface HomeDesktopProps {
+  /** The member's wide hero banner (lib/hero). */
+  heroDesktop?: string;
   name: string; kcal: number; kcalGoal: number; protein: number; proteinGoal: number; waterMl: number; waterGoalMl: number;
   workouts: number; streak: number; startHref: string; sessionsThisWeek: number; daysPerWeek: number; steps: number | null;
   headline: string; sub: string; coachLine: string; challenge: { id: string; title: string } | null;
@@ -50,7 +52,7 @@ export function HomeDesktop(p: HomeDesktopProps) {
         </div>
       </div>
 
-      <section className="hd-hero wf-dark">
+      <section className="hd-hero wf-dark" style={p.heroDesktop ? { ['--hero-desktop' as string]: `url(${p.heroDesktop})` } : undefined}>
         <h2>Let&apos;s <span>get stronger.</span></h2>
         <p>Train today. Build a better you.</p>
         <Link href={p.startHref} className="hd-cta"><Play aria-hidden /> Start workout <ChevronRight aria-hidden strokeWidth={2.6} /></Link>

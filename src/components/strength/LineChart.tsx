@@ -11,7 +11,7 @@ export interface ChartMarker { x: number; label: string }
  * lines (used for a change of scoring standards). A table of the same data
  * sits under the chart for anyone who prefers rows.
  */
-export function LineChart({ points, markers = [], title, color = '#F5A623', unit = '' }: { points: ChartPoint[]; markers?: ChartMarker[]; title: string; color?: string; unit?: string }) {
+export function LineChart({ points, markers = [], title, color = 'var(--accent)', unit = '' }: { points: ChartPoint[]; markers?: ChartMarker[]; title: string; color?: string; unit?: string }) {
   const [sel, setSel] = useState<number | null>(null);
   const id = useId();
   if (points.length === 0) return <p className="text-sm text-text-secondary">Nothing recorded in this period.</p>;

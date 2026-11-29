@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Bell, MessageCircle, LifeBuoy, ChevronLeft, Settings } from 'lucide-react';
+import { ThemeSwitcherButton } from '@/components/ui/ThemePicker';
 import Image from 'next/image';
 import { Avatar } from '@/components/ui/Avatar';
 import { useAuth } from '@/contexts/AuthContext';
@@ -72,6 +73,8 @@ export function Header({ title, showActions = true, rightElement, showBack = fal
           {rightElement}
           {showActions && (
             <>
+              {/* Theme: one tap from any page, same state as Profile → Appearance. */}
+              <ThemeSwitcherButton className="wf-icon-tile" iconClass={overlay ? 'w-[17px] h-[17px]' : 'w-[19px] h-[19px]'} />
               <Link
                 href="/notifications"
                 aria-label={unreadNotifs > 0 ? `Notifications, ${unreadNotifs} unread` : 'Notifications'}

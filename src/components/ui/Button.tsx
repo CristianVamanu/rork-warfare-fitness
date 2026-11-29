@@ -17,7 +17,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    'bg-accent font-bold shadow-[0_0_22px_rgba(245,166,35,0.45),inset_0_1px_0_rgba(255,255,255,0.35)]',
+    'bg-accent font-bold shadow-[0_0_22px_rgb(var(--accent-rgb)/0.45),inset_0_1px_0_rgba(255,255,255,0.35)]',
   secondary:
     'wf-glow text-foreground',
   ghost:

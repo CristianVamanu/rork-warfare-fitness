@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic';
 
 import { useState, useEffect, useRef, Suspense } from 'react';
 import { motion } from 'framer-motion';
-import { Edit2, Camera, Dumbbell, Flame, Zap, Trophy, MessageSquare, Crown, CheckCircle, ExternalLink, Sun, Moon, ChevronRight, TrendingUp, LifeBuoy, Smartphone, Compass, Swords, CalendarCheck } from 'lucide-react';
+import { Edit2, Camera, Dumbbell, Flame, Zap, Trophy, MessageSquare, Crown, CheckCircle, ExternalLink, Sun, Moon, ChevronRight, TrendingUp, LifeBuoy, Smartphone, Compass, Swords, CalendarCheck, Palette } from 'lucide-react';
 import Link from 'next/link';
 import { HeroBadge, isHeroMember } from '@/components/ui/HeroBadge';
 import { useSearchParams } from 'next/navigation';
@@ -25,6 +25,8 @@ import { toggleEquipment, equipmentTier, equipmentLabel, isEquipmentItem, type E
 import { isInFreeTrial, freeTrialEndsAt } from '@/lib/membership';
 import { getActiveDiscountPercent, applyDiscount, getPlanBillingPeriods, kgToLbs } from '@/lib/utils';
 import { useTheme } from '@/contexts/ThemeContext';
+import { ThemeGrid } from '@/components/ui/ThemePicker';
+import { themeById } from '@/lib/themes';
 import { useRouter, usePathname } from 'next/navigation';
 import { startAppTour } from '@/components/app/AppTour';
 import { Header } from '@/components/layout/Header';
@@ -106,7 +108,7 @@ export default function ProfilePage() {
     }
   }
 
-  const { theme, toggleTheme } = useTheme();
+  const { theme } = useTheme();
   const router = useRouter();
   const pathname = usePathname();
   const [editModal, setEditModal] = useState(false);
@@ -921,25 +923,15 @@ export default function ProfilePage() {
         {/* Appearance */}
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.19 }}>
           <h2 className="text-xs font-medium text-text-tertiary uppercase tracking-wider mb-2 px-1">Appearance</h2>
-          <Card className="pf-card p-4 flex items-center justify-between">
-            <PfArt name="appearance" />
-            <div className="flex items-center gap-3">
-              <div className="pf-ic">
-                {theme === 'dark' ? <Moon className="w-6 h-6 text-accent" /> : <Sun className="w-6 h-6 text-accent" />}
-              </div>
+          <Card className="pf-card p-4">
+            <div className="flex items-center gap-3 mb-3">
+              <div className="pf-ic"><Palette className="w-6 h-6 text-accent" /></div>
               <div>
-                <p className="text-base font-bold text-white">{theme === 'dark' ? 'Dark Mode' : 'Light Mode'}</p>
-                <p className="text-xs text-text-secondary">Tap to switch theme</p>
+                <p className="text-base font-bold text-white">Theme</p>
+                <p className="text-xs text-text-secondary">{themeById(theme).name}. Changes the whole app, on every device you sign in on.</p>
               </div>
             </div>
-            <button
-              onClick={toggleTheme}
-              className={`relative w-12 h-6 rounded-full transition-colors duration-200 ${theme === 'light' ? 'bg-accent' : 'bg-white/20'}`}
-            >
-              <span
-                className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform duration-200 ${theme === 'light' ? 'translate-x-6' : 'translate-x-0'}`}
-              />
-            </button>
+            <ThemeGrid cols={4} />
           </Card>
         </motion.div>
 

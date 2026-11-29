@@ -14,7 +14,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { useAuth } from '@/contexts/AuthContext';
 import { formatMoney } from '@/lib/finance/money';
 
-export const C = { amber: '#F5A623', amber2: '#D9700A', signal: '#4FE3C1', alert: '#FF6B5B', dim: '#8A96A1', line: '#222222', info: '#3B82F6', ok: '#10B981' };
+export const C = { amber: 'var(--accent)', amber2: '#D9700A', signal: '#4FE3C1', alert: '#FF6B5B', dim: '#8A96A1', line: '#222222', info: '#3B82F6', ok: '#10B981' };
 
 export const money = (minor: number | null | undefined, cur: string, compact = false) => (minor == null ? '—' : formatMoney(Math.round(minor), cur, { compact }));
 export const pct = (v: number | null | undefined, d = 1) => (v == null || !Number.isFinite(v) ? '—' : `${(v * 100).toFixed(d)}%`);

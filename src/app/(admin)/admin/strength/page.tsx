@@ -171,7 +171,7 @@ export default function AdminStrengthPage() {
           {Object.values(cfg.exercises).map((m) => (
             <div key={m.id} className="border-t border-white/5 pt-3">
               <label className="flex items-center justify-between text-sm font-bold text-white">{m.name}
-                <span className="flex items-center gap-2 text-xs font-normal text-text-secondary">Ranked <input type="checkbox" checked={m.enabled} onChange={(e) => edit((c) => { c.exercises[m.id].enabled = e.target.checked; })} className="w-4 h-4 accent-[#F5A623]" /></span>
+                <span className="flex items-center gap-2 text-xs font-normal text-text-secondary">Ranked <input type="checkbox" checked={m.enabled} onChange={(e) => edit((c) => { c.exercises[m.id].enabled = e.target.checked; })} className="w-4 h-4 accent-accent" /></span>
               </label>
               <div className="grid grid-cols-4 gap-2 mt-2">
                 {(['male', 'female'] as const).flatMap((sex) => (['a200', 'a900'] as const).map((k) => (

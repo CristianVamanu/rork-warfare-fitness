@@ -236,7 +236,7 @@ function RestPill({ seconds, total, onSkip, onExtend }: RestPillProps) {
               <circle cx={26} cy={26} r={22} fill="none" stroke="var(--progress-track)" strokeWidth={4} />
               <motion.circle
                 cx={26} cy={26} r={22} fill="none"
-                stroke="#F5A623" strokeWidth={4}
+                stroke="var(--accent)" strokeWidth={4}
                 strokeLinecap="round"
                 strokeDasharray={2 * Math.PI * 22}
                 strokeDashoffset={2 * Math.PI * 22 * (1 - pct)}
@@ -471,7 +471,7 @@ function CardioTimerRow({
                 strokeDasharray={2 * Math.PI * 100}
                 animate={{ strokeDashoffset: 2 * Math.PI * 100 * (1 - ready / READY_SECONDS) }}
                 transition={{ duration: 0.9, ease: 'linear' }}
-                style={{ filter: 'drop-shadow(0 0 14px rgba(245,166,35,0.55))' }}
+                style={{ filter: 'drop-shadow(0 0 14px rgb(var(--accent-rgb)/0.55))' }}
               />
             </svg>
             <motion.span
@@ -519,7 +519,7 @@ function CardioTimerRow({
             <circle cx={36} cy={36} r={30} fill="none" stroke="var(--progress-track)" strokeWidth={5} />
             <motion.circle
               cx={36} cy={36} r={30} fill="none"
-              stroke="#F5A623" strokeWidth={5}
+              stroke="var(--accent)" strokeWidth={5}
               strokeLinecap="round"
               strokeDasharray={2 * Math.PI * 30}
               strokeDashoffset={2 * Math.PI * 30 * pct}
@@ -987,7 +987,7 @@ function HiitTimerRow({
             <circle cx={36} cy={36} r={30} fill="none" stroke="var(--progress-track)" strokeWidth={5} />
             <motion.circle
               cx={36} cy={36} r={30} fill="none"
-              stroke={phase === 'work' ? '#F5A623' : '#60A5FA'} strokeWidth={5}
+              stroke={phase === 'work' ? 'var(--accent)' : '#60A5FA'} strokeWidth={5}
               strokeLinecap="round"
               strokeDasharray={circumference}
               strokeDashoffset={circumference * (1 - pct)}

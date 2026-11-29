@@ -10,12 +10,13 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Sparkles, Play, ChevronRight, Flame, Droplet, Dumbbell, Trophy, Utensils, Flower2, Plus, Minus, Beef, Footprints, CalendarCheck } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { getHeroImage } from '@/lib/hero';
 import { useHealthHistory } from '@/lib/useHealthHistory';
 import { readiness } from '@/lib/healthTrends';
 import { useHomeChallenge } from './HomeHero';
 import { HomeDesktop } from './HomeDesktop';
 
-const AMBER = '#F5A623';
+const AMBER = 'var(--accent)';
 const GLOW_CARD: React.CSSProperties = {
   // Thin edge: faint at the top, amber along the bottom (gradient border),
   // and a small glow just under the card. Mostly dark, like the design.
@@ -69,7 +70,8 @@ export function HomeCommand({ name, kcal, kcalGoal, protein, proteinGoal, waterM
   onAddWater: () => void; onRemoveWater: () => void; waterBusy: boolean;
   /** +10 g protein, logged as a quick food entry. */ onAddProtein?: () => void; onRemoveProtein?: () => void; proteinBusy?: boolean;
 }) {
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+  const hero = getHeroImage(profile?.onboarding?.sex);
   const { days, loaded } = useHealthHistory(user?.uid, 15);
   const ready = readiness(days);
   const todayKey = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
@@ -102,25 +104,25 @@ export function HomeCommand({ name, kcal, kcalGoal, protein, proteinGoal, waterM
     // 11pt side margins like the design (the page gives 16). The photo hero
     // stays dark in both themes (wf-dark); everything below follows the theme.
     <>
-    <HomeDesktop name={name} kcal={kcal} kcalGoal={kcalGoal} protein={protein} proteinGoal={proteinGoal} waterMl={waterMl} waterGoalMl={waterGoalMl}
+    <HomeDesktop heroDesktop={hero.desktop} name={name} kcal={kcal} kcalGoal={kcalGoal} protein={protein} proteinGoal={proteinGoal} waterMl={waterMl} waterGoalMl={waterGoalMl}
       workouts={workouts} streak={streak} startHref={startHref} sessionsThisWeek={sessionsThisWeek} daysPerWeek={daysPerWeek} steps={steps}
       headline={headline} sub={sub} coachLine={hasWatch ? `${headline} ${sub}` : 'Your weekly report reads your logged sessions, food and recovery.'}
       challenge={challenge ? { id: challenge.id, title: challenge.title } : null}
       onAddWater={onAddWater} onRemoveWater={onRemoveWater} waterBusy={waterBusy} onAddProtein={onAddProtein} onRemoveProtein={onRemoveProtein} proteinBusy={proteinBusy} />
-    <div className="hc-root -mx-[5px] wf-only-mobile">
+    <div className="hc-root -mx-[5px] wf-only-mobile" style={{ ['--hero-desktop' as string]: `url(${hero.desktop})` }}>
       <div className="wf-dark">
       {/* Hero: runs up under the transparent header; greeting left, athlete right */}
       <div className="home-hero-box relative -mx-[11px] h-[182px] overflow-hidden">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/home/hero.webp" alt="" fetchPriority="high" className="home-hero-img absolute top-0 h-[230px] w-auto max-w-none object-cover" style={{ right: '-30px' }} />
-        <div aria-hidden className="home-hero-shade absolute inset-0" style={{ background: 'linear-gradient(90deg, #0A0A0A 18%, rgba(10,10,10,0) 55%)' }} />
+        <img src={hero.phone} alt="" fetchPriority="high" className="home-hero-img absolute top-0 h-[230px] w-auto max-w-none object-cover" style={{ right: '-30px', ['--hero-light' as string]: `url(${hero.phoneLight})` }} />
+        <div aria-hidden className="home-hero-shade absolute inset-0" style={{ background: 'linear-gradient(90deg, var(--background) 18%, rgb(var(--background-rgb)/0) 55%)' }} />
         {/* Darkens the corner under the bell / chat / settings buttons so they read over the art. */}
         <div aria-hidden className="home-hero-shade absolute right-0 top-0 w-[70%] h-[120px] pointer-events-none" style={{ background: 'radial-gradient(ellipse 60% 70% at 80% 25%, rgba(0,0,0,0.65), transparent 75%)' }} />
-        <div aria-hidden className="home-hero-shade absolute inset-x-0 bottom-0 h-14" style={{ background: 'linear-gradient(180deg, rgba(10,10,10,0), #0A0A0A)' }} />
+        <div aria-hidden className="home-hero-shade absolute inset-x-0 bottom-0 h-14" style={{ background: 'linear-gradient(180deg, rgb(var(--background-rgb)/0), var(--background))' }} />
         <div className="absolute left-[24px] top-[80px]">
           <h1 className="text-[22px] font-bold text-white tracking-[-0.01em] leading-none">Hello {name}<span aria-hidden className="ml-3 text-[17px] align-[2px]">👑</span></h1>
           <p className="text-[14px] text-white/70 mt-[9px] leading-none">Discipline builds freedom.</p>
-          <span aria-hidden className="block mt-[14px] h-[2px] w-[70px] rounded-full" style={{ background: AMBER, boxShadow: '0 0 6px rgba(245,166,35,0.8)' }} />
+          <span aria-hidden className="block mt-[14px] h-[2px] w-[70px] rounded-full" style={{ background: AMBER, boxShadow: '0 0 6px rgb(var(--accent-rgb)/0.8)' }} />
         </div>
       </div>
       </div>

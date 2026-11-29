@@ -153,8 +153,8 @@ export default function LiftStrengthPage() {
             <h2 id="hist-h" className="sr-h mb-2">Your ratings over time</h2>
             <Card className="p-4">
               <svg viewBox={`-6 -6 ${Wd + 12} ${H + 12}`} className="w-full h-28" role="img" aria-label={`Rating history: ${hist.map((p) => p.score).join(', ')}`}>
-                {hist.length > 1 && <polyline points={pts} fill="none" stroke="#F5A623" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />}
-                {hist.map((p, i) => <circle key={i} cx={hist.length === 1 ? Wd / 2 : (i / (hist.length - 1)) * Wd} cy={H - (p.score / 1000) * H} r="3.5" fill="#F5A623" />)}
+                {hist.length > 1 && <polyline points={pts} fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />}
+                {hist.map((p, i) => <circle key={i} cx={hist.length === 1 ? Wd / 2 : (i / (hist.length - 1)) * Wd} cy={H - (p.score / 1000) * H} r="3.5" fill="var(--accent)" />)}
               </svg>
               <p className="text-xs text-text-secondary">Best {rating!.best.score} on {new Date(rating!.best.at).toLocaleDateString()} · {rating!.count} rated {rating!.count === 1 ? 'workout' : 'workouts'}</p>
             </Card>

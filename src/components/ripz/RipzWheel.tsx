@@ -156,7 +156,7 @@ export function RipzWheel({ audio, onPick }: { audio: RipzAudio; onPick: (pack: 
       </div>
       <button type="button" onClick={spin} disabled={spinning}
         className="mt-3 mx-auto flex items-center justify-center gap-2 h-11 px-6 rounded-full border border-accent/50 text-sm font-black text-white disabled:opacity-60 active:scale-95 transition-transform"
-        style={{ background: 'linear-gradient(180deg, rgba(245,166,35,0.22), rgba(245,166,35,0.06))', boxShadow: '0 0 18px -6px rgba(245,166,35,0.7)' }}>
+        style={{ background: 'linear-gradient(180deg, rgb(var(--accent-rgb)/0.22), rgb(var(--accent-rgb)/0.06))', boxShadow: '0 0 18px -6px rgb(var(--accent-rgb)/0.7)' }}>
         <Dices className={`w-4 h-4 text-accent ${spinning ? 'animate-spin' : ''}`} /> {spinning ? 'Spinning…' : 'Spin for a random pack'}
       </button>
       <p className="text-center wf-readout text-[10px] font-bold text-text-tertiary mt-3">Swipe to choose · or spin and let luck decide</p>

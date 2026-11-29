@@ -7,28 +7,28 @@ describe('where light mode may show', () => {
   it('is dark everywhere for someone signed out — the bug this fixes', () => {
     // A member switched to light, logged out, and the landing page and
     // login screen were light. Nobody signed out has a preference to honour.
-    expect(resolveTheme({ preference: 'light', signedIn: false, inAppShell: true })).toBe('dark');
-    expect(resolveTheme({ preference: 'light', signedIn: false, inAppShell: false })).toBe('dark');
+    expect(resolveTheme({ preference: 'signature', signedIn: false, inAppShell: true })).toBe('obsidian');
+    expect(resolveTheme({ preference: 'signature', signedIn: false, inAppShell: false })).toBe('obsidian');
   });
 
   it('is dark on public pages even for a signed-in member who prefers light', () => {
-    expect(resolveTheme({ preference: 'light', signedIn: true, inAppShell: false })).toBe('dark');
+    expect(resolveTheme({ preference: 'signature', signedIn: true, inAppShell: false })).toBe('obsidian');
   });
 
   it('leaves the document alone until auth has resolved — the flash fix', () => {
     // Before auth resolves, signedIn is false for everyone. Writing 'dark'
     // then stripped the class the pre-hydration script had added, giving
     // a light-mode member light → dark → light on every app-shell load.
-    expect(resolveTheme({ preference: 'light', signedIn: false, inAppShell: false, authResolved: false })).toBeNull();
-    expect(resolveTheme({ preference: 'light', signedIn: false, inAppShell: true, authResolved: false })).toBeNull();
+    expect(resolveTheme({ preference: 'signature', signedIn: false, inAppShell: false, authResolved: false })).toBeNull();
+    expect(resolveTheme({ preference: 'signature', signedIn: false, inAppShell: true, authResolved: false })).toBeNull();
     // ...and decides normally once it has.
-    expect(resolveTheme({ preference: 'light', signedIn: true, inAppShell: true, authResolved: true })).toBe('light');
-    expect(resolveTheme({ preference: 'light', signedIn: false, inAppShell: true, authResolved: true })).toBe('dark');
+    expect(resolveTheme({ preference: 'signature', signedIn: true, inAppShell: true, authResolved: true })).toBe('signature');
+    expect(resolveTheme({ preference: 'signature', signedIn: false, inAppShell: true, authResolved: true })).toBe('obsidian');
   });
 
   it('honours the preference inside the app shell while signed in', () => {
-    expect(resolveTheme({ preference: 'light', signedIn: true, inAppShell: true })).toBe('light');
-    expect(resolveTheme({ preference: 'dark', signedIn: true, inAppShell: true })).toBe('dark');
+    expect(resolveTheme({ preference: 'signature', signedIn: true, inAppShell: true })).toBe('signature');
+    expect(resolveTheme({ preference: 'obsidian', signedIn: true, inAppShell: true })).toBe('obsidian');
   });
 });
 
@@ -55,9 +55,10 @@ describe('the pre-hydration path list', () => {
 
   it('produces a script that only ever ADDS the class, guarded on both flags', () => {
     const s = themeBootstrapScript();
-    expect(s).toContain("localStorage.getItem('theme')==='light'");
+    expect(s).toContain("localStorage.getItem('theme')");
     expect(s).toContain("localStorage.getItem('wf:session')==='1'");
     expect(s).toContain("classList.add('light')");
+    expect(s).toContain("setAttribute('data-theme',t)");
     expect(s).not.toContain('classList.remove');
     expect(s.startsWith('try{')).toBe(true);
     expect(s.endsWith('catch(e){}')).toBe(true);
@@ -68,5 +69,15 @@ describe('the pre-hydration path list', () => {
     // '/dashboards' — the script uses `p===a[i]||p.indexOf(a[i]+'/')===0`.
     const s = themeBootstrapScript();
     expect(s).toContain("p===a[i]||p.indexOf(a[i]+'/')===0");
+  });
+});
+
+describe('stored values', () => {
+  it('reads the old light/dark toggle as the matching themes', async () => {
+    const { normalizeTheme } = await import('./themes');
+    expect(normalizeTheme('light')).toBe('signature');
+    expect(normalizeTheme('dark')).toBe('obsidian');
+    expect(normalizeTheme('neon')).toBe('neon');
+    expect(normalizeTheme('nope')).toBeNull();
   });
 });

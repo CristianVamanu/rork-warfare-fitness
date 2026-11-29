@@ -186,13 +186,13 @@ export function OverviewDash() {
             </div>
             <svg viewBox={`0 0 ${W} ${H}`} className="ov-chart" preserveAspectRatio="none" aria-label="Revenue over time">
               <defs>
-                <linearGradient id="ovf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#F5A623" stopOpacity=".35" /><stop offset="1" stopColor="#F5A623" stopOpacity="0" /></linearGradient>
-                <pattern id="ovl" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M3 0V6" stroke="rgba(245,166,35,.18)" strokeWidth="1" /></pattern>
+                <linearGradient id="ovf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--accent)" stopOpacity=".35" /><stop offset="1" stopColor="var(--accent)" stopOpacity="0" /></linearGradient>
+                <pattern id="ovl" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M3 0V6" stroke="rgb(var(--accent-rgb)/.18)" strokeWidth="1" /></pattern>
               </defs>
               {[0.25, 0.5, 0.75].map((f) => <line key={f} x1="0" x2={W} y1={H * f} y2={H * f} stroke="currentColor" strokeOpacity=".07" />)}
               {path && <path d={`${path} L${W},${H} L0,${H} Z`} fill="url(#ovl)" />}
               {path && <path d={`${path} L${W},${H} L0,${H} Z`} fill="url(#ovf)" />}
-              {path && <path d={path} fill="none" stroke="#F5A623" strokeWidth="2.5" />}
+              {path && <path d={path} fill="none" stroke="var(--accent)" strokeWidth="2.5" />}
             </svg>
             {series.length === 0 && <p className="ov-empty">No payments in this period yet.</p>}
           </>

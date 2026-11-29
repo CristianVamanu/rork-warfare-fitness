@@ -463,7 +463,7 @@ export default function ProgramDetailPage() {
         {isEnrolled && todayDay && !nextIsLocked && (
           <div className="wf-rise" style={{ animationDelay: `${0.08}s` }}>
             <h2 className="text-base font-bold text-white mb-3">Next Workout</h2>
-            <Card className={`relative overflow-hidden p-4 ${isRestToday ? 'border-white/10' : 'border-accent/45 shadow-[0_0_40px_-8px_rgba(245,166,35,0.5)]'}`}>
+            <Card className={`relative overflow-hidden p-4 ${isRestToday ? 'border-white/10' : 'border-accent/45 shadow-[0_0_40px_-8px_rgb(var(--accent-rgb)/0.5)]'}`}>
               {/* Ember wash + hairline grid — the same "tech" surface the
                   home hero uses, so the session that is up next reads as the
                   live thing on the page rather than another list row. */}
@@ -634,7 +634,7 @@ export default function ProgramDetailPage() {
                             } ${
                               isLocked ? 'opacity-60' :
                               isCompleted ? 'border-success/35 shadow-[0_0_24px_-8px_rgba(16,185,129,0.45)]' :
-                              isToday ? 'border-accent/60 shadow-[0_0_34px_-6px_rgba(245,166,35,0.55)]' :
+                              isToday ? 'border-accent/60 shadow-[0_0_34px_-6px_rgb(var(--accent-rgb)/0.55)]' :
                               isRestPassed ? 'opacity-55' :
                               day.isRest ? 'border-dashed' : ''
                             }`}

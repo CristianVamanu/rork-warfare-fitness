@@ -20,7 +20,7 @@ export function RankProgress({ score, cfg }: { score: number; cfg: StrengthConfi
   const pct = Math.max(3, Math.min(100, ((score - lo) / Math.max(1, hi - lo)) * 100));
   return (
     <div className="h-1.5 rounded-full bg-white/10 overflow-hidden" role="progressbar" aria-valuemin={lo} aria-valuemax={hi} aria-valuenow={score} aria-label="Progress to the next rank">
-      <div className="h-full rounded-full" style={{ width: `${pct}%`, background: 'linear-gradient(90deg,#E87900,#F5A623)' }} />
+      <div className="h-full rounded-full" style={{ width: `${pct}%`, background: 'linear-gradient(90deg,var(--accent-deep),var(--accent))' }} />
     </div>
   );
 }

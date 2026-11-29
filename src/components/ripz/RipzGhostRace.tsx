@@ -13,7 +13,7 @@ import { ghostSeconds, judgeRun, formatRace, type RipzGhost, type GhostVerdict }
 
 type Phase = 'idle' | 'ready' | 'run' | 'done';
 
-export function RipzGhostRace({ moveId, moveName, count, ghost, audio, color = '#F5A623', busy, onFinish, onLogOnly }: {
+export function RipzGhostRace({ moveId, moveName, count, ghost, audio, color = 'var(--accent)', busy, onFinish, onLogOnly }: {
   moveId: string; moveName: string; count: number; ghost?: RipzGhost; audio: RipzAudio; color?: string; busy?: boolean;
   /** Called once the member taps "Log it" after a race. */
   onFinish: (seconds: number, verdict: GhostVerdict) => void;

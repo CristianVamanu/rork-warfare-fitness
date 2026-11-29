@@ -157,7 +157,7 @@ export function WorkoutShareCard({
         <div className="relative rounded-xl border border-accent/[0.18] mb-4 overflow-hidden text-center px-3.5 pt-3.5 pb-3 wf-rise" style={{ animationDelay: `${0.15}s` }}>
           <motion.p
             className="text-[52px] leading-[1.05] mb-0"
-            style={{ filter: 'drop-shadow(0 0 18px rgba(245,166,35,0.75)) drop-shadow(0 2px 3px rgba(0,0,0,0.8))' }}
+            style={{ filter: 'drop-shadow(0 0 18px rgb(var(--accent-rgb)/0.75)) drop-shadow(0 2px 3px rgba(0,0,0,0.8))' }}
             animate={{ scale: [1, 1.06, 1] }}
             transition={{ duration: 2.2, repeat: Infinity, repeatDelay: 1.2, ease: 'easeInOut' }}
           >
