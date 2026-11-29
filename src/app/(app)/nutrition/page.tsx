@@ -101,6 +101,12 @@ function NutritionPageInner() {
     if (profile?.goals) setGoals(profile.goals);
   }, [profile?.goals]);
 
+  // The Hydration links (/nutrition#water) land on the water card once the page has drawn.
+  useEffect(() => {
+    if (loading || window.location.hash !== '#water') return;
+    document.getElementById('water')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [loading]);
+
   useEffect(() => {
     const onFocus = () => { if (!loading) refresh().catch(console.error); };
     window.addEventListener('focus', onFocus);
@@ -373,7 +379,7 @@ function NutritionPageInner() {
         </div>
 
         {/* Water — today only for logging, history for any day */}
-        <div className="wf-rise" style={{ animationDelay: `${0.05}s` }}>
+        <div id="water" className="wf-rise scroll-mt-24" style={{ animationDelay: `${0.05}s` }}>
           <Card glass className="p-4">
             <div className="flex items-center gap-4">
               <Ring value={goals.water > 0 ? waterMl / goals.water : 0} size={56} stroke={6} color="#3B82F6">

@@ -14,6 +14,9 @@ import { verifyAuthedNotTfaPending } from '@/lib/verifyAdmin';
 import { rateLimit } from '@/lib/rateLimit';
 import { cleanCustomProgram, customProgramDoc, MAX_CUSTOM_PROGRAMS } from '@/lib/customProgram';
 
+/** A Firestore document id: anything else (a slash, say) would throw in .doc(). */
+const DOC_ID = /^[A-Za-z0-9_-]{1,80}$/;
+
 export async function POST(req: NextRequest) {
   const auth = await verifyAuthedNotTfaPending(req);
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
@@ -30,6 +33,7 @@ export async function POST(req: NextRequest) {
   const doc = customProgramDoc(value, auth.uid);
 
   if (typeof body?.id === 'string' && body.id) {
+    if (!DOC_ID.test(body.id)) return NextResponse.json({ error: 'Program not found' }, { status: 404 });
     const ref = col.doc(body.id);
     const cur = await ref.get();
     if (!cur.exists || cur.data()?.ownerId !== auth.uid || cur.data()?.visibility !== 'personal') return NextResponse.json({ error: 'Program not found' }, { status: 404 });
@@ -50,6 +54,7 @@ export async function DELETE(req: NextRequest) {
   const db = getAdminDb(app);
   const id = new URL(req.url).searchParams.get('id') ?? '';
   if (!id) return NextResponse.json({ error: 'Bad request' }, { status: 400 });
+  if (!DOC_ID.test(id)) return NextResponse.json({ error: 'Program not found' }, { status: 404 });
   const ref = db.collection('programs').doc(id);
   const cur = await ref.get();
   if (!cur.exists || cur.data()?.ownerId !== auth.uid || cur.data()?.visibility !== 'personal') return NextResponse.json({ error: 'Program not found' }, { status: 404 });

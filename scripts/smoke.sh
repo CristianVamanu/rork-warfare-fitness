@@ -84,7 +84,7 @@ else
   RUN_SHA=$(body_grep '"sha":"[0-9a-z]*"' | sed 's/.*:"//; s/"//')
   LOCAL_SHA=$(git rev-parse --short HEAD 2>/dev/null || echo "")
   if [ "$RUN_SHA" = "unknown" ] || [ -z "$LOCAL_SHA" ]; then warn "running build sha is '$RUN_SHA' (BUILD_SHA not inlined — fine locally, wrong on the server)"
-  elif [ "$RUN_SHA" = "$LOCAL_SHA" ]; then ok "running build is $RUN_SHA, same as the checkout"
+  elif [ "${RUN_SHA#"$LOCAL_SHA"}" != "$RUN_SHA" ] || [ "${LOCAL_SHA#"$RUN_SHA"}" != "$LOCAL_SHA" ]; then ok "running build is $RUN_SHA, same as the checkout"
   else fail "running build is $RUN_SHA but the checkout is $LOCAL_SHA — the old build is still serving"; fi
 fi
 

@@ -24,8 +24,9 @@ export async function POST(req: NextRequest) {
   const eventId = typeof body?.eventId === 'string' && /^[A-Za-z0-9_-]{6,80}$/.test(body.eventId) ? body.eventId : null;
   if (!eventId || !Array.isArray(body?.exercises)) return NextResponse.json({ error: 'Bad request' }, { status: 400 });
 
-  // No real training day has more than a handful of saved workouts.
-  const rl = await rateLimit({ scope: 'strength-score', key: auth.uid, windowMs: 60 * 60 * 1000, max: 12 });
+  // A quick "Log a lift" is one save each, so the cap leaves room for a full
+  // session logged lift by lift while still stopping a script.
+  const rl = await rateLimit({ scope: 'strength-score', key: auth.uid, windowMs: 60 * 60 * 1000, max: 60 });
   if (!rl.allowed) return NextResponse.json({ error: 'Too many workouts scored. Try again later.' }, { status: 429 });
 
   // If the workout event already landed, it must belong to the caller.

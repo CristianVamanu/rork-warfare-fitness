@@ -67,6 +67,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, name: other.data().name ?? 'Member' });
   }
   if (body.action === 'remove' && typeof body.uid === 'string') {
+    // Only an existing friend can be removed, so this never touches a stranger's profile.
+    if (!me.friends.includes(body.uid)) return NextResponse.json({ error: 'That person is not in your friends.' }, { status: 404 });
     const batch = a.db.batch();
     batch.set(profiles.doc(a.uid), { friends: FieldValue.arrayRemove(body.uid) }, { merge: true });
     batch.set(profiles.doc(body.uid), { friends: FieldValue.arrayRemove(a.uid) }, { merge: true });

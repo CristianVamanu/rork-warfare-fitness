@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { BadgeCheck } from 'lucide-react';
+import { BadgeCheck, UserMinus } from 'lucide-react';
 import { badgeSrc, flagEmoji, getBoard, getFriends, friendAction, type BoardPage, type StrengthMe } from '@/lib/strength/client';
 import type { StrengthConfig } from '@/lib/strength/engine';
 
@@ -67,6 +67,12 @@ export function Leaderboard({ me, exercise }: { me: StrengthMe; exercise: string
   }, [exercise, scope, missing, p.country, p.sex, p.band]);
   useEffect(() => { void load(); }, [load]);
 
+  const removeFriend = async (uid: string, name: string) => {
+    if (!window.confirm(`Remove ${name} from your friends? You will stop seeing each other's ranks.`)) return;
+    try { await friendAction({ action: 'remove', uid }); toast.success(`${name} removed`); void load(); }
+    catch (e) { toast.error((e as Error).message); }
+  };
+
   return (
     <div>
       <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1" role="tablist" aria-label="Leaderboard scope">
@@ -99,6 +105,9 @@ export function Leaderboard({ me, exercise }: { me: StrengthMe; exercise: string
             </span>
             <RankBadge rank={r.rank} size={28} />
             <span className="w-10 text-right text-sm font-black text-white tabular-nums">{r.score}</span>
+            {scope === 'friends' && !r.me && (
+              <button onClick={() => { void removeFriend(r.uid, r.name); }} aria-label={`Remove ${r.name} from friends`} className="p-1.5 -mr-1 text-text-tertiary hover:text-danger"><UserMinus className="w-4 h-4" /></button>
+            )}
           </li>
         ))}
       </ol>
