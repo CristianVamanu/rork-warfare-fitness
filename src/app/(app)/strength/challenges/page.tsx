@@ -8,6 +8,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { getChallenges, challengeAction, challengeBadgeSrc, type ChallengeView } from '@/lib/strength/client';
 import { LogLift } from '@/components/strength/LogLift';
+import { StrengthShare } from '@/components/strength/StrengthShare';
 
 const TYPES = { improvement: ['Biggest improvement', 'points gained'], highest: ['Highest rating', 'rating'], rankups: ['Most rank-ups', 'rank-ups'], three_lift: ['Three-lift total (bench, squat, deadlift)', 'combined rating'] } as const;
 const field = 'mt-1 w-full rounded-xl bg-surface-elevated border border-white/10 px-3 py-2.5 text-sm text-white';
@@ -70,6 +71,14 @@ export default function StrengthChallengesPage() {
                       <LogLift lifts={lifts} fixed={lifts.length === 1 ? lifts[0].id : undefined} label={lifts.length === 1 ? `Log ${lifts[0].name.toLowerCase()} now` : 'Log a lift now'} onLogged={() => { void load(); }} />
                     </div>
                   )}
+                  {best !== undefined && c.exerciseId && (() => {
+                    let rank = 0; data.ranks.forEach((r, k) => { if (best >= r.min) rank = k; });
+                    return (
+                      <div className="mt-2 sr-actions grid grid-cols-1">
+                        <StrengthShare label="Share my challenge result" data={{ lift: liftName(c) ?? '', score: best, rank, rankName: data.ranks[rank].name, rankColor: data.ranks[rank].color, est: null, bodyweight: null, date: new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }), name: data.me.name, photo: data.me.photo, challenge: { title: c.title, score: `${c.me!.value} ${TYPES[c.type][1]}` } }} />
+                      </div>
+                    );
+                  })()}
                   {c.state === 'live' && <p className="text-[11px] text-text-tertiary mt-2">There is nothing to submit. Any working set you log counts automatically, here or in a workout.</p>}
                 </div>
               );

@@ -55,7 +55,7 @@ export async function GET(req: NextRequest) {
   }));
   out.sort((x, y) => (x.state === 'live' ? 0 : x.state === 'upcoming' ? 1 : 2) - (y.state === 'live' ? 0 : y.state === 'upcoming' ? 1 : 2) || x.endAt - y.endAt);
   const cfg = await getStrengthConfig(a.db);
-  return NextResponse.json({ challenges: out, canCreate: user.role === 'admin' ? 'any' : user.role === 'trainer' ? 'team' : null, lifts: Object.values(cfg.exercises).filter((m) => m.enabled).map((m) => ({ id: m.id, name: m.name })), models: Object.values(cfg.exercises).filter((m) => m.enabled) });
+  return NextResponse.json({ challenges: out, canCreate: user.role === 'admin' ? 'any' : user.role === 'trainer' ? 'team' : null, lifts: Object.values(cfg.exercises).filter((m) => m.enabled).map((m) => ({ id: m.id, name: m.name })), models: Object.values(cfg.exercises).filter((m) => m.enabled), ranks: cfg.ranks, me: { name: String(user.displayName || 'Member').slice(0, 40), photo: typeof user.photoURL === 'string' ? user.photoURL : null } });
 }
 
 export async function POST(req: NextRequest) {
