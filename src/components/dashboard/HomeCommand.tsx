@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Sparkles, Play, ChevronRight, Flame, Droplet, Dumbbell, Trophy, Utensils, Flower2, Plus, Minus, Beef, Footprints, CalendarCheck } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { getHeroImage } from '@/lib/hero';
+import { getHeroImage, heroSexFromProfile } from '@/lib/hero';
 import { useTheme } from '@/contexts/ThemeContext';
 import { themeById } from '@/lib/themes';
 import { useHealthHistory } from '@/lib/useHealthHistory';
@@ -74,7 +74,7 @@ export function HomeCommand({ name, kcal, kcalGoal, protein, proteinGoal, waterM
 }) {
   const { user, profile } = useAuth();
   const { theme } = useTheme();
-  const hero = getHeroImage(profile?.onboarding?.sex, theme);
+  const hero = getHeroImage(heroSexFromProfile(profile), theme);
   const { days, loaded } = useHealthHistory(user?.uid, 15);
   const ready = readiness(days);
   const todayKey = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();

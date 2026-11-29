@@ -23,3 +23,14 @@ export function getHeroImage(sex: HeroSex, theme: ThemeId = DEFAULT_THEME): Hero
   const t = THEMES.some((x) => x.id === theme) ? theme : DEFAULT_THEME;
   return set(sex === 'female' ? 'female' : 'male', t);
 }
+
+/**
+ * The member's sex as the hero needs it. Onboarding writes its answers at the
+ * top of the user document (users.sex); older profiles may hold them under
+ * users.onboarding. Top level first, like nutritionInputsFromProfile.
+ */
+export function heroSexFromProfile(profile: unknown): HeroSex {
+  const p = (profile ?? {}) as { sex?: unknown; onboarding?: { sex?: unknown } };
+  const v = p.sex ?? p.onboarding?.sex;
+  return v === 'male' || v === 'female' ? v : null;
+}
