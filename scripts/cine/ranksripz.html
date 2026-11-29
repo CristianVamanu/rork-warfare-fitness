@@ -1,0 +1,136 @@
+<!doctype html><html><head><meta charset="utf-8">
+<!-- "Rip a pack. Earn your rank." 9:16 reel (23 s) for Ripz and Strength Ranks.
+     Scenes: opening, the Ripz packs and one pack ripped open, the rank ladder,
+     the Apex reveal (the centrepiece), the close. Real app art only: the Ripz packs,
+     the nine rank badges and the logo, copied next to this file. Designed at 1080x1920;
+     text stays inside the Reels safe area (top 250, bottom 1540).
+     render169.mjs drives setT(t): PAGE=ranksripz.html VW=1080 VH=1920. Scene times are in T;
+     score_ranksripz.py follows the same times. -->
+<style>
+@font-face{font-family:Kanit;src:url(kanit-800-italic.woff2)}
+*{margin:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#000;font-family:"Helvetica Neue",Inter,"SF Pro Display",system-ui,sans-serif;color:#fff}
+.w{position:absolute;inset:0}.abs{position:absolute}
+#bg{background:radial-gradient(1200px 820px at 76% 28%,rgba(255,122,26,.17),transparent 62%),radial-gradient(900px 700px at 10% 92%,rgba(255,122,26,.10),transparent 62%),linear-gradient(180deg,#0B0B0E,#040405)}
+.vig{background:radial-gradient(1000px 1500px at 50% 50%,transparent 52%,rgba(0,0,0,.72));pointer-events:none}
+.tr{font-weight:300;letter-spacing:.4em;text-transform:uppercase}
+.kan{font-family:Kanit;font-style:italic;font-weight:800;text-transform:uppercase;line-height:.95}
+.gold{background:linear-gradient(180deg,#FFE29A,#F5A623 55%,#C2700A);-webkit-background-clip:text;background-clip:text;color:transparent}
+.big{font-weight:600;letter-spacing:-.02em;line-height:1.02}
+.c{left:0;right:0;text-align:center}
+#stage{perspective:2400px}
+.pk{position:absolute;left:540px;top:1080px;width:420px;height:666px;margin:-333px 0 0 -210px;will-change:transform}
+.pk img{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 50px 60px rgba(0,0,0,.6))}
+.bd{position:absolute;will-change:transform}
+.bd img{width:100%;height:100%;display:block}
+.sp{position:absolute;left:540px;top:980px;width:10px;height:10px;margin:-5px;border-radius:50%;background:#FFE29A;box-shadow:0 0 14px 4px rgba(255,190,80,.9)}
+.letter{position:absolute;left:0;right:0;height:0;background:#000}
+</style></head><body>
+<div class="w" id="bg"></div><div class="w" id="stage"></div><div class="w" id="ui"></div><div class="w vig"></div>
+<div class="w" id="flash" style="background:#fff;opacity:0;pointer-events:none"></div>
+<div class="letter" id="lb1" style="top:0"></div><div class="letter" id="lb2" style="bottom:0"></div>
+<script>
+const Q=new URLSearchParams(location.search), $=(s)=>document.querySelector(s), stage=$('#stage'), ui=$('#ui');
+const h=(s,root=ui)=>{root.insertAdjacentHTML('beforeend',s);return root.lastElementChild;};
+const cl=(x)=>Math.min(1,Math.max(0,x)), ease=(x)=>{x=cl(x);return 1-Math.pow(1-x,3);}, io=(x)=>{x=cl(x);return x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;}, lerp=(a,b,k)=>a+(b-a)*k;
+const back=(x)=>{x=cl(x);const c=1.9;return 1+(c+1)*Math.pow(x-1,3)+c*Math.pow(x-1,2);};
+const win=(t,a,b,fi=.5,fo=.5)=>cl((t-a)/fi)*(1-cl((t-(b-fo))/fo));
+const vis=(e,o)=>{e.style.opacity=o;e.style.visibility=o>0.002?'visible':'hidden';};
+// seeded random so every frame render is identical
+let sd=7;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647;};
+// s2 Ripz, rip = the tear, s3 the ladder, s4 the Apex reveal (hit = the badge lands), s5 the close
+const T={s2:2.7,rip:5.5,s3:8.6,s4:13.2,hit:15.0,s5:19.2,end:23.2}; window.DUR=T.end;
+
+// Scene 1 · opening
+const s1=h(`<div class="w" style="background:#000">
+  <div class="abs" id="g1" style="left:50%;top:50%;width:1500px;height:1500px;margin:-750px 0 0 -750px;background:radial-gradient(closest-side,rgba(255,140,40,.22),transparent)"></div>
+  <div class="abs c" style="top:790px"><div class="big" id="a1" style="font-size:88px;font-weight:300;letter-spacing:.14em;text-transform:uppercase">Rip a pack.</div>
+  <div class="big" id="a2" style="font-size:88px;font-weight:300;letter-spacing:.14em;text-transform:uppercase;margin-top:18px;color:#FF9A3D">Earn your rank.</div></div></div>`);
+
+// Scene 2 · Ripz
+const PK=['purple','red','blue','gold','green','teal','steel'].map((id)=>h(`<div class="pk"><img src="${id}.webp"></div>`,stage));
+const top2=h(`<div class="pk" style="z-index:30"><img src="gold.webp" style="clip-path:inset(0 0 87% 0)"></div>`,stage);
+const card=h(`<div class="abs" style="left:540px;top:1040px;width:380px;height:520px;margin:-260px 0 0 -190px;border-radius:34px;background:linear-gradient(160deg,#1c1407,#0a0806);border:3px solid #FF6A1F;box-shadow:0 0 70px rgba(255,106,31,.55),inset 0 0 60px rgba(255,106,31,.14);text-align:center;z-index:28">
+  <div class="tr" style="font-size:19px;letter-spacing:.34em;color:#FF6A1F;margin-top:54px">Veteran</div>
+  <div class="kan gold" style="font-size:230px;margin-top:26px;padding:0 20px">60</div>
+  <div class="kan" style="font-size:54px;margin-top:10px">Push-ups</div>
+  <div class="tr" style="font-size:17px;letter-spacing:.3em;opacity:.6;margin-top:30px">Today's challenge</div></div>`,stage);
+const c2=h(`<div class="abs c" style="top:262px"><div class="tr" style="font-size:24px;color:#FF9A3D">Ripz</div>
+  <div class="big" id="c2t" style="font-size:86px;margin-top:22px"></div></div>`);
+
+// Scene 3 · the ladder
+const RK=[['recruit','Recruit','#8A9099'],['bronze','Bronze','#C97B45'],['silver','Silver','#C9CED6'],['gold','Gold','#F0B63C'],['platinum','Platinum','#DDE3EA'],['diamond','Diamond','#9ED6FF'],['elite','Elite','#F5A623'],['titan','Titan','#A8AEB8'],['apex','Apex','#FFD875']];
+const BD=RK.slice(0,8).map((r,i)=>h(`<div class="bd" style="width:620px;height:620px;left:230px;top:770px"><img src="wf_rank_${i+1}_${r[0]}.webp"></div>`,stage));
+const c3=h(`<div class="abs c" style="top:262px"><div class="tr" style="font-size:24px;color:#FF9A3D">Strength ranks</div>
+  <div class="big" style="font-size:86px;margin-top:22px">Every lift<br>is scored.</div></div>`);
+const n3=h(`<div class="abs c" style="top:1420px"><div class="kan" id="n3t" style="font-size:104px"></div><div class="tr" id="n3n" style="font-size:22px;letter-spacing:.34em;opacity:.7;margin-top:16px"></div></div>`);
+
+// Scene 4 · the Apex reveal
+const rays=h(`<div class="abs" style="left:540px;top:980px;width:2600px;height:2600px;margin:-1300px;background:repeating-conic-gradient(from 0deg,rgba(255,200,90,.34) 0 5deg,transparent 5deg 15deg);-webkit-mask-image:radial-gradient(closest-side,#000 8%,rgba(0,0,0,.5) 34%,transparent 72%);mask-image:radial-gradient(closest-side,#000 8%,rgba(0,0,0,.5) 34%,transparent 72%)"></div>`,stage);
+const glow=h(`<div class="abs" style="left:540px;top:980px;width:1500px;height:1500px;margin:-750px;background:radial-gradient(closest-side,rgba(255,196,80,.6),rgba(255,140,30,.18) 46%,transparent 70%)"></div>`,stage);
+const ring=h(`<div class="abs" style="left:540px;top:980px;width:700px;height:700px;margin:-350px;border-radius:50%;border:6px solid rgba(255,220,140,.9);box-shadow:0 0 40px rgba(255,190,80,.8)"></div>`,stage);
+const SP=Array.from({length:54},()=>{const e=h(`<div class="sp"></div>`,stage);e.a=rnd()*Math.PI*2;e.v=420+rnd()*980;e.s=.5+rnd()*1.4;e.d=rnd()*.25;return e;});
+const apex=h(`<div class="bd" style="width:860px;height:860px;left:110px;top:550px;z-index:40"><img src="wf_rank_9_apex.webp"></div>`,stage);
+const q4=h(`<div class="abs c" style="top:860px"><div class="big" id="q4t" style="font-size:66px;font-weight:300;letter-spacing:.18em;line-height:1.25;text-transform:uppercase">One rank<br>sits above<br>them all.</div></div>`);
+const c4=h(`<div class="abs c" style="top:270px"><div class="tr" id="u1" style="font-size:25px;letter-spacing:.42em;color:#FFD875">New rank unlocked</div></div>`);
+const b4=h(`<div class="abs c" style="top:1392px"><div class="kan gold" id="u2" style="font-size:210px;padding:0 30px">Apex</div>
+  <div class="tr" id="u3" style="font-size:23px;letter-spacing:.34em;margin-top:8px">The top of the ladder</div></div>`);
+
+// Scene 5 · close
+const row=h(`<div class="abs" style="left:0;right:0;top:1000px;text-align:center"><img class="rb" src="wf_rank_9_apex.webp" style="height:430px;display:block;margin:0 auto 6px"><div style="display:flex;justify-content:center;gap:4px">${RK.slice(0,8).map((r,i)=>`<img class="rb" src="wf_rank_${i+1}_${r[0]}.webp" style="height:122px">`).join('')}</div></div>`);
+const RB=[...row.querySelectorAll('.rb')];
+const end=h(`<div class="abs c" style="top:290px">
+  <div class="tr" id="e1" style="font-size:20px;letter-spacing:.3em;color:#FF9A3D">Daily packs · Nine ranks · One ladder</div>
+  <div class="big" id="e2" style="font-size:112px;margin-top:36px">Where do<br><span style="color:#FF9A3D">you</span> rank?</div>
+  <img id="e3" src="logo-wf.webp" style="height:84px;margin-top:64px">
+  <div class="tr" id="e4" style="font-size:27px;margin-top:36px;letter-spacing:.32em">warfarefitness.com</div>
+  <div id="e5" style="font-weight:300;font-size:21px;letter-spacing:.22em;margin-top:16px;opacity:.6;text-transform:uppercase">7 days free · iPhone · Android · Web</div></div>`);
+
+window.setT=(t)=>{
+  // cinema bars close in for the reveal
+  const bar=win(t,T.s4-.3,T.s5,.8,.5)*150; $('#lb1').style.height=bar+'px'; $('#lb2').style.height=bar+'px';
+  // scene 1
+  { const o=1-cl((t-T.s2+.35)/.4); vis(s1,o); s1.style.transform=`scale(${1+.06*cl(t/3)})`; $('#g1').style.opacity=ease((t-.1)/1.2);
+    [['#a1',.25],['#a2',1.15]].forEach(([id,a])=>{const k=ease((t-a)/.7),e=$(id);e.style.opacity=k;e.style.transform=`translateY(${(1-k)*22}px)`;e.style.letterSpacing=lerp(.26,.14,k)+'em';}); }
+  // scene 2 · packs fan out on an arc, gold comes forward and is ripped
+  { const o=win(t,T.s2-.1,T.s3,.5,.45), u=cl((t-T.s2)/(T.rip-T.s2)), fwd=io((t-T.rip+1.3)/1.0), rip=ease((t-T.rip)/.55), up=back((t-T.rip-.12)/.7);
+    PK.forEach((p,j)=>{ const d=j-3, kin=ease((t-T.s2-.05-Math.abs(d)*.11)/.9), sw=lerp(1,.88,u), me=j===3;
+      const x=d*178*sw, away=me?0:fwd, y=(1-kin)*520+Math.abs(d)*26+away*90+(me?-fwd*10+rip*470:0);
+      p.style.zIndex=me?25:10-Math.abs(d);
+      p.style.transform=`translate3d(${x*(1+away*.55)}px,${y}px,${-Math.abs(d)*150-away*260}px) rotateY(${-d*15}deg) rotateZ(${d*3.2+Math.sin(t*.8+j)*.7}deg) scale(${me?lerp(.92,1.34,fwd):.92})`;
+      vis(p,o*kin*(me?1-.6*cl((t-T.rip-.3)/.6):1-.62*away));
+      p.firstChild.style.filter=`drop-shadow(0 50px 60px rgba(0,0,0,.6)) brightness(${me?1:lerp(1,.5,away)})`;
+      if(me) p.firstChild.style.clipPath=rip>0?'inset(12.5% 0 0 0)':'none'; });
+    top2.style.transform=`translate3d(${rip*230}px,${-10-rip*520}px,0) rotateZ(${rip*38}deg) scale(1.34)`; vis(top2,rip>0?o*(1-cl((t-T.rip-.35)/.4)):0);
+    card.style.transform=`translate3d(0,${lerp(190,-40,up)}px,60px) scale(${lerp(.6,1.3,up)}) rotateZ(${lerp(-5,0,up)}deg)`; vis(card,o*cl((t-T.rip-.1)/.2));
+    vis(c2,o); const a=t<T.rip-.1; $('#c2t').innerHTML=a?'A new pack.<br>Every day.':'Your challenge<br>is inside.';
+    $('#c2t').style.opacity=a?win(t,T.s2+.2,T.rip-.1,.5,.25):ease((t-T.rip-.05)/.5); }
+  // scene 3 · the badges fly past, one rank after the next, faster each time
+  { const o=win(t,T.s3-.15,T.s4-.1,.5,.4), B=[0,.82,1.52,2.12,2.64,3.1,3.5,3.86,4.5], lt=t-T.s3-.15; let i=0; while(i<7&&lt>=B[i+1]) i++;
+    BD.forEach((b,j)=>{ const a=lt-B[j], len=B[j+1]-B[j], kin=back(a/.34), out=j<7?ease((a-len+.06)/.22):0;
+      b.style.transform=`translate3d(${out*-760}px,${(1-kin)*60}px,0) rotateY(${(1-ease(a/.4))*70-out*50}deg) scale(${lerp(.5,1,kin)*(1+.05*cl(a/len))})`;
+      vis(b,a<0?0:o*cl(a/.12)*(1-out)); b.firstChild.style.filter=`drop-shadow(0 30px 50px rgba(0,0,0,.65)) drop-shadow(0 0 60px ${RK[j][2]}55)`; });
+    vis(c3,o); vis(n3,o); $('#n3t').textContent=RK[i][1]; $('#n3t').style.color=RK[i][2]; $('#n3n').textContent=`Rank ${i+1} of 9`;
+    const a=lt-B[i]; $('#n3t').style.opacity=cl(a/.12); $('#n3t').style.transform=`translateY(${(1-ease(a/.25))*26}px)`; }
+  // scene 4 · the Apex reveal: the badge comes out of the dark spinning and locks in on the hit
+  { const o=win(t,T.s4,T.s5+.1,.3,.5), d=t-T.hit, hit=d>=0, land=back(d/.55);
+    vis(q4,win(t,T.s4+.15,T.hit-.55,.5,.3)); $('#q4t').style.letterSpacing=lerp(.26,.18,ease((t-T.s4)/1.6))+'em';
+    const pre=cl((t-T.hit+.75)/.75), sc=hit?lerp(1.5,1,land)*(1+.03*cl(d/4)):lerp(.05,1.5,pre*pre);
+    apex.style.transform=`translate3d(0,${hit?Math.sin(t*1.3)*8:0}px,0) rotateY(${hit?lerp(-28,0,ease(d/.5))+Math.sin(t*.9)*7*cl(d-.6):lerp(900,-28,ease(pre))}deg) scale(${sc})`;
+    vis(apex,o*cl((t-T.hit+.7)/.3)); apex.firstChild.style.filter=`drop-shadow(0 40px 70px rgba(0,0,0,.7)) brightness(${hit?1+.9*(1-cl(d/.5)):lerp(.25,1.2,pre)})`;
+    vis(rays,o*(hit?ease(d/.5):0)); rays.style.transform=`rotate(${t*14}deg) scale(${lerp(.4,1,ease(d/.7))})`;
+    vis(glow,o*(hit?lerp(1,.75,cl(d/1.2)):.5*pre*pre)); glow.style.transform=`scale(${hit?lerp(.6,1.05,ease(d/.6))+Math.sin(t*2)*.02:.5*pre})`;
+    vis(ring,hit?o*(1-cl(d/.9)):0); ring.style.transform=`scale(${lerp(.6,3.4,ease(d/.9))})`;
+    SP.forEach(e=>{ const a=d-e.d*.2, k=cl(a/1.5), r=e.v*(1-Math.pow(1-k,3)); vis(e,hit&&a>0?o*cl((1-k)*(1-k)*2):0);
+      e.style.transform=`translate(${Math.cos(e.a)*r}px,${Math.sin(e.a)*r+k*k*260}px) scale(${e.s*(1-k*.6)})`; });
+    $('#flash').style.opacity=hit?.85*(1-cl(d/.38)):0;
+    stage.style.transform=hit&&d<.45?`translate(${Math.sin(d*90)*14*(1-d/.45)}px,${Math.cos(d*75)*10*(1-d/.45)}px)`:'none';
+    [['#u1',.55,1],['#u2',.3,1],['#u3',1.25,.85]].forEach(([id,a,m])=>{const k=ease((d-a)/.6),e=$(id);e.style.opacity=o*m*k;e.style.transform=id==='#u2'?`scale(${lerp(1.5,1,back((d-a)/.5))})`:`translateY(${(1-k)*20}px)`;});
+    $('#u1').style.letterSpacing=lerp(.7,.42,ease((d-.55)/1.2))+'em'; vis(c4,o); vis(b4,o); }
+  // scene 5 · close
+  { const o=ease((t-T.s5-.1)/.8), push=1+.03*cl((t-T.s5)/(T.end-T.s5)); vis(end,o); vis(row,o); end.style.transform=`scale(${push})`;
+    [['#e2',.15],['#e1',.7],['#e3',1.2],['#e4',1.6],['#e5',2.0]].forEach(([id,a])=>{const q=ease((t-T.s5-a)/.9),e=$(id);e.style.opacity=(id==='#e5'?.6:1)*q;e.style.translate=`0 ${(1-q)*18}px`;});
+    RB.forEach((b,i)=>{const a=t-T.s5-.5-i*.09,q=back(a/.5);b.style.opacity=cl(a/.15);b.style.transform=`translateY(${(1-q)*40}px) scale(${lerp(.4,1,q)})`;b.style.filter=i===0?'drop-shadow(0 0 26px rgba(255,200,90,.75))':'none';}); }
+};
+Promise.all([document.fonts.ready,...[...document.images].map(i=>i.decode().catch(()=>0))]).then(()=>{window.READY=true;setT(+(Q.get('t')||0));});
+</script></body></html>
