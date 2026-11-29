@@ -14,6 +14,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { strengthCall, badgeSrc } from '@/lib/strength/client';
+import { getExerciseVideos } from '@/lib/firestore';
 import type { StrengthConfig } from '@/lib/strength/engine';
 
 interface Overview {
@@ -23,6 +24,7 @@ interface Overview {
   distribution: number[];
   flags: Array<{ id: string; uid: string; name?: string; exerciseId: string; kind: string; detail: string; score: number; at: number }>;
   versions: Array<{ version: number; note: string; publishedAt: string | null }>;
+  demos: Record<string, { videoUrl: string; name: string } | null>;
 }
 interface Preview { ratings: number; changed: number; before: number[]; after: number[]; truncated: boolean }
 
@@ -36,6 +38,8 @@ export default function AdminStrengthPage() {
   const [preview, setPreview] = useState<{ problems: string[]; preview: Preview | null } | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState('');
+  const [library, setLibrary] = useState<Array<{ name: string; videoUrl: string }>>([]);
+  useEffect(() => { getExerciseVideos().then((v) => setLibrary(v.map((x) => ({ name: x.name, videoUrl: x.videoUrl })).filter((x) => x.videoUrl).sort((a, b) => a.name.localeCompare(b.name)))).catch(() => {}); }, []);
 
   const load = useCallback(async () => {
     try { const d = await strengthCall<Overview>('/api/admin/strength'); setData(d); setCfg(structuredClone(d.config)); setPreview(null); }
@@ -117,6 +121,27 @@ export default function AdminStrengthPage() {
             </div>
           </Card>
         ))}
+      </section>
+
+      <section>
+        <h2 className="text-sm font-bold text-white mb-2">Demo video per lift</h2>
+        <Card className="p-4 space-y-3">
+          <p className="text-xs text-text-secondary">Choose the clip from your exercise library that members see on each lift&apos;s rank page. &quot;Automatic&quot; lets the app pick, and shows nothing if it cannot find the exact lift. Saved at once.</p>
+          {Object.values(data.config.exercises).map((m) => {
+            const cur = data.demos?.[m.id];
+            return (
+              <label key={m.id} className="block text-xs text-text-secondary">{m.name}
+                <select className={num + ' mt-1 py-2.5'} value={cur?.videoUrl ?? ''} disabled={busy === 'demo' + m.id}
+                  onChange={async (e) => { const clip = library.find((x) => x.videoUrl === e.target.value); if (await post('demo' + m.id, { action: 'demo', exerciseId: m.id, videoUrl: clip?.videoUrl ?? null, name: clip?.name ?? null })) { toast.success(clip ? `${m.name}: ${clip.name}` : `${m.name}: automatic`); void load(); } }}>
+                  <option value="">Automatic</option>
+                  {cur && !library.some((x) => x.videoUrl === cur.videoUrl) && <option value={cur.videoUrl}>{cur.name || 'Current clip'}</option>}
+                  {library.map((x) => <option key={x.videoUrl} value={x.videoUrl}>{x.name}</option>)}
+                </select>
+              </label>
+            );
+          })}
+          {library.length === 0 && <p className="text-xs text-text-tertiary">Loading your exercise library.</p>}
+        </Card>
       </section>
 
       <section>

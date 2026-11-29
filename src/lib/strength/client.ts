@@ -21,6 +21,7 @@ export interface StrengthMe {
   config: StrengthConfig; profile: StrengthProfile; bodyweightKg: number | null; ratings: RatingRow[];
   positions: { global: { position: number; total: number } | null; country: { position: number; total: number } | null };
   samples: Record<string, number>;
+  demos?: Record<string, string>;
 }
 export interface BoardPage { rows: Array<BoardRow & { rank: number; me: boolean; verified?: boolean; gain30?: number | null }>; next: string | null; me: { position: number; total: number } | null }
 

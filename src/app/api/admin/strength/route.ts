@@ -92,6 +92,7 @@ export async function GET(req: NextRequest) {
     }),
     distribution: dist,
     flags: flags.docs.map((d) => ({ id: d.id, ...d.data() })),
+    demos: ((await db.collection('strengthConfig').doc('demos').get()).data() ?? {}) as Record<string, { videoUrl: string; name: string } | null>,
     versions: versions.docs.map((d) => { const v = d.data(); return { version: v.version, note: v.note ?? '', publishedAt: v.publishedAt ?? null, by: v.by ?? null }; }),
   });
 }
@@ -156,6 +157,13 @@ export async function POST(req: NextRequest) {
     await db.collection('strengthRatings').doc(`${body.uid}_${body.exerciseId}`).set({ suspended: body.suspended !== false }, { merge: true });
     await rebuildUserBoards(db, await readProfile(db, body.uid));
     await audit('suspend', { uid: body.uid, exerciseId: body.exerciseId, suspended: body.suspended !== false });
+    return NextResponse.json({ ok: true });
+  }
+  // Demo clip for a lift, chosen from the exercise library. Not part of the scoring standards, so no new version.
+  if (body.action === 'demo' && typeof body.exerciseId === 'string' && current.exercises[body.exerciseId]) {
+    const url = typeof body.videoUrl === 'string' && /^https:\/\//.test(body.videoUrl) ? body.videoUrl.slice(0, 600) : null;
+    await db.collection('strengthConfig').doc('demos').set({ [body.exerciseId]: url ? { videoUrl: url, name: String(body.name ?? '').slice(0, 120) } : null }, { merge: true });
+    await audit('demo', { exerciseId: body.exerciseId, name: body.name ?? null });
     return NextResponse.json({ ok: true });
   }
   return NextResponse.json({ error: 'Unknown action' }, { status: 400 });

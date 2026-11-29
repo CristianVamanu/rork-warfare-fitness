@@ -18,11 +18,12 @@ export async function GET(req: NextRequest) {
   const app = getAdminApp();
   if (!app) return NextResponse.json({ error: 'Firebase Admin not configured' }, { status: 500 });
   const db = getAdminDb(app);
-  const [cfg, profile, ratings, user, stats] = await Promise.all([
+  const [cfg, profile, ratings, user, stats, demos] = await Promise.all([
     getStrengthConfig(db), readProfile(db, auth.uid),
     db.collection('strengthRatings').where('uid', '==', auth.uid).get(),
     db.collection('users').doc(auth.uid).get(),
     db.collection('strengthStats').doc('global').get(),
+    db.collection('strengthConfig').doc('demos').get(),
   ]);
   const u = user.data() ?? {};
   const sex = u.sex ?? u.onboarding?.sex ?? null;
@@ -35,6 +36,8 @@ export async function GET(req: NextRequest) {
     ratings: ratings.docs.filter((d) => d.data().exerciseId !== 'overall').map((d) => { const r = d.data(); return { exerciseId: r.exerciseId, best: r.best, last: r.last ?? null, history: r.history ?? [], count: r.count ?? 0, review: !!r.review, suspended: !!r.suspended }; }),
     positions: { global: positions[0], country: positions[1] },
     samples: (stats.data()?.sets ?? {}) as Record<string, number>,
+    // Demo clips the admin picked per lift (videoUrl), by lift id.
+    demos: Object.fromEntries(Object.entries(demos.data() ?? {}).filter(([, v]) => v && typeof (v as { videoUrl?: string }).videoUrl === 'string').map(([k, v]) => [k, (v as { videoUrl: string }).videoUrl])),
   });
 }
 

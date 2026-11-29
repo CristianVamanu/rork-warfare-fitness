@@ -9,23 +9,12 @@ import { getStrengthMe, type StrengthMe } from '@/lib/strength/client';
 import { rankIndex, scoreSet, loadForScore, toKg, LBS_PER_KG } from '@/lib/strength/engine';
 import { getExerciseVideos } from '@/lib/firestore';
 import { exerciseKey } from '@/lib/exerciseName';
+import { pickDemoClip } from '@/lib/strength/demoClip';
 import { useAuth } from '@/contexts/AuthContext';
 import Link from 'next/link';
 import { RankBadge, RankProgress, Leaderboard } from '@/components/strength/StrengthBits';
 import { StrengthShare } from '@/components/strength/StrengthShare';
 import { LogLift } from '@/components/strength/LogLift';
-
-const DEMO_NAMES: Record<string, string[]> = {
-  row: ['Barbell Bent-over Row Overgrip', 'Barbell Bent-over Row', 'Bent Over Barbell Row'],
-  chinup: ['Close Grip Chin-up', 'Chin-up', 'Chin-ups'],
-  pullup: ['Pull-up (shoulder grip)', 'Pull-up', 'Pull-ups'],
-  dip: ['Chest Dips', 'Triceps Dips'],
-  pushup: ['Push-ups'],
-  squat: ['Classic Barbell Squat', 'Squat'],
-  ohp: ['Military Press'],
-  bench: ['Barbell Bench Press'],
-  deadlift: ['Barbell Deadlift', 'Deadlift'],
-};
 
 export default function LiftStrengthPage() {
   const { id } = useParams<{ id: string }>();
@@ -42,15 +31,14 @@ export default function LiftStrengthPage() {
   // variation) is worse than no demo at all.
   useEffect(() => {
     if (!model) return;
-    // Library clips are named by variation ("Barbell Bent-over Row Overgrip"),
-    // so each lift lists the clip names that show it, best first.
-    const wanted = [...(DEMO_NAMES[model.id] ?? []).map((n) => exerciseKey(n)), ...model.keys, exerciseKey(model.name)];
+    // The clip an admin assigned to this lift always wins.
+    const assigned = me?.demos?.[model.id];
+    if (assigned) { setVideo(assigned); return; }
     getExerciseVideos().then((lib) => {
-      const keyed = lib.map((v) => ({ v, keys: [v.name, ...(v.aliases ?? [])].map((n) => exerciseKey(n)) }));
-      const hit = wanted.map((k) => keyed.find((x) => x.keys.includes(k))).find(Boolean)?.v;
+      const hit = pickDemoClip(model.id, [...model.keys, exerciseKey(model.name)], lib);
       setVideo(hit?.videoUrl ?? '');
     }).catch(() => {});
-  }, [model]);
+  }, [model, me]);
 
   const show = (kg: number) => `${Math.round(unit === 'lbs' ? kg * LBS_PER_KG : kg)} ${unit}`;
   const calc = useMemo(() => {
