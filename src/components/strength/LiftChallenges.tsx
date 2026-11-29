@@ -9,6 +9,13 @@ import { LogLift } from '@/components/strength/LogLift';
 import { StrengthShare } from '@/components/strength/StrengthShare';
 
 const TYPES = { improvement: ['Biggest improvement', 'points gained'], highest: ['Highest rating', 'rating'], rankups: ['Most rank-ups', 'rank-ups'], three_lift: ['Three-lift total (bench, squat, deadlift)', 'combined rating'] } as const;
+/** Shares a link to the challenges page. Any member who opens it can join a public challenge. */
+async function invite(title: string) {
+  const url = `${window.location.origin}/community/challenges`, text = `Join me in the "${title}" challenge on Warfare Fitness.`;
+  if (navigator.share) { try { await navigator.share({ text, url }); return; } catch (e) { if (e instanceof Error && e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(`${text} ${url}`); toast.success('Invite copied'); } catch { toast.error('Could not copy the invite'); }
+}
+
 const field = 'mt-1 w-full rounded-xl bg-surface-elevated border border-white/10 px-3 py-2.5 text-sm text-white';
 const day = (t: number) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 const iso = (t: number) => new Date(t - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -102,6 +109,7 @@ export function LiftChallenges() {
             <div className="flex flex-wrap gap-2 mt-3">
               {c.state !== 'ended' && !c.me && <Button loading={busy === c.id + 'j'} onClick={() => act(c.id + 'j', { action: 'join', id: c.id }, 'You are in')}>Join</Button>}
               {c.state !== 'ended' && c.me && <Button size="sm" variant="ghost" loading={busy === c.id + 'l'} onClick={() => act(c.id + 'l', { action: 'leave', id: c.id }, 'You left the challenge')}>Leave</Button>}
+              {c.state !== 'ended' && !c.teamOf && <Button size="sm" variant="ghost" onClick={() => { void invite(c.title); }}>Invite</Button>}
               {c.canDelete && <Button size="sm" variant="ghost" loading={busy === c.id + 'd'} onClick={() => { if (window.confirm(`Delete "${c.title}" and its standings?`)) void act(c.id + 'd', { action: 'delete', id: c.id }, 'Deleted'); }}>Delete</Button>}
             </div>
           </Card>
@@ -124,9 +132,9 @@ export function LiftChallenges() {
                 <select className={field} value={form.exerciseId} onChange={(e) => setForm({ ...form, exerciseId: e.target.value })}>{data.lifts.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select>
               </label>
             )}
-            <div className="grid grid-cols-2 gap-2 mt-3">
-              <label className="text-xs text-text-secondary">Starts<input type="date" className={field} value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} /></label>
-              <label className="text-xs text-text-secondary">Ends<input type="date" className={field} value={form.end} onChange={(e) => setForm({ ...form, end: e.target.value })} /></label>
+            <div className="grid grid-cols-2 gap-3 mt-3">
+              <label className="min-w-0 text-xs text-text-secondary">Starts<input type="date" className={`${field} block min-w-0 appearance-none`} value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} /></label>
+              <label className="min-w-0 text-xs text-text-secondary">Ends<input type="date" className={`${field} block min-w-0 appearance-none`} value={form.end} onChange={(e) => setForm({ ...form, end: e.target.value })} /></label>
             </div>
             {data.canCreate === 'any'
               ? <label className="flex items-center gap-2 text-sm text-white mt-3"><input type="checkbox" checked={form.team} onChange={(e) => setForm({ ...form, team: e.target.checked })} className="w-4 h-4 accent-[#F5A623]" /> Private: only my own clients</label>
