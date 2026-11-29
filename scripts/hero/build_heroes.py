@@ -70,7 +70,7 @@ for sex, src in (('male', sys.argv[1]), ('female', sys.argv[2])):
             # picture's edge is no guide. Centre of her head (top 18% of her outline) -> HEAD_X.
             A = np.asarray(m.getchannel('A')) > 128; ys = np.where(A.any(1))[0]
             head = A[ys[0]:ys[0] + int((ys[-1] - ys[0]) * .18)]; xs = np.where(head.any(0))[0]
-            x = 636 - int((xs[0] + xs[-1]) / 2); top = 37 - int(ys[0])  # his head centre and top
+            x = 636 - int((xs[0] + xs[-1]) / 2); top = 37 - 35 - int(ys[0])  # his head centre and top
         ph = Image.new('RGBA', (1100, 917), (0, 0, 0, 0)); ph.alpha_composite(m, (x, top))
         ph.save(OUT / f'hero-{sex}-{th}.webp', quality=86, method=6)
         m = o.resize((int(o.width * 1180 / o.height), 1180), Image.LANCZOS)
