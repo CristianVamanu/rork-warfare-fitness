@@ -15,6 +15,18 @@ import { RankBadge, RankProgress, Leaderboard } from '@/components/strength/Stre
 import { StrengthShare } from '@/components/strength/StrengthShare';
 import { LogLift } from '@/components/strength/LogLift';
 
+const DEMO_NAMES: Record<string, string[]> = {
+  row: ['Barbell Bent-over Row Overgrip', 'Barbell Bent-over Row', 'Bent Over Barbell Row'],
+  chinup: ['Close Grip Chin-up', 'Chin-up', 'Chin-ups'],
+  pullup: ['Pull-up (shoulder grip)', 'Pull-up', 'Pull-ups'],
+  dip: ['Chest Dips', 'Triceps Dips'],
+  pushup: ['Push-ups'],
+  squat: ['Classic Barbell Squat', 'Squat'],
+  ohp: ['Military Press'],
+  bench: ['Barbell Bench Press'],
+  deadlift: ['Barbell Deadlift', 'Deadlift'],
+};
+
 export default function LiftStrengthPage() {
   const { id } = useParams<{ id: string }>();
   const { profile: user } = useAuth();
@@ -30,9 +42,12 @@ export default function LiftStrengthPage() {
   // variation) is worse than no demo at all.
   useEffect(() => {
     if (!model) return;
-    const wanted = new Set([...model.keys, exerciseKey(model.name)]);
+    // Library clips are named by variation ("Barbell Bent-over Row Overgrip"),
+    // so each lift lists the clip names that show it, best first.
+    const wanted = [...(DEMO_NAMES[model.id] ?? []).map((n) => exerciseKey(n)), ...model.keys, exerciseKey(model.name)];
     getExerciseVideos().then((lib) => {
-      const hit = lib.find((v) => [v.name, ...(v.aliases ?? [])].some((n) => wanted.has(exerciseKey(n))));
+      const keyed = lib.map((v) => ({ v, keys: [v.name, ...(v.aliases ?? [])].map((n) => exerciseKey(n)) }));
+      const hit = wanted.map((k) => keyed.find((x) => x.keys.includes(k))).find(Boolean)?.v;
       setVideo(hit?.videoUrl ?? '');
     }).catch(() => {});
   }, [model]);
