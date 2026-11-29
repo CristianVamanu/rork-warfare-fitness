@@ -48,7 +48,7 @@ export type RipzTier = 'rookie' | 'soldier' | 'veteran' | 'elite' | 'legend';
 /** `chance` is how often a pack lands in the tier; they add up to 1. */
 export const RIPZ_TIERS: Record<RipzTier, { label: string; min: number; color: string; chance: number }> = {
   rookie: { label: 'Rookie', min: 20, color: '#9CA3AF', chance: 0.35 },
-  soldier: { label: 'Soldier', min: 40, color: '#F5A623', chance: 0.3 },
+  soldier: { label: 'Pro', min: 40, color: '#F5A623', chance: 0.3 },
   veteran: { label: 'Veteran', min: 60, color: '#FF6A1F', chance: 0.2 },
   elite: { label: 'Elite', min: 80, color: '#FF3B30', chance: 0.1 },
   legend: { label: 'Legend', min: 105, color: '#C084FC', chance: 0.05 },

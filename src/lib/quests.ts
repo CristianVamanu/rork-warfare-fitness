@@ -11,7 +11,7 @@ export interface QuestRequirement {
 
 export interface QuestDef {
   id: string;
-  title: string;      // e.g. "Become Spartan"
+  title: string;      // e.g. "Dedicated"
   tagline: string;
   requirements: QuestRequirement[];
   rewardIcon: string;
@@ -29,18 +29,18 @@ export interface QuestDef {
 export const QUEST_DEFS: QuestDef[] = [
   {
     id: 'first_blood',
-    title: 'First Blood',
+    title: 'First Steps',
     tagline: 'Everyone starts somewhere. This is where you begin.',
     requirements: [
       { kind: 'totalWorkouts', target: 5, label: 'Complete 5 workouts' },
       { kind: 'streak', target: 3, label: 'Reach a 3-day streak' },
     ],
     rewardIcon: '🗡️',
-    rewardTitle: 'First Blood Badge',
+    rewardTitle: 'First Steps Badge',
   },
   {
     id: 'iron_warrior',
-    title: 'Iron Warrior',
+    title: 'Strong Habit',
     tagline: 'Move serious weight, consistently.',
     requirements: [
       { kind: 'totalWeightLifted', target: 40000, label: 'Lift 40,000kg total volume' },
@@ -52,7 +52,7 @@ export const QUEST_DEFS: QuestDef[] = [
   },
   {
     id: 'total_warrior',
-    title: 'Total Warrior',
+    title: 'All-Rounder',
     tagline: 'Fuel matches effort. Master both.',
     requirements: [
       { kind: 'totalWorkouts', target: 40, label: 'Complete 40 workouts' },
@@ -60,11 +60,11 @@ export const QUEST_DEFS: QuestDef[] = [
       { kind: 'powerLevel', target: 40, label: 'Reach Power Level 40' },
     ],
     rewardIcon: '⚡',
-    rewardTitle: 'Total Warrior Badge',
+    rewardTitle: 'All-Rounder Badge',
   },
   {
     id: 'become_spartan',
-    title: 'Become Spartan',
+    title: 'Dedicated',
     tagline: 'Prove your discipline over weeks, not days.',
     requirements: [
       { kind: 'totalWorkouts', target: 50, label: 'Complete 50 workouts' },
@@ -72,7 +72,7 @@ export const QUEST_DEFS: QuestDef[] = [
       { kind: 'powerLevel', target: 50, label: 'Reach Power Level 50' },
     ],
     rewardIcon: '🏛️',
-    rewardTitle: 'Spartan Badge',
+    rewardTitle: 'Dedicated Badge',
   },
   {
     id: 'unstoppable',
@@ -88,7 +88,7 @@ export const QUEST_DEFS: QuestDef[] = [
   },
   {
     id: 'titan',
-    title: 'Titan',
+    title: 'Elite',
     tagline: 'The absolute pinnacle. Very few reach this.',
     requirements: [
       { kind: 'totalWeightLifted', target: 180000, label: 'Lift 180,000kg total volume' },
@@ -96,14 +96,14 @@ export const QUEST_DEFS: QuestDef[] = [
       { kind: 'powerLevel', target: 160, label: 'Reach Power Level 160' },
     ],
     rewardIcon: '🌋',
-    rewardTitle: 'Titan Badge',
+    rewardTitle: 'Elite Badge',
   },
   // ── Endgame tier — for users who clear everything above and want a
   // reason to keep going. Deliberately no ceiling on this list; add
   // another tier above warlord if these two ever stop feeling out of reach.
   {
     id: 'immortal',
-    title: 'Immortal',
+    title: 'Legend',
     tagline: 'A streak this long stops being a habit. It becomes who you are.',
     requirements: [
       { kind: 'streak', target: 100, label: 'Reach a 100-day streak' },
@@ -111,11 +111,11 @@ export const QUEST_DEFS: QuestDef[] = [
       { kind: 'powerLevel', target: 220, label: 'Reach Power Level 220' },
     ],
     rewardIcon: '⚔️',
-    rewardTitle: 'Immortal Badge',
+    rewardTitle: 'Legend Badge',
   },
   {
     id: 'warlord',
-    title: 'Warlord',
+    title: 'Hall of Fame',
     tagline: 'The final tier. Almost no one gets here.',
     requirements: [
       { kind: 'totalWeightLifted', target: 300000, label: 'Lift 300,000kg total volume' },
@@ -123,7 +123,7 @@ export const QUEST_DEFS: QuestDef[] = [
       { kind: 'powerLevel', target: 300, label: 'Reach Power Level 300' },
     ],
     rewardIcon: '☠️',
-    rewardTitle: 'Warlord Badge',
+    rewardTitle: 'Hall of Fame Badge',
   },
 ];
 

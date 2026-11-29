@@ -131,7 +131,7 @@ export function offerCopy(
   days: FreePlanDays,
 ): { headline: string; subheadline: string } {
   const military = program.recommendedForGoals?.includes('military-prep');
-  const noun = military ? 'real selection prep' : (GOAL_LINE[program.goal ?? ''] ?? GOAL_LINE.general);
+  const noun = military ? 'real fitness training' : (GOAL_LINE[program.goal ?? ''] ?? GOAL_LINE.general);
   return {
     headline: offer.headline || `${DAYS_WORD[days]} of ${noun}. Free.`,
     subheadline: offer.subheadline || `One session in your inbox every morning, taken straight from ${program.name}. No account. Decide at the end of ${END_WORD[days]}.`,

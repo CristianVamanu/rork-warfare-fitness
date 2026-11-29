@@ -31,7 +31,7 @@ const GOAL_ICON: Record<string, React.ElementType> = {
   strength: Dumbbell, hypertrophy: BicepsFlexed, endurance: Mountain, 'weight-loss': Flame, general: Activity,
 };
 const GOAL_LABEL: Record<string, string> = {
-  strength: 'Strength', hypertrophy: 'Muscle', endurance: 'Selection', 'weight-loss': 'Fat loss', general: 'General',
+  strength: 'Strength', hypertrophy: 'Muscle', endurance: 'Endurance', 'weight-loss': 'Fat loss', general: 'General',
 };
 const levelTone: Record<string, 'ok' | 'accent' | 'danger'> = { beginner: 'ok', intermediate: 'accent', advanced: 'danger' };
 

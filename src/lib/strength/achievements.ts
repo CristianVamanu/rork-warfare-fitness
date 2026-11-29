@@ -4,7 +4,7 @@ import { rankIndex } from './engine';
 /** Strength achievements. Separate from ranks: some reward showing up, most reward being strong. */
 export interface StrengthAchievement { id: string; name: string; desc: string }
 export const STRENGTH_ACHIEVEMENTS: StrengthAchievement[] = [
-  { id: 'first_blood', name: 'First Blood', desc: 'Log your first qualifying working set.' },
+  { id: 'first_blood', name: 'First Lift', desc: 'Log your first qualifying working set.' },
   { id: 'first_rank', name: 'First Rank', desc: 'Reach Bronze or higher in any lift.' },
   { id: 'rank_up', name: 'Rank Up', desc: 'Move into a higher strength tier.' },
   { id: 'iron_will', name: 'Iron Will', desc: 'Beat your own best rating in a lift.' },

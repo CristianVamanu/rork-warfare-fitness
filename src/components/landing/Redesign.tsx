@@ -297,7 +297,7 @@ export function FactsBar({ facts }: { facts: { value: string; label: string }[] 
 
 export function FeatureCards() {
   const cards = [
-    { tag: 'Training', title: 'Elite Training Programs', text: 'Advanced workout plans built for real results.', href: '/programs', img: '/landing/card-training.webp', alt: 'An athlete doing push-ups in a dark gym', pos: '28% center' },
+    { tag: 'Training', title: 'Programs For Every Level', text: 'From your first workout to your strongest.', href: '/programs', img: '/landing/card-training.webp', alt: 'An athlete doing push-ups in a dark gym', pos: '28% center' },
     { tag: 'Tracking', title: 'Track Every Detail', text: 'Monitor your workouts, nutrition and progress.', href: '#screens', img: '/landing/card-tracking.webp', alt: 'A phone showing a rising progress chart', pos: '22% center' },
     { tag: 'Nutrition', title: 'Nutrition Guidance', text: 'Fuel your body with science-backed nutrition.', href: '#screens', img: '/landing/card-nutrition.webp', alt: 'Sliced steak with vegetables on a dark tray', pos: '32% center' },
   ];
@@ -427,7 +427,7 @@ export function LandingFooter({ appName, sections, pages, playUrl, iosUrl }: {
       <div className="lx-wrap lx-footer-grid">
         <div className="lx-footer-brand">
           <img src={WORDMARK} alt={appName} width={920} height={155} className="h-8 w-auto" loading="lazy" />
-          <p>Military-inspired training, nutrition and accountability in one app. Your program, your numbers, your next move.</p>
+          <p>Training, nutrition and friends to keep you going, in one app. Your program, your numbers, your next move.</p>
         </div>
         <nav aria-label="On this page">
           <h3>Product</h3>

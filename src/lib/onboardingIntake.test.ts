@@ -29,7 +29,7 @@ describe('intel break', () => {
 
 describe('reveal words', () => {
   it('names the athlete by goal first, then by tribe', () => {
-    expect(athleteLabel('military-prep', 'comeback')).toBe('Test-Ready');
+    expect(athleteLabel('military-prep', 'comeback')).toBe('Fitness');
     expect(athleteLabel('recomposition', 'hybrid')).toBe('Hybrid');
     expect(athleteLabel(null, null)).toBe('Recomp');
   });

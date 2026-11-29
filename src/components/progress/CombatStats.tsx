@@ -15,7 +15,7 @@ export function CombatStatsCard({ workouts, daysPerWeek }: { workouts: StatWorko
   const rows: { key: string; label: string; hint: string; icon: typeof Dumbbell; stat: CombatStat }[] = [
     { key: 'strength', label: 'Strength', hint: 'Sets lifted', icon: Dumbbell, stat: s.strength },
     { key: 'cardio', label: 'Cardio', hint: 'Minutes of cardio', icon: HeartPulse, stat: s.cardio },
-    { key: 'discipline', label: 'Discipline', hint: 'Days you showed up', icon: Shield, stat: s.discipline },
+    { key: 'discipline', label: 'Consistency', hint: 'Days you showed up', icon: Shield, stat: s.discipline },
   ];
   const status = s.daysSinceLast === null
     ? 'Log a workout to start building your stats.'
@@ -26,7 +26,7 @@ export function CombatStatsCard({ workouts, daysPerWeek }: { workouts: StatWorko
   return (
     <Card className="p-5">
       <div className="flex items-center justify-between mb-1">
-        <p className="text-xs text-text-secondary uppercase tracking-wider">Combat stats</p>
+        <p className="text-xs text-text-secondary uppercase tracking-wider">Your training stats</p>
         <p className="text-[10px] text-text-tertiary uppercase tracking-wider">Last 4 weeks</p>
       </div>
       <p className={`text-xs mb-4 ${s.fading ? 'text-orange-400' : 'text-text-tertiary'}`}>{status}</p>

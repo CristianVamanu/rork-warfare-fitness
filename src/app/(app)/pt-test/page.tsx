@@ -179,7 +179,7 @@ export default function PtTestPage() {
         const saved = { id, createdAt: new Date(), ...data };
         setResult(saved);
         setHistory((prev) => [saved, ...prev]);
-        toast.success(standardPassed ? `You'd pass ${active.label} today!` : 'PT test logged!');
+        toast.success(standardPassed ? `You'd pass ${active.label} today!` : 'Fitness test logged!');
       } catch {
         toast.error('Failed to save result');
       } finally {
@@ -215,7 +215,7 @@ export default function PtTestPage() {
       const saved = { id, createdAt: new Date(), ...data };
       setResult(saved);
       setHistory((prev) => [saved, ...prev]);
-      toast.success('PT test logged!');
+      toast.success('Fitness test logged!');
     } catch {
       toast.error('Failed to save result');
     } finally {
@@ -250,7 +250,7 @@ export default function PtTestPage() {
               <div className={`w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4 ${result.standardPassed ? 'bg-accent-muted' : 'bg-white/5'}`}>
                 <Target className={`w-8 h-8 ${result.standardPassed ? 'text-accent' : 'text-text-secondary'}`} />
               </div>
-              <p className="text-2xl font-black text-white">{result.standardPassed ? "You'd pass selection today" : 'Not there yet'}</p>
+              <p className="text-2xl font-black text-white">{result.standardPassed ? "You passed" : 'Not there yet'}</p>
               <p className="text-sm text-text-secondary mt-1">{std.resultTitle}</p>
 
               <div className="space-y-2 mt-6">
@@ -280,7 +280,7 @@ export default function PtTestPage() {
     const tier = TIER_LABEL[result.tier];
     return (
       <div>
-        <Header title="PT Test Result" showBack />
+        <Header title="Fitness Test Result" showBack />
         <div className="px-4 py-6 max-w-lg md:max-w-2xl lg:max-w-4xl mx-auto text-center">
           <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }}>
             <div className="w-16 h-16 rounded-2xl bg-accent-muted flex items-center justify-center mx-auto mb-4">
@@ -316,7 +316,7 @@ export default function PtTestPage() {
 
   return (
     <div>
-      <Header title="PT Test" showBack />
+      <Header title="Fitness Test" showBack />
       {/* See the habits page for why noTaste is set here. */}
       <PaywallGate feature="pt-test" noTaste>
       <div className="px-4 py-4 max-w-lg md:max-w-2xl lg:max-w-4xl mx-auto space-y-5">
@@ -369,7 +369,7 @@ export default function PtTestPage() {
           <p className="text-xs text-text-secondary leading-relaxed mt-1.5">
             {active
               ? active.description
-              : 'A classic 3-event military-style fitness test — max push-ups, max sit-ups, and a timed run. Scored on a simplified 0-100-per-event scale for tracking your own progress; not an official Army/Marine score.'}
+              : 'A classic 3-event fitness test: max push-ups, max sit-ups and a timed run. Scored 0-100 per event so you can track your own progress.'}
           </p>
           {active && (
             <div className="mt-3 pt-3 border-t border-white/8 space-y-1.5">

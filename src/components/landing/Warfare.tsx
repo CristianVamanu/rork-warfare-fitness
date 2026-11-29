@@ -31,8 +31,8 @@ const WORDMARK = '/brand/logo-wf.webp';
 const GOALS = [
   { goal: 'lose-fat', label: 'Lose fat', img: '/landing/card-nutrition.webp', pos: '35% 50%' },
   { goal: 'build-muscle', label: 'Build muscle', img: '/landing/card-training.webp', pos: '40% 45%' },
-  { goal: 'strength', label: 'Get stronger', img: '/landing/hero-mobile.webp', pos: '55% 22%' },
-  { goal: 'military-prep', label: 'Selection prep', img: '/landing/crest.webp', pos: '50% 50%' },
+  { goal: 'strength', label: 'Get stronger', img: '/training/strength-f.webp', pos: '50% 35%' },
+  { goal: 'military-prep', label: 'Improve fitness', img: '/training/endurance-f.webp', pos: '50% 40%' },
 ];
 
 function GoalGrid() {
@@ -85,7 +85,7 @@ export function WxHero({ ctaLabel, ctaNote, disclosure, priceLine, onDemo, facts
 
       {/* Desktop: the plan, the goal picker, the button. */}
       <div className="wx-hero-desk wx-enter">
-        <p className="wx-eyebrow">Military-inspired training</p>
+        <p className="wx-eyebrow">Your personal training plan</p>
         <h1 className="wx-h1"><span>Your plan.</span><span className="wx-o">Built in 2 minutes.</span></h1>
         <p className="wx-hero-sub">Answer a few questions. Get a full training program, a calorie target and a coach that adjusts every week. No experience needed.</p>
         <span className="wx-rule" aria-hidden />
@@ -106,7 +106,7 @@ export function WxHero({ ctaLabel, ctaNote, disclosure, priceLine, onDemo, facts
 
       {/* Phone: the headline and two buttons, the app beside them. */}
       <div className="wx-hero-mob wx-enter">
-        <p className="wx-eyebrow">Train • Progress • Dominate</p>
+        <p className="wx-eyebrow">Train • Progress • Have fun</p>
         <h1 className="wx-h1" aria-hidden><span>Build your</span><span className="wx-o">Perfect body</span></h1>
         <p className="wx-hero-sub">Most apps hand you random workouts. We give you a real plan built around you, and show you getting stronger every week. No experience needed.</p>
         <Link href="/onboarding" className="wx-cta">{ctaLabel} <ArrowRight aria-hidden /></Link>
@@ -128,7 +128,7 @@ export function WxHero({ ctaLabel, ctaNote, disclosure, priceLine, onDemo, facts
         <img src="/landing/hero-mobile2.webp" alt="" className="wx-m2-art" fetchPriority="high" />
         <div className="wx-m2-in">
           <h1 className="wx-h1 wx-m2-h1" aria-hidden><span>Build your</span><span className="wx-o">Perfect body</span></h1>
-          <p className="wx-m2-tag">Train <i>•</i> Progress <i>•</i> Dominate</p>
+          <p className="wx-m2-tag">Train <i>•</i> Progress <i>•</i> Have fun</p>
           <p className="wx-m2-sub">Most apps hand you random workouts. We give you a real plan built around you, and show you getting stronger every week. No experience needed.</p>
           <ul className="wx-m2-icons">
             <li><Dumbbell aria-hidden /><span>A plan built<br />for you</span></li>
@@ -193,7 +193,7 @@ export function WxFacts({ facts }: { facts: { value: string; label: string }[] }
 }
 
 const CARDS = [
-  { title: 'Elite training programs', text: 'Advanced workout plans built for real results.', href: '/programs', img: '/landing/card-training.webp', pos: '40% 40%' },
+  { title: 'Programs for every level', text: 'From your first workout to your strongest.', href: '/programs', img: '/landing/card-training.webp', pos: '40% 40%' },
   { title: 'Track every detail', text: 'Monitor your workouts, nutrition and progress.', href: '#screens', img: '/landing/card-tracking.webp', pos: '30% 45%' },
   { title: 'Nutrition guidance', text: 'Fuel your body with science-backed nutrition.', href: '#screens', img: '/landing/card-nutrition.webp', pos: '35% 50%' },
 ];
@@ -344,7 +344,7 @@ export function WxPlans({ programs, onOpen }: { programs: WxProgram[]; onOpen: (
 }
 
 const WHY = [
-  { Icon: Zap, title: 'Military-grade training plans', sub: 'Every session written out, with the weight to beat.', href: '/programs' },
+  { Icon: Zap, title: 'Training plans that adapt to you', sub: 'Every session written out, with the weight to beat.', href: '/programs' },
   { Icon: BarChart3, title: 'Track every rep', sub: 'Workouts, food, water and progress in one place.', href: '#screens' },
   { Icon: Users, title: 'Join a powerful community', sub: 'Challenges, streaks and a PR wall.', href: '/challenges' },
   { Icon: ShieldCheck, title: 'Built for real people', sub: 'No experience needed. Home or gym.', href: '/onboarding' },

@@ -108,7 +108,7 @@ const METHODS: BreathingMethod[] = [
     id: 'box',
     name: 'Box Breathing',
     pattern: '4-4-4-4',
-    description: 'Equal inhale, hold, exhale, hold. Used by Navy SEALs to stay calm under pressure.',
+    description: 'Equal inhale, hold, exhale, hold. Used by athletes and first responders to stay calm under pressure.',
     kind: 'timed',
     phases: [
       { type: 'inhale', seconds: 4 },

@@ -33,7 +33,7 @@ const GOALS = [
   { goal: 'build-muscle', label: 'Build muscle', sub: 'Add size and shape', Icon: Dumbbell },
   { goal: 'recomposition', label: 'Get lean and toned', sub: 'Lose fat and build muscle together', Icon: RefreshCw },
   { goal: 'strength', label: 'Get stronger', sub: 'Lift more, own the big lifts', Icon: Zap },
-  { goal: 'military-prep', label: 'Pass a fitness test', sub: 'Military, police or fire', Icon: Shield },
+  { goal: 'military-prep', label: 'Improve my fitness', sub: 'Run further, do more push-ups and pull-ups', Icon: Shield },
 ];
 
 const FACTS = [['14', 'training programs'], ['600+', 'exercise videos'], ['2 min', 'to get your plan']];

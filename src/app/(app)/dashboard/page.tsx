@@ -813,9 +813,9 @@ export default function DashboardPage() {
               <Card glass className="relative overflow-hidden p-4 h-[156px] flex flex-col justify-between card-float wf-art" style={{ '--art': "url('/home/cards/pttest.webp')" } as React.CSSProperties}>
                 <div className="flex justify-end"><ChevronRight className="w-4 h-4 text-text-tertiary" /></div>
                 <div>
-                  <span className="text-[10px] font-bold text-text-tertiary uppercase tracking-wide">PT test</span>
-                  <p className="text-[15px] font-extrabold text-white leading-tight mt-0.5">Would you pass today?</p>
-                  <p className="text-[11px] text-text-tertiary mt-0.5">Real entry standards</p>
+                  <span className="text-[10px] font-bold text-text-tertiary uppercase tracking-wide">Fitness test</span>
+                  <p className="text-[15px] font-extrabold text-white leading-tight mt-0.5">How fit are you?</p>
+                  <p className="text-[11px] text-text-tertiary mt-0.5">Push-ups, sit-ups and a run</p>
                 </div>
               </Card>
             </Link>

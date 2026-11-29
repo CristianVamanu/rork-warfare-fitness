@@ -15,19 +15,18 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: `Training Programs — ${brand.appName}`,
     description:
-      `${programs.length} structured training programs: military-inspired selection prep, strength, ` +
-      `hypertrophy and fat loss. Full week-by-week plans with sets, reps and progression.`,
+      `${programs.length} structured training programs: fat loss, muscle, strength ` +
+      `and endurance. Full week-by-week plans with sets, reps and progression.`,
     alternates: { canonical: '/programs' },
   };
 }
 
-/** Presentation order — the military-inspired blocks lead, because that is
- *  what the brand is known for and what people arrive searching for. */
-const GOAL_ORDER = ['endurance', 'strength', 'hypertrophy', 'weight-loss', 'general'] as const;
+/** Presentation order: the everyday goals lead, endurance comes last. */
+const GOAL_ORDER = ['weight-loss', 'hypertrophy', 'general', 'strength', 'endurance'] as const;
 const GOAL_META: Record<string, { label: string; blurb: string }> = {
   endurance: {
-    label: 'Endurance & Selection',
-    blurb: 'Built from the standards selection actually tests. Arrive able to pass, not hoping to.',
+    label: 'Endurance',
+    blurb: 'Run further, recover faster and build an engine that lasts.',
   },
   strength: {
     label: 'Strength',

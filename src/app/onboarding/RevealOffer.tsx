@@ -368,7 +368,7 @@ export function RevealOffer(p: RevealOfferProps) {
       )}
 
       <p className="text-[11px] text-text-tertiary leading-relaxed text-center mt-8">
-        Programs are general fitness programs inspired by military training. Not affiliated with, endorsed by, or connected to any armed force or government.
+        Some programs are inspired by military training. Not affiliated with any armed force or government.
       </p>
     </div>
   );

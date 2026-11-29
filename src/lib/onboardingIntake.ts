@@ -153,7 +153,7 @@ export function intelBreakFor(a: {
     'build-muscle': ['Hypertrophy blocks', 'Higher volume, controlled tempo, progressive load. Size follows tonnage over weeks.'],
     'strength': ['Heavy compounds first', 'Squat, press, pull and carry at the top of every session, accessories after.'],
     'recomposition': ['Strength plus engine', 'Lift heavy enough to hold muscle, condition hard enough to strip fat. Both, every week.'],
-    'military-prep': ['Test events trained directly', 'Push-ups, pull-ups, sit-ups and runs are on the program, not left to chance.'],
+    'military-prep': ['Engine and bodyweight strength', 'Running, push-ups, pull-ups and core are on the program every week, not left to chance.'],
   };
   if (a.goal) rows.push({ label: 'Built around', value: focus[a.goal][0], why: focus[a.goal][1] });
   else if (a.trainingFor === 'selection' || a.trainingFor === 'active-duty') rows.push({ label: 'Built around', value: 'Test events trained directly', why: 'The scored events are on the program, not left to chance.' });
@@ -216,7 +216,7 @@ export function shortProgramName(name: string): string {
 
 /** The word after "you're a": what the goal says about the person. */
 export function athleteLabel(goal: FitnessGoal | null, trainingFor: TrainingFor | null): string {
-  if (goal === 'military-prep') return 'Test-Ready';
+  if (goal === 'military-prep') return 'Fitness';
   if (goal === 'strength') return 'Strength';
   if (goal === 'build-muscle') return 'Muscle-Building';
   if (goal === 'lose-fat') return 'Fat-Loss';
@@ -230,7 +230,7 @@ export function firstName(name: string): string {
 }
 
 const GOAL_WANT: Record<FitnessGoal, string> = {
-  'military-prep': 'to pass a fitness test',
+  'military-prep': 'to improve your fitness',
   'lose-fat': 'to lose fat and keep the muscle',
   'build-muscle': 'to build muscle',
   recomposition: 'to build muscle and lose fat at the same time',

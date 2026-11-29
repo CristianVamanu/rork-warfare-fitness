@@ -123,7 +123,7 @@ describe('offerCopy', () => {
   it('derives the noun from the goal and the length from the days', () => {
     expect(offerCopy(blank, { name: 'Alpha Bulk', goal: 'hypertrophy' }, 7).headline).toBe('Seven days of real muscle-building. Free.');
     expect(offerCopy(blank, { name: 'X', goal: 'strength' }, 14).headline).toBe('Two weeks of real strength work. Free.');
-    expect(offerCopy(blank, { name: 'X', goal: 'endurance', recommendedForGoals: ['military-prep'] }, 30).headline).toBe('Thirty days of real selection prep. Free.');
+    expect(offerCopy(blank, { name: 'X', goal: 'endurance', recommendedForGoals: ['military-prep'] }, 30).headline).toBe('Thirty days of real fitness training. Free.');
     expect(offerCopy(blank, { name: 'Burn Ops', goal: 'weight-loss' }, 7).subheadline).toContain('straight from Burn Ops');
     expect(offerCopy(blank, { name: 'X', goal: 'general' }, 30).subheadline).toContain('end of the month');
   });

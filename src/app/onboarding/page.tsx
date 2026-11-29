@@ -45,7 +45,7 @@ const GOALS: { value: FitnessGoal; label: string; sub: string; icon: React.Eleme
   { value: 'build-muscle',  label: 'Build Muscle',      sub: 'Add size and shape',                icon: Dumbbell, art: '/home/hero.webp' },
   { value: 'recomposition', label: 'Get Lean & Toned',  sub: 'Lose fat and build muscle together', icon: RefreshCw, art: '/home/mountain.webp' },
   { value: 'strength',      label: 'Get Stronger',      sub: 'Lift more, own the big lifts',      icon: Zap, art: '/home/cards/prwall.webp' },
-  { value: 'military-prep', label: 'Pass a Fitness Test', sub: 'Military, police or fire: run, push-ups, pull-ups', icon: Shield, art: '/home/cards/pttest.webp' },
+  { value: 'military-prep', label: 'Improve My Fitness', sub: 'Run further, do more push-ups and pull-ups', icon: Shield, art: '/home/cards/pttest.webp' },
 ];
 
 // Same three values the matcher has always scored on; the words are the
@@ -793,7 +793,7 @@ function OnboardingPageInner() {
         } catch {
           const local = estimateNutritionTargets(goal, experience, trainingDays, biometricsPayload);
           const goalLabels: Record<FitnessGoal, string> = {
-            'military-prep': 'Fitness Test Prep', 'lose-fat': 'Fat Loss', 'build-muscle': 'Muscle Gain', recomposition: 'Body Recomposition', strength: 'Strength',
+            'military-prep': 'Fitness', 'lose-fat': 'Fat Loss', 'build-muscle': 'Muscle Gain', recomposition: 'Body Recomposition', strength: 'Strength',
           };
           nutritionTargets = { ...local, goalLabel: goalLabels[goal], rationale: '' };
         }
@@ -1290,7 +1290,7 @@ function OnboardingPageInner() {
               <ChevronLeft className="w-5 h-5" />
             </button>
           )}
-          <span className="wf-readout text-[10px] font-bold text-accent">{isBreak ? 'Intel break' : stepId === 'analysing' ? 'Building' : 'The intake'}</span>
+          <span className="wf-readout text-[10px] font-bold text-accent">{isBreak ? 'Quick check' : stepId === 'analysing' ? 'Building' : 'The intake'}</span>
           <span className="wf-readout text-[10px] font-bold text-text-tertiary tabular-nums w-9 text-right">{percent}%</span>
         </div>
         {/* One bar with a percentage: "how far into the intake", not "which
@@ -1482,7 +1482,7 @@ function OnboardingPageInner() {
           </Button>
         )}
         <p className="text-[10px] text-text-tertiary leading-relaxed text-center mt-4">
-          Programs are general fitness programs inspired by military training. Not affiliated with, endorsed by, or connected to any armed force or government.
+          Some programs are inspired by military training. Not affiliated with any armed force or government.
         </p>
       </div>
     </div>

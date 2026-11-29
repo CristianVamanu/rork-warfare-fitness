@@ -35,7 +35,7 @@ export default function NotFound() {
             href="/standards"
             className="inline-flex items-center justify-center px-5 py-3 rounded-xl border border-white/15 text-sm font-semibold text-white hover:bg-white/5 transition"
           >
-            Test yourself against a selection standard
+            Take the free fitness test
           </Link>
         </div>
       </div>

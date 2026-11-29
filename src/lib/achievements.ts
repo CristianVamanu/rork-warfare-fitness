@@ -47,8 +47,8 @@ export const ACHIEVEMENT_DEFS: AchievementDef[] = [
   // Time of day
   { id: 'early_bird',     icon: '🌅', title: 'Early Bird',        desc: 'Complete a workout between 4am and 7am', category: 'time'     },
   { id: 'night_owl',      icon: '🦉', title: 'Night Owl',         desc: 'Complete a workout after 9pm',   category: 'time'     },
-  { id: 'graveyard_shift',icon: '🕛', title: 'Graveyard Shift',   desc: 'Complete a workout between midnight and 4am', category: 'time' },
-  { id: 'weekend_warrior',icon: '🌆', title: 'Weekend Warrior',   desc: 'Complete a workout on a Saturday or Sunday', category: 'time' },
+  { id: 'graveyard_shift',icon: '🕛', title: 'Night Shift',   desc: 'Complete a workout between midnight and 4am', category: 'time' },
+  { id: 'weekend_warrior',icon: '🌆', title: 'Weekend Workout',   desc: 'Complete a workout on a Saturday or Sunday', category: 'time' },
   // Nutrition
   { id: 'log_meal',       icon: '🥗', title: 'Fuel Up',           desc: 'Log your first meal',            category: 'nutrition'},
   { id: 'meals_10',       icon: '🍽️', title: 'Meal Prep Pro',     desc: 'Log 30 meals',                   category: 'nutrition'},
