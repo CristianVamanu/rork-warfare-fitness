@@ -123,6 +123,8 @@ async function emit(
 
 interface SetLog {
   weight: number; reps: number; completed: boolean;
+  /** Warm-up flag (always present on workouts saved since Strength Ranks) and optional reps in reserve. */
+  warmup?: boolean; rir?: number;
   // Only present for distance-mode sets (ruck marches, timed runs) — see
   // parseDistance() in the training session page.
   distanceValue?: number; distanceUnit?: DistanceUnit; elapsedSeconds?: number;

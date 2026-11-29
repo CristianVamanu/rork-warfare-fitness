@@ -7,12 +7,14 @@ import { Lock, ChevronRight } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { Header } from '@/components/layout/Header';
 import { Card } from '@/components/ui/Card';
-import { getStrengthMe, saveStrengthSettings, COUNTRY_CODES, countryName, type StrengthMe } from '@/lib/strength/client';
+import { getStrengthMe, saveStrengthSettings, COUNTRY_CODES, countryName, challengeBadgeSrc, type StrengthMe } from '@/lib/strength/client';
+import { useAuth } from '@/contexts/AuthContext';
 import { rankIndex } from '@/lib/strength/engine';
 import { STRENGTH_ACHIEVEMENTS } from '@/lib/strength/achievements';
 import { RankBadge, RankProgress, Leaderboard } from '@/components/strength/StrengthBits';
 
 export default function StrengthPage() {
+  const role = useAuth().profile?.role;
   const [me, setMe] = useState<StrengthMe | null>(null);
   const [error, setError] = useState('');
   const [board, setBoard] = useState('overall');
@@ -75,6 +77,27 @@ export default function StrengthPage() {
             </p>
           )}
         </Card>
+
+        <nav aria-label="Strength sections" className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          {[['/strength/friends', 'Friends', 'Compare lift by lift'], ['/strength/challenges', 'Challenges', 'Monthly competitions'], ...(role === 'trainer' || role === 'admin' ? [['/strength/team', 'Team', 'Your clients']] : [])].map(([href, title, sub]) => (
+            <Link key={href} href={href} className="block"><Card className="p-3.5"><p className="text-sm font-bold text-white">{title}</p><p className="text-[11px] text-text-secondary">{sub}</p></Card></Link>
+          ))}
+        </nav>
+
+        {profile.challengeBadges?.length > 0 && (
+          <Card className="p-4">
+            <p className="text-xs font-semibold text-text-tertiary uppercase tracking-wide mb-2">Challenge medals</p>
+            <div className="flex gap-3 overflow-x-auto">
+              {profile.challengeBadges.map((b) => (
+                <div key={b.id} className="shrink-0 w-24 text-center">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={challengeBadgeSrc(b.place, true)} alt={`Place ${b.place}`} className="w-16 h-16 mx-auto" />
+                  <p className="text-[10px] text-text-secondary mt-1 leading-tight">{b.title}</p>
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
 
         {needsProfile && (
           <Card className="p-4 border-accent/30">

@@ -102,6 +102,23 @@ describe('scoreWorkout', () => {
     expect(f.store.has('strengthRatings/u1_bench')).toBe(false);
     expect([...f.store.values()].some((v) => v.kind === 'implausible')).toBe(true);
   });
+  it('never rates a set marked warm-up, and stores reps in reserve', async () => {
+    const exercises = [{ name: 'Bench Press', sets: [{ weight: 120, reps: 5, completed: true, warmup: true }, { weight: 100, reps: 5, completed: true, warmup: false, rir: 2 }] }];
+    const r = await scoreWorkout(f.db, 'u1', { eventId: 'evt_warm01', exercises, unit: 'kg' });
+    const sets = [...f.store.entries()].filter(([k]) => k.startsWith('strengthSets/')).map(([, v]) => v);
+    expect(sets).toHaveLength(1);
+    expect(sets[0]).toMatchObject({ weightKg: 100, reps: 5, rir: 2 });
+    const plain = await scoreWorkout(f.db, 'u1', { eventId: 'evt_warm02', exercises: [{ name: 'Bench Press', sets: [{ weight: 100, reps: 7, completed: true, warmup: false }] }], unit: 'kg' });
+    expect(r.results[0].score).toBe(plain.results[0].score);
+  });
+  it('feeds a joined challenge', async () => {
+    const t = Date.now();
+    f.store.set('strengthChallenges/c1', { title: 'Bench', type: 'highest', exerciseId: 'bench', startAt: t - 1000, endAt: t + 86400000, teamOf: null, createdBy: 'a' });
+    f.store.set('strengthChallenges/c1/entries/u1', { uid: 'u1', name: 'Alex', photo: null, joinedAt: t - 500, baseline: {}, best: {}, rankUps: 0, value: 0, review: false, updatedAt: 0 });
+    f.store.set('strengthProfiles/u1', { challenges: ['c1'] });
+    const r = await scoreWorkout(f.db, 'u1', { eventId: 'evt_chal01', exercises: bench(100, 5), unit: 'kg' });
+    expect((f.store.get('strengthChallenges/c1/entries/u1') as { value: number }).value).toBe(r.results[0].score);
+  });
   it('ignores unranked lifts', async () => {
     const r = await scoreWorkout(f.db, 'u1', { eventId: 'evt_000010', exercises: [{ name: 'Leg Press', sets: [{ weight: 300, reps: 10, completed: true }] }], unit: 'kg' });
     expect(r.results).toEqual([]); expect(r.needs).toEqual([]);

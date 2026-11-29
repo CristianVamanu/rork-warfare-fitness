@@ -4,7 +4,7 @@ Every qualifying working set of a ranked lift gets a rating from 1 to 1000 and o
 
 ## Scoring (src/lib/strength/engine.ts)
 1. **Estimated 1RM**: Epley, `weight x (1 + reps / 30)`, reps capped at 30. An estimate, not a tested max.
-2. **Reps in reserve**: when a set carries `rir`, it is added to the reps, capped at 3. Self-reported RIR gets less accurate further from failure, which is why only the first 3 count. The workout logger does not record RIR yet, so today this path is unused.
+2. **Reps in reserve**: when a set carries `rir`, it is added to the reps, capped at 3. Self-reported RIR gets less accurate further from failure, which is why only the first 3 count. Members can tick 0 to 4+ reps left on any set.
 3. **Bodyweight**: allometric scaling, `e1RM / bodyweight^0.67`. Dividing by bodyweight favours light lifters; not scaling favours heavy ones. Limits: one exponent for all lifts and both sexes, and it is less reliable at the extremes of bodyweight.
 4. **Bodyweight lifts**: pull-up, chin-up and dip use total load (bodyweight + added) over bodyweight. Push-ups use reps.
 5. **Score**: a straight line through two anchors per lift and sex (start of Bronze = 200, start of Apex = 900). Monotonic by construction; `validateConfig` checks it before any publish.
@@ -18,7 +18,14 @@ Version 1 anchors were chosen by Warfare Fitness as a starting point. They are n
 `strengthConfig`, `strengthConfigVersions`, `strengthEvents`, `strengthSets`, `strengthRatings`, `strengthProfiles`, `strengthBoards/{lift__filter}/entries`, `strengthFlags`, `strengthStats`, `strengthAudit`. No composite indexes are needed.
 
 ## Qualifying sets
-Completed, valid weight and reps, not marked warm-up, and at least 60% of the session's top load for that lift (the logger has no warm-up flag, so this stands in for one).
+Completed, valid weight and reps, and not marked warm-up. Workouts saved with the warm-up toggle carry `warmup` on every set and that flag alone decides. Older workouts have no flag; for those only, a set under 60% of the session's top load is treated as a warm-up. Reps in reserve (0 to 4+) are optional per set.
+
+## History, friends, challenges, team
+- History: `GET /api/strength/history` reads the member's `strengthSets`. Records and rank dates are judged on today's standards; the chart can show ratings as recorded (with version markers) or re-rated.
+- Friends: mutual, by invite link. `strengthProfiles.friends` and `friendCode`.
+- Challenges: `strengthChallenges/{id}` and `/entries/{uid}`; rules in `src/lib/strength/challenges.ts`. `teamOf` makes one private to a trainer's clients.
+- Team: `GET /api/strength/team` lists members whose `users.trainerId` is the caller.
+- Engine review: `docs/STRENGTH_ENGINE_REVIEW.md`.
 
 ## Checks
 A result far above the top anchor is stored but held, never becomes the rating, and appears in admin. A jump of more than 250 points over an established rating is kept off leaderboards until an admin clears it.

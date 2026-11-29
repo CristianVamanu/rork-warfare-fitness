@@ -2,6 +2,7 @@ import { FieldValue, type Firestore } from 'firebase-admin/firestore';
 import { DEFAULT_STRENGTH_CONFIG, type StrengthConfig, type StrengthSex, type LoggedSet, matchExercise, qualifyingSets, scoreSet, overallIndex, bwBand, rankIndex, validateConfig } from './engine';
 import { earnedAchievements, weekKey, STRENGTH_ACHIEVEMENTS } from './achievements';
 import { sendPushToUsers } from '../pushSend';
+import { updateChallenges } from './challenges';
 
 /**
  * Server side of Warfare Strength Ranks. Every rating is computed here from
@@ -38,8 +39,12 @@ export interface StrengthProfile {
   public: boolean; notify: { rankUp: boolean; near: boolean };
   bests: Record<string, number>; overall: number | null; rankUps: number; prs: number; sets: number; weeks: string[];
   achievements: Record<string, number>; showcase: string[];
+  /** Members who accepted each other's invite. Friends see each other's ratings. */
+  friends: string[]; friendCode: string | null;
+  /** Ids of strength challenges joined, and badges won in them. */
+  challenges: string[]; challengeBadges: Array<{ id: string; title: string; place: number; at: number }>;
 }
-const emptyProfile = (uid: string): StrengthProfile => ({ uid, name: 'Member', photo: null, country: null, sex: null, band: null, public: false, notify: { rankUp: true, near: true }, bests: {}, overall: null, rankUps: 0, prs: 0, sets: 0, weeks: [], achievements: {}, showcase: [] });
+const emptyProfile = (uid: string): StrengthProfile => ({ uid, name: 'Member', photo: null, country: null, sex: null, band: null, public: false, notify: { rankUp: true, near: true }, bests: {}, overall: null, rankUps: 0, prs: 0, sets: 0, weeks: [], achievements: {}, showcase: [], friends: [], friendCode: null, challenges: [], challengeBadges: [] });
 
 export async function readProfile(db: Firestore, uid: string): Promise<StrengthProfile> {
   const snap = await db.collection('strengthProfiles').doc(uid).get();
@@ -145,6 +150,7 @@ export async function scoreWorkout(db: Firestore, uid: string, input: { eventId:
   });
 
   let rankUps = 0, prs = 0;
+  const reviewById: Record<string, boolean> = {};
   const bests = { ...profile.bests };
   const ratingWrites: Array<() => Promise<void>> = [];
   for (const [exerciseId, { name, best }] of byExercise) {
@@ -162,8 +168,9 @@ export async function scoreWorkout(db: Firestore, uid: string, input: { eventId:
     if (jump) batch.set(db.collection('strengthFlags').doc(`${input.eventId}_${exerciseId}_jump`), { uid, name: profile.name, exerciseId, kind: 'jump', detail: `${prevBest} to ${best.score} in one workout`, score: best.score, at, resolved: false });
     if (isPr) prs++;
     if (rankUp) rankUps++;
-    const point = { at, score: best.score, e1rmKg: best.e1rmKg };
+    const point = { at, score: best.score, e1rmKg: best.e1rmKg, bodyweightKg: bw ?? null, version: cfg.version };
     const history = [...((prev?.history as typeof point[] | undefined) ?? []), point].slice(-40);
+    reviewById[exerciseId] = !!prev?.review || jump;
     const isBest = prevBest === null || best.score > prevBest;
     const bestRow = isBest ? { score: best.score, e1rmKg: best.e1rmKg, weightKg: Math.round(best.weightKg * 10) / 10, reps: best.reps, bodyweightKg: bw ?? null, at, version: cfg.version } : prev!.best;
     if (isBest) bests[exerciseId] = best.score;
@@ -197,6 +204,10 @@ export async function scoreWorkout(db: Firestore, uid: string, input: { eventId:
     await oref.set({ uid, exerciseId: 'overall', best: { score: overall, e1rmKg: null, at, version: cfg.version }, facets, updatedAt: at }, { merge: true });
   }
   if (bandChanged && profile0.sets > 0) await rebuildUserBoards(db, next).catch(() => {});
+
+  if (next.challenges.length && result.results.length) {
+    await updateChallenges(db, uid, next.challenges, result.results.map((r) => ({ exerciseId: r.exerciseId, score: r.score, rankUp: r.rankUp, held: r.held, review: !!reviewById[r.exerciseId] })), at).catch((e) => console.error('[strength] challenge update failed', e));
+  }
 
   // Notifications: a rank-up always; "close to the next rank" once per rank.
   const notes: Array<{ title: string; body: string; url: string }> = [];

@@ -101,11 +101,24 @@ describe('scoring', () => {
 });
 
 describe('qualifying sets', () => {
-  it('drops warm-ups, skipped and empty sets, and converts pounds', () => {
-    const sets = [{ weight: 45, reps: 10, completed: true }, { weight: 225, reps: 5, completed: true }, { weight: 225, reps: 5, completed: false }, { weight: 205, reps: 6, completed: true, warmup: true }, { weight: 0, reps: 5, completed: true }];
+  it('for older records without the toggle, drops light sets, skipped and empty sets, and converts pounds', () => {
+    const sets = [{ weight: 45, reps: 10, completed: true }, { weight: 225, reps: 5, completed: true }, { weight: 225, reps: 5, completed: false }, { weight: 0, reps: 5, completed: true }];
     const q = qualifyingSets(bench, sets, 'lbs', C);
     expect(q.map((x) => x.index)).toEqual([1]);
     expect(q[0].weightKg).toBeCloseTo(toKg(225, 'lbs'), 5);
+  });
+  it('trusts the warm-up toggle when the workout has one, light working sets included', () => {
+    const sets = [{ weight: 100, reps: 5, completed: true, warmup: true }, { weight: 100, reps: 5, completed: true, warmup: false }, { weight: 40, reps: 20, completed: true, warmup: false, rir: 2 }];
+    const q = qualifyingSets(bench, sets, 'kg', C);
+    expect(q.map((x) => x.index)).toEqual([1, 2]);
+    expect(q[1].rir).toBe(2);
+  });
+  it('applies reps in reserve the same way for every loaded lift, capped', () => {
+    for (const m of [bench, C.exercises.squat, pull]) {
+      expect(s(m, 'male', 80, 60, 5, 2).score).toBe(s(m, 'male', 80, 60, 7).score);
+      expect(s(m, 'male', 80, 60, 5, 4).score).toBe(s(m, 'male', 80, 60, 8).score);
+    }
+    expect(s(push, 'male', 80, 0, 20, 3).score).toBe(s(push, 'male', 80, 0, 20).score);
   });
   it('keeps bodyweight sets with no added load', () => expect(qualifyingSets(pull, [{ weight: 0, reps: 8, completed: true }], 'kg', C)).toHaveLength(1));
 });

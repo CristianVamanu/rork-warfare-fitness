@@ -50,7 +50,7 @@ export interface StrengthConfig {
   bwExponent: number;
   refBw: Record<StrengthSex, number>;
   rirCap: number;
-  /** A set below this share of the session's top load for the lift is treated as a warm-up. */
+  /** Legacy records only (no warm-up flag): a set below this share of the session's top load is treated as a warm-up. */
   workingSetShare: number;
   sample: { experimental: number; provisional: number; reliable: number };
   overallMinExercises: number;
@@ -195,14 +195,19 @@ export function scoreSet(model: ExerciseModel | null, sex: StrengthSex | undefin
 
 export interface LoggedSet { weight: number; reps: number; completed?: boolean; rir?: number; warmup?: boolean }
 
-/** The sets of one logged exercise that count: completed, valid, not flagged
- *  as a warm-up, and (for loaded lifts) not far below the session's top load. */
+/** The sets of one logged exercise that count: completed, valid and not a
+ *  warm-up. Workouts saved with the warm-up toggle carry `warmup` on every
+ *  set, and that flag alone decides. Older records have no flag, so for them
+ *  (loaded lifts only) a set far below the session's top load is treated as
+ *  a warm-up instead. */
 export function qualifyingSets(model: ExerciseModel, sets: LoggedSet[], unit: 'kg' | 'lbs', cfg: StrengthConfig): Array<SetInput & { index: number }> {
-  const done = sets.map((s, index) => ({ index, weightKg: toKg(Number(s.weight) || 0, unit), reps: Math.floor(Number(s.reps) || 0), rir: s.rir, ok: s.completed !== false && !s.warmup }))
+  const explicit = sets.some((s) => typeof s.warmup === 'boolean');
+  const done = sets.map((s, index) => ({ index, weightKg: toKg(Number(s.weight) || 0, unit), reps: Math.floor(Number(s.reps) || 0), rir: typeof s.rir === 'number' && s.rir >= 0 ? s.rir : undefined, ok: s.completed !== false && s.warmup !== true }))
     .filter((s) => s.ok && s.reps >= 1 && (model.metric !== 'load' || s.weightKg > 0));
-  if (model.metric !== 'load') return done.map(({ index, weightKg, reps, rir }) => ({ index, weightKg, reps, rir }));
+  const pick = ({ index, weightKg, reps, rir }: (typeof done)[number]) => ({ index, weightKg, reps, rir });
+  if (explicit || model.metric !== 'load') return done.map(pick);
   const top = Math.max(0, ...done.map((s) => s.weightKg));
-  return done.filter((s) => s.weightKg >= top * cfg.workingSetShare).map(({ index, weightKg, reps, rir }) => ({ index, weightKg, reps, rir }));
+  return done.filter((s) => s.weightKg >= top * cfg.workingSetShare).map(pick);
 }
 
 /** Overall strength index: the mean of the best rating in each compound lift

@@ -224,6 +224,21 @@ def apex(M):
             extrude('leaf', pts, 0.05, M['base'], 0.14, bevel=0.004)
     banner('APEX', M['base'], M['glowtext'], w=0.56)
 
+def challenge(M, label):
+    """Challenge medal: same plates, rings and banner as the ranks, with a trophy cup."""
+    extrude('plate', star(20, 1.14, 1.0), 0.10, M['base'])
+    extrude('plate2', ngon(48, 0.96, 0), 0.14, M['dark'])
+    ring('rim', 48, 0.96, 0.86, 0.08, M['base'], 0.14)
+    ring('glow', 48, 0.84, 0.805, 0.03, M['glow'], 0.14)
+    cup = [(-0.34, 0.56), (0.34, 0.56), (0.30, 0.26), (0.16, 0.06), (0.07, 0.0), (0.07, -0.14), (0.24, -0.20), (0.24, -0.28), (-0.24, -0.28), (-0.24, -0.20), (-0.07, -0.14), (-0.07, 0.0), (-0.16, 0.06), (-0.30, 0.26)]
+    extrude('cup', mv(cup, 0, 0.10), 0.10, M['base'], 0.14)
+    extrude('cup_band', [(-0.345, 0.60), (0.345, 0.60), (0.345, 0.68), (-0.345, 0.68)], 0.12, M['hi'], 0.14)
+    for sx in (-1, 1):
+        ring('handle', 20, 0.17, 0.12, 0.05, M['base'], 0.14)
+        h = [o for o in bpy.data.objects if o.name.startswith('handle')][-1]; h.location.x = sx * 0.37; h.location.y = 0.48
+    extrude('star', mv(star(5, 0.13, 0.055), 0, 0.46), 0.05, M['glow'], 0.24, bevel=0.003)
+    banner(label, M['base'], M['glowtext'], w=0.62)
+
 def scene_setup():
     sc = bpy.context.scene
     sc.render.engine = 'CYCLES'; sc.cycles.samples = SAMPLES; sc.cycles.use_denoising = True; sc.cycles.device = 'CPU'
@@ -246,14 +261,14 @@ def scene_setup():
     cam.rotation_euler = rot; cam.data.lens = 85; cam.data.sensor_width = 36
     cam.data.type = 'PERSP'
 
-def build(n, key, fn, pal):
+def build(n, key, fn, pal, base=None):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     # materials are rebuilt per file (factory reset drops the ones made at import)
-    row = [r for r in make_ranks() if r[1] == key][0]; pal = row[3]
+    row = [r for r in make_ranks() + make_challenges() if r[1] == key][0]; pal = row[3]
     pal['glow'] = glow('glow', ORANGE, 1.9 + n * 0.08); pal['glowtext'] = glow('glowtext', ORANGE, 1.7); pal['ink'] = metal('ink', (0.004, 0.004, 0.005), .55, metallic=0.0)
     if pal.get('trim') is None: pal['trim'] = pal['base']
     fn(pal); scene_setup()
-    base = f'wf_rank_{n}_{key}'
+    base = base or f'wf_rank_{n}_{key}'
     for d in ('blend', 'glb', 'png'): os.makedirs(os.path.join(OUT, d), exist_ok=True)
     bpy.context.scene.render.filepath = os.path.join(OUT, 'png', base + '.png'); bpy.ops.render.render(write_still=True)
     bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(os.path.join(OUT, 'blend', base + '.blend')), compress=True)
@@ -275,6 +290,17 @@ def make_ranks():
         (9, 'apex', apex, dict(base=metal('ag', hexc('#F2B233'), .14), dark=metal('d', hexc('#0A0A0C'), .3, .1, coat=.6), hi=metal('aghi', hexc('#FFE08A'), .08), trim=None)),
     ]
 
+def make_challenges():
+    """Challenge medals for 1st, 2nd and 3rd place. Written as wf_challenge_<place>."""
+    return [
+        (1, 'challenge_gold', lambda M: challenge(M, 'CHAMPION'), dict(base=metal('ag', hexc('#F2B233'), .14), dark=metal('d', hexc('#0A0A0C'), .3, .1, coat=.6), hi=metal('aghi', hexc('#FFE08A'), .08), trim=None)),
+        (2, 'challenge_silver', lambda M: challenge(M, '2ND PLACE'), dict(base=metal('silver', hexc('#C9CED6'), .22, .2), dark=metal('d', hexc('#0E0F12'), .35, .1, coat=.4), hi=metal('silverhi', hexc('#EEF1F5'), .12), trim=None)),
+        (3, 'challenge_bronze', lambda M: challenge(M, '3RD PLACE'), dict(base=metal('bronze', hexc('#B4693A'), .26, .12), dark=metal('d', hexc('#120E0C'), .38, .1, coat=.4), hi=metal('bronzehi', hexc('#E09A62'), .18), trim=None)),
+    ]
+
 for n, key, fn, pal in make_ranks():
     if ONLY and key not in ONLY: continue
     build(n, key, fn, pal)
+for n, key, fn, pal in make_challenges():
+    if ONLY and key not in ONLY: continue
+    build(n, key, fn, pal, base=f'wf_challenge_{n}')

@@ -144,7 +144,10 @@ export async function POST(req: NextRequest) {
     if (f.kind === 'jump') {
       const rref = db.collection('strengthRatings').doc(`${f.uid}_${f.exerciseId}`);
       await rref.set(body.clear ? { review: false } : { review: false, suspended: true }, { merge: true });
-      await rebuildUserBoards(db, await readProfile(db, f.uid));
+      const prof = await readProfile(db, f.uid);
+      await rebuildUserBoards(db, prof);
+      // A cleared lift goes back into any challenge standings it was hidden from.
+      if (body.clear) for (const cid of prof.challenges.slice(0, 20)) await db.collection('strengthChallenges').doc(cid).collection('entries').doc(f.uid).set({ review: false }, { merge: true }).catch(() => {});
     }
     await audit('flag', { id: body.id, clear: !!body.clear });
     return NextResponse.json({ ok: true });

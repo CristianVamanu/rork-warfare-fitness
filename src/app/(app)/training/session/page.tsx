@@ -60,6 +60,10 @@ interface SetState {
   // stored separately, so it can't drift out of sync.
   distanceValue?: number;
   elapsedSeconds?: number;
+  /** Warm-up sets are saved but never rated (Strength Ranks). */
+  warmup?: boolean;
+  /** Reps in reserve, optional. 4 means four or more. */
+  rir?: number;
 }
 
 interface ExState {
@@ -1059,11 +1063,13 @@ interface SetRowProps {
   onComplete: () => void;
   onSkip: () => void;
   onDuplicate: () => void;
+  /** Warm-up flag and reps in reserve. */
+  onMeta: (patch: { warmup?: boolean; rir?: number | undefined }) => void;
 }
 
 function SetRow({
   setNum, state, isActive, weightUnit,
-  onActivate, onWeightChange, onRepsChange, onRepsSet, onApplySuggestion, onComplete, onSkip, onDuplicate,
+  onActivate, onWeightChange, onRepsChange, onRepsSet, onApplySuggestion, onComplete, onSkip, onDuplicate, onMeta,
 }: SetRowProps) {
   // Typed reps entry. Same gesture as the weight: double-tap the number,
   // numeric keypad, Done. Hooks sit above the early returns so their order
@@ -1107,6 +1113,8 @@ function SetRow({
         </div>
         <div className="flex-1">
           <span className="text-sm text-text-secondary">Set {setNum}</span>
+          {isCompleted && state.warmup && <span className="ml-2 text-[10px] font-bold uppercase tracking-wide text-text-tertiary">Warm-up</span>}
+          {isCompleted && !state.warmup && state.rir !== undefined && <span className="ml-2 text-[10px] font-bold text-text-tertiary">{state.rir >= 4 ? '4+' : state.rir} in reserve</span>}
         </div>
         {isCompleted && (
           <div className="flex items-center gap-2 text-sm font-semibold text-success">
@@ -1268,6 +1276,36 @@ function SetRow({
         <p className="text-[10px] text-text-tertiary text-center mt-2">
           {editingReps ? 'Type the reps, then Done' : 'Double-tap the number to type reps'}
         </p>
+      </div>
+
+      {/* Warm-up and reps in reserve: both optional, one tap each */}
+      <div className="px-4 pb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={!!state.warmup}
+          onClick={() => onMeta({ warmup: !state.warmup, ...(state.warmup ? {} : { rir: undefined }) })}
+          className={`px-3 py-2 rounded-full text-xs font-bold border transition-colors ${state.warmup ? 'bg-accent text-black border-accent' : 'border-white/12 text-text-secondary'}`}
+        >
+          Warm-up
+        </button>
+        {!state.warmup && (
+          <div className="flex items-center gap-1.5" role="group" aria-label="Reps left in reserve (optional)">
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-text-tertiary">Reps left</span>
+            {[0, 1, 2, 3, 4].map((n) => (
+              <button
+                key={n}
+                type="button"
+                aria-pressed={state.rir === n}
+                aria-label={`${n === 4 ? '4 or more' : n} reps in reserve`}
+                onClick={() => onMeta({ rir: state.rir === n ? undefined : n })}
+                className={`min-w-[34px] h-[34px] px-1.5 rounded-full text-xs font-bold border transition-colors ${state.rir === n ? 'bg-accent text-black border-accent' : 'border-white/12 text-text-secondary'}`}
+              >
+                {n === 4 ? '4+' : n}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Complete button */}
@@ -2036,6 +2074,10 @@ function WorkoutSessionPageInner() {
           weight: s.weight,
           reps: s.reps,
           completed: s.status === 'completed',
+          // Always written, so a workout saved from here on says for certain
+          // which sets were warm-ups (older records have no field at all).
+          warmup: !!s.warmup,
+          ...(s.rir !== undefined && !s.warmup ? { rir: s.rir } : {}),
           ...(ex.isDistance && s.distanceValue !== undefined ? {
             distanceValue: s.distanceValue,
             distanceUnit: ex.targetDistanceUnit,
@@ -2309,6 +2351,7 @@ function WorkoutSessionPageInner() {
                       onComplete={() => completeSet(currentExIdx, si)}
                       onSkip={() => skipSet(currentExIdx, si)}
                       onDuplicate={() => duplicatePrevSet(currentExIdx, si)}
+                      onMeta={(patch) => updateSet(currentExIdx, si, patch)}
                     />
                   )
                 ))}

@@ -43,3 +43,29 @@ export const COUNTRY_CODES = 'AF AL DZ AD AO AR AM AU AT AZ BS BH BD BB BY BE BZ
 export function countryName(cc: string): string {
   try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(cc) ?? cc; } catch { return cc; }
 }
+
+export interface HistoryRow { at: number; score: number; e1rmKg: number | null; bodyweightKg: number | null; weightKg: number; reps: number; rir: number | null; version: number }
+export const getStrengthHistory = (exercise: string) => strengthCall<{ rows: HistoryRow[] }>(`/api/strength/history?exercise=${exercise}`);
+
+export interface FriendRow { uid: string; me: boolean; name: string; photo: string | null; sex: string | null; band: string | null; score: number | null; rank: number | null; gain30: number | null; version: number | null }
+export const getFriends = (exercise: string) => strengthCall<{ rows: FriendRow[]; version: number; friendCount: number }>(`/api/strength/friends?exercise=${exercise}`);
+export const friendAction = (body: { action: 'code' } | { action: 'add'; code: string } | { action: 'remove'; uid: string }) =>
+  strengthCall<{ code?: string; ok?: boolean; name?: string }>('/api/strength/friends', { method: 'POST', body: JSON.stringify(body) });
+
+export interface ChallengeView {
+  id: string; title: string; type: 'improvement' | 'highest' | 'rankups' | 'three_lift'; exerciseId: string | null; startAt: number; endAt: number; teamOf: string | null;
+  state: 'upcoming' | 'live' | 'ended'; entrants: number; canDelete: boolean;
+  top: Array<{ uid: string; name: string; photo: string | null; value: number; place: number; me: boolean }>;
+  me: { value: number; review: boolean; joinedAt: number } | null;
+}
+export const getChallenges = () => strengthCall<{ challenges: ChallengeView[]; canCreate: 'any' | 'team' | null; lifts: Array<{ id: string; name: string }> }>('/api/strength/challenges');
+export const challengeAction = (body: Record<string, unknown>) => strengthCall<{ ok?: boolean; id?: string }>('/api/strength/challenges', { method: 'POST', body: JSON.stringify(body) });
+
+export interface TeamClient {
+  uid: string; name: string; photo: string | null; overall: number | null; overallRank: number | null; lastRatedAt: number | null;
+  lifts: Array<{ exerciseId: string; score: number; rank: number; bestAt: number; e1rmKg: number | null; gain30: number | null; gain90: number | null; recordIn30: boolean }>;
+}
+export const getTeam = () => strengthCall<{ clients: TeamClient[]; lifts: Array<{ id: string; name: string }>; ranks: string[] }>('/api/strength/team');
+
+/** Challenge medal for a finishing place (1 to 3). */
+export const challengeBadgeSrc = (place: number, sm = false) => `/strength/badges/wf_challenge_${Math.min(3, Math.max(1, place))}${sm ? '_sm' : ''}.webp`;

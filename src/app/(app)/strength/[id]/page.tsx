@@ -9,7 +9,9 @@ import { getStrengthMe, type StrengthMe } from '@/lib/strength/client';
 import { rankIndex, scoreSet, loadForScore, toKg, LBS_PER_KG } from '@/lib/strength/engine';
 import { matchExercisesToVideos } from '@/lib/firestore';
 import { useAuth } from '@/contexts/AuthContext';
+import Link from 'next/link';
 import { RankBadge, RankProgress, Leaderboard } from '@/components/strength/StrengthBits';
+import { StrengthShare } from '@/components/strength/StrengthShare';
 
 export default function LiftStrengthPage() {
   const { id } = useParams<{ id: string }>();
@@ -69,6 +71,10 @@ export default function LiftStrengthPage() {
                 <div className="mt-2"><RankProgress score={rating.best.score} cfg={cfg} /></div>
                 {next && <p className="text-xs text-text-secondary mt-1.5">{next.min - rating.best.score} points to {next.name}{need(next.min) ? ` (about ${need(next.min)} for one rep)` : ''}</p>}
                 {rating.review && <p className="text-xs text-accent mt-1.5">Your latest result is being checked before it appears on leaderboards.</p>}
+                <div className="flex gap-2 mt-3">
+                  <StrengthShare data={{ lift: model.name, score: rating.best.score, rank, rankName: cfg.ranks[rank].name, rankColor: cfg.ranks[rank].color, est: rating.best.e1rmKg === null ? null : model.metric === 'system' ? (rating.best.e1rmKg <= 0 ? 'Bodyweight' : `BW + ${show(rating.best.e1rmKg)}`) : show(rating.best.e1rmKg), bodyweight: rating.best.bodyweightKg ? show(rating.best.bodyweightKg) : null, date: new Date(rating.best.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }), name: me.profile.name, photo: me.profile.photo }} />
+                  <Link href={`/strength/${id}/history`} className="inline-flex items-center px-3 py-2 rounded-xl border border-white/10 text-xs font-bold text-white">Full history</Link>
+                </div>
               </>
             ) : (
               <>
