@@ -51,11 +51,11 @@ export async function GET(req: NextRequest) {
       a.db.collection('strengthChallenges').doc(c.id).collection('entries').count().get(),
     ]);
     const me = mine.exists ? (mine.data() as ChallengeEntry) : null;
-    return { ...c, state, entrants: count.data().count, top: top.map((e, i) => ({ uid: e.uid, name: e.name, photo: e.photo, value: e.value, place: i + 1, me: e.uid === a.uid })), me: me ? { value: me.value, review: me.review, joinedAt: me.joinedAt } : null, canDelete: c.createdBy === a.uid || user.role === 'admin' };
+    return { ...c, state, entrants: count.data().count, top: top.map((e, i) => ({ uid: e.uid, name: e.name, photo: e.photo, value: e.value, place: i + 1, me: e.uid === a.uid })), me: me ? { value: me.value, review: me.review, joinedAt: me.joinedAt, baseline: c.exerciseId ? me.baseline?.[c.exerciseId] ?? null : null, best: me.best ?? {}, rankUps: me.rankUps ?? 0 } : null, canDelete: c.createdBy === a.uid || user.role === 'admin' };
   }));
   out.sort((x, y) => (x.state === 'live' ? 0 : x.state === 'upcoming' ? 1 : 2) - (y.state === 'live' ? 0 : y.state === 'upcoming' ? 1 : 2) || x.endAt - y.endAt);
   const cfg = await getStrengthConfig(a.db);
-  return NextResponse.json({ challenges: out, canCreate: user.role === 'admin' ? 'any' : user.role === 'trainer' ? 'team' : null, lifts: Object.values(cfg.exercises).filter((m) => m.enabled).map((m) => ({ id: m.id, name: m.name })) });
+  return NextResponse.json({ challenges: out, canCreate: user.role === 'admin' ? 'any' : user.role === 'trainer' ? 'team' : null, lifts: Object.values(cfg.exercises).filter((m) => m.enabled).map((m) => ({ id: m.id, name: m.name })), models: Object.values(cfg.exercises).filter((m) => m.enabled) });
 }
 
 export async function POST(req: NextRequest) {

@@ -7,6 +7,7 @@ import { Header } from '@/components/layout/Header';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { getChallenges, challengeAction, challengeBadgeSrc, type ChallengeView } from '@/lib/strength/client';
+import { LogLift } from '@/components/strength/LogLift';
 
 const TYPES = { improvement: ['Biggest improvement', 'points gained'], highest: ['Highest rating', 'rating'], rankups: ['Most rank-ups', 'rank-ups'], three_lift: ['Three-lift total (bench, squat, deadlift)', 'combined rating'] } as const;
 const field = 'mt-1 w-full rounded-xl bg-surface-elevated border border-white/10 px-3 py-2.5 text-sm text-white';
@@ -48,7 +49,31 @@ export default function StrengthChallengesPage() {
                 <p className="text-xs text-text-secondary">{TYPES[c.type][0]}{liftName(c) ? `: ${liftName(c)}` : ''} · {day(c.startAt)} to {day(c.endAt)} · {c.entrants} joined</p>
               </div>
             </div>
-            {c.me && <p className="text-sm text-white mt-3">Your score: <b className="tabular-nums">{c.me.value}</b> {TYPES[c.type][1]}{c.me.review ? ' (a lift is being checked, so you are hidden from the standings for now)' : ''}</p>}
+            {c.me && (() => {
+              const lift = liftName(c)?.toLowerCase();
+              const best = c.exerciseId ? c.me.best[c.exerciseId] : undefined;
+              const three = ['bench', 'squat', 'deadlift'];
+              const missing = three.filter((k) => !c.me!.best[k]).map((k) => data.lifts.find((l) => l.id === k)?.name.toLowerCase());
+              const how = c.type === 'improvement'
+                ? (best === undefined ? `Log a ${lift} set to set your starting rating. Every point you add after that is your score.` : `You started at ${c.me.baseline ?? best}. Your best in this challenge is ${best}. Log a stronger ${lift} set to score.`)
+                : c.type === 'highest' ? (best === undefined ? `Log a ${lift} set. Your best rating in the challenge is your score.` : `Your best ${lift} rating so far is your score. Log a stronger set to raise it.`)
+                : c.type === 'rankups' ? 'Every new rank you reach in any ranked lift during the challenge scores one.'
+                : (missing.length ? `Log all three lifts to get a total. Still needed: ${missing.join(', ')}.` : 'Your total is your best bench, squat and deadlift ratings added together. Log a stronger set to raise it.');
+              const lifts = c.type === 'rankups' ? data.models : c.type === 'three_lift' ? data.models.filter((m) => three.includes(m.id)) : data.models.filter((m) => m.id === c.exerciseId);
+              return (
+                <div className="mt-3 rounded-xl border border-accent/30 bg-accent/5 p-3">
+                  <p className="text-sm text-white">Your score: <b className="text-lg tabular-nums">{c.me.value}</b> {TYPES[c.type][1]}</p>
+                  <p className="text-xs text-text-secondary mt-1">{c.state === 'upcoming' ? `Starts ${day(c.startAt)}. Lifts you log from then on count.` : c.state === 'ended' ? 'This challenge has finished.' : how}</p>
+                  {c.me.review && <p className="text-xs text-accent mt-1">One of your lifts is being checked, so you are hidden from the standings for now.</p>}
+                  {c.state === 'live' && lifts.length > 0 && (
+                    <div className="mt-3 sr-actions grid grid-cols-1">
+                      <LogLift lifts={lifts} fixed={lifts.length === 1 ? lifts[0].id : undefined} label={lifts.length === 1 ? `Log ${lifts[0].name.toLowerCase()} now` : 'Log a lift now'} onLogged={() => { void load(); }} />
+                    </div>
+                  )}
+                  {c.state === 'live' && <p className="text-[11px] text-text-tertiary mt-2">There is nothing to submit. Any working set you log counts automatically, here or in a workout.</p>}
+                </div>
+              );
+            })()}
             {c.top.length > 0 && (
               <ol className="mt-3 divide-y divide-white/5">
                 {c.top.map((e) => (
@@ -63,9 +88,9 @@ export default function StrengthChallengesPage() {
                 ))}
               </ol>
             )}
-            {c.top.length === 0 && c.state !== 'upcoming' && <p className="text-xs text-text-secondary mt-3">Nobody has scored yet.</p>}
+            {c.top.length === 0 && c.state !== 'upcoming' && <p className="text-xs text-text-secondary mt-3">Nobody is on the board yet.</p>}
             <div className="flex flex-wrap gap-2 mt-3">
-              {c.state !== 'ended' && !c.me && <Button size="sm" loading={busy === c.id + 'j'} onClick={() => act(c.id + 'j', { action: 'join', id: c.id }, 'You are in')}>Join</Button>}
+              {c.state !== 'ended' && !c.me && <Button loading={busy === c.id + 'j'} onClick={() => act(c.id + 'j', { action: 'join', id: c.id }, 'You are in')}>Join</Button>}
               {c.state !== 'ended' && c.me && <Button size="sm" variant="ghost" loading={busy === c.id + 'l'} onClick={() => act(c.id + 'l', { action: 'leave', id: c.id }, 'You left the challenge')}>Leave</Button>}
               {c.canDelete && <Button size="sm" variant="ghost" loading={busy === c.id + 'd'} onClick={() => { if (window.confirm(`Delete "${c.title}" and its standings?`)) void act(c.id + 'd', { action: 'delete', id: c.id }, 'Deleted'); }}>Delete</Button>}
             </div>

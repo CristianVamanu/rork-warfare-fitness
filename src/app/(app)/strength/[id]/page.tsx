@@ -59,51 +59,70 @@ export default function LiftStrengthPage() {
 
   return (
     <div className="min-h-screen pb-28">
-      <Header title={`${model.name} strength`} showBack />
+      <Header title={model.name} showBack />
       <div className="px-4 py-5 space-y-5 max-w-3xl mx-auto">
-        <Card className="p-5 flex items-center gap-4">
-          <RankBadge rank={rank ?? 0} size={104} name={rank !== null ? cfg.ranks[rank].name : undefined} className={rank === null ? 'opacity-30 grayscale' : ''} />
-          <div className="flex-1 min-w-0">
-            {rating && rank !== null ? (
-              <>
-                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-accent">{cfg.ranks[rank].name} rank</p>
-                <p className="text-4xl font-black text-white leading-none tabular-nums mt-1">{rating.best.score}<span className="text-sm font-bold text-text-tertiary"> / 1000</span></p>
-                {rating.best.e1rmKg !== null && <p className="text-xs text-text-secondary mt-1">Estimated max: {model.metric === 'system' ? (rating.best.e1rmKg <= 0 ? 'bodyweight' : `bodyweight + ${show(rating.best.e1rmKg)}`) : show(rating.best.e1rmKg)}</p>}
-                <div className="mt-2"><RankProgress score={rating.best.score} cfg={cfg} /></div>
-                {next && <p className="text-xs text-text-secondary mt-1.5">{next.min - rating.best.score} points to {next.name}{need(next.min) ? ` (about ${need(next.min)} for one rep)` : ''}</p>}
-                {rating.review && <p className="text-xs text-accent mt-1.5">Your latest result is being checked before it appears on leaderboards.</p>}
-                <div className="flex gap-2 mt-3">
-                  <StrengthShare data={{ lift: model.name, score: rating.best.score, rank, rankName: cfg.ranks[rank].name, rankColor: cfg.ranks[rank].color, est: rating.best.e1rmKg === null ? null : model.metric === 'system' ? (rating.best.e1rmKg <= 0 ? 'Bodyweight' : `BW + ${show(rating.best.e1rmKg)}`) : show(rating.best.e1rmKg), bodyweight: rating.best.bodyweightKg ? show(rating.best.bodyweightKg) : null, date: new Date(rating.best.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }), name: me.profile.name, photo: me.profile.photo }} />
-                  <LogLift lifts={[model]} fixed={id} label="Log" onLogged={() => { getStrengthMe().then(setMe).catch(() => {}); }} />
-                  <Link href={`/strength/${id}/history`} className="inline-flex items-center px-3 py-2 rounded-xl border border-white/10 text-xs font-bold text-white">Full history</Link>
-                </div>
-              </>
-            ) : (
-              <>
-                <p className="text-lg font-black text-white">Not rated yet</p>
-                <p className="text-sm text-text-secondary mt-1">Log a working set of {model.name.toLowerCase()} in any workout and it is rated automatically.</p>
-                {sex && (bw || model.metric === 'reps') && <div className="mt-3"><LogLift lifts={[model]} fixed={id} label={`Log ${model.name.toLowerCase()}`} onLogged={() => { getStrengthMe().then(setMe).catch(() => {}); }} /></div>}
-              </>
-            )}
+        <Card className="p-5 sr-main sr-flat">
+          <div className="flex items-center gap-4">
+            <RankBadge rank={rank ?? 0} size={96} name={rank !== null ? cfg.ranks[rank].name : undefined} className={`shrink-0 ${rank === null ? 'opacity-30 grayscale' : ''}`} />
+            <div className="flex-1 min-w-0">
+              {rating && rank !== null ? (
+                <>
+                  <p className="sr-h">{cfg.ranks[rank].name} rank</p>
+                  <p className="text-5xl font-black text-white leading-none tabular-nums mt-2">{rating.best.score}<span className="text-sm font-bold text-text-tertiary"> / 1000</span></p>
+                  {rating.best.e1rmKg !== null && <p className="text-xs text-text-secondary mt-1.5">Estimated max: {model.metric === 'system' ? (rating.best.e1rmKg <= 0 ? 'bodyweight' : `bodyweight + ${show(rating.best.e1rmKg)}`) : show(rating.best.e1rmKg)}</p>}
+                </>
+              ) : (
+                <>
+                  <p className="text-lg font-black text-white">Not rated yet</p>
+                  <p className="text-sm text-text-secondary mt-1">Log a working set of {model.name.toLowerCase()} and it is rated straight away.</p>
+                </>
+              )}
+            </div>
           </div>
+          {rating && rank !== null && (
+            <>
+              <div className="mt-4"><RankProgress score={rating.best.score} cfg={cfg} /></div>
+              {next
+                ? <p className="text-sm text-text-secondary mt-2"><b className="text-white">{next.min - rating.best.score} points</b> to {next.name}{need(next.min) ? (model.metric === 'reps' ? `: ${need(next.min)} in one set` : model.metric === 'system' ? `: one rep at ${need(next.min)}` : `: about ${need(next.min)} for one rep`) : ''}</p>
+                : <p className="text-sm text-text-secondary mt-2">Top rank reached.</p>}
+              {rating.review && <p className="text-xs text-accent mt-1.5">Your latest result is being checked before it appears on leaderboards.</p>}
+            </>
+          )}
+          {sex && (bw || model.metric === 'reps') ? (
+            <div className={`sr-actions mt-4 grid gap-2 ${rating && rank !== null ? 'grid-cols-3' : 'grid-cols-1'}`}>
+              <LogLift lifts={[model]} fixed={id} label={rating ? 'Log' : `Log ${model.name.toLowerCase()}`} onLogged={() => { getStrengthMe().then(setMe).catch(() => {}); }} />
+              {rating && rank !== null && (
+                <>
+                  <StrengthShare data={{ lift: model.name, score: rating.best.score, rank, rankName: cfg.ranks[rank].name, rankColor: cfg.ranks[rank].color, est: rating.best.e1rmKg === null ? null : model.metric === 'system' ? (rating.best.e1rmKg <= 0 ? 'Bodyweight' : `BW + ${show(rating.best.e1rmKg)}`) : show(rating.best.e1rmKg), bodyweight: rating.best.bodyweightKg ? show(rating.best.bodyweightKg) : null, date: new Date(rating.best.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }), name: me.profile.name, photo: me.profile.photo }} />
+                  <Link href={`/strength/${id}/history`} className="inline-flex items-center px-3 py-2 rounded-xl border border-white/10 text-xs font-bold text-white">History</Link>
+                </>
+              )}
+            </div>
+          ) : <p className="text-sm text-text-secondary mt-3">Add your sex and bodyweight to your <Link href="/profile" className="font-bold text-accent">profile</Link> to get rated.</p>}
         </Card>
 
-        {video && <Card className="p-0 overflow-hidden"><video src={video} muted loop playsInline autoPlay controls={false} className="w-full max-h-72 object-contain bg-white" aria-label={`${model.name} demonstration`} /></Card>}
+        {video && (
+          <details className="sr-demo">
+            <summary>Watch the {model.name.toLowerCase()} demo</summary>
+            <video src={video} muted loop playsInline autoPlay controls={false} aria-label={`${model.name} demonstration`} />
+          </details>
+        )}
 
         <section aria-labelledby="ladder-h">
-          <h2 id="ladder-h" className="text-xs font-semibold text-text-tertiary uppercase tracking-wide mb-2">Rank ladder{sex && bw ? ` at your bodyweight (${show(bw)})` : ''}</h2>
+          <h2 id="ladder-h" className="sr-h mb-1">Rank ladder</h2>
+          {sex && bw && model.metric !== 'reps' && <p className="text-xs text-text-secondary mb-2">What each rank takes at your bodyweight ({show(bw)}).</p>}
           <Card className="p-2">
             <ol>
               {[...cfg.ranks].map((r, i) => ({ r, i })).reverse().map(({ r, i }) => (
-                <li key={r.key} className={`flex items-center gap-3 px-2 py-2 rounded-xl ${rank === i ? 'bg-accent/10' : ''} ${rank !== null && i > rank ? 'opacity-60' : ''}`}>
-                  <RankBadge rank={i} size={40} />
+                <li key={r.key} className={`flex items-center gap-3 px-2 py-2 rounded-xl ${rank === i ? 'sr-you' : ''}`}>
+                  <RankBadge rank={i} size={52} />
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-bold text-white">{r.name}{rank === i && <span className="ml-2 text-[10px] font-black text-accent uppercase">You</span>}</p>
-                    <p className="text-[11px] text-text-tertiary">{r.desc}</p>
+                    <p className="text-xs text-text-secondary leading-snug">{r.desc}</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-xs font-black text-white tabular-nums">{r.min}+</p>
-                    {i > 0 && need(r.min) && <p className="text-[10px] text-text-tertiary">{need(r.min)}</p>}
+                    <p className="text-sm font-black text-white tabular-nums">{r.min}+</p>
+                    {i > 0 && need(r.min) && <p className="text-xs text-text-secondary whitespace-nowrap">{need(r.min)}</p>}
                   </div>
                 </li>
               ))}
@@ -114,7 +133,7 @@ export default function LiftStrengthPage() {
 
         {hist.length > 0 && (
           <section aria-labelledby="hist-h">
-            <h2 id="hist-h" className="text-xs font-semibold text-text-tertiary uppercase tracking-wide mb-2">Your ratings over time</h2>
+            <h2 id="hist-h" className="sr-h mb-2">Your ratings over time</h2>
             <Card className="p-4">
               <svg viewBox={`-6 -6 ${Wd + 12} ${H + 12}`} className="w-full h-28" role="img" aria-label={`Rating history: ${hist.map((p) => p.score).join(', ')}`}>
                 {hist.length > 1 && <polyline points={pts} fill="none" stroke="#F5A623" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />}
@@ -126,7 +145,7 @@ export default function LiftStrengthPage() {
         )}
 
         <section aria-labelledby="calc-h">
-          <h2 id="calc-h" className="text-xs font-semibold text-text-tertiary uppercase tracking-wide mb-2">Rating calculator</h2>
+          <h2 id="calc-h" className="sr-h mb-2">Rating calculator</h2>
           <Card className="p-4">
             <div className="flex gap-2">
               {model.metric !== 'reps' && (
@@ -152,12 +171,12 @@ export default function LiftStrengthPage() {
         </section>
 
         <section aria-labelledby="lb-h">
-          <h2 id="lb-h" className="text-xs font-semibold text-text-tertiary uppercase tracking-wide mb-2">{model.name} leaderboard</h2>
+          <h2 id="lb-h" className="sr-h mb-2">{model.name} leaderboard</h2>
           <Card className="p-4"><Leaderboard me={me} exercise={id} /></Card>
         </section>
 
         <section aria-labelledby="how-h">
-          <h2 id="how-h" className="text-xs font-semibold text-text-tertiary uppercase tracking-wide mb-2">How this is scored</h2>
+          <h2 id="how-h" className="sr-h mb-2">How this is scored</h2>
           <Card className="p-4 text-sm text-text-secondary space-y-2 leading-relaxed">
             {model.metric === 'load' && <p>Your best working set is turned into an estimated one-rep max (weight × (1 + reps ÷ 30)). That is scaled for bodyweight, because strength does not rise in step with body size, and compared with the standard for your sex.</p>}
             {model.metric === 'system' && <p>The load is your bodyweight plus any added weight. The best working set is turned into an estimated one-rep max and compared with your own bodyweight, then with the standard for your sex.</p>}
