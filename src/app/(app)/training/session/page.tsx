@@ -1278,17 +1278,8 @@ function SetRow({
         </p>
       </div>
 
-      {/* Warm-up and reps in reserve: both optional, one tap each */}
+      {/* Reps in reserve: optional, one tap */}
       <div className="px-4 pb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={!!state.warmup}
-          onClick={() => onMeta({ warmup: !state.warmup, ...(state.warmup ? {} : { rir: undefined }) })}
-          className={`px-3 py-2 rounded-full text-xs font-bold border transition-colors ${state.warmup ? 'bg-accent text-black border-accent' : 'border-white/12 text-text-secondary'}`}
-        >
-          Warm-up
-        </button>
         {!state.warmup && (
           <div className="flex items-center gap-1.5" role="group" aria-label="Reps left in reserve (optional)">
             <span className="text-[10px] font-semibold uppercase tracking-wide text-text-tertiary">Reps left</span>
@@ -2088,9 +2079,9 @@ function WorkoutSessionPageInner() {
           weight: s.weight,
           reps: s.reps,
           completed: s.status === 'completed',
-          // Always written, so a workout saved from here on says for certain
-          // which sets were warm-ups (older records have no field at all).
-          warmup: !!s.warmup,
+          // No warm-up switch on the set card: the rating engine treats sets
+          // under 60% of the day's heaviest as warm-ups on its own.
+          ...(s.warmup ? { warmup: true } : {}),
           ...(s.rir !== undefined && !s.warmup ? { rir: s.rir } : {}),
           ...(ex.isDistance && s.distanceValue !== undefined ? {
             distanceValue: s.distanceValue,
