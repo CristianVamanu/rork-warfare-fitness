@@ -2766,3 +2766,23 @@ html.light .tr-lv-accent { color: #A85F00; background: rgba(245,166,35,.16); bor
 html.light .tr-lv-danger { color: #B91C1C; background: rgba(239,68,68,.1); border-color: rgba(185,28,28,.35); }
 html.light .tr-continue { color: var(--foreground); background: rgba(43,27,18,.05); border-color: rgba(43,27,18,.16); }
 html.light .tr-premium { color: #1D4ED8; background: rgba(59,130,246,.1); border-color: rgba(29,78,216,.35); }
+
+/* ── Rank award moment ───────────────────────────────────────────────── */
+.wf-award { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; overflow: hidden; background: radial-gradient(120% 90% at 50% 40%, #1b1408 0%, #07070A 62%); cursor: pointer; }
+.wf-award-rays { position: absolute; left: 50%; top: 42%; width: 190vmax; height: 190vmax; margin: -95vmax 0 0 -95vmax; background: repeating-conic-gradient(from 0deg, rgba(245,166,35,.16) 0deg 7deg, transparent 7deg 20deg); -webkit-mask-image: radial-gradient(circle, #000 0%, rgba(0,0,0,.5) 22%, transparent 46%); mask-image: radial-gradient(circle, #000 0%, rgba(0,0,0,.5) 22%, transparent 46%); }
+.wf-award-glow { position: absolute; left: 50%; top: 42%; width: 420px; height: 420px; margin: -210px 0 0 -210px; border-radius: 999px; background: radial-gradient(circle, rgba(255,196,90,.45), rgba(245,166,35,.12) 45%, transparent 70%); filter: blur(10px); animation: wf-award-pulse 2.4s ease-in-out infinite; }
+@keyframes wf-award-pulse { 0%, 100% { transform: scale(.92); opacity: .75; } 50% { transform: scale(1.08); opacity: 1; } }
+.wf-award-stage { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 24px; width: 100%; max-width: 420px; cursor: default; }
+.wf-award-kicker { font-size: 12px; font-weight: 800; letter-spacing: .34em; text-transform: uppercase; color: #F5A623; }
+.wf-award-badge { position: relative; width: 260px; height: 260px; margin: 18px 0 6px; perspective: 900px; display: grid; place-items: center; }
+.wf-award-badge img { width: 260px; height: 260px; filter: drop-shadow(0 22px 40px rgba(0,0,0,.7)) drop-shadow(0 0 34px rgba(245,166,35,.35)); user-select: none; }
+.wf-award-badge i { position: absolute; left: 50%; top: 50%; margin: -4px 0 0 -4px; border-radius: 999px; background: #FFC45A; box-shadow: 0 0 12px #F5A623; }
+.wf-award-shine { position: absolute; inset: 0; background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,.55) 50%, transparent 60%); mix-blend-mode: screen; pointer-events: none; -webkit-mask-image: radial-gradient(circle, #000 55%, transparent 70%); mask-image: radial-gradient(circle, #000 55%, transparent 70%); }
+.wf-award-rank { font-family: 'Kanit', 'Barlow Condensed', sans-serif; font-style: italic; font-weight: 800; text-transform: uppercase; font-size: clamp(54px, 17vw, 76px); line-height: 1; background: linear-gradient(180deg, #FFE08A, #F5A623 60%, #E07E00); -webkit-background-clip: text; background-clip: text; color: transparent; padding: 0 .1em; }
+.wf-award-lift { margin-top: 6px; font-size: 16px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #fff; }
+.wf-award-score { margin-top: 14px; color: #fff; font-variant-numeric: tabular-nums; }
+.wf-award-score b { font-size: 56px; font-weight: 900; line-height: 1; }
+.wf-award-score span { font-size: 15px; font-weight: 700; color: #8E8E98; }
+.wf-award-next { margin-top: 8px; font-size: 13px; color: rgba(255,255,255,.65); }
+.wf-award-btn { margin-top: 26px; width: 100%; max-width: 300px; height: 52px; border-radius: 999px; font-size: 16px; font-weight: 800; color: #1A1206; background: linear-gradient(180deg, #FFC45A, #F5A623 55%, #E88A0C); box-shadow: 0 12px 30px -10px rgba(245,166,35,.9); }
+@media (prefers-reduced-motion: reduce) { .wf-award-glow { animation: none; } }
