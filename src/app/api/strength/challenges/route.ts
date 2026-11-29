@@ -28,7 +28,7 @@ async function finalize(db: Firestore, c: StrengthChallenge) {
   const top = await standings(db, c.id, 3);
   for (let i = 0; i < top.length; i++) {
     await db.collection('strengthProfiles').doc(top[i].uid).set({ challengeBadges: FieldValue.arrayUnion({ id: c.id, title: c.title, place: i + 1, at: c.endAt }) }, { merge: true });
-    await db.collection('notifications').add({ userId: top[i].uid, title: 'CHALLENGE FINISHED', body: `You placed ${['1st', '2nd', '3rd'][i]} in ${c.title}.`, type: 'auto_milestone', read: false, createdAt: FieldValue.serverTimestamp(), actionLabel: 'View', actionUrl: '/strength/challenges' }).catch(() => {});
+    await db.collection('notifications').add({ userId: top[i].uid, title: 'CHALLENGE FINISHED', body: `You placed ${['1st', '2nd', '3rd'][i]} in ${c.title}.`, type: 'auto_milestone', read: false, createdAt: FieldValue.serverTimestamp(), actionLabel: 'View', actionUrl: '/community/challenges' }).catch(() => {});
   }
 }
 

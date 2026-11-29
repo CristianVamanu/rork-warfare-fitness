@@ -22,7 +22,7 @@ export function estimateOneRepMax(weightKg: number, reps: number): number {
 
 const MAX_MEDIA_MB = 200;
 
-export function PRComposer({ open, user, displayName, photoURL, reviewRequired, onClose, onPosted }: {
+export function PRComposer({ open, user, displayName, photoURL, reviewRequired, onClose, onPosted, initial }: {
   open: boolean;
   user: User;
   displayName: string;
@@ -31,11 +31,13 @@ export function PRComposer({ open, user, displayName, photoURL, reviewRequired, 
   reviewRequired: boolean;
   onClose: () => void;
   onPosted?: () => void;
+  /** Filled in when the member arrives from a record on the Ranks pages. */
+  initial?: { exerciseName: string; weightKg: number; reps: number } | null;
 }) {
-  const [exerciseName, setExerciseName] = useState('');
+  const [exerciseName, setExerciseName] = useState(initial?.exerciseName ?? '');
   const [unit, setUnit] = useState<Unit>('kg');
-  const [weight, setWeight] = useState('');
-  const [reps, setReps] = useState('');
+  const [weight, setWeight] = useState(initial ? String(Math.round(initial.weightKg * 10) / 10) : '');
+  const [reps, setReps] = useState(initial ? String(initial.reps) : '');
   const [note, setNote] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);

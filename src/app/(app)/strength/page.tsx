@@ -10,7 +10,6 @@ import { Card } from '@/components/ui/Card';
 import { getStrengthMe, saveStrengthSettings, COUNTRY_CODES, countryName, challengeBadgeSrc, type StrengthMe } from '@/lib/strength/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { rankIndex } from '@/lib/strength/engine';
-import { STRENGTH_ACHIEVEMENTS } from '@/lib/strength/achievements';
 import { RankBadge, RankProgress, Leaderboard } from '@/components/strength/StrengthBits';
 import { LogLift } from '@/components/strength/LogLift';
 
@@ -84,15 +83,9 @@ export default function StrengthPage() {
           )}
         </Card>
 
-        <nav aria-label="Strength sections" className={`grid gap-2 ${role === 'trainer' || role === 'admin' ? 'grid-cols-3' : 'grid-cols-2'}`}>
-          {([['/strength/friends', 'Friends', 'Compare lifts', Trophy], ['/strength/challenges', 'Challenges', 'Monthly', Mountain], ...(role === 'trainer' || role === 'admin' ? [['/strength/team', 'Team', 'Your clients', Users] as const] : [])] as const).map(([href, title, sub, Icon]) => (
-            <Link key={href} href={href} className={`sr-pill ${role === 'trainer' || role === 'admin' ? 'sr-pill-3' : ''}`}>
-              <Icon className="w-5 h-5 text-accent shrink-0" aria-hidden />
-              <span className="min-w-0 flex-1"><b>{title}</b><small>{sub}</small></span>
-              <ChevronRight className="w-4 h-4 text-accent shrink-0" aria-hidden />
-            </Link>
-          ))}
-        </nav>
+        {(role === 'trainer' || role === 'admin') && (
+          <Link href="/strength/team" className="sr-pill"><Users className="w-5 h-5 text-accent shrink-0" aria-hidden /><span className="min-w-0 flex-1"><b>Team view</b><small>Your clients&apos; ranks and records</small></span><ChevronRight className="w-4 h-4 text-accent shrink-0" aria-hidden /></Link>
+        )}
 
         {profile.challengeBadges?.length > 0 && (
           <Card className="p-4">
@@ -167,21 +160,10 @@ export default function StrengthPage() {
           </Card>
         </section>
 
-        <section aria-labelledby="ach-h">
-          <h2 id="ach-h" className="sr-h mb-2">Strength achievements</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            {STRENGTH_ACHIEVEMENTS.map((a) => {
-              const got = !!profile.achievements[a.id];
-              return (
-                <Card key={a.id} className={`p-3 text-center ${got ? 'border-accent/30 bg-accent/5' : 'opacity-50'}`}>
-                  <p className="text-xs font-black text-white uppercase tracking-wide">{a.name}</p>
-                  <p className="text-[10px] text-text-secondary mt-1 leading-snug">{a.desc}</p>
-                  <p className={`text-[10px] font-bold mt-1 ${got ? 'text-accent' : 'text-text-tertiary'}`}>{got ? 'Unlocked' : 'Locked'}</p>
-                </Card>
-              );
-            })}
-          </div>
-        </section>
+        <div className="grid grid-cols-2 gap-2">
+          <Link href="/achievements" className="sr-pill"><Trophy className="w-5 h-5 text-accent shrink-0" aria-hidden /><span className="min-w-0 flex-1"><b>Achievements</b><small>{Object.keys(profile.achievements).length} strength unlocked</small></span></Link>
+          <Link href="/community/challenges" className="sr-pill"><Mountain className="w-5 h-5 text-accent shrink-0" aria-hidden /><span className="min-w-0 flex-1"><b>Challenges</b><small>In Community</small></span></Link>
+        </div>
 
         <section aria-labelledby="set-h">
           <Card className="p-0 overflow-hidden">

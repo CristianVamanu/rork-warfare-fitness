@@ -1,7 +1,11 @@
 'use client';
 export const dynamic = 'force-dynamic';
 
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
+import { getStrengthMe } from '@/lib/strength/client';
+import { STRENGTH_ACHIEVEMENTS } from '@/lib/strength/achievements';
 import { Lock } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Header } from '@/components/layout/Header';
@@ -35,6 +39,9 @@ const CATEGORY_LABELS: Record<AchievementDef['category'], string> = {
 
 export default function AchievementsPage() {
   const { profile } = useAuth();
+  // Strength achievements are earned from rated lifts (Ranks) and listed here with the rest.
+  const [strength, setStrength] = useState<Record<string, number> | null>(null);
+  useEffect(() => { getStrengthMe().then((m) => setStrength(m.profile.achievements ?? {})).catch(() => setStrength({})); }, []);
   const earned = new Set(profile?.achievements ?? []);
 
   const statParams = {
@@ -62,6 +69,28 @@ export default function AchievementsPage() {
             <span className="text-sm font-black text-accent">{earned.size}/{ACHIEVEMENT_DEFS.length}</span>
           </div>
         </Card>
+
+        <div>
+          <p className="text-xs font-semibold text-text-tertiary uppercase tracking-wide mb-2">Strength ranks</p>
+          <div className="grid grid-cols-2 gap-2.5">
+            {STRENGTH_ACHIEVEMENTS.map((a) => {
+              const got = !!strength?.[a.id];
+              return (
+                <Card key={a.id} className={`p-3.5 text-center ${got ? 'border-accent/30 bg-accent/5' : 'opacity-50'}`}>
+                  <div className="w-10 h-10 mx-auto mb-2 flex items-center justify-center">
+                    {got
+                      // eslint-disable-next-line @next/next/no-img-element
+                      ? <img src="/strength/badges/wf_rank_4_gold_sm.webp" alt="" className="w-10 h-10" />
+                      : <div className="w-10 h-10 rounded-full bg-surface-elevated flex items-center justify-center"><Lock className="w-4 h-4 text-text-tertiary" /></div>}
+                  </div>
+                  <p className="text-xs font-bold text-white">{a.name}</p>
+                  <p className="text-[10px] text-text-secondary mt-0.5 leading-snug">{a.desc}</p>
+                </Card>
+              );
+            })}
+          </div>
+          <Link href="/strength" className="inline-block mt-2 text-xs font-bold text-accent">Open Ranks</Link>
+        </div>
 
         {categories.map((cat) => (
           <div key={cat}>

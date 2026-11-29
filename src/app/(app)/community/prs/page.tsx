@@ -26,6 +26,13 @@ export default function PRWallPage() {
   const [posts, setPosts] = useState<PRPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
+  // Arriving from a record on the Ranks pages: open the form with that lift filled in.
+  const [initial, setInitial] = useState<{ exerciseName: string; weightKg: number; reps: number } | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const lift = q.get('lift'), kg = Number(q.get('kg')), reps = Number(q.get('reps'));
+    if (lift && kg > 0 && reps > 0) { setInitial({ exerciseName: lift.slice(0, 60), weightKg: kg, reps: Math.floor(reps) }); setShowForm(true); }
+  }, []);
   const [reviewRequired, setReviewRequired] = useState(false);
   const [liked, setLiked] = useState<Set<string>>(new Set());
   // Guards against a rapid double-click firing likePRPost() twice for the
@@ -146,6 +153,8 @@ export default function PRWallPage() {
             photoURL={profile?.photoURL ?? null}
             reviewRequired={reviewRequired}
             onClose={() => setShowForm(false)}
+            initial={initial}
+            key={initial ? 'prefilled' : 'blank'}
           />
         )}
 

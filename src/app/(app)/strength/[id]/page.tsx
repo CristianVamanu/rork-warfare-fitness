@@ -98,7 +98,11 @@ export default function LiftStrengthPage() {
                 </>
               )}
             </div>
-          ) : <p className="text-sm text-text-secondary mt-3">Add your sex and bodyweight to your <Link href="/profile" className="font-bold text-accent">profile</Link> to get rated.</p>}
+          ) : null}
+          {rating && rank !== null && model.metric === 'load' && (
+            <Link href={`/community/prs?lift=${encodeURIComponent(model.name)}&kg=${rating.best.weightKg}&reps=${rating.best.reps}`} className="block mt-3 text-center text-xs font-bold text-accent">Post this lift to the PR wall, with a video to get it verified</Link>
+          )}
+          {sex && (bw || model.metric === 'reps') ? null : <p className="text-sm text-text-secondary mt-3">Add your sex and bodyweight to your <Link href="/profile" className="font-bold text-accent">profile</Link> to get rated.</p>}
         </Card>
 
         {video && (

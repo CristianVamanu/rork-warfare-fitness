@@ -1,6 +1,7 @@
 'use client';
 export const dynamic = 'force-dynamic';
 
+import { LiftChallenges } from '@/components/strength/LiftChallenges';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Flame, Users, CheckCircle2, ChevronRight, Lock } from 'lucide-react';
@@ -54,6 +55,7 @@ export default function ChallengesPage() {
               <span className="block text-xs text-text-secondary">It ramps up every week. Start any day.</span>
             </span>
           </Link>
+          <LiftChallenges />
           {loading ? (
             <div className="space-y-3">{[1, 2].map((i) => <Skeleton key={i} className="h-56 rounded-2xl" />)}</div>
           ) : all.length === 0 ? (

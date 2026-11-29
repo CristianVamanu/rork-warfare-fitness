@@ -22,7 +22,7 @@ export interface StrengthMe {
   positions: { global: { position: number; total: number } | null; country: { position: number; total: number } | null };
   samples: Record<string, number>;
 }
-export interface BoardPage { rows: Array<BoardRow & { rank: number; me: boolean }>; next: string | null; me: { position: number; total: number } | null }
+export interface BoardPage { rows: Array<BoardRow & { rank: number; me: boolean; verified?: boolean; gain30?: number | null }>; next: string | null; me: { position: number; total: number } | null }
 
 export const scoreWorkoutRemote = (eventId: string, exercises: unknown, unit: 'kg' | 'lbs', finishedAt: number) =>
   strengthCall<WorkoutScore>('/api/strength/score', { method: 'POST', body: JSON.stringify({ eventId, exercises, unit, finishedAt }) });

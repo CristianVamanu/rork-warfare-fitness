@@ -1,7 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { badgeSrc, flagEmoji, getBoard, type BoardPage, type StrengthMe } from '@/lib/strength/client';
+import toast from 'react-hot-toast';
+import { BadgeCheck } from 'lucide-react';
+import { badgeSrc, flagEmoji, getBoard, getFriends, friendAction, type BoardPage, type StrengthMe } from '@/lib/strength/client';
 import type { StrengthConfig } from '@/lib/strength/engine';
 
 /** The rendered 3D badge for a rank index. Decorative when a label sits next to it. */
@@ -23,7 +25,17 @@ export function RankProgress({ score, cfg }: { score: number; cfg: StrengthConfi
   );
 }
 
-const SCOPES = [['all', 'Global'], ['country', 'My country'], ['sex', 'My category'], ['band', 'My bodyweight']] as const;
+const SCOPES = [['all', 'Global'], ['friends', 'Friends'], ['country', 'My country'], ['sex', 'My category'], ['band', 'My bodyweight']] as const;
+
+/** Shares the member's invite link. A friendship starts only when the other person accepts it. */
+async function inviteFriend() {
+  try {
+    const { code } = await friendAction({ action: 'code' });
+    const url = `${window.location.origin}/strength/friends?add=${code}`;
+    if (navigator.share) { try { await navigator.share({ text: 'Compare strength ranks with me on Warfare Fitness.', url }); return; } catch (e) { if (e instanceof Error && e.name === 'AbortError') return; } }
+    await navigator.clipboard.writeText(url); toast.success('Invite link copied');
+  } catch (e) { toast.error((e as Error).message); }
+}
 
 /** A paged leaderboard for one lift (or "overall"). Loads 25 rows at a time. */
 export function Leaderboard({ me, exercise }: { me: StrengthMe; exercise: string }) {
@@ -32,6 +44,7 @@ export function Leaderboard({ me, exercise }: { me: StrengthMe; exercise: string
   const [rows, setRows] = useState<BoardPage['rows']>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [friendCount, setFriendCount] = useState(0);
   const p = me.profile;
   const missing = scope === 'country' ? !p.country : scope === 'sex' ? !p.sex : scope === 'band' ? !p.band : false;
 
@@ -39,6 +52,13 @@ export function Leaderboard({ me, exercise }: { me: StrengthMe; exercise: string
     if (missing) { setRows([]); setPage(null); return; }
     setBusy(true); setError('');
     try {
+      if (scope === 'friends') {
+        const f = await getFriends(exercise);
+        const rated = f.rows.filter((r) => r.score !== null);
+        setRows(rated.map((r, i) => ({ uid: r.uid, name: r.me ? 'You' : r.name, photo: r.photo, country: null, score: r.score!, e1rmKg: null, position: i + 1, rank: r.rank!, me: r.me, gain30: r.gain30 })));
+        setPage({ rows: [], next: null, me: null }); setFriendCount(f.friendCount);
+        setBusy(false); return;
+      }
       const res = await getBoard({ exercise, country: scope === 'country' ? p.country ?? undefined : undefined, sex: scope === 'sex' ? p.sex ?? undefined : undefined, band: scope === 'band' ? p.band ?? undefined : undefined, after });
       setPage((old) => ({ ...res, me: after ? old?.me ?? null : res.me }));
       setRows((old) => (after ? [...old, ...res.rows] : res.rows));
@@ -58,7 +78,13 @@ export function Leaderboard({ me, exercise }: { me: StrengthMe; exercise: string
       {page?.me && <p className="text-xs text-text-secondary mt-2">You are <b className="text-white">#{page.me.position}</b> of {page.me.total}.</p>}
       {missing && <p className="text-sm text-text-secondary mt-3">{scope === 'country' ? 'Choose your country in the settings below to see this board.' : 'Add your sex and bodyweight to your profile to see this board.'}</p>}
       {error && <p className="text-sm text-danger mt-3">{error}</p>}
-      {!missing && !busy && !error && rows.length === 0 && <p className="text-sm text-text-secondary mt-3">Nobody is on this board yet. Be the first: log a ranked set{p.public ? '' : ' and join the leaderboards below'}.</p>}
+      {scope === 'friends' && (
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <p className="text-xs text-text-secondary">{friendCount === 0 ? 'Invite a friend. When they accept, you see each other here.' : `${friendCount} ${friendCount === 1 ? 'friend' : 'friends'}. Friends see each other even off the public boards.`}</p>
+          <button onClick={() => { void inviteFriend(); }} className="shrink-0 px-3 py-2 rounded-xl bg-accent text-black text-xs font-black">Invite</button>
+        </div>
+      )}
+      {scope !== 'friends' && !missing && !busy && !error && rows.length === 0 && <p className="text-sm text-text-secondary mt-3">Nobody is on this board yet. Be the first: log a ranked set{p.public ? '' : ' and join the leaderboards below'}.</p>}
       <ol className="mt-2 divide-y divide-white/5">
         {rows.map((r) => (
           <li key={r.uid} className={`flex items-center gap-3 py-2.5 ${r.me ? 'bg-accent/10 -mx-2 px-2 rounded-xl' : ''}`}>
@@ -67,7 +93,10 @@ export function Leaderboard({ me, exercise }: { me: StrengthMe; exercise: string
               // eslint-disable-next-line @next/next/no-img-element
               ? <img src={r.photo} alt="" className="w-8 h-8 rounded-full object-cover" />
               : <span className="w-8 h-8 rounded-full bg-surface-elevated flex items-center justify-center text-xs font-bold text-text-secondary">{r.name.slice(0, 1).toUpperCase()}</span>}
-            <span className="flex-1 min-w-0 text-sm font-semibold text-white truncate">{r.name} <span aria-hidden>{flagEmoji(r.country)}</span></span>
+            <span className="flex-1 min-w-0 text-sm font-semibold text-white truncate">{r.name} <span aria-hidden>{flagEmoji(r.country)}</span>
+              {r.verified && <BadgeCheck className="inline w-4 h-4 text-accent ml-1 -mt-0.5" aria-label="Verified on the PR wall" />}
+              {r.gain30 ? <span className="ml-1.5 text-[11px] font-bold text-success">+{r.gain30} in 30 days</span> : null}
+            </span>
             <RankBadge rank={r.rank} size={28} />
             <span className="w-10 text-right text-sm font-black text-white tabular-nums">{r.score}</span>
           </li>

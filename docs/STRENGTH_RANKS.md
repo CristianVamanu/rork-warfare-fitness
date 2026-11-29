@@ -35,3 +35,10 @@ Opt-in. Global, country, sex category and bodyweight band, for each lift and ove
 
 ## Badges
 `scripts/strength-badges/build_badges.py` builds all nine in Blender from code. Sources in `assets/strength-badges/` (.blend, .glb, 1024 px .png); app images in `public/strength/badges/`.
+
+## Where things live (after the clean-up)
+- Ranks page: rank, lifts, Log a lift, leaderboards (Friends is a leaderboard tab), settings.
+- Lift challenges: Community → Challenges, under "Lift challenges" (`LiftChallenges`). `/strength/challenges` redirects there.
+- Strength achievements: the Achievements page, "Strength ranks" section.
+- PR wall: a lift page links to the PR wall with the lift filled in; a lift an admin verified there puts a tick on that member's leaderboard row.
+- `/strength/friends` only handles an invite link.

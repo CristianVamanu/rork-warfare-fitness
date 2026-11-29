@@ -51,7 +51,7 @@ export default function StrengthTeamPage() {
                   </select>
                 </label>
               </div>
-              <Link href="/strength/challenges" className="inline-block mt-3 text-sm font-bold text-accent">Create a private team competition</Link>
+              <Link href="/community/challenges" className="inline-block mt-3 text-sm font-bold text-accent">Create a private team competition</Link>
             </Card>
 
             {data.clients.length === 0 ? <Card className="p-5 text-sm text-text-secondary">No clients are assigned to you yet.</Card> : (
