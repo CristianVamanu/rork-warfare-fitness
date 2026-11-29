@@ -29,6 +29,17 @@ const MAX_SENDS = 3;
 // Long enough that "it hasn't arrived" is about delivery, not impatience.
 const RESEND_COOLDOWN_MS = 45 * 1000;
 
+// One code state for the whole page. The banner (on every screen) and the
+// full-screen gate (on locked screens) used to keep separate copies, so after
+// the gate sent a fresh code the banner still said the old one had expired.
+const shared: { expiresAt: number | null; lastSentAt: number | null; sends: number } = { expiresAt: null, lastSentAt: null, sends: 0 };
+const SHARED_EVENT = 'wf:verify-code';
+function publish(p: Partial<typeof shared>) {
+  Object.assign(shared, p);
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(SHARED_EVENT));
+}
+const AUTO_KEY = 'wf:verify-autosent';
+
 export function VerifyEmailNotice({ variant = 'banner' }: { variant?: 'banner' | 'screen' }) {
   // Under a PAID (Stripe-run) trial nothing is gated on the address any
   // more — checkout charges the card, which is the stronger check — so the
@@ -42,16 +53,24 @@ export function VerifyEmailNotice({ variant = 'banner' }: { variant?: 'banner' |
   }, []);
   const { user } = useAuth();
   const [busy, setBusy] = useState<'send' | 'confirm' | 'email' | null>(null);
-  const [codeSent, setCodeSent] = useState(false);
+  const [codeSent, setCodeSent] = useState(() => shared.expiresAt !== null);
   const [code, setCode] = useState('');
   // How many codes this session has asked for, and when the newest one dies.
   // The server is the real limit (six per fifteen minutes, per account); this
   // is the honest version of it in front of the person, so a third press does
   // not silently become a 429 they cannot interpret.
-  const [sends, setSends] = useState(0);
-  const [expiresAt, setExpiresAt] = useState<number | null>(null);
+  const [sends, setSends] = useState(() => shared.sends);
+  const [expiresAt, setExpiresAt] = useState<number | null>(() => shared.expiresAt);
   const [now, setNow] = useState(() => Date.now());
-  const [lastSentAt, setLastSentAt] = useState<number | null>(null);
+  const [lastSentAt, setLastSentAt] = useState<number | null>(() => shared.lastSentAt);
+  useEffect(() => {
+    const sync = () => {
+      setCodeSent(shared.expiresAt !== null); setExpiresAt(shared.expiresAt);
+      setLastSentAt(shared.lastSentAt); setSends(shared.sends);
+    };
+    window.addEventListener(SHARED_EVENT, sync);
+    return () => window.removeEventListener(SHARED_EVENT, sync);
+  }, []);
   // Mistyping your address at signup used to be unrecoverable: the code went
   // to an inbox you don't own, and nothing in the app could change it.
   const [editingEmail, setEditingEmail] = useState(false);
@@ -108,11 +127,9 @@ export function VerifyEmailNotice({ variant = 'banner' }: { variant?: 'banner' |
           return;
         }
         if (data?.pending && typeof data.expiresAt === 'number') {
-          setCodeSent(true);
-          setExpiresAt(data.expiresAt);
           // When it was sent, derived from when it dies — so the resend
           // cooldown is honest about a code this session never asked for.
-          setLastSentAt(data.expiresAt - CODE_TTL_MS);
+          if (!shared.expiresAt || shared.expiresAt < data.expiresAt) publish({ expiresAt: data.expiresAt, lastSentAt: data.expiresAt - CODE_TTL_MS });
         }
       } catch {
         // Offline or the route failed: fall through to the old behaviour,
@@ -147,7 +164,10 @@ export function VerifyEmailNotice({ variant = 'banner' }: { variant?: 'banner' |
     // one, so auto-sending here used to invalidate the code change-email had
     // just mailed — the member typed the code they were given and was told it
     // was wrong. codeSent means one is already live; leave it alone.
-    if (!statusChecked || codeSent) return;
+    if (!statusChecked || codeSent || shared.expiresAt) return;
+    // Once per browser session, not once per locked page: opening another
+    // screen must not mail another code. After that, they ask for one.
+    try { if (sessionStorage.getItem(AUTO_KEY)) return; sessionStorage.setItem(AUTO_KEY, '1'); } catch { /* private mode: the ref still guards */ }
     autoSent.current = true;
     void sendCodeRef.current?.();
   }, [variant, user, statusChecked, codeSent]);
@@ -190,10 +210,7 @@ export function VerifyEmailNotice({ variant = 'banner' }: { variant?: 'banner' |
         return;
       }
       if (!res.ok) { toast.error(data?.error || 'Could not send the code.'); return; }
-      setCodeSent(true);
-      setSends((n) => n + 1);
-      setExpiresAt(Date.now() + CODE_TTL_MS);
-      setLastSentAt(Date.now());
+      publish({ expiresAt: Date.now() + CODE_TTL_MS, lastSentAt: Date.now(), sends: shared.sends + 1 });
       setCode('');
       toast.success(`Code sent to ${user.email}`);
     } catch {
