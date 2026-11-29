@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { strengthCall, badgeSrc } from '@/lib/strength/client';
 import { getExerciseVideos } from '@/lib/firestore';
+import { DemoPicker, type LibraryClip } from '@/components/strength/DemoPicker';
 import type { StrengthConfig } from '@/lib/strength/engine';
 
 interface Overview {
@@ -38,8 +39,9 @@ export default function AdminStrengthPage() {
   const [preview, setPreview] = useState<{ problems: string[]; preview: Preview | null } | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState('');
-  const [library, setLibrary] = useState<Array<{ name: string; videoUrl: string }>>([]);
-  useEffect(() => { getExerciseVideos().then((v) => setLibrary(v.map((x) => ({ name: x.name, videoUrl: x.videoUrl })).filter((x) => x.videoUrl).sort((a, b) => a.name.localeCompare(b.name)))).catch(() => {}); }, []);
+  const [library, setLibrary] = useState<LibraryClip[]>([]);
+  useEffect(() => { getExerciseVideos().then((v) => setLibrary(v.map((x) => ({ name: x.name, videoUrl: x.videoUrl, thumbnailUrl: x.thumbnailUrl, aliases: x.aliases })).filter((x) => x.videoUrl).sort((a, b) => a.name.localeCompare(b.name)))).catch(() => {}); }, []);
+  const [tab, setTab] = useState<'overview' | 'demos' | 'standards' | 'review'>('overview');
 
   const load = useCallback(async () => {
     try { const d = await strengthCall<Overview>('/api/admin/strength'); setData(d); setCfg(structuredClone(d.config)); setPreview(null); }
@@ -67,12 +69,21 @@ export default function AdminStrengthPage() {
         <p className="text-sm text-text-secondary mt-1">Standards version {data.config.version}, published {data.config.calibratedAt}. {data.config.note}</p>
       </div>
 
+      <div className="flex gap-1.5 overflow-x-auto -mx-1 px-1 pb-1" role="tablist" aria-label="Strength ranks sections">
+        {([['overview', 'Overview'], ['demos', 'Demo videos'], ['standards', 'Standards'], ['review', `Review${data.flags.length ? ` (${data.flags.length})` : ''}`]] as const).map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`shrink-0 px-4 py-2 rounded-full text-sm font-bold border ${tab === k ? 'bg-accent text-black border-accent' : 'border-white/10 text-text-secondary'}`}>{label}</button>
+        ))}
+      </div>
+
+      {tab === 'overview' && (<>
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         {[[data.totals.lifters, 'Rated lifters'], [data.totals.sets, 'Qualifying sets'], [data.totals.rankedLifts, 'Ranked lifts'], [data.totals.onLeaderboards, 'On leaderboards']].map(([v, l]) => (
           <Card key={String(l)} className="p-3.5"><p className="text-2xl font-black text-white tabular-nums">{Number(v).toLocaleString()}</p><p className="text-xs text-text-secondary">{l}</p></Card>
         ))}
       </div>
+      </>)}
 
+      {tab === 'overview' && (<>
       <section>
         <h2 className="text-sm font-bold text-white mb-2">Rank distribution (best rating per lift)</h2>
         <Card className="p-4 space-y-1.5">
@@ -87,7 +98,9 @@ export default function AdminStrengthPage() {
           ))}
         </Card>
       </section>
+      </>)}
 
+      {tab === 'overview' && (<>
       <section>
         <h2 className="text-sm font-bold text-white mb-2">Data per lift</h2>
         <Card className="p-0 overflow-x-auto">
@@ -108,7 +121,9 @@ export default function AdminStrengthPage() {
           </table>
         </Card>
       </section>
+      </>)}
 
+      {tab === 'review' && (<>
       <section>
         <h2 className="text-sm font-bold text-white mb-2">Held for review ({data.flags.length})</h2>
         {data.flags.length === 0 ? <Card className="p-4 text-sm text-text-secondary">Nothing waiting. Lifts far above the top standard, and very large jumps, show up here.</Card> : data.flags.map((f) => (
@@ -122,28 +137,16 @@ export default function AdminStrengthPage() {
           </Card>
         ))}
       </section>
+      </>)}
 
+      {tab === 'demos' && (<>
       <section>
-        <h2 className="text-sm font-bold text-white mb-2">Demo video per lift</h2>
-        <Card className="p-4 space-y-3">
-          <p className="text-xs text-text-secondary">Choose the clip from your exercise library that members see on each lift&apos;s rank page. &quot;Automatic&quot; lets the app pick, and shows nothing if it cannot find the exact lift. Saved at once.</p>
-          {Object.values(data.config.exercises).map((m) => {
-            const cur = data.demos?.[m.id];
-            return (
-              <label key={m.id} className="block text-xs text-text-secondary">{m.name}
-                <select className={num + ' mt-1 py-2.5'} value={cur?.videoUrl ?? ''} disabled={busy === 'demo' + m.id}
-                  onChange={async (e) => { const clip = library.find((x) => x.videoUrl === e.target.value); if (await post('demo' + m.id, { action: 'demo', exerciseId: m.id, videoUrl: clip?.videoUrl ?? null, name: clip?.name ?? null })) { toast.success(clip ? `${m.name}: ${clip.name}` : `${m.name}: automatic`); void load(); } }}>
-                  <option value="">Automatic</option>
-                  {cur && !library.some((x) => x.videoUrl === cur.videoUrl) && <option value={cur.videoUrl}>{cur.name || 'Current clip'}</option>}
-                  {library.map((x) => <option key={x.videoUrl} value={x.videoUrl}>{x.name}</option>)}
-                </select>
-              </label>
-            );
-          })}
-          {library.length === 0 && <p className="text-xs text-text-tertiary">Loading your exercise library.</p>}
-        </Card>
+        <DemoPicker lifts={Object.values(data.config.exercises)} demos={data.demos ?? {}} library={library} busy={busy}
+          onSave={async (liftId, clip) => { if (await post('demo' + liftId, { action: 'demo', exerciseId: liftId, videoUrl: clip?.videoUrl ?? null, name: clip?.name ?? null })) { toast.success(clip ? `Saved: ${clip.name}` : 'Back to automatic'); void load(); } }} />
       </section>
+      </>)}
 
+      {tab === 'standards' && (<>
       <section>
         <h2 className="text-sm font-bold text-white mb-2">Ranks</h2>
         <Card className="p-4 space-y-2">
@@ -158,7 +161,9 @@ export default function AdminStrengthPage() {
           <p className="text-[11px] text-text-tertiary">Badge art is fixed to the rank position (1 to 9). Renaming a rank changes its name everywhere in the app; the lettering on the badge render stays as designed.</p>
         </Card>
       </section>
+      </>)}
 
+      {tab === 'standards' && (<>
       <section>
         <h2 className="text-sm font-bold text-white mb-2">Standards per lift</h2>
         <Card className="p-4 space-y-4">
@@ -189,8 +194,9 @@ export default function AdminStrengthPage() {
           </label>
         </Card>
       </section>
+      </>)}
 
-      {dirty && (
+      {dirty && tab === 'standards' && (
         <Card className="p-4 border-accent/40 sticky bottom-4">
           <p className="text-sm font-bold text-white">Unpublished changes</p>
           {preview?.problems.length ? <ul className="text-xs text-danger mt-1 list-disc pl-4">{preview.problems.map((p) => <li key={p}>{p}</li>)}</ul> : null}
@@ -210,6 +216,7 @@ export default function AdminStrengthPage() {
         </Card>
       )}
 
+      {tab === 'overview' && (<>
       <section>
         <h2 className="text-sm font-bold text-white mb-2">Version history</h2>
         <Card className="p-4 space-y-2">
@@ -223,6 +230,7 @@ export default function AdminStrengthPage() {
           ))}
         </Card>
       </section>
+      </>)}
     </div>
   );
 }
