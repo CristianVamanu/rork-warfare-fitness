@@ -777,7 +777,7 @@ export default function ProgramDetailPage() {
                                 {isToday && isEnrolled && (
                                   <button
                                     onClick={(e) => { e.stopPropagation(); router.push(`/training/session?programId=${program.id}&dow=${nextAbsIdx}`); }}
-                                    className="mt-3 ml-auto flex items-center gap-2 pl-1.5 pr-4 py-1.5 rounded-full bg-gradient-accent text-black text-sm font-bold shadow-glow-sm active:scale-95 transition-transform"
+                                    className="mt-3 w-full flex items-center justify-center gap-2 py-2 rounded-full bg-gradient-accent text-black text-sm font-bold shadow-glow-sm active:scale-95 transition-transform"
                                   >
                                     <span className="w-7 h-7 rounded-full bg-black/85 flex items-center justify-center"><Play className="w-3.5 h-3.5 text-accent fill-current ml-0.5" /></span>
                                     Start workout
