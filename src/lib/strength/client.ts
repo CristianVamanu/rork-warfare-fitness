@@ -56,7 +56,7 @@ export interface ChallengeView {
   id: string; title: string; type: 'improvement' | 'highest' | 'rankups' | 'three_lift'; exerciseId: string | null; startAt: number; endAt: number; teamOf: string | null;
   state: 'upcoming' | 'live' | 'ended'; entrants: number; canDelete: boolean;
   top: Array<{ uid: string; name: string; photo: string | null; value: number; place: number; me: boolean }>;
-  me: { value: number; review: boolean; joinedAt: number; baseline: number | null; best: Record<string, number>; rankUps: number } | null;
+  me: { value: number; review: boolean; joinedAt: number; baseline: number | null; best: Record<string, number>; rankUps: number; set?: { weightKg: number; reps: number } | null } | null;
 }
 export const getChallenges = () => strengthCall<{ challenges: ChallengeView[]; canCreate: 'any' | 'team' | null; lifts: Array<{ id: string; name: string }>; models: import('./engine').ExerciseModel[]; ranks: import('./engine').RankDef[]; me: { name: string; photo: string | null } }>('/api/strength/challenges');
 export const challengeAction = (body: Record<string, unknown>) => strengthCall<{ ok?: boolean; id?: string }>('/api/strength/challenges', { method: 'POST', body: JSON.stringify(body) });

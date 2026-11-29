@@ -51,7 +51,13 @@ export async function GET(req: NextRequest) {
       a.db.collection('strengthChallenges').doc(c.id).collection('entries').count().get(),
     ]);
     const me = mine.exists ? (mine.data() as ChallengeEntry) : null;
-    return { ...c, state, entrants: count.data().count, top: top.map((e, i) => ({ uid: e.uid, name: e.name, photo: e.photo, value: e.value, place: i + 1, me: e.uid === a.uid })), me: me ? { value: me.value, review: me.review, joinedAt: me.joinedAt, baseline: c.exerciseId ? me.baseline?.[c.exerciseId] ?? null : null, best: me.best ?? {}, rankUps: me.rankUps ?? 0 } : null, canDelete: c.createdBy === a.uid || user.role === 'admin' };
+    // The set behind the member's best, when their best in the challenge is their best overall.
+    let set: { weightKg: number; reps: number } | null = null;
+    if (me && c.exerciseId && me.best?.[c.exerciseId]) {
+      const b = (await a.db.collection('strengthRatings').doc(`${a.uid}_${c.exerciseId}`).get()).data()?.best;
+      if (b && b.score === me.best[c.exerciseId]) set = { weightKg: b.weightKg ?? 0, reps: b.reps ?? 0 };
+    }
+    return { ...c, state, entrants: count.data().count, top: top.map((e, i) => ({ uid: e.uid, name: e.name, photo: e.photo, value: e.value, place: i + 1, me: e.uid === a.uid })), me: me ? { value: me.value, review: me.review, joinedAt: me.joinedAt, baseline: c.exerciseId ? me.baseline?.[c.exerciseId] ?? null : null, best: me.best ?? {}, rankUps: me.rankUps ?? 0, set } : null, canDelete: c.createdBy === a.uid || user.role === 'admin' };
   }));
   out.sort((x, y) => (x.state === 'live' ? 0 : x.state === 'upcoming' ? 1 : 2) - (y.state === 'live' ? 0 : y.state === 'upcoming' ? 1 : 2) || x.endAt - y.endAt);
   const cfg = await getStrengthConfig(a.db);

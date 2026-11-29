@@ -76,7 +76,7 @@ export function LiftChallenges() {
                     let rank = 0; data.ranks.forEach((r, k) => { if (best >= r.min) rank = k; });
                     return (
                       <div className="mt-2 sr-actions grid grid-cols-1">
-                        <StrengthShare label="Share my challenge result" data={{ lift: liftName(c) ?? '', score: best, rank, rankName: data.ranks[rank].name, rankColor: data.ranks[rank].color, est: null, bodyweight: null, date: new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }), name: data.me.name, photo: data.me.photo, challenge: { title: c.title, score: `${c.me!.value} ${TYPES[c.type][1]}` } }} />
+                        <StrengthShare label="Share my challenge result" data={{ lift: liftName(c) ?? '', score: best, rank, rankName: data.ranks[rank].name, rankColor: data.ranks[rank].color, est: null, bodyweight: null, date: new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }), name: data.me.name, photo: data.me.photo, challenge: { title: c.title, score: `${c.me!.value} ${TYPES[c.type][1]} in this challenge` }, set: (() => { const st = c.me!.set; const m = data.models.find((x) => x.id === c.exerciseId); if (!st || !m || !(st.reps > 0)) return null; return m.metric === 'reps' ? `${st.reps} reps in one set` : m.metric === 'system' ? `${st.weightKg > 0 ? `Bodyweight + ${Math.round(st.weightKg)} kg` : 'Bodyweight'} x ${st.reps}` : `${Math.round(st.weightKg)} kg x ${st.reps}`; })() }} />
                       </div>
                     );
                   })()}
