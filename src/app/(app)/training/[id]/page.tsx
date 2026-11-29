@@ -775,9 +775,13 @@ export default function ProgramDetailPage() {
                                 {/* Shown even after a workout today, like the button at the
                                     top of the page: training twice in a day is allowed. */}
                                 {isToday && isEnrolled && (
-                                  <Button size="lg" fullWidth className="mt-4 shadow-[0_10px_30px_-8px_rgba(245,166,35,0.7)]" onClick={(e) => { e.stopPropagation(); router.push(`/training/session?programId=${program.id}&dow=${nextAbsIdx}`); }}>
-                                    <Play className="w-5 h-5 fill-current" /> Start workout
-                                  </Button>
+                                  <button
+                                    onClick={(e) => { e.stopPropagation(); router.push(`/training/session?programId=${program.id}&dow=${nextAbsIdx}`); }}
+                                    className="mt-3 ml-auto flex items-center gap-2 pl-1.5 pr-4 py-1.5 rounded-full bg-gradient-accent text-black text-sm font-bold shadow-glow-sm active:scale-95 transition-transform"
+                                  >
+                                    <span className="w-7 h-7 rounded-full bg-black/85 flex items-center justify-center"><Play className="w-3.5 h-3.5 text-accent fill-current ml-0.5" /></span>
+                                    Start workout
+                                  </button>
                                 )}
                               </motion.div>
                             )}
