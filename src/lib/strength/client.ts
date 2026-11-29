@@ -37,7 +37,9 @@ export const getBoard = (p: { exercise: string; sex?: string; country?: string; 
 
 export const RANK_KEYS = ['recruit', 'bronze', 'silver', 'gold', 'platinum', 'diamond', 'elite', 'titan', 'apex'];
 /** Rendered badge for a rank index (0 to 8): 1024 px, or the 320 px thumbnail when `sm`. */
-export const badgeSrc = (rank: number, sm = false) => `/strength/badges/wf_rank_${rank + 1}_${RANK_KEYS[rank]}${sm ? '_sm' : ''}.webp`;
+/** Bump when the badge art is re-rendered: the files keep their names, so this is what makes phones fetch the new ones. */
+export const BADGE_ART = 2;
+export const badgeSrc = (rank: number, sm = false) => `/strength/badges/wf_rank_${rank + 1}_${RANK_KEYS[rank]}${sm ? '_sm' : ''}.webp?v=${BADGE_ART}`;
 
 export const flagEmoji = (cc: string | null) => (cc && /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : '');
 export const COUNTRY_CODES = 'AF AL DZ AD AO AR AM AU AT AZ BS BH BD BB BY BE BZ BJ BT BO BA BW BR BN BG BF BI KH CM CA CV CF TD CL CN CO KM CG CD CR CI HR CU CY CZ DK DJ DM DO EC EG SV GQ ER EE SZ ET FJ FI FR GA GM GE DE GH GR GD GT GN GW GY HT HN HK HU IS IN ID IR IQ IE IL IT JM JP JO KZ KE KW KG LA LV LB LS LR LY LI LT LU MG MW MY MV ML MT MR MU MX MD MC MN ME MA MZ MM NA NP NL NZ NI NE NG MK NO OM PK PA PG PY PE PH PL PT PR QA RO RU RW SA SN RS SC SL SG SK SI SO ZA KR ES LK SD SR SE CH SY TW TJ TZ TH TG TT TN TR TM UG UA AE GB US UY UZ VE VN YE ZM ZW'.split(' ');
@@ -69,4 +71,4 @@ export interface TeamClient {
 export const getTeam = () => strengthCall<{ clients: TeamClient[]; lifts: Array<{ id: string; name: string }>; ranks: string[] }>('/api/strength/team');
 
 /** Challenge medal for a finishing place (1 to 3). */
-export const challengeBadgeSrc = (place: number, sm = false) => `/strength/badges/wf_challenge_${Math.min(3, Math.max(1, place))}${sm ? '_sm' : ''}.webp`;
+export const challengeBadgeSrc = (place: number, sm = false) => `/strength/badges/wf_challenge_${Math.min(3, Math.max(1, place))}${sm ? '_sm' : ''}.webp?v=${BADGE_ART}`;

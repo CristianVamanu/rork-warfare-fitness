@@ -80,7 +80,7 @@ export default function AchievementsPage() {
                   <div className="w-10 h-10 mx-auto mb-2 flex items-center justify-center">
                     {got
                       // eslint-disable-next-line @next/next/no-img-element
-                      ? <img src="/strength/badges/wf_rank_4_gold_sm.webp" alt="" className="w-10 h-10" />
+                      ? <img src="/strength/badges/wf_rank_4_gold_sm.webp?v=2" alt="" className="w-10 h-10" />
                       : <div className="w-10 h-10 rounded-full bg-surface-elevated flex items-center justify-center"><Lock className="w-4 h-4 text-text-tertiary" /></div>}
                   </div>
                   <p className="text-xs font-bold text-white">{a.name}</p>

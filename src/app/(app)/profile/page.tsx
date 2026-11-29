@@ -789,7 +789,7 @@ export default function ProfilePage() {
             <Card className="pf-card p-4 flex items-center gap-3 hover:bg-white/5 transition-colors">
               <div className="pf-ic">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/strength/badges/wf_rank_4_gold_sm.webp" alt="" className="w-9 h-9" />
+                <img src="/strength/badges/wf_rank_4_gold_sm.webp?v=2" alt="" className="w-9 h-9" />
               </div>
               <div className="flex-1">
                 <p className="text-base font-bold text-white">My strength</p>
