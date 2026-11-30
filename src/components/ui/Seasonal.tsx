@@ -7,7 +7,7 @@ export function SantaHat() {
   const on = useChristmas();
   if (!on) return null;
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src="/brand/santa-hat.webp" alt="" aria-hidden className="pointer-events-none absolute -left-[4px] -top-[9px] w-[25px] h-auto rotate-[-4deg] z-10 drop-shadow-[0_2px_3px_rgba(0,0,0,.3)]" />;
+  return <img src="/brand/santa-hat.webp" alt="" aria-hidden className="pointer-events-none absolute -left-[8px] -top-[11px] w-[31px] h-auto rotate-[-4deg] z-10 drop-shadow-[0_2px_3px_rgba(0,0,0,.3)]" />;
 }
 
 const FLAKE = "data:image/svg+xml;utf8," + encodeURIComponent(
