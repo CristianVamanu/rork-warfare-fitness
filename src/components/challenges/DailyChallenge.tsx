@@ -13,7 +13,7 @@ import { Check, Flame, RotateCcw, Trophy, Send } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { useLocalDate } from '@/hooks/useLocalDate';
-import { dailyView, tasksOf, taskTarget, formatTarget, passesFor, totalDays } from '@/lib/challengeDaily';
+import { dailyView, tasksOf, taskTarget, taskRange, formatTarget, passesFor, totalDays } from '@/lib/challengeDaily';
 import { packPrint, type PackPrint } from '@/lib/challengePack';
 import { dailyChallengeAction, shareChallengeDay } from '@/lib/challenges';
 import { DEFAULT_CHALLENGE_XP, type Challenge, type ChallengeEntry, type ChallengeTask } from '@/types';
@@ -25,11 +25,7 @@ import { ShareToChannel } from './ShareToChannel';
 const UNIT_WORD: Record<ChallengeTask['unit'], string> = { check: '', reps: 'reps', seconds: 'sec', minutes: 'min' };
 
 function taskPrint(t: ChallengeTask, day: number, total: number): PackPrint {
-  const words = t.title.trim().split(/\s+/);
-  const lead = words[0] && /^\d/.test(words[0]) ? words[0] : '';
-  return lead
-    ? { color: t.color, big: lead, mid: words.slice(1).join(' ').slice(0, 24), small: `Day ${day} of ${total}` }
-    : { color: t.color, big: words.slice(0, 2).join(' ').slice(0, 18), mid: words.slice(2, 5).join(' ').slice(0, 24), small: `Day ${day} of ${total}` };
+  return { color: t.color, big: t.title.trim().slice(0, 26), mid: '', small: `Day ${day} of ${total}` };
 }
 
 export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Challenge; entry: ChallengeEntry | null; uid: string; live: boolean }) {
@@ -64,6 +60,11 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
     finally { setBusy(false); }
   };
 
+  // "Today: 30–40 reps" for a one-pack challenge, like the Ripz header.
+  const r1 = tasks.length === 1 ? taskRange(tasks[0], view.day, total) : null;
+  const todayLine = r1
+    ? `Today: ${r1.min === r1.max ? formatTarget(tasks[0], r1.min) : `${r1.min}–${formatTarget(tasks[0], r1.max)}`}`
+    : all && tasks.length > 1 ? `Today: ${view.doneTasks.length} of ${tasks.length} packs done` : `Today: pick 1 of ${tasks.length} packs`;
   const items: WheelItem[] = tasks.map((t) => ({ key: t.id, label: t.title, done: view.doneTasks.includes(t.id), print: taskPrint(t, view.day, total) }));
   const rules = (
     <ul className="text-sm text-text-secondary mt-2 space-y-1.5">
@@ -119,7 +120,7 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
           <div className="flex items-end justify-between">
             <div>
               <p className="text-4xl font-black text-white leading-none">Day {view.day}<span className="text-lg text-text-tertiary font-bold"> of {total}</span></p>
-              <p className="text-xs text-text-secondary mt-1">{all && tasks.length > 1 ? `${view.doneTasks.length} of ${tasks.length} packs done today` : view.doneToday ? 'Done for today' : 'Today is open'} · {view.doneCount} {view.doneCount === 1 ? 'day' : 'days'} done</p>
+              <p className="text-xs text-text-secondary mt-1">{todayLine} · {view.doneCount} {view.doneCount === 1 ? 'day' : 'days'} done so far</p>
             </div>
             <p className="text-xs text-text-tertiary text-right">{passes === 0 ? 'No rest passes' : `${view.passesLeft} rest ${view.passesLeft === 1 ? 'pass' : 'passes'} left`}</p>
           </div>

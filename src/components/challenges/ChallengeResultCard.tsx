@@ -12,7 +12,7 @@ import { isPackColor } from '@/lib/challengePack';
 import type { ChallengeCard } from '@/types';
 
 export function ChallengeResultCard({ card }: { card: ChallengeCard }) {
-  const print = { color: isPackColor(card.color) ? card.color : 'gold' as const, big: card.big || '', mid: card.mid ?? '', small: '' };
+  const print = { color: isPackColor(card.color) ? card.color : 'gold' as const, big: card.big || '', mid: card.mid ?? '', small: 'Challenge pack' };
   return (
     <Link href={`/community/challenges/${card.challengeId}`} className="mt-3 flex items-center gap-3.5 rounded-2xl border border-accent/30 p-3 hover:border-accent/60 transition-colors"
       style={{ background: 'linear-gradient(135deg, rgb(var(--accent-rgb) / 0.14), rgba(0,0,0,0.25))' }}>

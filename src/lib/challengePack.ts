@@ -1,10 +1,12 @@
 /**
  * What is printed on a challenge's foil pack.
  *
- * The packs are blank foils in seven colours with the words laid on top by
- * the app, so any challenge an admin creates gets its own pack with no
- * artwork to make. The admin can set the colour and the three lines; any
- * they leave empty are worked out here from the title and the brief. Pure.
+ * The packs are the Ripz packs in seven colours with the label left blank
+ * and the words laid on it by the app, so any challenge an admin creates
+ * gets its own pack with no artwork to make. The label is two lines: the
+ * first is `big` + `mid` ("100 push-ups a day"), the second is `small`
+ * ("Challenge pack"). The admin can set the colour and the words; any they
+ * leave empty are worked out here from the title and the brief. Pure.
  */
 import type { Challenge, PackColor } from '@/types';
 
@@ -47,6 +49,7 @@ export function packPrint(c: PackSource): PackPrint {
       }
     }
   }
-  const small = (p.small ?? '').trim() || (big.toLowerCase() === c.title.trim().toLowerCase() ? (c.category ?? '') : c.title);
-  return { color, big: big.slice(0, 18), mid: mid.slice(0, 24), small: small.slice(0, 32) };
+  // The second label line. Left empty it reads as the Ripz packs do.
+  const small = (p.small ?? '').trim() || 'Challenge pack';
+  return { color, big: big.slice(0, 18), mid: mid.slice(0, 24), small: small.slice(0, 28) };
 }

@@ -28,6 +28,8 @@ import { isNudgeDue, daysBetween, nudgeCopy, isMissedToday, aiMotivationDue } fr
 import { getMockProgram, getNextSession } from '@/lib/programs';
 import type { Program } from '@/types';
 import { ripzReminder, type ChallengeRecord } from '@/lib/ripzChallenge';
+import { dailyReminder } from '@/lib/challengeDaily';
+import type { Challenge, DailyRecord } from '@/types';
 
 async function generateMotivation(userName: string, streak: number): Promise<{ title: string; body: string }> {
   const apiKey = await getSecret('OPENAI_API_KEY');
@@ -312,6 +314,26 @@ export async function POST(req: NextRequest) {
         return new Date().getUTCHours();
       }
     };
+    // Daily challenges (75 Hard and the like): who is part-way through
+    // which one. Read once here, not per member: the record lives on the
+    // challenge's entries, not on the user document.
+    const dailyRuns = new Map<string, { id: string; challenge: Omit<Challenge, 'id'>; rec: DailyRecord }[]>();
+    try {
+      const liveDaily = await db.collection('challenges').where('status', '==', 'live').get();
+      for (const ch of liveDaily.docs) {
+        const c = ch.data() as Omit<Challenge, 'id'>;
+        if (c.kind !== 'daily') continue;
+        const entries = await ch.ref.collection('entries').where('status', '==', 'entered').get();
+        for (const e of entries.docs) {
+          const rec = e.data().daily as DailyRecord | undefined;
+          if (!rec) continue;
+          dailyRuns.set(e.id, [...(dailyRuns.get(e.id) ?? []), { id: ch.id, challenge: c, rec }]);
+        }
+      }
+    } catch (err) {
+      console.error('[notifications/process] loading daily challenges failed:', err);
+    }
+
     // Weekly recap fires once a week (Sunday, same target hour as the daily
     // rules) rather than running as its own separate cron/route — reuses the
     // exact same per-user timezone gating already proven working here
@@ -410,6 +432,32 @@ export async function POST(req: NextRequest) {
           usersFailed++;
           firstFailure ??= err instanceof Error ? err.message : String(err);
           console.error(`[notifications/process] ripz reminder failed for ${u.id}:`, err);
+        }
+      }
+
+      // Daily challenges: the same evening nudge, for the first one whose
+      // day is still open. One a day however many challenges are running.
+      if (rules['daily_challenge'] !== false && dailyRuns.has(u.id)) {
+        try {
+          const chToday = localDateStrFor(u.timezone, 0);
+          for (const run of dailyRuns.get(u.id)!) {
+            const nudge = dailyReminder({ challenge: run.challenge, rec: run.rec, today: chToday, localHour: localHourFor(u.timezone), lastSent: u.lastChallengeReminderDate });
+            if (!nudge) continue;
+            const url = `/community/challenges/${run.id}`;
+            await db.collection('notifications').add({
+              userId: u.id, trainerId: u.trainerId ?? null,
+              title: nudge.title, body: nudge.body, type: 'auto_daily_challenge', actionUrl: url, actionLabel: 'Open today',
+              read: false, createdAt: Timestamp.now(),
+            });
+            await db.collection('users').doc(u.id).update({ lastChallengeReminderDate: chToday });
+            await sendPush(u.id, nudge.title, nudge.body, url);
+            sent.push(`daily_challenge:${u.id}`);
+            break;
+          }
+        } catch (err) {
+          usersFailed++;
+          firstFailure ??= err instanceof Error ? err.message : String(err);
+          console.error(`[notifications/process] daily challenge reminder failed for ${u.id}:`, err);
         }
       }
 

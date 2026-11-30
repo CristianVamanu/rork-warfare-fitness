@@ -144,9 +144,11 @@ export default function ChallengePage() {
         <div className="px-4 py-4 max-w-2xl mx-auto space-y-4">
           {/* Title and numbers */}
           <div>
-            <p className="wf-readout text-[10px] font-bold text-accent">{challenge.kind === 'daily' ? `${challenge.days ?? 30}-day challenge` : 'Challenge'}{challenge.category ? ` · ${challenge.category}` : ''}</p>
+            <p className="wf-readout text-[10px] font-bold text-accent">{challenge.kind === 'daily'
+              ? `${challenge.days ?? 30} days · ${challenge.taskMode === 'pick' || (challenge.tasks?.length ?? 1) === 1 ? 'one pack a day' : `${challenge.tasks?.length} packs a day`}`
+              : `Challenge${challenge.category ? ` · ${challenge.category}` : ''}`}</p>
             <h1 className="text-3xl font-black italic text-white uppercase leading-[0.95] mt-1">{challenge.title}</h1>
-            <p className="text-sm text-text-secondary mt-2 leading-relaxed">{challenge.brief}</p>
+            {!(challenge.kind === 'daily' && entry?.daily) && <p className="text-sm text-text-secondary mt-2 leading-relaxed">{challenge.brief}</p>}
             <div className="flex items-center gap-4 text-xs text-text-secondary mt-2.5 flex-wrap">
               <span className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5" /> {challenge.entryCount ?? 0} entered</span>
               <span className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5" /> {challenge.verifiedCount ?? 0} finished</span>

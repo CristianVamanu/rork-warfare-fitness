@@ -51,17 +51,26 @@ function hash(s: string): number {
  * on day 1 to the end range on the last day. The number is fixed by the
  * seed (member + challenge), so opening the pack twice shows the same one.
  */
-export function taskTarget(task: ChallengeTask, day: number, total: number, seed: string): number | null {
+/** The range a pack can deal on a given day, or null for a tick-box task. */
+export function taskRange(task: ChallengeTask, day: number, total: number): { min: number; max: number; step: number } | null {
   if (task.unit === 'check') return null;
-  const sMin = Number(task.startMin), sMax = Number(task.startMax ?? task.startMin);
+  const sMin = Number(task.startMin);
   if (!(sMin > 0)) return null;
+  const sMax = Number(task.startMax) > 0 ? Math.max(sMin, Number(task.startMax)) : sMin;
   const eMin = Number(task.endMin) > 0 ? Number(task.endMin) : sMin;
-  const eMax = Number(task.endMax) > 0 ? Number(task.endMax) : Math.max(eMin, Number.isFinite(sMax) ? sMax : sMin);
+  const eMax = Number(task.endMax) > 0 ? Math.max(eMin, Number(task.endMax)) : Math.max(eMin, sMax);
   const k = total <= 1 ? 0 : Math.min(1, Math.max(0, (day - 1) / (total - 1)));
-  const lo = sMin + (eMin - sMin) * k, hi = Math.max(lo, (Number.isFinite(sMax) ? sMax : sMin) + (eMax - (Number.isFinite(sMax) ? sMax : sMin)) * k);
+  const lo = sMin + (eMin - sMin) * k, hi = Math.max(lo, sMax + (eMax - sMax) * k);
   const step = hi >= 40 ? 5 : 1;
   const a = Math.max(1, Math.round(lo / step)), b = Math.max(a, Math.round(hi / step));
-  return (a + (hash(`${seed}|${task.id}|${day}`) % (b - a + 1))) * step;
+  return { min: a * step, max: b * step, step };
+}
+
+export function taskTarget(task: ChallengeTask, day: number, total: number, seed: string): number | null {
+  const r = taskRange(task, day, total);
+  if (!r) return null;
+  const n = (r.max - r.min) / r.step;
+  return r.min + (hash(`${seed}|${task.id}|${day}`) % (n + 1)) * r.step;
 }
 
 export type DailyState = 'none' | 'active' | 'failed' | 'complete';
@@ -128,4 +137,27 @@ export function formatTarget(task: Pick<ChallengeTask, 'unit'>, n: number | null
   if (task.unit === 'seconds') return n >= 60 ? `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}` : `${n} sec`;
   if (task.unit === 'minutes') return `${n} min`;
   return `${n} reps`;
+}
+
+/** The member's local hour at which an unfinished day is nudged: early evening. */
+export const DAILY_REMINDER_HOUR = 18;
+
+/**
+ * The evening reminder for a daily challenge, or null when none is due:
+ * only in the reminder hour, only while the run is active and today is
+ * still open, and at most once a day (`lastSent` is the date of the last
+ * one). The wording follows what is at stake.
+ */
+export function dailyReminder(input: { challenge: DailyChallenge & { title?: string }; rec: DailyRecord | null | undefined; today: string; localHour: number; lastSent?: string | null }): { title: string; body: string } | null {
+  const { challenge: c, rec, today, localHour, lastSent } = input;
+  if (localHour !== DAILY_REMINDER_HOUR || lastSent === today) return null;
+  const v = dailyView(c, rec, today);
+  if (v.state !== 'active' || v.doneToday) return null;
+  const name = c.title || 'Your challenge';
+  const tasks = tasksOf(c);
+  const left = c.taskMode === 'pick' ? 1 : tasks.length - v.doneTasks.length;
+  const what = left === 1 ? '1 pack' : `${left} packs`;
+  if (v.day === v.total) return { title: `${name}: day ${v.total}. The last one.`, body: `${what} to go and the challenge is yours.` };
+  if (v.passesLeft === 0) return { title: `${name}: day ${v.day} is still open`, body: `${what} left. Miss today and you start again from day 1.` };
+  return { title: `${name}: day ${v.day} of ${v.total}`, body: `${what} left today. Get it done before midnight.` };
 }

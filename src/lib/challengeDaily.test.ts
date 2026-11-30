@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { dailyView, logTask, taskTarget, dayComplete, formatTarget, totalDays } from './challengeDaily';
+import { dailyView, logTask, taskTarget, dayComplete, formatTarget, totalDays, dailyReminder } from './challengeDaily';
 import { packPrint } from './challengePack';
 import type { ChallengeTask, DailyRecord } from '@/types';
 
@@ -97,7 +97,7 @@ describe('pack print', () => {
   });
   it('reads the number and the move out of the brief', () => {
     const p = packPrint({ id: 'a', title: 'Press-Up Cadence Test', brief: '60 press-ups in two minutes, down and up on the beep.' });
-    expect(p.big).toBe('60'); expect(p.mid).toBe('press-ups'); expect(p.small).toBe('Press-Up Cadence Test');
+    expect(p.big).toBe('60'); expect(p.mid).toBe('press-ups'); expect(p.small).toBe('Challenge pack');
   });
   it('falls back to the title, and to the length for a daily challenge', () => {
     expect(packPrint({ id: 'a', title: 'Dead Hang' }).big).toBe('Dead Hang');
@@ -106,5 +106,29 @@ describe('pack print', () => {
   });
   it('gives the same colour every time', () => {
     expect(packPrint({ id: 'abc', title: 'T' }).color).toBe(packPrint({ id: 'abc', title: 'T' }).color);
+  });
+});
+
+describe('daily reminder', () => {
+  const c = { ...hard, title: '75 Hard' };
+  it('fires in the evening when today is still open', () => {
+    const n = dailyReminder({ challenge: c, rec: rec('2026-01-01'), today: '2026-01-01', localHour: 18 });
+    expect(n?.title).toContain('75 Hard');
+    expect(n?.body).toContain('2 packs left');
+    expect(n?.body).toContain('start again from day 1');
+  });
+  it('stays quiet at other hours, once sent, or when the day is done', () => {
+    expect(dailyReminder({ challenge: c, rec: rec('2026-01-01'), today: '2026-01-01', localHour: 9 })).toBeNull();
+    expect(dailyReminder({ challenge: c, rec: rec('2026-01-01'), today: '2026-01-01', localHour: 18, lastSent: '2026-01-01' })).toBeNull();
+    const done = rec('2026-01-01', { '1': { date: '2026-01-01', done: { w: 1, r: 1 } } });
+    expect(dailyReminder({ challenge: c, rec: done, today: '2026-01-01', localHour: 18 })).toBeNull();
+  });
+  it('says nothing for a run that is over or not started', () => {
+    expect(dailyReminder({ challenge: c, rec: rec('2026-01-01'), today: '2026-01-05', localHour: 18 })).toBeNull();
+    expect(dailyReminder({ challenge: c, rec: null, today: '2026-01-05', localHour: 18 })).toBeNull();
+  });
+  it('counts what is left', () => {
+    const part = rec('2026-01-01', { '1': { date: '2026-01-01', done: { w: 1 } } });
+    expect(dailyReminder({ challenge: c, rec: part, today: '2026-01-01', localHour: 18 })?.body).toContain('1 pack left');
   });
 });

@@ -25,6 +25,7 @@ import { PrintedPack } from '@/components/challenges/PrintedPack';
 import { packPrint, PACK_COLOR_IDS, PACK_COLORS } from '@/lib/challengePack';
 import { MAX_TASKS, MAX_DAYS } from '@/lib/challengeDaily';
 import { getChannels } from '@/lib/firestore';
+import { CHALLENGE_PRESETS } from '@/lib/challengePresets';
 
 const CAROUSEL_MAX = 10;
 
@@ -78,6 +79,23 @@ export default function AdminChallengesPage() {
     .catch(() => toast.error('Failed to load challenges')).finally(() => setLoading(false));
   useEffect(() => { load(); }, []);
 
+  // The seven starter challenges, as drafts. Ones already here (by title) are skipped.
+  const [seeding, setSeeding] = useState(false);
+  const addStarters = async () => {
+    if (!user) return;
+    const have = new Set(list.map((c) => c.title.trim().toLowerCase()));
+    const todo = CHALLENGE_PRESETS.filter((p) => !have.has(p.title.toLowerCase()));
+    if (todo.length === 0) { toast('All seven are already here'); return; }
+    if (!confirm(`Add ${todo.length} starter challenge${todo.length === 1 ? '' : 's'} as drafts? Members see nothing until you set each one live.`)) return;
+    setSeeding(true);
+    try {
+      for (const p of todo) await createChallenge(p, user.uid);
+      toast.success(`${todo.length} added as drafts`);
+      load();
+    } catch (err) { console.error(err); toast.error('Could not add them'); }
+    finally { setSeeding(false); }
+  };
+
   const remove = async (c: Challenge) => {
     if (!confirm(`Delete "${c.title}"? Entries and posts are lost. Closing it keeps the board.`)) return;
     try { await deleteChallenge(c.id); toast.success('Deleted'); load(); } catch { toast.error('Failed to delete'); }
@@ -115,7 +133,8 @@ export default function AdminChallengesPage() {
           <h1 className="text-xl font-black text-white">Challenges</h1>
           <Button size="sm" onClick={() => setEditing('new')}><Plus className="w-4 h-4" /> New challenge</Button>
         </div>
-        <p className="text-sm text-text-secondary mb-4">Draft it, set it live, verify results as they come in. Verified is what counts — for the board and the badge.</p>
+        <p className="text-sm text-text-secondary mb-3">Draft it, set it live, and results come in. Switch review on for a challenge if you want to check each result yourself.</p>
+        <Button size="sm" variant="secondary" onClick={addStarters} loading={seeding} className="mb-4"><Plus className="w-4 h-4" /> Add the 7 starter challenges</Button>
 
         {loading ? (
           <div className="space-y-3">{[1, 2].map((i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}</div>
@@ -302,9 +321,9 @@ function Editor({ challenge, uid, onClose, onSaved }: { challenge: Challenge | n
                   <button key={c} type="button" onClick={() => set('packColor', c)} aria-label={c} title={c} className={`w-7 h-7 rounded-lg border-2 ${f.packColor === c ? 'border-white' : 'border-transparent'}`} style={{ background: PACK_COLORS[c][1] }} />
                 ))}
               </div>
-              <input value={f.packBig} onChange={(e) => set('packBig', e.target.value)} maxLength={18} placeholder="Big line, e.g. 60 (leave empty for auto)" className={inputCls} />
-              <input value={f.packMid} onChange={(e) => set('packMid', e.target.value)} maxLength={24} placeholder="Under it, e.g. press-ups" className={inputCls} />
-              <input value={f.packSmall} onChange={(e) => set('packSmall', e.target.value)} maxLength={32} placeholder="Bottom line, e.g. Cadence test" className={inputCls} />
+              <input value={f.packBig} onChange={(e) => set('packBig', e.target.value)} maxLength={18} placeholder="Label starts, e.g. 100 (empty = auto)" className={inputCls} />
+              <input value={f.packMid} onChange={(e) => set('packMid', e.target.value)} maxLength={24} placeholder="…and continues, e.g. push-ups a day" className={inputCls} />
+              <input value={f.packSmall} onChange={(e) => set('packSmall', e.target.value)} maxLength={32} placeholder="Second line (empty = Challenge pack)" className={inputCls} />
             </div>
           </div>
         </div>
