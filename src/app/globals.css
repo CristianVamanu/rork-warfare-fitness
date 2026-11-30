@@ -3187,3 +3187,13 @@ html:not(.light) .ws-step, html:not(.light) .ws-icon-btn, html:not(.light) .ws-c
 html:not(.light) .ws-divider { border-bottom-color: rgb(var(--accent-light-rgb) / .18); }
 html:not(.light) .ws-weight { background: linear-gradient(180deg, var(--accent-light), var(--accent)); -webkit-background-clip: text; background-clip: text; }
 .ws-on-video, html.light .ws-on-video { color: #fff !important; }
+
+/* Rest panel: always opaque (backdrop blur is not reliable on iOS during an
+   animation, so the set card showed through), with a scrim behind it. */
+.ws-rest-scrim { background: rgb(0 0 0 / .55); }
+html.light .ws-rest-scrim { background: rgb(var(--background-rgb) / .6); }
+html:not(.light) .ws-glass.ws-rest, .ws-glass.ws-rest {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 22%, #0b0a12), color-mix(in srgb, var(--accent-deep) 14%, #07060c) 55%, #07060c);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html.light .ws-glass.ws-rest { background: #fff; }

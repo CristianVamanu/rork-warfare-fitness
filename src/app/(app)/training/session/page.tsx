@@ -234,11 +234,15 @@ function RestPill({ seconds, total, paused, doneLabel, nextLabel, onSkip, onExte
   const R = 62, C = 2 * Math.PI * R;
 
   return (
+    <>
+    {/* Dims the workout behind the rest panel so nothing reads through it. */}
+    <motion.div aria-hidden initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}
+      className="fixed inset-0 z-[45] ws-rest-scrim" />
     <motion.div
-      initial={{ opacity: 0, y: 80, scale: 0.96 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: 80, scale: 0.96 }}
-      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+      initial={{ y: 60 }}
+      animate={{ y: 0 }}
+      exit={{ y: 400 }}
+      transition={{ type: 'spring', stiffness: 380, damping: 34 }}
       className="fixed bottom-24 left-3 right-3 z-50 max-w-lg md:max-w-2xl lg:max-w-4xl mx-auto"
       role="timer" aria-live="polite" aria-label={`Rest ${label}${paused ? ', paused' : ''}`}
     >
@@ -287,6 +291,7 @@ function RestPill({ seconds, total, paused, doneLabel, nextLabel, onSkip, onExte
         </button>
       </div>
     </motion.div>
+    </>
   );
 }
 
