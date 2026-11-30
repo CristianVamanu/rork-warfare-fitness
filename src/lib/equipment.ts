@@ -42,11 +42,22 @@ export function toggleEquipment(current: readonly EquipmentItem[], item: Equipme
   return [...current.filter((x) => x !== 'bodyweight'), item];
 }
 
-/** The matcher's tier for a set of items; null when nothing is ticked. */
+/** Free weights: what the "home" programs are actually written around. */
+const WEIGHTS: ReadonlySet<EquipmentItem> = new Set(['dumbbells', 'kettlebells']);
+
+/**
+ * The matcher's tier for a set of items; null when nothing is ticked.
+ *
+ * "Home" means free weights. A pull-up bar, a bench or bands on their own
+ * used to count as home kit too, so someone who ticked only "Pull-up bar"
+ * was handed a dumbbell program, while the bodyweight program (which asks
+ * for exactly a pull-up bar) was filtered out. Without weights they are
+ * matched as bodyweight.
+ */
 export function equipmentTier(items: readonly EquipmentItem[]): EquipmentType | null {
   if (items.length === 0) return null;
   if (items.some((i) => GYM.has(i))) return 'full-gym';
-  if (items.some((i) => i !== 'bodyweight')) return 'home';
+  if (items.some((i) => WEIGHTS.has(i))) return 'home';
   return 'minimal';
 }
 

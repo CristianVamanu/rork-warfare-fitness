@@ -6,7 +6,7 @@ import { getSecret } from '@/lib/secrets';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { checkAndIncrementUsage, refundUsage, resolveLocalDate, ORG_BUDGET_MSG } from '@/lib/usageLimit';
 import { verifyAuthed } from '@/lib/verifyAdmin';
-import { verifyFeatureAccess } from '@/lib/verifyFeatureAccess';
+import { verifyFeatureAccess, refundTaste } from '@/lib/verifyFeatureAccess';
 import { z } from 'zod';
 
 // What the client renders. Anything the model adds is stripped; anything it
@@ -58,6 +58,8 @@ export async function POST(req: NextRequest) {
   // Set only once a turn has actually been counted, so the refund in the
   // catch below can't credit a turn that was never charged.
   let usageApp: ReturnType<typeof getAdminApp> = null;
+  // Set when this request spent a non-member's one free try.
+  let tasteApp: ReturnType<typeof getAdminApp> = null;
 
   try {
     const apiKey = await getSecret('OPENAI_API_KEY');
@@ -80,11 +82,13 @@ export async function POST(req: NextRequest) {
     // regardless of plan. See verifyFeatureAccess.
     const access = await verifyFeatureAccess(app, uid, 'meal-planner');
     if (!access.allowed) return NextResponse.json({ error: access.error }, { status: access.status });
+    if (access.tasteUsed) tasteApp = app;
 
     const cfgSnap = await getAdminDb(app).collection('system').doc('config').get();
     const dailyLimit = (cfgSnap.data()?.mealIdeasDailyLimit as number) || DEFAULT_DAILY_LIMIT;
     const usage = await checkAndIncrementUsage(app, uid, 'meal-ideas', dailyLimit, resolveLocalDate(req));
     if (!usage.allowed) {
+      if (tasteApp) await refundTaste(tasteApp, uid, 'meal-planner');
       return NextResponse.json(
         { error: usage.orgLimitReached ? ORG_BUDGET_MSG : `Daily limit reached (${dailyLimit}/day). Try again tomorrow.` },
         { status: 429 }
@@ -102,7 +106,7 @@ export async function POST(req: NextRequest) {
       response_format: { type: 'json_object' },
       messages: [
         { role: 'system', content: SYSTEM_PROMPT },
-        { role: 'user', content: `I have: ${ingredients.trim()}` },
+        { role: 'user', content: `I have: ${ingredients.trim().slice(0, 600)}` },
       ],
     });
 
@@ -113,6 +117,7 @@ export async function POST(req: NextRequest) {
     if (!parsed.success || parsed.data.meals.length === 0) {
       console.error('[meal-ideas] Unusable model output:', content.slice(0, 300));
       await refundUsage(app, uid, 'meal-ideas', resolveLocalDate(req)).catch(() => {});
+      if (tasteApp) await refundTaste(tasteApp, uid, 'meal-planner');
       return NextResponse.json({ error: "Couldn't come up with ideas for that — try listing a few more ingredients." }, { status: 502 });
     }
     return NextResponse.json({ meals: parsed.data.meals });
@@ -121,6 +126,7 @@ export async function POST(req: NextRequest) {
     // Refund the turn on a provider failure, and never echo the provider's
     // message — it names models and quota state that aren't the member's.
     if (usageApp) await refundUsage(usageApp, uid, 'meal-ideas', resolveLocalDate(req)).catch(() => {});
+    if (tasteApp) await refundTaste(tasteApp, uid, 'meal-planner');
     return NextResponse.json({ error: 'Meal ideas are unavailable right now. Try again in a moment.' }, { status: 502 });
   }
 }

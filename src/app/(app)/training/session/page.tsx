@@ -2512,7 +2512,7 @@ function WorkoutSessionPageInner() {
           <div className="space-y-3">
             <p className="text-sm text-text-secondary">Replace <span className="text-white font-semibold">{currentEx.name}</span> for today. Same sets, reps and rest. Your program stays as it is.</p>
             <div className="space-y-2 max-h-[50vh] overflow-y-auto">
-              {swapOptions({ name: currentEx.name, muscleGroup: currentEx.muscleGroup }, library).map((o) => (
+              {swapOptions({ name: currentEx.name, muscleGroup: currentEx.muscleGroup }, library, 8, profile?.equipment).map((o) => (
                 <button key={o.name} onClick={() => swapTo(o.name, o.videoUrl)} className="w-full text-left rounded-xl px-3.5 py-3 flex items-center justify-between gap-3 hover:bg-white/5" style={{ backgroundColor: 'var(--card-glass-bg)', border: '1px solid var(--card-glass-border)' }}>
                   <span className="min-w-0">
                     <span className="block text-sm font-bold text-white truncate">{o.name}</span>

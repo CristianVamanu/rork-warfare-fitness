@@ -1,6 +1,7 @@
 import { getAdminDb } from '@/lib/firebase-admin';
 import { pruneFeatureAccess } from './gatedFeatures';
 import { getAuth } from 'firebase-admin/auth';
+import { FieldValue } from 'firebase-admin/firestore';
 import { isInFreeTrial, hasActiveSubscription, subscriptionGrantsAccess } from '@/lib/membership';
 import type { App } from 'firebase-admin/app';
 
@@ -21,7 +22,7 @@ export async function verifyFeatureAccess(
   app: App,
   uid: string,
   feature: string
-): Promise<{ allowed: true } | { allowed: false; error: string; status: number }> {
+): Promise<{ allowed: true; tasteUsed?: boolean } | { allowed: false; error: string; status: number }> {
   const db = getAdminDb(app);
 
   const userSnap = await db.collection('users').doc(uid).get();
@@ -90,7 +91,22 @@ export async function verifyFeatureAccess(
     tx.set(userRef, { aiTaste: { [feature]: true } }, { merge: true });
     return false;
   });
-  if (!tasted) return { allowed: true };
+  if (!tasted) return { allowed: true, tasteUsed: true };
 
   return { allowed: false, error: 'This feature requires an active membership.', status: 403 };
+}
+
+/**
+ * Gives a non-member their one free try back when the request it was spent
+ * on produced nothing: a barcode the food database does not hold, a photo
+ * the model could not read. Without this the single free try was gone on a
+ * "Product not found". Call only when verifyFeatureAccess returned
+ * tasteUsed for this same request.
+ */
+export async function refundTaste(app: App, uid: string, feature: string): Promise<void> {
+  try {
+    await getAdminDb(app).collection('users').doc(uid).set({ aiTaste: { [feature]: FieldValue.delete() } }, { merge: true });
+  } catch (err) {
+    console.error('[verifyFeatureAccess] taste refund failed:', err);
+  }
 }

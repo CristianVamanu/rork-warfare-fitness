@@ -4,7 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminApp } from '@/lib/firebase-admin';
 import { checkAndIncrementUsage, refundUsage, getRemainingUsage, resolveConfiguredDailyLimit, resolveLocalDate, ORG_BUDGET_MSG } from '@/lib/usageLimit';
 import { verifyAuthed } from '@/lib/verifyAdmin';
-import { verifyFeatureAccess } from '@/lib/verifyFeatureAccess';
+import { verifyFeatureAccess, refundTaste } from '@/lib/verifyFeatureAccess';
 
 const DEFAULT_DAILY_SCAN_LIMIT = 20;
 
@@ -19,6 +19,8 @@ interface OpenFoodFactsResponse {
     additives_tags?: string[];
     labels_tags?: string[];      // e.g. 'en:organic', 'en:vegan'
     ingredients_text?: string;
+    serving_quantity?: number | string; // grams (ml for drinks) in one serving
+    serving_size?: string;              // as printed, e.g. "30 g (1 bar)"
     nutrient_levels?: {
       fat?: 'low' | 'moderate' | 'high';
       'saturated-fat'?: 'low' | 'moderate' | 'high';
@@ -28,6 +30,8 @@ interface OpenFoodFactsResponse {
     nutriments?: {
       'energy-kcal_100g'?: number;
       'energy-kcal'?: number;
+      'energy-kj_100g'?: number;
+      'energy_100g'?: number;      // kJ
       'proteins_100g'?: number;
       'carbohydrates_100g'?: number;
       'fat_100g'?: number;
@@ -59,6 +63,8 @@ export async function GET(req: NextRequest) {
   // Tracked so the outer catch only ever refunds a count it actually
   // incremented THIS request.
   let usageApp: ReturnType<typeof getAdminApp> = null;
+  // Set when this request spent a non-member's one free try.
+  let tasteApp: ReturnType<typeof getAdminApp> = null;
 
   try {
     const code = req.nextUrl.searchParams.get('code');
@@ -73,10 +79,12 @@ export async function GET(req: NextRequest) {
     // directly regardless of plan. See verifyFeatureAccess for the details.
     const access = await verifyFeatureAccess(app, uid, 'barcode');
     if (!access.allowed) return NextResponse.json({ error: access.error }, { status: access.status });
+    if (access.tasteUsed) tasteApp = app;
 
     const dailyLimit = await resolveConfiguredDailyLimit(app, 'barcodeScanDailyLimit', DEFAULT_DAILY_SCAN_LIMIT);
     const usage = await checkAndIncrementUsage(app, uid, 'barcode', dailyLimit, resolveLocalDate(req));
     if (!usage.allowed) {
+      if (tasteApp) await refundTaste(tasteApp, uid, 'barcode');
       return NextResponse.json(
         { error: usage.orgLimitReached ? ORG_BUDGET_MSG : `Daily scan limit reached (${dailyLimit}/day). Try again tomorrow.`, remaining: 0 },
         { status: 429 }
@@ -90,6 +98,7 @@ export async function GET(req: NextRequest) {
     // surfaces as a confusing low-level fetch/URL error to the user.
     if (!/^\d{6,14}$/.test(code)) {
       await refundUsage(app, uid, 'barcode', resolveLocalDate(req));
+      if (tasteApp) await refundTaste(tasteApp, uid, 'barcode');
       return NextResponse.json({ error: 'Invalid barcode format', remaining: usage.remaining + 1 }, { status: 400 });
     }
 
@@ -112,11 +121,21 @@ export async function GET(req: NextRequest) {
       // than silently burning one of the user's limited daily scans on a
       // product that was simply never barcoded in the first place.
       await refundUsage(app, uid, 'barcode', resolveLocalDate(req));
+      if (tasteApp) await refundTaste(tasteApp, uid, 'barcode');
       return NextResponse.json({ error: 'Product not found', remaining: usage.remaining + 1 }, { status: 404 });
     }
 
     const { product } = data;
     const n = product.nutriments || {};
+
+    // Many entries, mostly from outside the US, list energy in kilojoules
+    // only. Those came back as 0 kcal and were logged as a zero-calorie food.
+    const kj = n['energy-kj_100g'] || n['energy_100g'] || 0;
+    const kcal100 = n['energy-kcal_100g'] || (kj > 0 ? kj / 4.184 : 0);
+    // The product exists but nobody has entered its nutrition table.
+    const noNutrition = !(kcal100 > 0) && !(n['proteins_100g'] || n['carbohydrates_100g'] || n['fat_100g']);
+    const sq = Number(product.serving_quantity);
+    const servingGrams = Number.isFinite(sq) && sq > 0 && sq <= 2000 ? Math.round(sq) : null;
 
     const grade = product.nutriscore_grade?.toLowerCase();
     const validGrade = grade && ['a', 'b', 'c', 'd', 'e'].includes(grade) ? grade : null;
@@ -138,6 +157,8 @@ export async function GET(req: NextRequest) {
       additives: (product.additives_tags ?? []).map((t) => t.replace(/^en:/, '').toUpperCase()),
       nutrientLevels: product.nutrient_levels ?? null,
       labels,
+      noNutrition,
+      servingGrams,
       nutrition: {
         name: product.product_name || 'Unknown Product',
         // Deliberately NO fallback to `energy-kcal` — that's OpenFoodFacts'
@@ -147,7 +168,7 @@ export async function GET(req: NextRequest) {
         // 100g, so a user logging 200g recorded 500 kcal for what is really
         // ~1250 — and the macros, which have no such fallback, silently
         // disagreed with the calorie number on the very same card.
-        calories: Math.round(n['energy-kcal_100g'] || 0),
+        calories: Math.round(kcal100),
         protein: Math.round((n['proteins_100g'] || 0) * 10) / 10,
         carbs: Math.round((n['carbohydrates_100g'] || 0) * 10) / 10,
         fat: Math.round((n['fat_100g'] || 0) * 10) / 10,
@@ -159,6 +180,7 @@ export async function GET(req: NextRequest) {
   } catch (err) {
     console.error('Barcode lookup error:', err);
     let remaining: number | undefined;
+    if (tasteApp) await refundTaste(tasteApp, uid, 'barcode');
     if (usageApp) {
       await refundUsage(usageApp, uid, 'barcode', resolveLocalDate(req));
       const dailyLimit = await resolveConfiguredDailyLimit(usageApp, 'barcodeScanDailyLimit', DEFAULT_DAILY_SCAN_LIMIT);

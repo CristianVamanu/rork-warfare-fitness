@@ -6,7 +6,7 @@ import { getSecret } from '@/lib/secrets';
 import { getAdminApp } from '@/lib/firebase-admin';
 import { checkAndIncrementUsage, getRemainingUsage, refundUsage, resolveConfiguredDailyLimit, resolveLocalDate, ORG_BUDGET_MSG } from '@/lib/usageLimit';
 import { verifyAuthed } from '@/lib/verifyAdmin';
-import { verifyFeatureAccess } from '@/lib/verifyFeatureAccess';
+import { verifyFeatureAccess, refundTaste } from '@/lib/verifyFeatureAccess';
 import { z } from 'zod';
 
 // Bounds are deliberately generous — a whole pizza is ~2,500 kcal — but
@@ -79,6 +79,9 @@ function totals(m: ModelEstimate, label: { name: string; kcal: number; p: number
   };
 }
 
+/** An error whose message is written for the member and safe to show as is. */
+class UserFacingError extends Error {}
+
 const DEFAULT_DAILY_ANALYSIS_LIMIT = 20;
 const resolveDailyLimit = (app: NonNullable<ReturnType<typeof getAdminApp>>) =>
   resolveConfiguredDailyLimit(app, 'foodAnalysisDailyLimit', DEFAULT_DAILY_ANALYSIS_LIMIT);
@@ -108,6 +111,8 @@ export async function POST(req: NextRequest) {
   // Tracked so the catch block only ever refunds a count it actually
   // incremented THIS request.
   let usageApp: ReturnType<typeof getAdminApp> = null;
+  // Set when this request spent a non-member's one free try.
+  let tasteApp: ReturnType<typeof getAdminApp> = null;
 
   try {
     const app = getAdminApp();
@@ -119,9 +124,11 @@ export async function POST(req: NextRequest) {
     // regardless of plan. See verifyFeatureAccess.
     const access = await verifyFeatureAccess(app, uid, 'nutrition-ai');
     if (!access.allowed) return NextResponse.json({ error: access.error }, { status: access.status });
+    if (access.tasteUsed) tasteApp = app;
 
     const apiKey = await getSecret('OPENAI_API_KEY');
     if (!apiKey) {
+      if (tasteApp) await refundTaste(tasteApp, uid, 'nutrition-ai');
       console.error('[analyze-food] OPENAI_API_KEY not configured');
       return NextResponse.json(
         { error: 'OpenAI API key not configured. Add it in Admin → Integrations.' },
@@ -131,6 +138,7 @@ export async function POST(req: NextRequest) {
 
     const { base64Image } = await req.json();
     if (!base64Image || typeof base64Image !== 'string') {
+      if (tasteApp) await refundTaste(tasteApp, uid, 'nutrition-ai');
       return NextResponse.json({ error: 'No image provided' }, { status: 400 });
     }
     // Unlike scan-and-go (which validates a data: URL + image count cap),
@@ -142,12 +150,14 @@ export async function POST(req: NextRequest) {
     // string (~6MB of decoded image data) is enough here since this route
     // always assumes JPEG rather than trusting a caller-supplied MIME type.
     if (!/^[A-Za-z0-9+/]+=*$/.test(base64Image) || base64Image.length > 8_000_000) {
+      if (tasteApp) await refundTaste(tasteApp, uid, 'nutrition-ai');
       return NextResponse.json({ error: 'Invalid image data' }, { status: 400 });
     }
 
     const dailyLimit = await resolveDailyLimit(app);
     const usage = await checkAndIncrementUsage(app, uid, 'food-analysis', dailyLimit, resolveLocalDate(req));
     if (!usage.allowed) {
+      if (tasteApp) await refundTaste(tasteApp, uid, 'nutrition-ai');
       return NextResponse.json(
         { error: usage.orgLimitReached ? ORG_BUDGET_MSG : `Daily analysis limit reached (${dailyLimit}/day). Try again tomorrow.`, remaining: 0 },
         { status: 429 }
@@ -185,6 +195,7 @@ export async function POST(req: NextRequest) {
   "portionGrams": weight of the whole portion in grams (ml for drinks),
   "kcalPer100": kcal per 100 g, "proteinPer100": g, "carbsPer100": g, "fatPer100": g
 }
+If the photo shows no food or drink at all (a person, a room, a blank or unreadable image), return ONLY {"noFood": true}.
 Method:
 1. Per-100 g values: if a nutrition label is readable, copy its per-100 g column exactly (labelRead: true). Otherwise use standard food-composition values for that food (e.g. potato crisps ~530 kcal, cooked white rice ~130, grilled chicken breast ~165, cola ~42 per 100 ml).
 2. Portion weight: if the pack shows a net weight (e.g. "40g", "150 g", "330 ml"), use it. Otherwise judge from size cues (hands, plate, cutlery, can). Typical sizes: single-serve crisp bag 25-45 g, sharing bag 120-200 g, chocolate bar 40-50 g, can 330 ml, dinner plate of food 300-500 g.
@@ -201,7 +212,7 @@ Method:
 
     const content = response.choices[0]?.message?.content?.trim() || '{}';
     const jsonMatch = content.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) throw new Error('Invalid AI response format');
+    if (!jsonMatch) throw new UserFacingError('Could not read that photo. Try again with the food clearly in view.');
 
     // The model's JSON used to go straight back to the client, and from
     // there straight into logMealAction → Firestore, with no shape check at
@@ -214,26 +225,37 @@ Method:
     // clamped, and anything that still fails is a hard error — which the
     // catch below turns into a refunded usage credit rather than a charge
     // for garbage.
-    const raw = ModelEstimate.safeParse(JSON.parse(jsonMatch[0]));
+    let modelJson: unknown;
+    try { modelJson = JSON.parse(jsonMatch[0]); } catch { throw new UserFacingError('Could not read that photo. Try again with the food clearly in view.'); }
+    // A photo of a desk used to come back as a confident meal. Nothing is
+    // charged for it: the catch below refunds the scan.
+    if ((modelJson as { noFood?: unknown })?.noFood === true) {
+      throw new UserFacingError('No food found in that photo. Point the camera at the meal or the pack and try again.');
+    }
+    const raw = ModelEstimate.safeParse(modelJson);
     if (!raw.success) {
-      throw new Error('AI returned an unusable estimate — please try another photo');
+      throw new UserFacingError('Could not get a usable estimate from that photo. Try another angle or better light.');
     }
     const label = raw.data.barcode ? await lookupBarcode(raw.data.barcode) : null;
     const parsed = NutritionEstimate.safeParse(totals(raw.data, label));
     if (!parsed.success) {
-      throw new Error('AI returned an unusable estimate — please try another photo');
+      throw new UserFacingError('Could not get a usable estimate from that photo. Try another angle or better light.');
     }
     const t = totals(raw.data, label);
     return NextResponse.json({ ...parsed.data, source: t.source, portionGrams: Math.round(label?.packGrams && raw.data.packaged ? label.packGrams : raw.data.portionGrams), remaining: usage.remaining });
   } catch (err: unknown) {
     console.error('[analyze-food] Error:', err);
     let remaining: number | undefined;
+    if (tasteApp) await refundTaste(tasteApp, uid, 'nutrition-ai');
     if (usageApp) {
       await refundUsage(usageApp, uid, 'food-analysis', resolveLocalDate(req));
       const dailyLimit = await resolveDailyLimit(usageApp);
       remaining = await getRemainingUsage(usageApp, uid, 'food-analysis', dailyLimit, resolveLocalDate(req));
     }
-    const message = err instanceof Error ? err.message : 'Analysis failed';
-    return NextResponse.json({ error: message, remaining }, { status: 500 });
+    // Only our own wording reaches the member. A raw provider error
+    // ("429 You exceeded your current quota...") says nothing they can act on.
+    const friendly = err instanceof UserFacingError;
+    const message = friendly ? err.message : 'The analyzer is busy right now. Your scan was not used. Try again in a moment.';
+    return NextResponse.json({ error: message, remaining }, { status: friendly ? 422 : 500 });
   }
 }

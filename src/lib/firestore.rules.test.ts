@@ -522,6 +522,34 @@ describe('users/{uid} — xp growth', () => {
   });
 });
 
+describe('users/{uid} — the one free try of a locked tool', () => {
+  beforeEach(async () => {
+    await seed(async (db) => { await setDoc(doc(db, 'users', ALICE), { aiTaste: { barcode: true } }, { merge: true }); });
+  });
+
+  it('lets a member mark another tool as tried', async () => {
+    await assertSucceeds(setDoc(doc(asAlice(), 'users', ALICE), { aiTaste: { habits: true } }, { merge: true }));
+  });
+
+  it('lets a member re-mark a tool that is already spent', async () => {
+    await assertSucceeds(setDoc(doc(asAlice(), 'users', ALICE), { aiTaste: { barcode: true } }, { merge: true }));
+  });
+
+  it('refuses resetting a spent try', async () => {
+    await assertFails(setDoc(doc(asAlice(), 'users', ALICE), { aiTaste: { barcode: false } }, { merge: true }));
+  });
+
+  it('refuses deleting a spent try, or the whole record', async () => {
+    await assertFails(updateDoc(doc(asAlice(), 'users', ALICE), { 'aiTaste.barcode': deleteField() }));
+    await assertFails(updateDoc(doc(asAlice(), 'users', ALICE), { aiTaste: deleteField() }));
+    await assertFails(updateDoc(doc(asAlice(), 'users', ALICE), { aiTaste: {} }));
+  });
+
+  it('leaves writes that do not touch it alone', async () => {
+    await assertSucceeds(updateDoc(doc(asAlice(), 'users', ALICE), { displayName: 'Alice B' }));
+  });
+});
+
 // ── Event payload bounds ────────────────────────────────────────────────────
 // streak and totalWorkouts are recomputed from this ledger, so an unbounded
 // payload meant those numbers were only as honest as the client chose to be.

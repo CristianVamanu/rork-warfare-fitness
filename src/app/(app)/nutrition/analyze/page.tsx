@@ -174,7 +174,7 @@ function AnalyzeFoodPageInner() {
       if (tasteAvailable) consumeAiTaste(user.uid, 'nutrition-ai').catch(console.error);
     } catch (err: unknown) {
       const msg = (err as Error)?.message || String(err);
-      toast.error(`Analysis failed: ${msg}`, { duration: 8000 });
+      toast.error(msg, { duration: 8000 });
     } finally {
       setAnalyzing(false);
     }

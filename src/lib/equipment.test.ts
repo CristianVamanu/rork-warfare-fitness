@@ -14,6 +14,10 @@ describe('equipment picker', () => {
     expect(equipmentTier(['dumbbells', 'bench', 'bands'])).toBe('home');
     expect(equipmentTier(['dumbbells', 'barbell'])).toBe('full-gym');
     expect(equipmentTier(['machines'])).toBe('full-gym');
+    // No weights: matched as bodyweight, not handed a dumbbell program.
+    expect(equipmentTier(['pull-up-bar'])).toBe('minimal');
+    expect(equipmentTier(['bands', 'bench'])).toBe('minimal');
+    expect(equipmentTier(['bands', 'kettlebells'])).toBe('home');
   });
   it('validates ids and maps legacy tiers', () => {
     expect(isEquipmentItem('cable')).toBe(true);

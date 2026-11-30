@@ -18,7 +18,7 @@ import { Card } from '@/components/ui/Card';
 import { Modal } from '@/components/ui/Modal';
 import { PaywallGate } from '@/components/ui/PaywallGate';
 import { localDateHeader } from '@/lib/utils';
-import { nativeScanSupported, nativeScanBarcode } from '@/lib/native/barcode';
+import { nativeScanSupported, nativeScanBarcode, nativeCameraDenied } from '@/lib/native/barcode';
 import type { NutritionAnalysis } from '@/types';
 
 import { defaultMealTypeForNow, type MealType } from '@/lib/mealTypes';
@@ -89,6 +89,10 @@ export default function BarcodePage() {
   // scanning a whole box of cereal and hitting "Add to Log" always recorded
   // exactly 100g's worth, with no way to say "I actually ate 250g of this."
   const [servingGrams, setServingGrams] = useState(100);
+  // One serving as printed on the pack, when the database has it.
+  const [packServing, setPackServing] = useState<number | null>(null);
+  // The product is in the database but its nutrition table is empty.
+  const [noNutrition, setNoNutrition] = useState(false);
   const [saving, setSaving] = useState(false);
   const [searching, setSearching] = useState(false);
   const [remaining, setRemaining] = useState<number | null>(null);
@@ -127,6 +131,8 @@ export default function BarcodePage() {
     };
   }, []);
 
+  const lookupBarcodeRef = useRef<(code: string) => void>(() => {});
+
   const startScanner = useCallback(async () => {
     if (!videoRef.current) return;
     setCameraState('initializing');
@@ -143,7 +149,13 @@ export default function BarcodePage() {
         const code = await nativeScanBarcode((pct) => setCameraError(`Downloading scanner… ${pct}%`));
         setCameraState('idle');
         setCameraError('');
-        if (code) { scannedRef.current = true; lookupBarcode(code); }
+        if (code) { scannedRef.current = true; lookupBarcodeRef.current(code); }
+        else if (await nativeCameraDenied()) {
+          // The system scanner closes without a word when camera access is
+          // off, which looked like the button doing nothing.
+          setCameraState('denied');
+          setCameraError('Camera access is off for Warfare Fitness. Turn it on in your phone settings, or type the barcode number below.');
+        }
       } catch (e) {
         setCameraState('error');
         setCameraError((e as Error)?.message || 'Scanner failed to open. Use manual entry below.');
@@ -213,7 +225,7 @@ export default function BarcodePage() {
             if (hits < REQUIRED_AGREEING_FRAMES) return;
             scannedRef.current = true;
             stopScanner();
-            lookupBarcode(code);
+            lookupBarcodeRef.current(code);
           }
           if (err && !(err instanceof NotFoundException)) {
             // NotFoundException fires on every frame with no barcode — ignore it
@@ -275,6 +287,8 @@ export default function BarcodePage() {
     setNutrientLevels(null);
     setLabels([]);
     setServingGrams(100);
+    setPackServing(null);
+    setNoNutrition(false);
     try {
       if (!user) throw new Error('Not signed in');
       const token = await getIdToken(user);
@@ -293,12 +307,22 @@ export default function BarcodePage() {
       setAdditives(data.additives ?? []);
       setNutrientLevels(data.nutrientLevels ?? null);
       setLabels(data.labels ?? []);
+      setNoNutrition(!!data.noNutrition);
+      if (typeof data.servingGrams === 'number' && data.servingGrams > 0) {
+        setPackServing(data.servingGrams);
+        setServingGrams(data.servingGrams);
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Product not found. Try another barcode or enter manually.');
     } finally {
       setSearching(false);
     }
   };
+
+  // The scanner callbacks are created once and would otherwise keep calling
+  // the first render's copy of lookupBarcode: scans-left unknown, taste state
+  // stale. They call through this ref, which always holds the current one.
+  lookupBarcodeRef.current = lookupBarcode;
 
   // OpenFoodFacts figures are always per 100g — scale by the serving size
   // the user actually entered before it's shown or logged.
@@ -525,6 +549,12 @@ export default function BarcodePage() {
                     figures; without this, logging a whole package always
                     recorded exactly 100g's worth regardless of how much was
                     actually eaten. */}
+                {noNutrition && (
+                  <div className="flex items-start gap-2 rounded-xl border border-yellow-400/30 bg-yellow-400/10 px-3 py-2.5">
+                    <AlertCircle className="w-4 h-4 text-yellow-400 flex-shrink-0 mt-0.5" />
+                    <p className="text-xs text-text-secondary">This product is in the database but its nutrition values have not been filled in. Take a photo of it with the AI Food Analyzer, or add it by hand.</p>
+                  </div>
+                )}
                 <div>
                   <p className="text-xs text-text-secondary mb-1.5">Amount eaten</p>
                   <div className="flex items-center gap-2">
@@ -538,7 +568,7 @@ export default function BarcodePage() {
                     />
                     <span className="text-sm text-text-secondary">grams</span>
                     <div className="flex gap-1.5 ml-auto">
-                      {[100, 200, 300].map((g) => (
+                      {[...new Set([...(packServing ? [packServing] : []), 100, 200, 300])].slice(0, 4).map((g) => (
                         <button
                           key={g}
                           onClick={() => setServingGrams(g)}
@@ -546,7 +576,7 @@ export default function BarcodePage() {
                             servingGrams === g ? 'bg-accent text-black' : 'bg-surface-elevated text-text-secondary'
                           }`}
                         >
-                          {g}g
+                          {g === packServing ? `1 serving (${g}g)` : `${g}g`}
                         </button>
                       ))}
                     </div>
@@ -569,7 +599,7 @@ export default function BarcodePage() {
 
                 <MealTypePicker value={mealType} onChange={setMealType} />
 
-                <Button fullWidth size="lg" loading={saving} disabled={servingGrams <= 0} onClick={addToLog}>
+                <Button fullWidth size="lg" loading={saving} disabled={servingGrams <= 0 || noNutrition} onClick={addToLog}>
                   Add to Log
                 </Button>
               </Card>

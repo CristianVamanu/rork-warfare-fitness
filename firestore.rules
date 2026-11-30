@@ -455,7 +455,8 @@ service cloud.firestore {
           // server in the workout path), but only one plausible workout's
           // worth at a time — see maxXpPerWrite(). Writes that don't touch xp
           // are unaffected.
-          xpGrowthSane())
+          xpGrowthSane() &&
+          tasteOnlySpent())
       );
       allow delete: if isAdmin();
     }
@@ -551,6 +552,19 @@ service cloud.firestore {
     // than one plausible workout in a single write. Absent `xp` passes
     // untouched, so writes that don't mention XP — recomputeStatsCache's
     // {streak, totalWorkouts} sync, a display-name change — are unaffected.
+    // aiTaste records which locked tools a non-member has already had their
+    // one free try of. A member may mark a try as spent (some tools do that
+    // from the browser), but may never clear or change one: left open, a
+    // single console line reset the flag and the free try became unlimited.
+    // The server hands a try back by deleting the key (Admin SDK, not bound
+    // by this rule), so the only states are "absent" and "spent".
+    function tasteOnlySpent() {
+      let before = resource.data.get('aiTaste', {});
+      let after = request.resource.data.get('aiTaste', {});
+      return after.diff(before).removedKeys().size() == 0
+        && after.diff(before).changedKeys().size() == 0;
+    }
+
     function xpGrowthSane() {
       return request.resource.data.get('xp', resource.data.get('xp', 0))
         <= resource.data.get('xp', 0) + maxXpPerWrite();

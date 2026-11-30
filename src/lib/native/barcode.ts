@@ -67,3 +67,12 @@ export async function nativeScanBarcode(onProgress?: (pct: number) => void): Pro
     return null;
   }
 }
+
+/** True when the app has been refused the camera (so a scan can never open). */
+export async function nativeCameraDenied(): Promise<boolean> {
+  if (!isNativeApp()) return false;
+  try {
+    const { M } = await load();
+    return (await M.BarcodeScanner.checkPermissions()).camera === 'denied';
+  } catch { return false; }
+}

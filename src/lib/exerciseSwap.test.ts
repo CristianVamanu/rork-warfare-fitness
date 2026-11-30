@@ -30,7 +30,7 @@ describe('exerciseSwap', () => {
   });
 
   it('returns nothing for an unknown lift with no library match', () => {
-    expect(swapOptions({ name: 'Zercher Carry' })).toEqual([]);
+    expect(swapOptions({ name: 'Turkish Get-Up' })).toEqual([]);
   });
 });
 
@@ -48,5 +48,46 @@ describe('swap options stay in the same movement', () => {
   it('ignores muscle tags of a different movement pattern', () => {
     const names = swapOptions({ name: 'Pull-Ups', muscleGroup: 'Legs' }, lib).map((o) => o.name);
     expect(names).not.toContain('Walking Lunges');
+  });
+});
+
+describe('patterns that used to be misread', () => {
+  it('reads rear-delt work as rear delts, not chest', () => {
+    expect(movementPattern('High Cable Rear Delt Flyes')).toBe('rear delts');
+    expect(movementPattern('Reverse Pec Deck (Rear Delts)')).toBe('rear delts');
+    expect(swapOptions({ name: 'Reverse Pec Deck (Rear Delts)' }).map((o) => o.name)).not.toContain('Dumbbell Fly');
+  });
+  it('does not find a row inside other words or on a cardio machine', () => {
+    expect(movementPattern('Medicine Ball Throw')).toBeNull();
+    expect(movementPattern('Narrow Push-Up')).toBe('chest press');
+    expect(movementPattern('Timed Swim / Row Machine')).toBe('cardio');
+    expect(movementPattern('Mid-Back Row Machine')).toBe('row');
+    expect(movementPattern('Butterfly Stretch')).toBeNull();
+  });
+  it('covers lifts that had no swaps at all', () => {
+    expect(movementPattern('Toe Press on Leg Press Machine')).toBe('calves');
+    expect(movementPattern('Kettlebell Swing')).toBe('swing');
+    expect(movementPattern('Chest Machine Press')).toBe('chest press');
+    expect(movementPattern('JM Press')).toBe('triceps');
+    expect(movementPattern("Farmer's Carry")).toBe('carry');
+    expect(movementPattern('Russian Twist')).toBe('core');
+    expect(swapOptions({ name: 'Easy Run' }).length).toBeGreaterThan(2);
+  });
+});
+
+describe('equipment order', () => {
+  it('lists what a bodyweight member can do first', () => {
+    const names = swapOptions({ name: 'Push-Up' }, [], 8, 'minimal').map((o) => o.name);
+    expect(names.slice(0, 2)).toEqual(['Incline Push-Up', 'Knee Push-Up']);
+    expect(swapOptions({ name: 'Pull-Up' }, [], 8, 'minimal').map((o) => o.name).slice(0, 3)).toEqual(['Assisted Pull-Up', 'Chin-Up', 'Inverted Row']);
+    expect(swapOptions({ name: 'Bodyweight Squat' }, [], 8, 'minimal')[0].name).toBe('Split Squat');
+  });
+  it('lists dumbbell choices before machines for a home member, and keeps the rest', () => {
+    const names = swapOptions({ name: 'Bench Press' }, [], 8, 'home').map((o) => o.name);
+    expect(names.indexOf('Dumbbell Bench Press')).toBeLessThan(names.indexOf('Machine Chest Press'));
+    expect(names).toContain('Machine Chest Press');
+  });
+  it('leaves the order alone for a gym member', () => {
+    expect(swapOptions({ name: 'Bench Press' }, [], 8, 'full-gym')).toEqual(swapOptions({ name: 'Bench Press' }));
   });
 });

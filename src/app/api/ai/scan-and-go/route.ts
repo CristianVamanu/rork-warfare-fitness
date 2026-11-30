@@ -6,7 +6,7 @@ import { getSecret } from '@/lib/secrets';
 import { getAdminApp } from '@/lib/firebase-admin';
 import { checkAndIncrementUsage, refundUsage, getRemainingUsage, resolveLocalDate, ORG_BUDGET_MSG } from '@/lib/usageLimit';
 import { verifyAuthed } from '@/lib/verifyAdmin';
-import { verifyFeatureAccess } from '@/lib/verifyFeatureAccess';
+import { verifyFeatureAccess, refundTaste } from '@/lib/verifyFeatureAccess';
 import { matchesDetectedEquipment, normEquipment } from '@/lib/scanEquipmentMatch';
 
 const DAILY_LIMIT = 10;
@@ -34,6 +34,9 @@ export async function POST(req: NextRequest) {
   // incremented THIS request — not e.g. a previous request's usage if this
   // one fails before ever reaching checkAndIncrementUsage.
   let usageApp: ReturnType<typeof getAdminApp> = null;
+  // Set when this request spent a non-member's one free try; handed back if
+  // the scan produces nothing.
+  let tasteApp: ReturnType<typeof getAdminApp> = null;
 
   try {
     const apiKey = await getSecret('OPENAI_API_KEY');
@@ -50,6 +53,7 @@ export async function POST(req: NextRequest) {
     // in the app) indefinitely.
     const access = await verifyFeatureAccess(appForAccess, uid, 'scan-and-go');
     if (!access.allowed) return NextResponse.json({ error: access.error }, { status: access.status });
+    if (access.tasteUsed) tasteApp = appForAccess;
 
     const { dataUrls, experience, fitnessGoal, limitations } = await req.json() as {
       dataUrls?: string[]; experience?: string; fitnessGoal?: string; limitations?: string;
@@ -182,6 +186,7 @@ Return ONLY valid JSON with this exact structure, no markdown fences:
     } catch {
       console.error('[scan-and-go] Model returned unparseable JSON:', content);
       await refundUsage(app, uid, 'scan-and-go', resolveLocalDate(req));
+      if (tasteApp) await refundTaste(tasteApp, uid, 'scan-and-go');
       return NextResponse.json({ error: "Couldn't read the AI's response — try again.", remaining: usage.remaining + 1 }, { status: 502 });
     }
 
@@ -220,6 +225,7 @@ Return ONLY valid JSON with this exact structure, no markdown fences:
 
     if (exercises.length === 0) {
       await refundUsage(app, uid, 'scan-and-go', resolveLocalDate(req));
+      if (tasteApp) await refundTaste(tasteApp, uid, 'scan-and-go');
       return NextResponse.json({ error: "Couldn't identify any usable equipment or exercises from those photos — try again with clearer shots.", remaining: usage.remaining + 1 }, { status: 422 });
     }
 
@@ -232,6 +238,7 @@ Return ONLY valid JSON with this exact structure, no markdown fences:
   } catch (err: unknown) {
     console.error('[scan-and-go] Error:', err);
     let remaining: number | undefined;
+    if (tasteApp) await refundTaste(tasteApp, uid, 'scan-and-go');
     if (usageApp) {
       await refundUsage(usageApp, uid, 'scan-and-go', resolveLocalDate(req));
       remaining = await getRemainingUsage(usageApp, uid, 'scan-and-go', DAILY_LIMIT, resolveLocalDate(req));
