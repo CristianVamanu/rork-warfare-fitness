@@ -721,7 +721,7 @@ export default function ProfilePage() {
                 initial={{ width: 0 }}
                 animate={{ width: `${Math.min(powerLevel, 100)}%` }}
                 transition={{ duration: 0.8, delay: 0.3 }}
-                className="h-full bg-gradient-to-r from-accent to-amber-400 rounded-full animate-pulse-glow"
+                className="h-full bg-gradient-to-r from-accent to-[var(--accent-light)] rounded-full animate-pulse-glow"
               />
             </div>
             <p className="text-xs text-text-secondary mt-2 text-center">

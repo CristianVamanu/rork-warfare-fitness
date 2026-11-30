@@ -418,12 +418,12 @@ function CardioTimerRow({
         layout
         initial={{ opacity: 0, x: -16 }}
         animate={{ opacity: 1, x: 0 }}
-        className={`flex items-center gap-3 px-4 py-3 rounded-xl border ${
-          isCompleted ? 'bg-success/5 border-success/20' : 'bg-white/3 border-white/6 opacity-40'
+        className={`flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ${
+          isCompleted ? 'ws-row-done' : 'ws-row opacity-50'
         }`}
       >
         <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${
-          isCompleted ? 'bg-success/20' : 'bg-white/8'
+          isCompleted ? 'ws-done-dot' : 'ws-num'
         }`}>
           {isCompleted ? <CheckCircle className="w-4 h-4 text-success" /> : <span className="text-xs text-text-tertiary">{setNum}</span>}
         </div>
@@ -458,7 +458,7 @@ function CardioTimerRow({
       layout
       initial={{ opacity: 0, scale: 0.97 }}
       animate={{ opacity: 1, scale: 1 }}
-      className="rounded-[22px] wf-set-active"
+      className="rounded-[28px] ws-active overflow-hidden"
     >
       {ready !== null && typeof document !== 'undefined' && createPortal(
         <div
@@ -509,7 +509,7 @@ function CardioTimerRow({
         </div>
         <button
           onClick={onSkip}
-          className="px-2.5 py-1.5 rounded-lg text-xs text-text-tertiary hover:text-white hover:bg-white/8 transition-colors"
+          className="px-3 h-9 rounded-full text-xs font-semibold ws-chip transition-colors"
         >
           Skip
         </button>
@@ -572,7 +572,7 @@ function CardioTimerRow({
       </div>
 
       {/* Progress bar */}
-      <div className="mx-4 h-1 bg-white/8 rounded-full overflow-hidden mb-4">
+      <div className="mx-4 h-1.5 ws-track rounded-full overflow-hidden mb-4">
         <motion.div
           className="h-full bg-accent rounded-full"
           animate={{ width: `${pct * 100}%` }}
@@ -691,12 +691,12 @@ function DistanceLogRow({
         layout
         initial={{ opacity: 0, x: -16 }}
         animate={{ opacity: 1, x: 0 }}
-        className={`flex items-center gap-3 px-4 py-3 rounded-xl border ${
-          isCompleted ? 'bg-success/5 border-success/20' : 'bg-white/3 border-white/6 opacity-40'
+        className={`flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ${
+          isCompleted ? 'ws-row-done' : 'ws-row opacity-50'
         }`}
       >
         <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${
-          isCompleted ? 'bg-success/20' : 'bg-white/8'
+          isCompleted ? 'ws-done-dot' : 'ws-num'
         }`}>
           {isCompleted ? <CheckCircle className="w-4 h-4 text-success" /> : <span className="text-xs text-text-tertiary">{setNum}</span>}
         </div>
@@ -718,13 +718,13 @@ function DistanceLogRow({
       <motion.button
         layout
         onClick={onActivate}
-        className="w-full flex items-center gap-3 px-4 py-4 rounded-[20px] wf-glow transition-colors text-left"
+        className="w-full flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ws-row text-left active:scale-[0.99] transition-transform"
       >
-        <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0">
-          <span className="text-lg text-text-secondary font-black">{setNum}</span>
+        <div className="w-8 h-8 rounded-full ws-num flex items-center justify-center flex-shrink-0">
+          <span className="text-sm text-white font-black">{setNum}</span>
         </div>
-        <span className="text-sm text-text-secondary flex-1">Set {setNum}</span>
-        <span className="text-xs text-text-tertiary">tap to activate</span>
+        <span className="text-sm font-semibold text-text-secondary flex-1">Set {setNum}</span>
+        <span className="text-xs text-text-tertiary flex items-center gap-0.5">Tap to activate <ChevronRight className="w-3.5 h-3.5" /></span>
       </motion.button>
     );
   }
@@ -734,7 +734,7 @@ function DistanceLogRow({
       layout
       initial={{ opacity: 0, scale: 0.97 }}
       animate={{ opacity: 1, scale: 1 }}
-      className="rounded-[22px] wf-set-active"
+      className="rounded-[28px] ws-active overflow-hidden"
     >
       <div className="flex items-center justify-between px-4 py-3 border-b border-accent/15">
         <div className="flex items-center gap-2">
@@ -745,7 +745,7 @@ function DistanceLogRow({
         </div>
         <button
           onClick={onSkip}
-          className="px-2.5 py-1.5 rounded-lg text-xs text-text-tertiary hover:text-white hover:bg-white/8 transition-colors"
+          className="px-3 h-9 rounded-full text-xs font-semibold ws-chip transition-colors"
         >
           Skip
         </button>
@@ -804,7 +804,7 @@ function DistanceLogRow({
           whileTap={{ scale: 0.97 }}
           onClick={handleComplete}
           disabled={elapsed === 0}
-          className="w-full py-3.5 rounded-xl bg-accent text-black font-bold text-sm flex items-center justify-center gap-2 shadow-glow-sm hover:bg-amber-400 transition-colors disabled:opacity-40"
+          className="w-full h-14 rounded-full ws-cta font-black text-base flex items-center justify-center gap-2 disabled:opacity-40"
         >
           <CheckCircle className="w-4 h-4" />
           Done — Log Result
@@ -929,12 +929,12 @@ function HiitTimerRow({
         layout
         initial={{ opacity: 0, x: -16 }}
         animate={{ opacity: 1, x: 0 }}
-        className={`flex items-center gap-3 px-4 py-3 rounded-xl border ${
-          isCompleted ? 'bg-success/5 border-success/20' : 'bg-white/3 border-white/6 opacity-40'
+        className={`flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ${
+          isCompleted ? 'ws-row-done' : 'ws-row opacity-50'
         }`}
       >
         <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${
-          isCompleted ? 'bg-success/20' : 'bg-white/8'
+          isCompleted ? 'ws-done-dot' : 'ws-num'
         }`}>
           {isCompleted ? <CheckCircle className="w-4 h-4 text-success" /> : <span className="text-xs text-text-tertiary">{setNum}</span>}
         </div>
@@ -952,9 +952,9 @@ function HiitTimerRow({
       <motion.button
         layout
         onClick={onActivate}
-        className="w-full flex items-center gap-3 px-4 py-4 rounded-[20px] wf-glow transition-colors text-left"
+        className="w-full flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ws-row text-left active:scale-[0.99] transition-transform"
       >
-        <div className="w-7 h-7 rounded-lg bg-white/8 flex items-center justify-center flex-shrink-0">
+        <div className="w-8 h-8 rounded-full ws-num flex items-center justify-center flex-shrink-0">
           <Zap className="w-3.5 h-3.5 text-text-tertiary" />
         </div>
         <span className="text-sm text-text-secondary flex-1">{rounds} rounds — {workSeconds}s on / {restSeconds}s off</span>
@@ -979,7 +979,7 @@ function HiitTimerRow({
         </div>
         <button
           onClick={onSkip}
-          className="px-2.5 py-1.5 rounded-lg text-xs text-text-tertiary hover:text-white hover:bg-white/8 transition-colors"
+          className="px-3 h-9 rounded-full text-xs font-semibold ws-chip transition-colors"
         >
           Skip
         </button>
@@ -1041,7 +1041,7 @@ function HiitTimerRow({
         <motion.button
           whileTap={{ scale: 0.97 }}
           onClick={onComplete}
-          className="w-full py-3.5 rounded-full wf-cta font-bold text-[15px] flex items-center justify-center gap-2 transition-transform"
+          className="w-full h-14 rounded-full ws-cta font-black text-base flex items-center justify-center gap-2 transition-transform"
         >
           <CheckCircle className="w-4 h-4" />
           Done — Mark Complete
@@ -1139,13 +1139,13 @@ function SetRow({
       <motion.button
         layout
         onClick={onActivate}
-        className="w-full flex items-center gap-3 px-4 py-4 rounded-[20px] wf-glow transition-colors text-left"
+        className="w-full flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ws-row text-left active:scale-[0.99] transition-transform"
       >
-        <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0">
-          <span className="text-lg text-text-secondary font-black">{setNum}</span>
+        <div className="w-8 h-8 rounded-full ws-num flex items-center justify-center flex-shrink-0">
+          <span className="text-sm text-white font-black">{setNum}</span>
         </div>
-        <span className="text-sm text-text-secondary flex-1">Set {setNum}</span>
-        <span className="text-xs text-text-tertiary">tap to activate</span>
+        <span className="text-sm font-semibold text-text-secondary flex-1">Set {setNum}</span>
+        <span className="text-xs text-text-tertiary flex items-center gap-0.5">Tap to activate <ChevronRight className="w-3.5 h-3.5" /></span>
       </motion.button>
     );
   }
@@ -1315,7 +1315,7 @@ function SetRow({
         <motion.button
           whileTap={{ scale: 0.97 }}
           onClick={onComplete}
-          className="w-full py-3.5 rounded-full wf-cta font-bold text-[15px] flex items-center justify-center gap-2 transition-transform"
+          className="w-full h-14 rounded-full ws-cta font-black text-base flex items-center justify-center gap-2 transition-transform"
         >
           <CheckCircle className="w-4 h-4" />
           Complete Set {setNum}
