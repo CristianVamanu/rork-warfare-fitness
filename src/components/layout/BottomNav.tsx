@@ -91,8 +91,40 @@ export function LegacyBottomNav() {
   );
 }
 
+/**
+ * iOS (above all the home-screen app) leaves fixed bars where the keyboard
+ * pushed them once it closes: the page keeps a stale scroll offset and the
+ * bar sits below the screen until the next scroll. When focus leaves a field
+ * and the keyboard is gone, scroll by nothing and repaint the bar, which puts
+ * it back on the bottom edge.
+ */
+function useResetAfterKeyboard(ref: React.RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const reset = () => {
+      const el = ref.current; if (!el) return;
+      window.scrollTo(window.scrollX, window.scrollY);
+      el.style.transform = 'translateZ(0)';
+      requestAnimationFrame(() => { el.style.transform = ''; });
+    };
+    const onFocusOut = () => setTimeout(reset, 300);
+    const vv = window.visualViewport;
+    const onVv = () => { if (vv && vv.height >= window.innerHeight - 1) reset(); };
+    window.addEventListener('focusout', onFocusOut);
+    window.addEventListener('pageshow', reset);
+    document.addEventListener('visibilitychange', reset);
+    vv?.addEventListener('resize', onVv);
+    return () => {
+      window.removeEventListener('focusout', onFocusOut);
+      window.removeEventListener('pageshow', reset);
+      document.removeEventListener('visibilitychange', reset);
+      vv?.removeEventListener('resize', onVv);
+    };
+  }, [ref]);
+}
+
 function AppNav({ pathname }: { pathname: string }) {
   const navRef = useRef<HTMLElement>(null);
+  useResetAfterKeyboard(navRef);
   return (
     <nav ref={navRef} className="wf-bottomnav fixed bottom-0 inset-x-0 z-40 px-3 pb-safe pointer-events-none" aria-label="Main"
       // The strip under the floating bar is filled, so content never shows
