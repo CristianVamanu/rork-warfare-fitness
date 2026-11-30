@@ -244,21 +244,40 @@ function StreakFlame({ lit, days }: { lit: boolean; days: number }) {
   // Trained today: full size. Each day without a session shrinks it, until
   // the streak dies and it goes out.
   const size = lit ? [1, 0.86, 0.72, 0.6, 0.5][Math.min(Math.max(days, 0), 4)] : 0.8;
-  const outer = lit ? ['var(--accent-light)', 'var(--accent)', 'var(--accent-deep)'] : ['#8A8A8E', '#5E5E63', '#3A3A3E'];
-  const mid = lit ? ['#FFE7A3', 'var(--accent-light)'] : ['#A3A3A8', '#6E6E73'];
-  const inner = lit ? ['#FFFBEA', '#FFE08A'] : ['#C2C2C6', '#88888D'];
+  // Real fire colours on every theme: the flame never takes the theme's accent.
+  const outer = lit ? ['#FFB347', '#FF6A00', '#C2260A'] : ['#8A8A8E', '#5E5E63', '#3A3A3E'];
+  const mid = lit ? ['#FFE48A', '#FF9A1F'] : ['#A3A3A8', '#6E6E73'];
+  const inner = lit ? ['#FFFFF4', '#FFE27A'] : ['#C2C2C6', '#88888D'];
+  const O = 'M62 4c6 20-4 30-14 42-6-8-8-16-7-24C22 38 10 60 10 86c0 32 22 58 50 58s50-24 50-56c0-20-9-36-20-48 1 10-2 18-8 24C84 44 78 20 62 4z';
+  const M = 'M60 46c4 14-6 22-12 32-4-5-6-10-6-15-9 10-14 22-14 34 0 22 14 40 32 40s32-17 32-38c0-13-6-24-13-32 0 7-2 12-6 16-1-13-5-27-13-37z';
+  const I = 'M60 86c2 9-5 13-8 20-3-3-4-6-4-9-5 6-7 12-7 18 0 13 8 23 19 23s19-10 19-22c0-8-4-15-8-20 0 4-1 8-4 10-1-7-3-14-7-20z';
   return (
-    <svg viewBox="0 0 120 150" aria-hidden className={`hc-flame-v absolute left-1/2 top-0 h-full w-auto${lit ? ' is-lit' : ''}`}
-      style={{ transform: `translateX(-50%) scale(${size})`, transformOrigin: '50% 92%', transition: 'transform .6s ease', filter: lit ? 'drop-shadow(0 8px 18px rgb(var(--accent-rgb) / .55))' : 'drop-shadow(0 6px 12px rgba(0,0,0,.35))', opacity: lit ? 1 : 0.75 }}>
+    <svg viewBox="-10 -10 140 170" aria-hidden className={`hc-flame-v absolute left-1/2 top-0 h-full w-auto overflow-visible${lit ? ' is-lit' : ''}`}
+      style={{ transform: `translateX(-50%) scale(${size})`, transformOrigin: '50% 90%', transition: 'transform .6s ease', opacity: lit ? 1 : 0.75 }}>
       <defs>
-        <linearGradient id="sfo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={outer[0]} /><stop offset=".55" stopColor={outer[1]} /><stop offset="1" stopColor={outer[2]} /></linearGradient>
-        <linearGradient id="sfm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={mid[0]} /><stop offset="1" stopColor={mid[1]} /></linearGradient>
-        <linearGradient id="sfi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={inner[0]} /><stop offset="1" stopColor={inner[1]} /></linearGradient>
+        <linearGradient id="sfo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={outer[0]} stopOpacity={lit ? 0.85 : 1} /><stop offset=".5" stopColor={outer[1]} /><stop offset="1" stopColor={outer[2]} /></linearGradient>
+        <linearGradient id="sfm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={mid[0]} stopOpacity={lit ? 0.9 : 1} /><stop offset="1" stopColor={mid[1]} /></linearGradient>
+        <radialGradient id="sfi" cx=".5" cy=".75" r=".7"><stop offset="0" stopColor={inner[0]} /><stop offset="1" stopColor={inner[1]} /></radialGradient>
+        <radialGradient id="sfg" cx=".5" cy=".7" r=".5"><stop offset="0" stopColor="#FF8A1F" stopOpacity=".55" /><stop offset="1" stopColor="#FF5A00" stopOpacity="0" /></radialGradient>
+        {/* Live fire: animated noise pushes the edges about, so the tongues lick and waver. */}
+        <filter id="sfx" x="-30%" y="-30%" width="160%" height="160%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.035 0.09" numOctaves="2" seed="3" result="n">
+            <animate attributeName="baseFrequency" dur="3.2s" values="0.035 0.09;0.045 0.12;0.032 0.08;0.035 0.09" repeatCount="indefinite" />
+          </feTurbulence>
+          <feOffset in="n" dy="0" result="m"><animate attributeName="dy" dur="1.6s" values="0;-40" repeatCount="indefinite" /></feOffset>
+          <feDisplacementMap in="SourceGraphic" in2="m" scale="9" xChannelSelector="R" yChannelSelector="G" result="d" />
+          <feGaussianBlur in="d" stdDeviation=".6" />
+        </filter>
+        <filter id="sfb" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7" /></filter>
       </defs>
-      <path className="sf-o" fill="url(#sfo)" d="M62 4c6 20-4 30-14 42-6-8-8-16-7-24C22 38 10 60 10 86c0 32 22 58 50 58s50-24 50-56c0-20-9-36-20-48 1 10-2 18-8 24C84 44 78 20 62 4z" />
-      <path className="sf-m" fill="url(#sfm)" fillOpacity={lit ? 1 : 0.55} d="M60 46c4 14-6 22-12 32-4-5-6-10-6-15-9 10-14 22-14 34 0 22 14 40 32 40s32-17 32-38c0-13-6-24-13-32 0 7-2 12-6 16-1-13-5-27-13-37z" />
-      <path className="sf-i" fill="url(#sfi)" fillOpacity={lit ? 1 : 0.4} d="M60 86c2 9-5 13-8 20-3-3-4-6-4-9-5 6-7 12-7 18 0 13 8 23 19 23s19-10 19-22c0-8-4-15-8-20 0 4-1 8-4 10-1-7-3-14-7-20z" />
-      {!lit && <ellipse className="sf-ember" cx="60" cy="134" rx="9" ry="3.5" fill="var(--accent)" opacity=".55" />}
+      {lit && <ellipse cx="60" cy="100" rx="58" ry="62" fill="url(#sfg)" className="sf-glow" />}
+      <g filter={lit ? 'url(#sfx)' : undefined}>
+        {lit && <path d={O} fill="#FF6A00" opacity=".55" filter="url(#sfb)" />}
+        <path className="sf-o" fill="url(#sfo)" d={O} />
+        <path className="sf-m" fill="url(#sfm)" fillOpacity={lit ? 1 : 0.55} d={M} />
+        <path className="sf-i" fill="url(#sfi)" fillOpacity={lit ? 1 : 0.4} d={I} />
+      </g>
+      {!lit && <ellipse className="sf-ember" cx="60" cy="134" rx="9" ry="3.5" fill="#FF6A00" opacity=".55" />}
     </svg>
   );
 }
