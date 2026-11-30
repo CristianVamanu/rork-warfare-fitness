@@ -242,7 +242,11 @@ export async function completeWorkout(
     await runTransaction(db, async (tx) => {
       const snap = await tx.get(userRef);
       const data = snap.data() ?? {};
-      if (opts.eventId && data.lastXpEventId === opts.eventId) { alreadyAwarded = true; return; }
+      // Every recent awarded workout, not just the last: an older queued
+      // workout re-sent after a newer one used to slip past a single-id
+      // check and earn its XP twice.
+      const awarded = Array.isArray(data.xpEventIds) ? (data.xpEventIds as string[]) : [];
+      if (opts.eventId && (data.lastXpEventId === opts.eventId || awarded.includes(opts.eventId))) { alreadyAwarded = true; return; }
       const prevXP = (data.xp as number) ?? 0;
       totalXP = prevXP + xpEarned;
       newPowerLevel = xpToPowerLevel(totalXP);
@@ -278,7 +282,7 @@ export async function completeWorkout(
         xp: totalXP,
         powerLevel: newPowerLevel,
         lastActive: serverTimestamp(),
-        ...(opts.eventId ? { lastXpEventId: opts.eventId } : {}),
+        ...(opts.eventId ? { lastXpEventId: opts.eventId, xpEventIds: [...awarded.filter((x) => x !== opts.eventId), opts.eventId].slice(-20) } : {}),
         // streak and totalWorkouts deliberately NOT written here —
         // recomputeStatsCache (already triggered by emit()/createEvent()
         // above) independently derives both from the actual event history
