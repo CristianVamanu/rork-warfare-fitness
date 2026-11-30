@@ -1,6 +1,7 @@
 'use client';
 export const dynamic = 'force-dynamic';
 
+import { readWeekCount, writeWeekCount } from '@/lib/weekCount';
 import { SessionKit } from '@/components/training/SessionPreview';
 import { useState, useEffect, useRef, useMemo, Suspense } from 'react';
 import { InstallAppStrip } from '@/components/app/InstallAppStrip';
@@ -301,6 +302,10 @@ export default function DashboardPage() {
   // must count what was actually trained this calendar week, the same
   // account-wide history the streak counts.
   const [weekWorkouts, setWeekWorkouts] = useState<number | null>(null);
+  // The remembered count first (instant, and already includes a workout just
+  // saved), then the server's answer. Never lower than what is on screen
+  // while the list may still be catching up with a fresh save.
+  useEffect(() => { if (user) setWeekWorkouts((w) => w ?? readWeekCount(user.uid)); }, [user]);
   useEffect(() => {
     if (!user) return;
     let alive = true;
@@ -310,7 +315,10 @@ export default function DashboardPage() {
       if (!alive) return;
       const n = (rows as unknown as { completedAt?: { toDate?: () => Date } }[])
         .filter((w) => (w.completedAt?.toDate?.()?.getTime() ?? 0) >= monday).length;
-      setWeekWorkouts(n);
+      const cached = readWeekCount(user.uid);
+      const v = cached !== null && cached > n ? cached : n;
+      writeWeekCount(user.uid, n);
+      setWeekWorkouts(v);
     }).catch(() => {});
     return () => { alive = false; };
   }, [user, totalWorkouts, localDateStr]);
@@ -457,7 +465,7 @@ export default function DashboardPage() {
             workouts={totalWorkouts}
             streak={streak}
             daysSinceWorkout={streakView.daysSince}
-            sessionsThisWeek={weekWorkouts ?? sessionsThisWeek}
+            sessionsThisWeek={weekWorkouts ?? 0}
             daysPerWeek={programSource?.daysPerWeek ?? 0}
             onAddWater={handleAddWater}
             onRemoveWater={handleRemoveWater}

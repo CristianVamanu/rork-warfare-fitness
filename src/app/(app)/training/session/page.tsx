@@ -1,6 +1,7 @@
 'use client';
 export const dynamic = 'force-dynamic';
 
+import { bumpWeekCount } from '@/lib/weekCount';
 import { primeBeep, beepTick, beepGo, beepDone } from '@/lib/countdownBeep';
 import { createPortal } from 'react-dom';
 import { isTimedHold, holdSecondsFromReps } from '@/lib/timedHold';
@@ -2159,6 +2160,7 @@ function WorkoutSessionPageInner() {
       const liftedRaw = logs.reduce((n, l) => n + l.sets.filter((x) => x.completed).reduce((m, x) => m + x.weight * x.reps, 0), 0);
       const xpEarned = calcWorkoutXP(duration, doneSets, unit === 'lbs' ? lbsToKg(liftedRaw) : liftedRaw);
       trackEvent('WorkoutCompleted', { programId: programId ?? 'free', dow, duration, sets: doneSets });
+      bumpWeekCount(user.uid); // Home's "done this week" counts it at once
       setSaved(true);
       setWorkoutResult({ duration, xpEarned, newAchievements: [], newPowerLevel: xpToPowerLevel((profile?.xp ?? 0) + xpEarned), newQuests: [] });
       const total = (profile?.statsCache?.totalWorkouts ?? profile?.stats?.totalWorkouts ?? 0) + 1;
