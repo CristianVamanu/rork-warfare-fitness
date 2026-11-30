@@ -139,7 +139,7 @@ export function HomeCommand({ name, kcal, kcalGoal, protein, proteinGoal, waterM
         {/* Faint mountain behind the right half of the card. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/home/mountain.webp" alt="" aria-hidden className="hc-mtn absolute right-0 top-0 h-full w-[70%] object-cover object-right opacity-70 pointer-events-none" style={{ maskImage: 'linear-gradient(90deg, transparent 0%, #000 45%)', WebkitMaskImage: 'linear-gradient(90deg, transparent 0%, #000 45%)' }} />
-        <span className="absolute z-10 left-[22px] top-[17px] flex items-center gap-[7px] text-[9.5px] font-semibold tracking-[0.04em] text-white/85 uppercase" style={{ textShadow: '0 1px 3px rgba(0,0,0,.9), 0 0 10px rgba(0,0,0,.7)' }}>
+        <span className="hc-label absolute z-10 left-[22px] top-[17px] flex items-center gap-[7px] text-[9.5px] font-semibold tracking-[0.04em] text-white/85 uppercase" style={{ textShadow: '0 1px 3px rgba(0,0,0,.9), 0 0 10px rgba(0,0,0,.7)' }}>
           <Flame className="w-[15px] h-[15px] text-accent" strokeWidth={2} /> Your streak
         </span>
         <span className="absolute right-[14px] top-[11px] h-[20px] px-[8px] rounded-full flex items-center gap-[4px] text-[7.5px] font-bold text-white" style={ROUND_BTN}>
@@ -149,8 +149,8 @@ export function HomeCommand({ name, kcal, kcalGoal, protein, proteinGoal, waterM
         <div className="absolute left-[14px] top-[34px] w-[136px] h-[130px]">
           <StreakFlame lit={streak > 0} days={daysSinceWorkout ?? 0} />
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center pt-3">
-            <span className="text-[46px] font-black italic text-white leading-none" style={{ textShadow: '0 2px 4px rgba(0,0,0,.85), 0 0 18px rgba(60,10,0,.75), 0 0 2px rgba(0,0,0,.9)' }}>{streak}</span>
-            <span className="text-[12px] font-black text-white uppercase tracking-[0.18em] mt-1" style={{ textShadow: '0 1px 3px rgba(0,0,0,.95), 0 0 12px rgba(60,10,0,.85), 0 0 2px rgba(0,0,0,1)' }}>{streak === 1 ? 'day' : 'days'}</span>
+            <span className="hc-num text-[46px] font-black italic text-white leading-none" style={{ textShadow: '0 2px 4px rgba(0,0,0,.85), 0 0 18px rgba(60,10,0,.75), 0 0 2px rgba(0,0,0,.9)' }}>{streak}</span>
+            <span className="hc-num text-[12px] font-black text-white uppercase tracking-[0.18em] mt-1" style={{ textShadow: '0 1px 3px rgba(0,0,0,.95), 0 0 12px rgba(60,10,0,.85), 0 0 2px rgba(0,0,0,1)' }}>{streak === 1 ? 'day' : 'days'}</span>
           </div>
         </div>
         <div aria-hidden className="absolute left-[164px] top-[44px] bottom-[20px] w-px bg-white/10" />

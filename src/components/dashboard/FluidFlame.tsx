@@ -29,7 +29,7 @@ float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
 float fbm(vec2 p){ float v=0., a=.5; for(int i=0;i<4;i++){ v+=a*n(p); p=p*2.03+vec2(1.7,9.2); a*=.5; } return v; }
 // the flame picture, fitted to the canvas (it is ~0.37 wide per 1 tall)
 vec4 flame(vec2 uv){
-  vec2 q = vec2((uv.x-.5)*(r.x/r.y)/.56 + .5, 1.-uv.y*1.02);
+  vec2 q = vec2((uv.x-.5)*(r.x/r.y)/.64 + .5, 1.-uv.y*1.1);
   if(q.x<0.||q.x>1.||q.y<0.||q.y>1.) return vec4(0.);
   vec4 c = texture2D(tex, q); return vec4(c.rgb*c.a, c.a); // premultiplied
 }
@@ -50,15 +50,13 @@ void main(){
   vec4 b = flame(base + d2 + vec2(0., -.012));
   vec4 c = mix(a, b, .5 + .5*sin(t*1.7 + uv.y*6.));
   // two smaller, mirrored flames behind, left and right, each moving on its own
-  vec2 lb = vec2(.5 - (base.x - .5 + .14)*-1., base.y*1.22) + d2*1.2; lb.x = 1. - lb.x;
-  vec2 rb = vec2(1. - (base.x - .14), base.y*1.32) + d1*1.3;
-  vec4 L = flame(vec2((base.x-.5)*1.25+.5 + .12, base.y*1.4 + .02) + d2*1.3) * .7;
-  vec4 R = flame(vec2(1. - ((base.x-.5)*1.25+.5 - .12), base.y*1.55 + .02) + vec2(-d1.x, d1.y)*1.3) * .65;
+  vec4 L = flame(vec2((base.x-.5)*1.1+.5 + .17, base.y*1.2 + .01) + d2*1.4) * .8;
+  vec4 R = flame(vec2(1. - ((base.x-.5)*1.1+.5 - .17), base.y*1.28 + .01) + vec2(-d1.x, d1.y)*1.4) * .75;
   vec4 back = L + R*(1.-L.a);
   c = c + back*(1.-c.a);
   // rounded, bulb-shaped base instead of a flat cut
   float dx = (uv.x-.5)*(r.x/r.y);
-  c *= smoothstep(0., .07, uv.y - .03 - dx*dx*1.3);
+  c *= smoothstep(0., .13, uv.y - .02 - dx*dx*2.2); // egg-shaped: narrows to the base
   // flicker in brightness, hotter low down
   float fl = .92 + .16*fbm(vec2(uv.x*3., t*2.2)) + .1*(1.-hgt);
   float al = c.a;
@@ -70,13 +68,17 @@ void main(){
   float g = exp(-pow(length(vec2((uv.x-.5)*1.6*(r.x/r.y), (uv.y-.22)*.8))*2.4, 2.)) * .55;
   col = col + vec3(1.,.42,.08)*g*(1.-al); al = max(al, g*.7);
   // embers
-  for(int i=0;i<14;i++){
-    float fi=float(i); float sp=.16+.14*h(vec2(fi,1.));
+  // sparks: thrown up and outward from the fire, small bright streaks that fade
+  for(int i=0;i<26;i++){
+    float fi=float(i); float sp=.22+.22*h(vec2(fi,1.));
     float life=fract(t*sp + h(vec2(fi,2.)));
-    vec2 e=vec2(.5 + (h(vec2(fi,3.))-.5)*.6 + .04*sin(t*2.3+fi*3.), .25 + life*.8);
-    float dd=length((uv-e)*vec2(r.x/r.y,1.));
-    float s=smoothstep(.011,.0,dd)*(1.-life)*(.6+.4*sin(t*17.+fi));
-    col+=vec3(1.,.62,.22)*s; al=max(al,s);
+    float side=(h(vec2(fi,3.))-.5);
+    vec2 e=vec2(.5 + side*.45 + side*life*.55 + .03*sin(t*3.+fi*2.), .2 + life*.85);
+    vec2 dv=(uv-e)*vec2(r.x/r.y,1.);
+    dv = vec2(dv.x - dv.y*side*.6, dv.y*.45); // stretched along the direction of travel
+    float dd=length(dv);
+    float s=smoothstep(.016,.0,dd)*(1.-life*.8)*(.75+.25*sin(t*19.+fi*1.7));
+    col+=mix(vec3(1.,.45,.08),vec3(1.,.75,.3),h(vec2(fi,5.)))*s*1.5; al=max(al,s);
   }
   gl_FragColor = vec4(col*k, al*k);
 }`;
