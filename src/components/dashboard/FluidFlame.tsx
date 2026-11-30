@@ -118,6 +118,11 @@ export function FluidFlame({ size, className = '' }: { size: number; className?:
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
     let raf = 0, visible = true; const t0 = performance.now();
+    // Battery: the fire rests after a minute with no touch or scroll, and
+    // picks up again on the next one.
+    let lastTouch = performance.now();
+    const wake = () => { lastTouch = performance.now(); start(); };
+    ['pointerdown', 'scroll', 'keydown'].forEach((ev) => window.addEventListener(ev, wake, { passive: true }));
     const resize = () => {
       const d = Math.min(window.devicePixelRatio || 1, 2);
       const w = Math.round(cv.clientWidth * d), hh = Math.round(cv.clientHeight * d);
@@ -126,7 +131,7 @@ export function FluidFlame({ size, className = '' }: { size: number; className?:
     };
     const frame = () => {
       raf = 0;
-      if (!visible || document.hidden) return;
+      if (!visible || document.hidden || performance.now() - lastTouch > 60_000) return;
       resize();
       gl.uniform2f(uR, cv.width, cv.height); // the clock wraps every 30 min so it stays precise on low-precision GPUs
       gl.uniform1f(uT, ((performance.now() - t0) / 1000) % 1800); gl.uniform1f(uK, 1);
@@ -140,7 +145,7 @@ export function FluidFlame({ size, className = '' }: { size: number; className?:
     document.addEventListener('visibilitychange', onVis);
     cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); setFallback(true); });
     start();
-    return () => { if (raf) cancelAnimationFrame(raf); io.disconnect(); document.removeEventListener('visibilitychange', onVis); };
+    return () => { ['pointerdown', 'scroll', 'keydown'].forEach((ev) => window.removeEventListener(ev, wake)); if (raf) cancelAnimationFrame(raf); io.disconnect(); document.removeEventListener('visibilitychange', onVis); };
   }, []);
 
   const style = { transform: `translateX(-50%) scale(${size})`, transformOrigin: '50% 95%', transition: 'transform .6s ease' } as const;

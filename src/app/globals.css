@@ -3197,3 +3197,13 @@ html:not(.light) .ws-glass.ws-rest, .ws-glass.ws-rest {
   -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 html.light .ws-glass.ws-rest { background: #fff; }
+
+/* Primary buttons: white label with a soft shadow on every theme. */
+.ws-cta, html.light .ws-cta { color: #fff !important; text-shadow: 0 1px 2px rgb(var(--accent-deep-rgb) / .55), 0 0 1px rgba(0,0,0,.25); }
+.ws-cta svg { filter: drop-shadow(0 1px 1px rgb(var(--accent-deep-rgb) / .5)); }
+.ws-chip-on, .ws-num-active { color: #fff !important; text-shadow: 0 1px 2px rgb(var(--accent-deep-rgb) / .6); }
+/* Speed: one blurred layer (the header) instead of every card. The panels
+   are tinted enough to read without it, and blur is the costliest effect
+   on mid-range phones while scrolling. */
+html:not(.light) .ws-active, html:not(.light) .ws-glass:not(.ws-header-glass) { background-color: color-mix(in srgb, var(--accent-deep) 12%, #07060c); } .ws-glass:not(.ws-header-glass) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+@media (prefers-reduced-motion: reduce) { html:not(.light) .ws-page::before { opacity: .6; } }

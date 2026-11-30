@@ -2009,11 +2009,8 @@ function WorkoutSessionPageInner() {
             }
           }, 1200);
         } else if (isLastEx) {
-          startRest(ex.restSeconds);
-          setTimeout(() => {
-            stopRest();
-            setCompleteModal(true);
-          }, 1200);
+          // Last set of the workout: no rest to take, go to the finish.
+          setTimeout(() => setCompleteModal(true), 900);
         } else {
           startRest(ex.restSeconds);
           advanceFnRef.current = advanceToNext;
@@ -2248,7 +2245,7 @@ function WorkoutSessionPageInner() {
     <div className="min-h-screen flex flex-col ws-page">
       {/* ── Sticky header ─────────────────────────────────────────────── */}
       <div className="sticky top-0 z-30 pt-2 pb-2 ws-header-fade">
-        <div className="mx-3 px-3.5 py-3 max-w-lg md:max-w-2xl lg:max-w-4xl md:mx-auto rounded-[26px] ws-glass">
+        <div className="mx-3 px-3.5 py-3 max-w-lg md:max-w-2xl lg:max-w-4xl md:mx-auto rounded-[26px] ws-glass ws-header-glass">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setQuitModal(true)}

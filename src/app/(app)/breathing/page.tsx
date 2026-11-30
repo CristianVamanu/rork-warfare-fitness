@@ -523,12 +523,12 @@ function CalmBackdrop({ breath = 0.4 }: { breath?: number }) {
 }
 
 function MiniRing({ featured, ice }: { featured: boolean; ice: boolean }) {
-  const c = ice ? '#BFE3FF' : 'var(--accent-light)'; const g = ice ? '56,189,248' : '245,166,35';
+  const c = ice ? '#BFE3FF' : 'var(--accent-light)'; const g = ice ? '56 189 248' : 'var(--accent-rgb)';
   return (
     <div className="relative w-12 h-12 flex-shrink-0 flex items-center justify-center">
-      <span className="absolute inset-0 rounded-full" style={{ background: `radial-gradient(circle, rgba(${g},.35), transparent 70%)`, opacity: featured ? 1 : 0.6 }} />
+      <span className="absolute inset-0 rounded-full" style={{ background: `radial-gradient(circle, rgb(${g} / .35), transparent 70%)`, opacity: featured ? 1 : 0.6 }} />
       <span className="absolute rounded-full border" style={{ width: 44, height: 44, borderColor: 'rgba(128,128,128,.18)' }} />
-      <span className={`rounded-full border-2 ${featured ? 'w-7 h-7 animate-pulse' : 'w-6 h-6'}`} style={{ borderColor: 'var(--wf-breath-ring, ' + c + ')', boxShadow: `0 0 16px rgba(${g},.6)` }} />
+      <span className={`rounded-full border-2 ${featured ? 'w-7 h-7 animate-pulse' : 'w-6 h-6'}`} style={{ borderColor: 'var(--wf-breath-ring, ' + c + ')', boxShadow: `0 0 16px rgb(${g} / .6)` }} />
     </div>
   );
 }
