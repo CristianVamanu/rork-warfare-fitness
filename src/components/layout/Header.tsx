@@ -1,5 +1,6 @@
 'use client';
 
+import { SantaHat } from '@/components/ui/Seasonal';
 import React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -59,7 +60,8 @@ export function Header({ title, showActions = true, rightElement, showBack = fal
             <h1 className="text-lg font-bold text-foreground">{title}</h1>
           </div>
         ) : (
-          <div className="flex items-center">
+          <div className="relative flex items-center">
+            <SantaHat />
             {/* The Warfare Fitness wordmark (W mark + name), transparent PNG/WebP. */}
             <Image src="/brand/logo-wf.webp" alt={appName || 'Warfare Fitness'} width={920} height={155} priority
               className={`logo-on-dark ${overlay ? 'h-[25px] w-auto' : 'h-[28px] w-auto'}`} />

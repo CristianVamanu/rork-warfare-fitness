@@ -6,6 +6,7 @@
  * today's numbers, the Nutrition / Hydration / Recovery cards, today's
  * challenge and the streak. Dark glass with amber glow, same on web and apps.
  */
+import { Snowfall } from '@/components/ui/Seasonal';
 import { FluidFlame } from './FluidFlame';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -118,6 +119,7 @@ export function HomeCommand({ name, kcal, kcalGoal, protein, proteinGoal, waterM
       <div className={themeById(theme).mode === 'dark' ? 'wf-dark' : ''}>
       {/* Hero: runs up under the transparent header; greeting left, athlete right */}
       <div className="home-hero-box relative -mx-[11px] h-[250px] overflow-hidden">
+        <Snowfall />
         {/* The theme's colour glowing behind the model, like a studio backlight. */}
         <div aria-hidden className="absolute inset-0" style={{ background: 'radial-gradient(55% 80% at 80% 34%, rgb(var(--accent-rgb)/0.5), rgb(var(--accent-rgb)/0.12) 45%, transparent 72%)' }} />
         {/* eslint-disable-next-line @next/next/no-img-element */}
