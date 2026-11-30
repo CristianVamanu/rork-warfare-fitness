@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { motion } from 'framer-motion';
@@ -32,7 +33,12 @@ const appNavItems = [
 
 export function BottomNav() {
   const pathname = usePathname();
-  return <AppNav pathname={pathname} />;
+  // Rendered straight into <body>: no page wrapper (transforms, filters,
+  // overflow, theme scopes) can become its containing block and carry it
+  // off screen, which is what iOS home-screen apps did intermittently.
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  useEffect(() => { setHost(document.body); }, []);
+  return host ? createPortal(<AppNav pathname={pathname} />, host) : null;
 }
 
 /** The previous flat bar, kept for reference while the new nav settles. */
@@ -100,24 +106,36 @@ export function LegacyBottomNav() {
  */
 function useResetAfterKeyboard(ref: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
+    let raf = 0;
     const reset = () => {
-      const el = ref.current; if (!el) return;
-      window.scrollTo(window.scrollX, window.scrollY);
-      el.style.transform = 'translateZ(0)';
-      requestAnimationFrame(() => { el.style.transform = ''; });
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        const el = ref.current; if (!el) return;
+        window.scrollTo(window.scrollX, window.scrollY);
+        // Nudge the layer by a hair and back, which makes iOS recompute
+        // where the fixed bar belongs. It always stays on its own layer.
+        el.style.transform = 'translate3d(0,0.01px,0)';
+        requestAnimationFrame(() => { el.style.transform = 'translate3d(0,0,0)'; });
+      });
     };
     const onFocusOut = () => setTimeout(reset, 300);
     const vv = window.visualViewport;
-    const onVv = () => { if (vv && vv.height >= window.innerHeight - 1) reset(); };
+    const onVv = () => reset();
     window.addEventListener('focusout', onFocusOut);
     window.addEventListener('pageshow', reset);
     document.addEventListener('visibilitychange', reset);
     vv?.addEventListener('resize', onVv);
+    vv?.addEventListener('scroll', onVv);
+    window.addEventListener('orientationchange', reset);
     return () => {
       window.removeEventListener('focusout', onFocusOut);
       window.removeEventListener('pageshow', reset);
       document.removeEventListener('visibilitychange', reset);
       vv?.removeEventListener('resize', onVv);
+      vv?.removeEventListener('scroll', onVv);
+      window.removeEventListener('orientationchange', reset);
+      if (raf) cancelAnimationFrame(raf);
     };
   }, [ref]);
 }
@@ -129,7 +147,7 @@ function AppNav({ pathname }: { pathname: string }) {
     <nav ref={navRef} className="wf-bottomnav fixed bottom-0 inset-x-0 z-40 px-3 pb-safe pointer-events-none" aria-label="Main"
       // The strip under the floating bar is filled, so content never shows
       // through between the bar and the bottom of the screen.
-      style={{ background: 'linear-gradient(180deg, rgb(var(--background-rgb) / 0) 0%, rgb(var(--background-rgb) / 0.92) 45%, rgb(var(--background-rgb)) 100%)', paddingTop: 18 }}>
+      style={{ background: 'linear-gradient(180deg, rgb(var(--background-rgb) / 0) 0%, rgb(var(--background-rgb) / 0.92) 45%, rgb(var(--background-rgb)) 100%)', paddingTop: 18, transform: 'translate3d(0,0,0)', WebkitTransform: 'translate3d(0,0,0)' }}>
       <div
         className="pointer-events-auto mx-auto mb-2 max-w-lg flex items-center justify-around rounded-[28px] px-1.5 h-[68px] backdrop-blur-xl"
         style={{ backgroundColor: 'var(--nav-bg)', border: '1px solid rgb(var(--accent-rgb)/0.28)', boxShadow: '0 12px 40px rgba(0,0,0,.55), 0 0 22px rgb(var(--accent-rgb)/0.12), inset 0 1px 0 rgba(255,255,255,0.06)' }}
