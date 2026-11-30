@@ -119,9 +119,9 @@ export function HomeCommand({ name, kcal, kcalGoal, protein, proteinGoal, waterM
       <div className={themeById(theme).mode === 'dark' ? 'wf-dark' : ''}>
       {/* Hero: runs up under the transparent header; greeting left, athlete right */}
       <div className="home-hero-box relative -mx-[11px] h-[250px] overflow-hidden">
-        <Snowfall />
         {/* The theme's colour glowing behind the model, like a studio backlight. */}
         <div aria-hidden className="absolute inset-0" style={{ background: 'radial-gradient(55% 80% at 80% 34%, rgb(var(--accent-rgb)/0.5), rgb(var(--accent-rgb)/0.12) 45%, transparent 72%)' }} />
+        <Snowfall />
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={hero.phone} alt="" fetchPriority="high" className="home-hero-img absolute top-[46px] h-[260px] w-auto max-w-none object-cover" style={{ right: '-30px', ['--hero-light' as string]: `url(${hero.phoneLight})` }} />
         <div aria-hidden className="home-hero-shade absolute inset-0" style={{ background: 'linear-gradient(90deg, var(--background) 18%, rgb(var(--background-rgb)/0) 42%)' }} />

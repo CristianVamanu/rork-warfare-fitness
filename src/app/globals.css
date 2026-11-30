@@ -3229,8 +3229,10 @@ html:not(.light) .ws-page .text-text-tertiary { color: rgba(255,255,255,.55); }
 html:not(.light) .ws-page .text-accent { color: var(--accent-light); }
 html:not(.light) .ws-weight { background: linear-gradient(180deg, #fff 5%, var(--accent-light) 70%); -webkit-background-clip: text; background-clip: text; }
 
-/* December snowflakes: soft, slow, warm-white on light themes too. */
-.wf-flake { background: #fff; opacity: .5; filter: drop-shadow(0 0 3px rgba(255,255,255,.6)); animation: wf-flake 7s ease-in-out infinite; }
-html.light .wf-flake { background: var(--accent-light); filter: none; opacity: .7; }
-@keyframes wf-flake { 0%,100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(10px) rotate(25deg); } }
-@media (prefers-reduced-motion: reduce) { .wf-flake { animation: none; } }
+/* December snow: falls top to bottom and sways; white with a soft glow on
+   dark themes, the theme's light accent on light ones. */
+.wf-flake { background: #fff; filter: drop-shadow(0 0 2px rgba(255,255,255,.7)); animation-name: wf-fall, wf-sway; animation-timing-function: linear, ease-in-out; animation-iteration-count: infinite, infinite; animation-direction: normal, alternate; }
+html.light .wf-flake { background: var(--accent-light); }
+@keyframes wf-fall { from { transform: translateY(-30px) rotate(0deg); } to { transform: translateY(280px) rotate(240deg); } }
+@keyframes wf-sway { from { margin-left: -10px; } to { margin-left: 10px; } }
+@media (prefers-reduced-motion: reduce) { .wf-flake { animation: none; top: 30%; } }
