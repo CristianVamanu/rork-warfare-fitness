@@ -5,67 +5,80 @@ import { useEffect, useRef, useState } from 'react';
 /**
  * A live fire, drawn every frame by a WebGL fragment shader.
  *
- * How it works: a flame-shaped falloff (wide, hot base narrowing to tips) is
- * eroded by layered noise that scrolls upward and swirls sideways, so the
- * tongues split, curl and reform on their own and never repeat. The noise
- * value then maps through a fire colour ramp (white-hot core, gold, orange,
- * deep red edges, transparent tips). Embers are hashed particles rising and
- * fading; a slow, irregular "surge" term varies height and brightness.
+ * How it works: a photo-real flame texture (/home/flame-real.webp) is sampled
+ * through upward-flowing turbulence (layered noise scrolling up), barely at the
+ * base and strongly at the tips, so the tongues sway, curl, split and stretch
+ * on their own and never repeat. Two warped samples blend for reshaping detail;
+ * two smaller mirrored copies burn behind, left and right, with their own
+ * motion. A colour grade deepens thin parts to red-orange and keeps the core
+ * white-gold; a slow irregular surge varies height and brightness; a warm glow
+ * sits under it and hashed embers rise and fade.
  *
- * Cost: one quad, one small canvas (the streak tile), DPR capped at 2. It
- * pauses when off screen or when the tab is hidden. Reduced motion, or no
- * WebGL, falls back to the still flame picture.
+ * Cost: one quad, one small canvas, DPR capped at 2, paused off screen and in
+ * background tabs. Reduced motion or no WebGL: the still flame picture.
  */
 
 const VERT = `attribute vec2 p; void main(){ gl_Position = vec4(p,0.,1.); }`;
 
 const FRAG = `
 precision mediump float;
-uniform vec2 r; uniform float t; uniform float k;
+uniform vec2 r; uniform float t; uniform float k; uniform sampler2D tex;
 float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
 float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }
-float fbm(vec2 p){ float v=0., a=.5; mat2 m=mat2(1.6,1.2,-1.2,1.6);
-  for(int i=0;i<5;i++){ v+=a*n(p); p=m*p; a*=.5; } return v; }
+float fbm(vec2 p){ float v=0., a=.5; for(int i=0;i<4;i++){ v+=a*n(p); p=p*2.03+vec2(1.7,9.2); a*=.5; } return v; }
+// the flame picture, fitted to the canvas (it is ~0.37 wide per 1 tall)
+vec4 flame(vec2 uv){
+  vec2 q = vec2((uv.x-.5)*(r.x/r.y)/.56 + .5, 1.-uv.y*1.02);
+  if(q.x<0.||q.x>1.||q.y<0.||q.y>1.) return vec4(0.);
+  vec4 c = texture2D(tex, q); return vec4(c.rgb*c.a, c.a); // premultiplied
+}
 void main(){
-  vec2 uv = gl_FragCoord.xy / r;          // 0..1, y up
-  vec2 q = vec2((uv.x-.5)*r.x/r.y, uv.y); // aspect-correct, centred
-  // slow irregular surge: height and brightness breathe without a fixed rhythm
-  float surge = .9 + .1*sin(t*.9) * sin(t*1.7+1.3) + .06*sin(t*3.1);
-  // domain warp: swirl sideways, flow upward
-  vec2 w = vec2(fbm(q*2.2 + vec2(0., -t*1.1)), fbm(q*2.2 + vec2(5.2, -t*1.3)));
-  q.x += (w.x-.5) * .28 * uv.y;
-  float base = fbm(vec2(q.x*3.4, q.y*2.6 - t*2.4) + w*1.8);
-  float fine = fbm(vec2(q.x*7., q.y*5. - t*3.6));
-  // flame envelope: rounded base, tapering into licking tongues
-  float y = uv.y / surge;
-  float wdt = mix(.46, .02, pow(clamp(y,0.,1.), 1.05));
-  float edge = abs(q.x) / wdt;
-  float bowl = smoothstep(0., .1, uv.y - .04 - q.x*q.x*1.1); // rounded bowl at the base
-  float f = (1. - edge) * (1. - y*.85) * bowl;
-  f += (base - .52) * (.55 + y*1.1) + (fine - .5) * .25;
-  f = clamp(f * 1.35, 0., 1.) * bowl;
-  float core = smoothstep(.55, .95, f) * (1. - smoothstep(.05, .5, uv.y)) * (1. - smoothstep(.0, .2, abs(q.x)));
-  // fire ramp: deep red edge, orange, gold, white-hot only at the core
-  vec3 c = mix(vec3(.55,.06,.01), vec3(1.,.36,.03), smoothstep(.02,.3,f));
-  c = mix(c, vec3(1.,.62,.1), smoothstep(.35,.7,f));
-  c = mix(c, vec3(1.,.82,.35), smoothstep(.7,.95,f));
-  c = mix(c, vec3(1.,.97,.85), core);
-  float a = smoothstep(.0,.28,f) * (1. - smoothstep(.85, 1.05, y)) * (1. - smoothstep(.95, 1.25, edge));
-  c *= .85 + .3*base;
-  // warm glow under and around the flame
-  float g = exp(-pow(length(vec2((uv.x-.5)*1.6, uv.y-.18))*3.,2.)) * .35;
-  c += vec3(1.,.45,.08)*g*(1.-a); a = max(a, g*.6);
-  // embers: a few hashed sparks rising and fading
-  for(int i=0;i<7;i++){
-    float fi=float(i); float sp=.18+.12*h(vec2(fi,1.));
+  vec2 uv = gl_FragCoord.xy / r;
+  float hgt = clamp(uv.y, 0., 1.);
+  float surge = 1. + .05*sin(t*1.3)*sin(t*.7+2.) + .03*sin(t*4.1);
+  // upward-flowing turbulence: barely at the base, strong at the tips
+  float amp = pow(hgt, 1.4);
+  vec2 w1 = vec2(fbm(vec2(uv.x*5., uv.y*3.-t*1.6)), fbm(vec2(uv.x*5.+7., uv.y*3.-t*1.9))) - .5;
+  vec2 w2 = vec2(fbm(vec2(uv.x*9.+3., uv.y*6.-t*2.8)), fbm(vec2(uv.x*9.-4., uv.y*6.-t*3.1))) - .5;
+  vec2 d1 = vec2(w1.x*.09, w1.y*.07) * amp + vec2(w2.x*.03, w2.y*.03) * amp;
+  vec2 d2 = vec2(w2.x*.10, w1.y*.06) * amp;
+  vec2 base = vec2(uv.x, uv.y / surge);
+  // sideways sway of the whole column, growing with height
+  base.x += sin(t*.9 + uv.y*3.) * .015 * amp;
+  vec4 a = flame(base + d1);
+  vec4 b = flame(base + d2 + vec2(0., -.012));
+  vec4 c = mix(a, b, .5 + .5*sin(t*1.7 + uv.y*6.));
+  // two smaller, mirrored flames behind, left and right, each moving on its own
+  vec2 lb = vec2(.5 - (base.x - .5 + .14)*-1., base.y*1.22) + d2*1.2; lb.x = 1. - lb.x;
+  vec2 rb = vec2(1. - (base.x - .14), base.y*1.32) + d1*1.3;
+  vec4 L = flame(vec2((base.x-.5)*1.25+.5 + .12, base.y*1.4 + .02) + d2*1.3) * .7;
+  vec4 R = flame(vec2(1. - ((base.x-.5)*1.25+.5 - .12), base.y*1.55 + .02) + vec2(-d1.x, d1.y)*1.3) * .65;
+  vec4 back = L + R*(1.-L.a);
+  c = c + back*(1.-c.a);
+  // rounded, bulb-shaped base instead of a flat cut
+  float dx = (uv.x-.5)*(r.x/r.y);
+  c *= smoothstep(0., .07, uv.y - .03 - dx*dx*1.3);
+  // flicker in brightness, hotter low down
+  float fl = .92 + .16*fbm(vec2(uv.x*3., t*2.2)) + .1*(1.-hgt);
+  float al = c.a;
+  vec3 col = c.rgb * fl;
+  // colour grade: hotter and whiter where dense, deep red-orange where thin
+  float lum = dot(col / max(al, .001), vec3(.3,.55,.15));
+  col *= mix(vec3(.95,.45,.18), vec3(1.08,1.02,.95), smoothstep(.4, .9, lum));
+  // soft warm glow at the foot of the fire
+  float g = exp(-pow(length(vec2((uv.x-.5)*1.6*(r.x/r.y), (uv.y-.22)*.8))*2.4, 2.)) * .55;
+  col = col + vec3(1.,.42,.08)*g*(1.-al); al = max(al, g*.7);
+  // embers
+  for(int i=0;i<14;i++){
+    float fi=float(i); float sp=.16+.14*h(vec2(fi,1.));
     float life=fract(t*sp + h(vec2(fi,2.)));
-    vec2 e=vec2(.5 + (h(vec2(fi,3.))-.5)*.5 + .06*sin(t*2.+fi*3.), .15 + life*.95);
-    float d=length((uv-e)*vec2(r.x/r.y,1.));
-    float s=smoothstep(.012,.0,d)*(1.-life)*(.6+.4*sin(t*20.+fi));
-    c+=vec3(1.,.6,.2)*s; a=max(a,s);
+    vec2 e=vec2(.5 + (h(vec2(fi,3.))-.5)*.6 + .04*sin(t*2.3+fi*3.), .25 + life*.8);
+    float dd=length((uv-e)*vec2(r.x/r.y,1.));
+    float s=smoothstep(.011,.0,dd)*(1.-life)*(.6+.4*sin(t*17.+fi));
+    col+=vec3(1.,.62,.22)*s; al=max(al,s);
   }
-  gl_FragColor = vec4(c*a*k, a*k);
+  gl_FragColor = vec4(col*k, al*k);
 }`;
 
 export function FluidFlame({ size, className = '' }: { size: number; className?: string }) {
@@ -85,6 +98,13 @@ export function FluidFlame({ size, className = '' }: { size: number; className?:
     const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const tx = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tx);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    const img = new Image(); img.src = '/home/flame-real.webp';
+    img.onload = () => { gl.bindTexture(gl.TEXTURE_2D, tx); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); };
     const uR = gl.getUniformLocation(pr, 'r'), uT = gl.getUniformLocation(pr, 't'), uK = gl.getUniformLocation(pr, 'k');
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
@@ -118,5 +138,5 @@ export function FluidFlame({ size, className = '' }: { size: number; className?:
     // eslint-disable-next-line @next/next/no-img-element
     return <img src="/home/flame-real.webp" alt="" aria-hidden className={`absolute left-1/2 top-[6%] h-[94%] w-auto ${className}`} style={style} />;
   }
-  return <canvas ref={ref} aria-hidden className={`absolute left-1/2 top-[-18%] h-[124%] w-[150%] ${className}`} style={style} />;
+  return <canvas ref={ref} aria-hidden className={`absolute left-1/2 top-[-34%] h-[140%] w-[140%] ${className}`} style={style} />;
 }
