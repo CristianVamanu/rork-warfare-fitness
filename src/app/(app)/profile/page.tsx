@@ -272,12 +272,14 @@ export default function ProfilePage() {
   // membership and coaching are two independent Stripe subscriptions a
   // user can hold at once — cancelling one must never touch the other, so
   // which one is explicit rather than assumed.
+  // A store-billed membership bought in the iPhone app (vs Google Play).
+  const appleMember = (profile?.membership as { store?: string } | undefined)?.store === 'app_store';
   const handleCancelSubscription = async (kind: 'membership' | 'coaching') => {
     if (!user) return;
     // A Google Play subscription can only be cancelled by Google Play; the
     // Stripe endpoint knows nothing about it and would just error.
     if (kind === 'membership' && (profile?.membership as { source?: string } | undefined)?.source === 'google_play') {
-      window.open('https://play.google.com/store/account/subscriptions?sku=wf_monthly&package=com.warfarefitness.app', '_blank');
+      window.open(appleMember ? 'https://apps.apple.com/account/subscriptions' : 'https://play.google.com/store/account/subscriptions?sku=wf_monthly&package=com.warfarefitness.app', '_blank');
       return;
     }
     const label = kind === 'coaching' ? '1:1 coaching' : 'membership';
@@ -1005,7 +1007,7 @@ export default function ProfilePage() {
                   Cancel Membership
                 </Button>
               )}
-              <p className="text-[11px] text-text-tertiary text-center">{playMember ? 'Billed through Google Play. Manage or cancel it in Google Play → Subscriptions.' : 'Billing details and receipts are on warfarefitness.com.'}</p>
+              <p className="text-[11px] text-text-tertiary text-center">{playMember ? (appleMember ? 'Billed through the App Store. Manage or cancel it in Settings → Apple Account → Subscriptions.' : 'Billed through Google Play. Manage or cancel it in Google Play → Subscriptions.') : 'Billing details and receipts are on warfarefitness.com.'}</p>
             </Card>
           </motion.div>
         )}

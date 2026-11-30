@@ -33,11 +33,11 @@ export default function MembershipNoticePage() {
           <p className="text-text-secondary text-sm mt-2">
             {active
               ? profile?.membership && (profile.membership as { source?: string }).source === 'google_play'
-                ? 'Your membership is billed through Google Play. Manage or cancel it in Google Play → Subscriptions.'
+                ? ((profile.membership as { store?: string }).store === 'app_store' ? 'Your membership is billed through the App Store. Manage or cancel it in Settings → Apple Account → Subscriptions.' : 'Your membership is billed through Google Play. Manage or cancel it in Google Play → Subscriptions.')
                 : 'Your membership is managed on the Warfare Fitness website, including plan changes and billing.'
               : sellsInApp
                 ? 'Every program, the AI coach, nutrition tracking and your weekly report.'
-                : 'This part of Warfare Fitness is for members. Memberships are managed on the Warfare Fitness website, not in this app.'}
+                : 'This part of Warfare Fitness is for members. Membership isn\u2019t available to buy in this app yet.'}
           </p>
         </div>
         {sellsInApp && user && <PlayPaywall uid={user.uid} />}

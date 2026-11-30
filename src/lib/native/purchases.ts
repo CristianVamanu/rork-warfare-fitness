@@ -14,10 +14,19 @@ import { nativePlatform } from '@/lib/native/health';
 // every app build); an env value overrides it.
 const KEY = process.env.NEXT_PUBLIC_REVENUECAT_ANDROID_KEY || 'goog_hybWGqQAoooKClEMBLOffJKUyld';
 
+// RevenueCat's public App Store SDK key ("appl_..."), set at build time.
+// Until it is set the iPhone app sells nothing.
+const IOS_KEY = process.env.NEXT_PUBLIC_REVENUECAT_IOS_KEY || '';
+
+const keyForPlatform = () => (nativePlatform() === 'ios' ? IOS_KEY : nativePlatform() === 'android' ? KEY : '');
+
 export function inAppPurchasesEnabled(): boolean {
-  // Android only: the key is a Google Play key, and the iPhone app has no
-  // in-app purchases set up.
-  return !!KEY && nativePlatform() === 'android';
+  return !!keyForPlatform();
+}
+
+/** The store this app build sells through, for wording. */
+export function storeName(): 'the App Store' | 'Google Play' {
+  return nativePlatform() === 'ios' ? 'the App Store' : 'Google Play';
 }
 
 let configuredFor: string | null = null;
@@ -48,7 +57,7 @@ async function rc(uid: string) {
       }) as never);
     } catch { /* logging is best effort */ }
     step = 'configure';
-    await within(Purchases.configure({ apiKey: KEY, appUserID: uid }), 10000, 'configure');
+    await within(Purchases.configure({ apiKey: keyForPlatform(), appUserID: uid }), 10000, 'configure');
     configuredFor = uid;
   } else if (configuredFor !== uid) {
     step = 'login';
@@ -86,6 +95,12 @@ async function loadPackagesInner(uid: string): Promise<StorePackage[]> {
     trial: (() => {
       // Only what Google Play itself reports: no trial text unless the store has one.
       const ph = (p.product as { defaultOption?: { freePhase?: { billingPeriod?: { unit?: string; value?: number } } | null } | null }).defaultOption?.freePhase?.billingPeriod;
+      // App Store: a free introductory offer on the product.
+      const intro = (p.product as { introPrice?: { price?: number; periodUnit?: string; periodNumberOfUnits?: number; cycles?: number } | null }).introPrice;
+      if (intro && intro.price === 0 && intro.periodUnit && intro.periodNumberOfUnits) {
+        const n = intro.periodNumberOfUnits * (intro.cycles || 1), u = intro.periodUnit.toLowerCase();
+        return u === 'week' ? `${n * 7}-day` : `${n}-${u}`;
+      }
       if (!ph?.value || !ph.unit) return null;
       const unit = ph.unit.toLowerCase();
       return unit === 'week' ? `${ph.value * 7}-day` : `${ph.value}-${unit}`;

@@ -4,12 +4,13 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Loader2, CheckCircle, Crown } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { loadPackages, buyPackage, restore, revenueCatLog, type StorePackage } from '@/lib/native/purchases';
+import { loadPackages, buyPackage, restore, revenueCatLog, storeName, type StorePackage } from '@/lib/native/purchases';
 import { getMembershipPlans } from '@/lib/firestore';
 import type { MembershipPlan } from '@/types';
 
 /** Google Play subscriptions (RevenueCat), shown only inside the app when configured. */
 export function PlayPaywall({ uid }: { uid: string }) {
+  const store = storeName(); const ios = store !== 'Google Play';
   const [pkgs, setPkgs] = useState<StorePackage[] | null>(null);
   const [pick, setPick] = useState<string | null>(null);
   const [busy, setBusy] = useState<'buy' | 'restore' | null>(null);
@@ -41,8 +42,8 @@ export function PlayPaywall({ uid }: { uid: string }) {
   if (failed || (pkgs && pkgs.length === 0)) {
     return (
       <div className="rounded-2xl border border-white/10 bg-surface p-4 text-center space-y-2">
-        <p className="text-sm font-bold text-white">Plans couldn&apos;t load from Google Play</p>
-        <p className="text-xs text-text-secondary">Check you&apos;re signed in to the Play Store and installed the app from Google Play, then try again.</p>
+        <p className="text-sm font-bold text-white">Plans couldn&apos;t load from {store}</p>
+        <p className="text-xs text-text-secondary">{ios ? 'Check you\u2019re signed in to the App Store, then try again.' : 'Check you\u2019re signed in to the Play Store and installed the app from Google Play, then try again.'}</p>
         <Button size="sm" variant="secondary" onClick={() => setAttempt((n) => n + 1)}>Try again</Button>
         <p className="text-[10px] text-text-tertiary">Code: {failed ?? 'no-plans'}</p>
         {revenueCatLog().length > 0 && (
@@ -68,8 +69,8 @@ export function PlayPaywall({ uid }: { uid: string }) {
   const ordered = [...pkgs].sort((a, b) => (a.period === 'month' ? 0 : 1) - (b.period === 'month' ? 0 : 1));
   const back = async () => {
     setBusy('restore'); setMsg(null);
-    try { setMsg((await restore(uid)) ? 'Purchases restored. Unlocking your membership…' : 'No active Google Play subscription found for this account.'); }
-    catch { setMsg('Could not reach Google Play. Try again in a moment.'); }
+    try { setMsg((await restore(uid)) ? 'Purchases restored. Unlocking your membership…' : `No active subscription from ${store} found for this account.`); }
+    catch { setMsg(`Could not reach ${store}. Try again in a moment.`); }
     finally { setBusy(null); }
   };
   return (
@@ -99,7 +100,7 @@ export function PlayPaywall({ uid }: { uid: string }) {
             )}
             <div className="mt-5">
               <Button fullWidth onClick={() => go(p)} disabled={!!busy}>
-                {buying ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Crown className="w-4 h-4" /> Subscribe with Google Play</>}
+                {buying ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Crown className="w-4 h-4" /> {ios ? 'Subscribe' : 'Subscribe with Google Play'}</>}
               </Button>
             </div>
           </div>
@@ -108,7 +109,7 @@ export function PlayPaywall({ uid }: { uid: string }) {
       <button type="button" onClick={back} disabled={!!busy} className="w-full text-xs font-semibold text-accent py-1">{busy === 'restore' ? 'Restoring…' : 'Restore purchases'}</button>
       {msg && <p className="text-sm text-text-secondary text-center" role="status">{msg}</p>}
       <p className="text-[11px] text-text-tertiary leading-relaxed text-center">
-        Renews automatically until cancelled. Cancel any time in Google Play → Subscriptions. Payment is charged to your Google account.{' '}
+        {ios ? 'Renews automatically until cancelled. Cancel any time in Settings → Apple Account → Subscriptions, at least 24 hours before the period ends. Payment is charged to your Apple Account.' : 'Renews automatically until cancelled. Cancel any time in Google Play → Subscriptions. Payment is charged to your Google account.'}{' '}
         <Link href="/terms" className="underline">Terms</Link> · <Link href="/privacy" className="underline">Privacy</Link>
       </p>
     </div>

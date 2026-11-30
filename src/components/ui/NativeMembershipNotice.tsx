@@ -31,7 +31,7 @@ export function NativeMembershipNotice({ title = 'Members only', feature }: { ti
         ) : (
           <p className="text-xs text-text-secondary">
             {feature ? `${feature} isn't included in your current membership. ` : ''}
-            Memberships are managed on the Warfare Fitness website, not in this app.
+            Membership isn&apos;t available to buy in this app yet. If you&apos;re already a member, sign in with your member account.
           </p>
         )}
       </Card>
