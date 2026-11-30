@@ -79,7 +79,7 @@ export function WeightSlider({
           onBlur={commitDraft}
           onKeyDown={(e) => { if (e.key === 'Enter') commitDraft(); }}
           aria-label={`Weight in ${unit}`}
-          className="w-full text-center text-5xl font-black text-accent bg-transparent focus:outline-none mb-2 tabular-nums"
+          className="w-full text-center text-[64px] leading-none font-black ws-weight bg-transparent focus:outline-none mb-2 tabular-nums"
         />
       ) : (
         <button
@@ -87,15 +87,15 @@ export function WeightSlider({
           onClick={startEditing}
           disabled={disabled}
           aria-label={`${value} ${unit} — double-tap to type a weight`}
-          className="w-full text-center text-5xl font-black text-accent mb-2 tabular-nums"
+          className="w-full text-center text-[64px] leading-none font-black mb-2 tabular-nums"
         >
-          {value % 1 === 0 ? value : value.toFixed(1)}
-          <span className="text-lg text-text-tertiary ml-1.5">{unit}</span>
+          <span className="ws-weight">{value % 1 === 0 ? value : value.toFixed(1)}</span>
+          <span className="text-2xl font-bold text-text-secondary ml-1.5">{unit}</span>
         </button>
       )}
       {/* The hint is the only way anyone finds out the number is editable;
           a double-tap has no visual affordance. Small print, not a banner. */}
-      <p className="text-[10px] text-text-tertiary text-center -mt-1 mb-2">
+      <p className="text-[11px] text-text-tertiary text-center mb-3">
         {editing ? 'Type the weight, then Done' : 'Double-tap the number to type a weight'}
       </p>
 
@@ -104,7 +104,8 @@ export function WeightSlider({
         <button
           onClick={() => handleSlide(Math.max(0, parseFloat((value - step).toFixed(2))))}
           disabled={disabled}
-          className="w-11 h-11 rounded-full wf-round flex items-center justify-center active:scale-95 transition-all flex-shrink-0"
+          aria-label="One step lighter"
+          className="w-14 h-14 rounded-full ws-step text-2xl font-light flex items-center justify-center active:scale-95 transition-all flex-shrink-0"
         >
           −
         </button>
@@ -119,7 +120,7 @@ export function WeightSlider({
             disabled={disabled}
             onChange={(e) => handleSlide(parseFloat(e.target.value))}
             className="w-full weight-slider-input"
-            style={{ accentColor: 'var(--accent)' }}
+            style={{ accentColor: 'var(--accent)', ['--fill' as string]: `${max ? (value / max) * 100 : 0}%` }}
           />
           <div className="flex justify-between text-[10px] text-text-tertiary mt-0.5">
             <span>0</span>
@@ -130,7 +131,8 @@ export function WeightSlider({
         <button
           onClick={() => handleSlide(Math.min(max, parseFloat((value + step).toFixed(2))))}
           disabled={disabled}
-          className="w-11 h-11 rounded-full wf-round flex items-center justify-center active:scale-95 transition-all flex-shrink-0"
+          aria-label="One step heavier"
+          className="w-14 h-14 rounded-full ws-step text-2xl font-light flex items-center justify-center active:scale-95 transition-all flex-shrink-0"
         >
           +
         </button>

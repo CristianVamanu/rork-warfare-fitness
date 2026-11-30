@@ -15,7 +15,7 @@ import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  X, CheckCircle, Timer, AlertTriangle, ChevronLeft, ChevronRight,
+  X, Check, CheckCircle, Timer, AlertTriangle, ChevronLeft, ChevronRight,
   Copy, SkipForward, Plus, Minus, Dumbbell, Zap, Play, Pause, RotateCcw, Info, Lock, Crown, ArrowLeftRight,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -33,7 +33,6 @@ import type { WorkoutScore } from '@/lib/strength/server';
 import toast from 'react-hot-toast';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
-import { ProgressBar } from '@/components/ui/ProgressBar';
 import { WeightSlider } from '@/components/workout/WeightSlider';
 import { useDoubleTap } from '@/lib/useDoubleTap';
 import { PlateCalculatorButton } from '@/components/workout/PlateCalculator';
@@ -210,82 +209,82 @@ function rpeMeaning(rpe: number): string {
 interface RestPillProps {
   seconds: number;
   total: number;
+  paused: boolean;
+  /** What was just done, e.g. "Set 2 complete · 6 reps · 40kg". */
+  doneLabel?: string;
+  /** What comes next, e.g. "Get ready for Set 3". */
+  nextLabel?: string;
   onSkip: () => void;
   onExtend: () => void;
+  onPause: () => void;
+  onResume: () => void;
 }
 
-function RestPill({ seconds, total, onSkip, onExtend }: RestPillProps) {
-  const pct = Math.max(0, seconds / total);
+/**
+ * The rest screen: a floating glass panel over the workout with the
+ * countdown ring, pause/resume, +30s and skip. It confirms the set just
+ * finished and says what is next, so completion feedback and rest are one
+ * moment rather than two.
+ */
+function RestPill({ seconds, total, paused, doneLabel, nextLabel, onSkip, onExtend, onPause, onResume }: RestPillProps) {
+  const pct = Math.max(0, Math.min(1, seconds / Math.max(1, total)));
   const mins = Math.floor(seconds / 60);
   const secs = seconds % 60;
-  const label = mins > 0 ? `${mins}:${String(secs).padStart(2, '0')}` : `${secs}s`;
+  const label = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  const R = 62, C = 2 * Math.PI * R;
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 80, scale: 0.9 }}
+      initial={{ opacity: 0, y: 80, scale: 0.96 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: 80, scale: 0.9 }}
-      transition={{ type: 'spring', stiffness: 420, damping: 30 }}
-      className="fixed bottom-24 left-4 right-4 z-50 max-w-lg md:max-w-2xl lg:max-w-4xl mx-auto"
+      exit={{ opacity: 0, y: 80, scale: 0.96 }}
+      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+      className="fixed bottom-24 left-3 right-3 z-50 max-w-lg md:max-w-2xl lg:max-w-4xl mx-auto"
+      role="timer" aria-live="polite" aria-label={`Rest ${label}${paused ? ', paused' : ''}`}
     >
-      <div className="bg-surface-elevated border border-white/12 rounded-2xl p-4 shadow-xl">
-        <div className="flex items-center gap-4">
-          {/* Circular timer */}
-          <div className="relative flex-shrink-0">
-            <svg width={52} height={52} className="-rotate-90">
-              <circle cx={26} cy={26} r={22} fill="none" stroke="var(--progress-track)" strokeWidth={4} />
+      <div className="ws-glass ws-rest rounded-[30px] px-5 pt-4 pb-5">
+        {doneLabel && (
+          <div className="flex items-center justify-center gap-2 mb-3">
+            <span className="w-6 h-6 rounded-full ws-done-dot flex items-center justify-center"><Check className="w-3.5 h-3.5" strokeWidth={3} /></span>
+            <p className="text-[13px] font-bold text-white">{doneLabel}</p>
+          </div>
+        )}
+        <div className="flex items-center justify-between gap-3">
+          <button onClick={paused ? onResume : onPause} className="ws-icon-btn flex flex-col items-center justify-center gap-0.5 w-16 h-16 rounded-2xl" aria-label={paused ? 'Resume rest' : 'Pause rest'}>
+            {paused ? <Play className="w-5 h-5" /> : <Pause className="w-5 h-5" />}
+            <span className="text-[10px] font-semibold text-text-secondary">{paused ? 'Resume' : 'Pause'}</span>
+          </button>
+
+          <div className="relative w-[148px] h-[148px] flex-shrink-0">
+            <svg width={148} height={148} viewBox="0 0 148 148" className="-rotate-90 absolute inset-0">
+              <defs>
+                <linearGradient id="ws-ring" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stopColor="var(--accent-light)" />
+                  <stop offset="1" stopColor="var(--accent)" />
+                </linearGradient>
+              </defs>
+              <circle cx={74} cy={74} r={R} fill="none" stroke="rgb(var(--accent-rgb) / 0.14)" strokeWidth={8} />
               <motion.circle
-                cx={26} cy={26} r={22} fill="none"
-                stroke="var(--accent)" strokeWidth={4}
-                strokeLinecap="round"
-                strokeDasharray={2 * Math.PI * 22}
-                strokeDashoffset={2 * Math.PI * 22 * (1 - pct)}
-                transition={{ duration: 0.5 }}
+                cx={74} cy={74} r={R} fill="none" stroke="url(#ws-ring)" strokeWidth={8} strokeLinecap="round"
+                strokeDasharray={C} animate={{ strokeDashoffset: C * (1 - pct) }} transition={{ duration: 0.6, ease: 'linear' }}
+                style={{ filter: 'drop-shadow(0 0 8px rgb(var(--accent-rgb) / 0.6))' }}
               />
             </svg>
-            <div className="absolute inset-0 flex items-center justify-center">
-              <Timer className="w-4 h-4 text-accent" />
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <p className={`text-[34px] font-black text-white leading-none tabular-nums ${paused ? 'opacity-60' : ''}`}>{label}</p>
+              <p className="text-xs font-semibold text-text-secondary mt-1">{paused ? 'Paused' : 'Rest'}</p>
             </div>
           </div>
 
-          <div className="flex-1 min-w-0">
-            <p className="text-xs text-text-tertiary uppercase tracking-wide mb-0.5">Rest</p>
-            <motion.p
-              key={seconds}
-              initial={{ opacity: 0, y: -4 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="text-2xl font-black text-white leading-none"
-            >
-              {label}
-            </motion.p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={onExtend}
-              className="w-11 h-11 rounded-xl bg-white/8 flex items-center justify-center text-text-secondary hover:text-white hover:bg-white/15 transition-colors"
-              title="+30s"
-            >
-              <Plus className="w-4 h-4" />
-            </button>
-            <button
-              onClick={onSkip}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-accent/15 border border-accent/30 text-accent text-sm font-semibold hover:bg-accent/25 transition-colors"
-            >
-              <SkipForward className="w-3.5 h-3.5" />
-              Skip
-            </button>
-          </div>
+          <button onClick={onExtend} className="ws-icon-btn flex flex-col items-center justify-center gap-0.5 w-16 h-16 rounded-2xl" aria-label="Add 30 seconds">
+            <Plus className="w-5 h-5" />
+            <span className="text-[10px] font-semibold text-text-secondary">30s</span>
+          </button>
         </div>
-
-        {/* Progress bar */}
-        <div className="h-1 bg-white/8 rounded-full mt-3 overflow-hidden">
-          <motion.div
-            className="h-full bg-accent rounded-full"
-            animate={{ width: `${pct * 100}%` }}
-            transition={{ duration: 0.5 }}
-          />
-        </div>
+        {nextLabel && <p className="text-center text-[13px] text-text-secondary mt-3">{nextLabel}</p>}
+        <button onClick={onSkip} className="ws-cta w-full mt-3 h-12 rounded-full font-bold text-[15px] flex items-center justify-center gap-1.5">
+          Skip Rest <ChevronRight className="w-4 h-4" />
+        </button>
       </div>
     </motion.div>
   );
@@ -437,13 +436,13 @@ function CardioTimerRow({
       <motion.button
         layout
         onClick={onActivate}
-        className="w-full flex items-center gap-3 px-4 py-4 rounded-[20px] wf-glow transition-colors text-left"
+        className="w-full flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ws-row text-left active:scale-[0.99] transition-transform"
       >
-        <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0">
-          <span className="text-lg text-text-secondary font-black">{setNum}</span>
+        <div className="w-8 h-8 rounded-full ws-num flex items-center justify-center flex-shrink-0">
+          <span className="text-sm text-white font-black">{setNum}</span>
         </div>
-        <span className="text-sm text-text-secondary flex-1">Set {setNum}</span>
-        <span className="text-xs text-text-tertiary">tap to activate</span>
+        <span className="text-sm font-semibold text-text-secondary flex-1">Set {setNum}</span>
+        <span className="text-xs text-text-tertiary flex items-center gap-0.5">Tap to activate <ChevronRight className="w-3.5 h-3.5" /></span>
       </motion.button>
     );
   }
@@ -581,9 +580,9 @@ function CardioTimerRow({
         <motion.button
           whileTap={{ scale: 0.97 }}
           onClick={onComplete}
-          className="w-full py-3.5 rounded-full wf-cta font-bold text-[15px] flex items-center justify-center gap-2 transition-transform"
+          className="w-full h-14 rounded-full ws-cta font-black text-base flex items-center justify-center gap-2 transition-transform"
         >
-          <CheckCircle className="w-4 h-4" />
+          <CheckCircle className="w-5 h-5" />
           Done — Mark Complete
         </motion.button>
       </div>
@@ -1096,31 +1095,31 @@ function SetRow({
         initial={{ opacity: 0, x: -16 }}
         animate={{ opacity: 1, x: 0 }}
         onClick={isSkipped ? onActivate : undefined}
-        className={`flex items-center gap-3 px-4 py-3 rounded-xl border ${
+        className={`flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ${
           isCompleted
-            ? 'bg-success/5 border-success/20'
-            : 'bg-white/3 border-white/6 opacity-40 cursor-pointer hover:opacity-60 hover:border-white/12 transition-opacity'
+            ? 'ws-row-done'
+            : 'ws-row opacity-50 cursor-pointer hover:opacity-75 transition-opacity'
         }`}
       >
-        <div className={`w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 ${
-          isCompleted ? 'bg-success/20' : 'bg-white/8'
+        <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 ${
+          isCompleted ? 'ws-done-dot' : 'ws-num'
         }`}>
           {isCompleted ? (
-            <CheckCircle className="w-4 h-4 text-success" />
+            <Check className="w-4 h-4" strokeWidth={3} />
           ) : (
-            <span className="text-xs text-text-tertiary">{setNum}</span>
+            <span className="text-xs font-bold text-text-tertiary">{setNum}</span>
           )}
         </div>
         <div className="flex-1">
-          <span className="text-sm text-text-secondary">Set {setNum}</span>
+          <span className="text-sm font-semibold text-white">Set {setNum}</span>
           {isCompleted && state.warmup && <span className="ml-2 text-[10px] font-bold uppercase tracking-wide text-text-tertiary">Warm-up</span>}
           {isCompleted && !state.warmup && state.rir !== undefined && <span className="ml-2 text-[10px] font-bold text-text-tertiary">{state.rir >= 4 ? '4+' : state.rir} in reserve</span>}
         </div>
         {isCompleted && (
-          <div className="flex items-center gap-2 text-sm font-semibold text-success">
-            <span>{state.weight}{weightUnit}</span>
+          <div className="flex items-center gap-1.5 text-sm font-bold text-white tabular-nums">
+            <span>{state.weight}<span className="text-text-tertiary font-semibold">{weightUnit}</span></span>
             <span className="text-text-tertiary">×</span>
-            <span>{state.reps} reps</span>
+            <span>{state.reps}<span className="text-text-tertiary font-semibold"> reps</span></span>
           </div>
         )}
         {isSkipped && (
@@ -1152,29 +1151,32 @@ function SetRow({
       layout
       initial={{ opacity: 0, scale: 0.97 }}
       animate={{ opacity: 1, scale: 1 }}
-      className="rounded-[22px] wf-set-active overflow-hidden"
+      className="rounded-[28px] ws-active overflow-hidden"
     >
       {/* Set header */}
-      <div className="flex items-center justify-between px-4 py-3 border-b border-accent/15">
-        <div className="flex items-center gap-2">
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'linear-gradient(180deg, color-mix(in srgb, var(--accent-deep) 45%, #000), color-mix(in srgb, var(--accent-deep) 45%, #000))', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.1)' }}>
-            <span className="text-xl font-black text-accent">{setNum}</span>
+      <div className="flex items-center justify-between px-4 py-3.5 ws-divider">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-full ws-num-active flex items-center justify-center">
+            <span className="text-base font-black">{setNum}</span>
           </div>
-          <span className="text-sm font-semibold text-foreground">Set {setNum} — Active</span>
+          <div>
+            <span className="block text-[15px] font-bold text-white leading-tight">Set {setNum}</span>
+            <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-accent leading-tight">Active</span>
+          </div>
         </div>
         <div className="flex items-center gap-1.5">
           <button
             onClick={onDuplicate}
             title="Copy previous set"
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-text-tertiary hover:text-white hover:bg-white/8 transition-colors"
+            className="flex items-center gap-1 px-3 h-9 rounded-full text-xs font-semibold ws-chip transition-colors"
           >
-            <Copy className="w-3 h-3" />
+            <Copy className="w-3.5 h-3.5" />
             Copy
           </button>
           {state.weight > 0 && <PlateCalculatorButton targetWeight={state.weight} unit={weightUnit} />}
           <button
             onClick={onSkip}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-text-tertiary hover:text-white hover:bg-white/8 transition-colors"
+            className="flex items-center gap-1 px-3 h-9 rounded-full text-xs font-semibold ws-chip transition-colors"
           >
             Skip
           </button>
@@ -1197,7 +1199,7 @@ function SetRow({
           </div>
           <button
             onClick={() => onApplySuggestion(state.suggestion!.weight, state.suggestion!.reps)}
-            className="flex-shrink-0 px-2.5 py-1 rounded-lg bg-accent text-black text-xs font-bold hover:bg-amber-400 transition-colors"
+            className="flex-shrink-0 px-3 h-8 rounded-full ws-cta text-xs font-bold"
           >
             Use
           </button>
@@ -1217,17 +1219,18 @@ function SetRow({
 
       {/* Reps */}
       <div className="px-4 pb-4">
-        <p className="text-[10px] font-semibold text-text-tertiary uppercase tracking-widest text-center mb-3">
-          Reps Completed
+        <p className="text-[10px] font-bold text-text-secondary uppercase tracking-[0.18em] text-center mb-2">
+          Reps completed
         </p>
         <div className="flex items-center justify-center gap-5">
           <button
             onClick={() => onRepsChange(-1)}
-            className="w-11 h-11 rounded-full wf-round flex items-center justify-center active:scale-95 transition-all"
+            aria-label="One rep fewer"
+            className="w-14 h-14 rounded-full ws-step flex items-center justify-center active:scale-95 transition-all"
           >
-            <Minus className="w-4 h-4" />
+            <Minus className="w-5 h-5" />
           </button>
-          <div className="text-center w-20">
+          <div className="text-center w-24">
             {editingReps ? (
               // inputMode="numeric" is the plain digit keypad — reps are
               // whole numbers, so no decimal point to mis-tap.
@@ -1244,7 +1247,7 @@ function SetRow({
                 onBlur={commitReps}
                 onKeyDown={(e) => { if (e.key === 'Enter') commitReps(); }}
                 aria-label="Reps completed"
-                className="w-full text-center text-4xl font-black text-foreground bg-transparent focus:outline-none tabular-nums"
+                className="w-full text-center text-[56px] leading-none font-black text-white bg-transparent focus:outline-none tabular-nums"
               />
             ) : (
               <button
@@ -1258,19 +1261,20 @@ function SetRow({
                   initial={{ scale: 0.85, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   transition={{ type: 'spring', stiffness: 500, damping: 25 }}
-                  className="text-4xl font-black text-foreground tabular-nums"
+                  className="text-[56px] leading-none font-black text-white tabular-nums"
                 >
                   {state.reps}
                 </motion.p>
               </button>
             )}
-            <p className="text-[10px] text-text-tertiary">reps</p>
+            <p className="text-xs font-semibold text-text-secondary mt-1">reps</p>
           </div>
           <button
             onClick={() => onRepsChange(1)}
-            className="w-11 h-11 rounded-full wf-round flex items-center justify-center active:scale-95 transition-all"
+            aria-label="One rep more"
+            className="w-14 h-14 rounded-full ws-step flex items-center justify-center active:scale-95 transition-all"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-5 h-5" />
           </button>
         </div>
         <p className="text-[10px] text-text-tertiary text-center mt-2">
@@ -1279,10 +1283,11 @@ function SetRow({
       </div>
 
       {/* Reps in reserve: optional, one tap */}
-      <div className="px-4 pb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div className="px-4 pb-4">
         {!state.warmup && (
-          <div className="flex items-center gap-1.5" role="group" aria-label="Reps left in reserve (optional)">
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-text-tertiary">Reps left</span>
+          <div className="flex flex-col items-center gap-2" role="group" aria-label="Reps left in reserve (optional)">
+            <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-text-secondary">Reps left in the tank</span>
+            <div className="flex items-center gap-2">
             {[0, 1, 2, 3, 4].map((n) => (
               <button
                 key={n}
@@ -1290,11 +1295,12 @@ function SetRow({
                 aria-pressed={state.rir === n}
                 aria-label={`${n === 4 ? '4 or more' : n} reps in reserve`}
                 onClick={() => onMeta({ rir: state.rir === n ? undefined : n })}
-                className={`min-w-[34px] h-[34px] px-1.5 rounded-full text-xs font-bold border transition-colors ${state.rir === n ? 'bg-accent text-black border-accent' : 'border-white/12 text-text-secondary'}`}
+                className={`w-11 h-11 rounded-full text-sm font-bold transition-all ${state.rir === n ? 'ws-chip-on' : 'ws-chip-off'}`}
               >
                 {n === 4 ? '4+' : n}
               </button>
             ))}
+            </div>
           </div>
         )}
       </div>
@@ -1369,9 +1375,7 @@ function ExerciseInfoButton({ videoUrl, poster, tip, name }: { videoUrl?: string
     <>
       <button
         onClick={() => setExpanded(true)}
-        className={videoUrl
-          ? 'w-11 h-11 rounded-xl overflow-hidden bg-surface-elevated flex-shrink-0 relative'
-          : 'flex items-center justify-center w-7 h-7 rounded-full bg-white/10 hover:bg-accent/20 transition-colors text-accent flex-shrink-0'}
+        className="ws-demo w-[76px] h-[76px] rounded-2xl overflow-hidden flex-shrink-0 relative active:scale-95 transition-transform"
         aria-label={videoUrl ? `${name} demo` : 'How to perform'}
       >
         {videoUrl ? (
@@ -1379,11 +1383,14 @@ function ExerciseInfoButton({ videoUrl, poster, tip, name }: { videoUrl?: string
           // both the corner thumb and the expanded view play simultaneously
           // doubled the decode/network load and caused stutter.
           !expanded && (
-            <LoopClip key={videoUrl} src={videoUrl} poster={poster} className="w-full h-full object-cover" />
+            <LoopClip key={videoUrl} src={videoUrl} poster={poster} className="absolute inset-0 w-full h-full object-cover" />
           )
         ) : (
-          <Info className="w-4 h-4" />
+          <span className="absolute inset-0 -top-3 flex items-center justify-center text-accent"><Info className="w-6 h-6" /></span>
         )}
+        {videoUrl && <span aria-hidden className="absolute inset-x-0 bottom-0 h-8" style={{ background: 'linear-gradient(180deg, transparent, rgba(0,0,0,.7))' }} />}
+        {videoUrl && <span aria-hidden className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full ws-play flex items-center justify-center"><Play className="w-2.5 h-2.5 ml-[1px]" fill="currentColor" /></span>}
+        <span className={`absolute bottom-1.5 inset-x-0 text-center text-[10px] font-bold ${videoUrl ? 'ws-on-video' : 'text-white'}`}>{videoUrl ? 'Demo' : 'Form tip'}</span>
       </button>
       {expanded && (
         <div
@@ -1516,6 +1523,12 @@ function WorkoutSessionPageInner() {
   // component-scoped, and never cleared on unmount or on quitting mid-rest.
   // A component-scoped ref cleaned up on unmount closes that leak.
   const advanceTimerRef = useRef<NodeJS.Timeout>();
+  // Rest clock state kept in refs so pause, resume and +30s all move the
+  // same deadline (and the pending move to the next exercise with it).
+  const restEndsAtRef = useRef(0);
+  const restLeftRef = useRef(0);
+  const advanceFnRef = useRef<(() => void) | null>(null);
+  const [restPaused, setRestPaused] = useState(false);
 
   // Modals
   const [quitModal, setQuitModal] = useState(false);
@@ -1767,20 +1780,14 @@ function WorkoutSessionPageInner() {
   const stopRest = useCallback(() => {
     clearInterval(restRef.current);
     setRestSeconds(null);
+    setRestPaused(false);
   }, []);
 
-  const startRest = useCallback((seconds: number) => {
+  // One ticker for every rest: counts down to restEndsAtRef.
+  const runRestClock = useCallback(() => {
     clearInterval(restRef.current);
-    setRestTotal(seconds);
-    setRestSeconds(seconds);
-    // Countdown derived from a wall-clock deadline rather than by
-    // decrementing once per interval tick. A background tab throttles those
-    // ticks to roughly one a minute, so a 3-minute rest could sit there
-    // effectively frozen — the user comes back to a timer that never
-    // expired and has no idea how long they actually rested.
-    const endsAt = Date.now() + seconds * 1000;
     restRef.current = setInterval(() => {
-      const remaining = Math.ceil((endsAt - Date.now()) / 1000);
+      const remaining = Math.ceil((restEndsAtRef.current - Date.now()) / 1000);
       if (remaining <= 0) {
         clearInterval(restRef.current);
         setRestSeconds(null);
@@ -1789,6 +1796,46 @@ function WorkoutSessionPageInner() {
       }
     }, 1000);
   }, []);
+
+  const startRest = useCallback((seconds: number) => {
+    clearInterval(restRef.current);
+    setRestTotal(seconds);
+    setRestSeconds(seconds);
+    setRestPaused(false);
+    advanceFnRef.current = null;
+    // Countdown derived from a wall-clock deadline rather than by
+    // decrementing once per interval tick. A background tab throttles those
+    // ticks to roughly one a minute, so a 3-minute rest could sit there
+    // effectively frozen — the user comes back to a timer that never
+    // expired and has no idea how long they actually rested.
+    restEndsAtRef.current = Date.now() + seconds * 1000;
+    runRestClock();
+  }, [runRestClock]);
+
+  // Pause: freeze the clock and hold the move to the next exercise.
+  const pauseRest = useCallback(() => {
+    restLeftRef.current = Math.max(0, restEndsAtRef.current - Date.now());
+    clearInterval(restRef.current);
+    clearTimeout(advanceTimerRef.current);
+    setRestPaused(true);
+  }, []);
+  const resumeRest = useCallback(() => {
+    restEndsAtRef.current = Date.now() + restLeftRef.current;
+    if (advanceFnRef.current) advanceTimerRef.current = setTimeout(advanceFnRef.current, restLeftRef.current);
+    setRestPaused(false);
+    runRestClock();
+  }, [runRestClock]);
+  // +30s moves the real deadline (it used to change only the number on
+  // screen, which the next tick put straight back).
+  const extendRest = useCallback(() => {
+    if (restPaused) restLeftRef.current += 30_000; else restEndsAtRef.current += 30_000;
+    setRestSeconds((x) => (x ?? 0) + 30);
+    setRestTotal((t) => t + 30);
+    if (!restPaused && advanceFnRef.current) {
+      clearTimeout(advanceTimerRef.current);
+      advanceTimerRef.current = setTimeout(advanceFnRef.current, Math.max(0, restEndsAtRef.current - Date.now()));
+    }
+  }, [restPaused]);
 
   useEffect(() => () => { clearInterval(restRef.current); clearTimeout(advanceTimerRef.current); }, []);
 
@@ -1964,6 +2011,7 @@ function WorkoutSessionPageInner() {
           }, 1200);
         } else {
           startRest(ex.restSeconds);
+          advanceFnRef.current = advanceToNext;
           advanceTimerRef.current = setTimeout(advanceToNext, ex.restSeconds * 1000);
         }
       } else if (!ex.isHiit) {
@@ -1984,6 +2032,7 @@ function WorkoutSessionPageInner() {
   const skipRest = useCallback(() => {
     stopRest();
     clearTimeout(advanceTimerRef.current);
+    advanceFnRef.current = null;
     // If all sets in current exercise done, advance to next
     if (currentEx) {
       const allDone = currentEx.sets.every((s) =>
@@ -2172,6 +2221,17 @@ function WorkoutSessionPageInner() {
 
   if (!currentEx) return null;
 
+  // Rest panel copy: the set just finished and what comes next.
+  const lastDoneIdx = currentEx ? currentEx.sets.map((st) => st.status).lastIndexOf('completed') : -1;
+  const lastDone = lastDoneIdx >= 0 ? currentEx.sets[lastDoneIdx] : undefined;
+  const restDoneLabel = lastDone
+    ? `Set ${lastDoneIdx + 1} complete${currentEx.isCardio || currentEx.isHiit ? '' : ` · ${lastDone.reps} reps · ${lastDone.weight}${weightUnit}`}`
+    : undefined;
+  const nextPendingIdx = currentEx ? currentEx.sets.findIndex((st) => st.status === 'pending' || st.status === 'active') : -1;
+  const restNextLabel = nextPendingIdx >= 0
+    ? `Get ready for Set ${nextPendingIdx + 1}`
+    : exStates[currentExIdx + 1] ? `Up next: ${exStates[currentExIdx + 1].name}` : 'Last set done. Great work.';
+
   return (
     // No opaque bg-background fill on the root — that was painting flat
     // solid black straight over AppLayout's fixed AppBackground grid
@@ -2180,45 +2240,48 @@ function WorkoutSessionPageInner() {
     // exact same look — root + header both transparent, only the fixed
     // bottom bar stays translucent (bg-background/95) since it needs to
     // stay legible over changing content scrolling behind it.
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col ws-page">
       {/* ── Sticky header ─────────────────────────────────────────────── */}
-      <div className="sticky top-0 z-30 pt-2 pb-1 bg-gradient-to-b from-black/80 to-transparent">
-        <div className="mx-3 px-3 py-3 max-w-lg md:max-w-2xl lg:max-w-4xl md:mx-auto rounded-[22px] wf-glow">
-          <div className="flex items-center justify-between mb-2">
+      <div className="sticky top-0 z-30 pt-2 pb-2 ws-header-fade">
+        <div className="mx-3 px-3.5 py-3 max-w-lg md:max-w-2xl lg:max-w-4xl md:mx-auto rounded-[26px] ws-glass">
+          <div className="flex items-center gap-3">
             <button
               onClick={() => setQuitModal(true)}
-              className="w-10 h-10 rounded-full wf-round flex items-center justify-center hover:text-danger transition-colors"
+              aria-label="Quit workout"
+              className="w-11 h-11 rounded-full ws-icon-btn flex items-center justify-center hover:text-danger transition-colors flex-shrink-0"
             >
               <X className="w-5 h-5" />
             </button>
 
-            <div className="text-center flex-1 px-4">
+            <div className="flex-1 min-w-0">
               <AnimatePresence mode="wait">
                 <motion.p
                   key={currentEx.name}
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
-                  className="text-sm font-bold text-white truncate"
+                  className="text-[17px] font-black text-white truncate leading-tight"
                 >
                   {currentEx.name}
                 </motion.p>
               </AnimatePresence>
-              {eased && <p className="text-[10px] font-bold uppercase tracking-wider text-accent">Lighter session · fewer sets</p>}
-              <p className="text-[10px] text-text-tertiary mt-0.5">
+              <p className="text-[11px] text-text-secondary mt-0.5 truncate">
                 Exercise {currentExIdx + 1} of {exStates.length}
-                {currentEx.muscleGroup && ` · ${currentEx.muscleGroup}`}
+                {currentEx.muscleGroup && <span className="capitalize"> · {currentEx.muscleGroup}</span>}
               </p>
+              {eased && <p className="text-[10px] font-bold uppercase tracking-wider text-accent">Lighter session · fewer sets</p>}
             </div>
 
-            <div className="text-right">
-              <p className="text-xs text-text-secondary font-mono">
-                {completedSets}/{totalSets}
+            <div className="text-right flex-shrink-0">
+              <p className="text-[22px] font-black text-white leading-none tabular-nums">
+                {completedSets}<span className="text-text-tertiary text-[15px]">/{totalSets}</span>
               </p>
-              <p className="text-[10px] text-text-tertiary">sets</p>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary mt-1">sets</p>
             </div>
           </div>
-          <ProgressBar value={completedSets} max={totalSets} size="sm" />
+          <div className="mt-3 h-1.5 rounded-full ws-track overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={totalSets} aria-valuenow={completedSets} aria-label="Workout progress">
+            <motion.div className="h-full rounded-full ws-fill" animate={{ width: `${totalSets ? (completedSets / totalSets) * 100 : 0}%` }} transition={{ type: 'spring', stiffness: 120, damping: 20 }} />
+          </div>
         </div>
       </div>
 
@@ -2234,15 +2297,10 @@ function WorkoutSessionPageInner() {
               exit={{ opacity: 0, x: -40 }}
               transition={{ type: 'spring', stiffness: 380, damping: 30 }}
             >
-              <div className="flex items-center gap-3 px-1 mb-1">
-                {!currentEx.videoUrl && (
-                  <div className="p-2 rounded-xl bg-accent-muted">
-                    <Zap className="w-4 h-4 text-accent" />
-                  </div>
-                )}
-                <div className="flex-1 min-w-0">
-                  <h2 className="text-lg font-black text-white leading-tight">{currentEx.name}</h2>
-                  <p className="text-xs text-text-secondary">
+              <div className="flex items-start gap-3 px-1 mb-1">
+                <div className="flex-1 min-w-0 pt-1">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-accent mb-1">Target</p>
+                  <p className="text-[17px] font-bold text-white leading-snug">
                     {currentEx.isHiit
                       ? `HIIT · ${currentEx.hiitRounds} rounds · ${currentEx.hiitWorkSeconds}s on / ${currentEx.hiitRestSeconds}s off`
                       : currentEx.isDistance
@@ -2370,56 +2428,57 @@ function WorkoutSessionPageInner() {
       {allExercisesDone && !completeModal && (
         <div className="fixed bottom-20 left-4 right-4 z-50 max-w-lg md:max-w-2xl lg:max-w-4xl mx-auto">
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-            <Button fullWidth size="lg" onClick={() => setCompleteModal(true)}>
+            <button onClick={() => setCompleteModal(true)} className="w-full h-14 rounded-full ws-cta font-black text-base flex items-center justify-center gap-2">
               <CheckCircle className="w-5 h-5" /> Finish Workout
-            </Button>
+            </button>
           </motion.div>
         </div>
       )}
 
       {/* ── Exercise nav ──────────────────────────────────────────────── */}
       <div className="fixed bottom-0 left-0 right-0 z-40 px-3 chat-dock pointer-events-none">
-        <div className="pointer-events-auto px-3 py-2.5 max-w-lg md:max-w-2xl lg:max-w-4xl mx-auto flex items-center gap-3 rounded-full wf-glow">
-          <Button
-            variant="ghost"
-            size="sm"
+        <div className="pointer-events-auto px-2 py-2 max-w-lg md:max-w-2xl lg:max-w-4xl mx-auto flex items-center gap-2 rounded-full ws-glass">
+          <button
             disabled={currentExIdx === 0}
             onClick={() => setCurrentExIdx((i) => i - 1)}
-            className="flex-shrink-0"
+            aria-label="Previous exercise"
+            className="w-11 h-11 rounded-full ws-icon-btn flex items-center justify-center flex-shrink-0 disabled:opacity-30"
           >
-            <ChevronLeft className="w-4 h-4" />
-          </Button>
+            <ChevronLeft className="w-5 h-5" />
+          </button>
 
-          <div className="flex gap-1.5 flex-1 justify-center">
-            {exStates.map((ex, i) => {
-              const allDone = ex.sets.every((s) =>
-                s.status === 'completed' || s.status === 'skipped',
-              );
-              return (
-                <button
-                  key={i}
-                  onClick={() => setCurrentExIdx(i)}
-                  className={`h-1.5 rounded-full transition-all duration-300 ${
-                    i === currentExIdx
-                      ? 'bg-accent w-6'
-                      : allDone
-                      ? 'bg-success/60 w-3'
-                      : 'bg-white/20 w-3'
-                  }`}
-                />
-              );
-            })}
+          <div className="flex-1 min-w-0 flex flex-col items-center gap-1.5">
+            <div className="flex gap-1.5 justify-center flex-wrap">
+              {exStates.map((ex, i) => {
+                const allDone = ex.sets.every((st) => st.status === 'completed' || st.status === 'skipped');
+                return (
+                  <button
+                    key={i}
+                    onClick={() => setCurrentExIdx(i)}
+                    aria-label={`Exercise ${i + 1}: ${ex.name}${allDone ? ', done' : ''}`}
+                    aria-current={i === currentExIdx ? 'step' : undefined}
+                    className="py-2 -my-2"
+                  >
+                    <span className={`block h-1.5 rounded-full transition-all duration-300 ${
+                      i === currentExIdx ? 'w-7 ws-fill ws-dot-glow' : allDone ? 'w-3 ws-dot-done' : 'w-3 ws-dot'
+                    }`} />
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[10px] font-semibold text-text-tertiary truncate max-w-full">
+              {exStates[currentExIdx + 1] ? `Next: ${exStates[currentExIdx + 1].name}` : 'Last exercise'}
+            </p>
           </div>
 
-          <Button
-            variant="ghost"
-            size="sm"
+          <button
             disabled={currentExIdx === exStates.length - 1}
             onClick={() => setCurrentExIdx((i) => i + 1)}
-            className="flex-shrink-0"
+            aria-label="Next exercise"
+            className="w-11 h-11 rounded-full ws-icon-btn flex items-center justify-center flex-shrink-0 disabled:opacity-30"
           >
-            <ChevronRight className="w-4 h-4" />
-          </Button>
+            <ChevronRight className="w-5 h-5" />
+          </button>
         </div>
       </div>
 
@@ -2429,15 +2488,13 @@ function WorkoutSessionPageInner() {
           <RestPill
             seconds={restSeconds}
             total={restTotal}
+            paused={restPaused}
+            doneLabel={restDoneLabel}
+            nextLabel={restNextLabel}
             onSkip={skipRest}
-            onExtend={() => {
-              // restTotal drives the progress ring's percentage — extending
-              // seconds without it made the ring math wrong the moment "+30s"
-              // was tapped (percentage computed against a total that no
-              // longer matched the actual remaining/elapsed time).
-              setRestSeconds((s) => (s ?? 0) + 30);
-              setRestTotal((t) => t + 30);
-            }}
+            onExtend={extendRest}
+            onPause={pauseRest}
+            onResume={resumeRest}
           />
         )}
       </AnimatePresence>
@@ -2507,16 +2564,18 @@ function WorkoutSessionPageInner() {
                 animate={{ scale: 1 }}
                 transition={{ type: 'spring', bounce: 0.5, delay: 0.1 }}
               >
-                <CheckCircle className="w-16 h-16 text-success mx-auto mb-3" />
+                <span className="ws-complete-ring mx-auto mb-4 w-24 h-24 rounded-full flex items-center justify-center">
+                  <Check className="w-11 h-11" strokeWidth={2.5} />
+                </span>
               </motion.div>
               <p className="text-2xl font-black text-white">Workout Complete!</p>
               <p className="text-text-secondary text-sm mt-1">
                 {completedSets} sets completed · {Math.round((Date.now() - startTime) / 60000)} min
               </p>
             </div>
-            <Button fullWidth size="lg" loading={saving} onClick={saveWorkout}>
-              Save Workout
-            </Button>
+            <button disabled={saving} onClick={saveWorkout} className="w-full h-14 rounded-full ws-cta font-black text-base flex items-center justify-center gap-2 disabled:opacity-70">
+              {saving ? 'Saving…' : 'Save Workout'}
+            </button>
             <Button variant="ghost" fullWidth onClick={() => { draftStore.remove(sessionKey); router.replace('/dashboard'); }}>
               Skip Save
             </Button>
