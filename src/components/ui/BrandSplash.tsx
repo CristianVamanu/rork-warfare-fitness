@@ -66,7 +66,11 @@ export function BrandSplash({ label = 'Loading', gated = false }: { label?: stri
   return (
     <div
       {...(gated ? { 'data-brand-splash': '' } : {})}
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-background overflow-hidden"
+      className="wf-dark fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden"
+      // Always the brand's dark look, whatever the member's theme: it follows
+      // the app's dark launch screen, and a themed (light) splash in between
+      // flashed a second, different screen on every open.
+      style={{ background: '#0A0A0A', ['--accent' as string]: '#F5A623', ['--accent-rgb' as string]: '245 166 35' }}
     >
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
         <div
