@@ -121,10 +121,29 @@ export async function checkHealthAuth(): Promise<HealthAuthState> {
 export async function requestHealthAuth(): Promise<HealthAuthState> {
   if (!(await isHealthAvailable())) return 'unavailable';
   try {
-    const s = await (await load()).H.requestAuthorization({ read: readTypes(), requestHistoryAccess: true });
+    // iPhone also asks to save weight and workout energy to Apple Health.
+    const s = await (await load()).H.requestAuthorization({ read: readTypes(), ...(nativePlatform() === 'ios' ? { write: ['weight', 'calories'] as never } : {}), requestHistoryAccess: true });
     if (s.readAuthorized.length === 0) return 'denied';
     return s.readDenied.length === 0 ? 'granted' : 'partial';
   } catch { return 'denied'; }
+}
+
+/**
+ * Saving to Apple Health (iPhone only; Android stays read-only). Best effort:
+ * if the member did not allow writing, or Health is unavailable, nothing
+ * happens and nothing is shown.
+ */
+export async function saveWeightToHealth(kg: number): Promise<void> {
+  if (nativePlatform() !== 'ios' || !(kg > 0)) return;
+  try { await (await load()).H.saveSample({ dataType: 'weight', value: kg, startDate: new Date().toISOString() } as never); } catch { /* not allowed */ }
+}
+
+/** The energy burned in a finished workout, spread over its real time span: it counts toward the Move ring. */
+export async function saveWorkoutEnergyToHealth(kcal: number, startMs: number, endMs: number): Promise<void> {
+  if (nativePlatform() !== 'ios' || !(kcal > 0) || !(endMs > startMs)) return;
+  try {
+    await (await load()).H.saveSample({ dataType: 'calories', value: Math.round(kcal), startDate: new Date(startMs).toISOString(), endDate: new Date(endMs).toISOString() } as never);
+  } catch { /* not allowed */ }
 }
 
 export async function openHealthSettings(): Promise<void> {

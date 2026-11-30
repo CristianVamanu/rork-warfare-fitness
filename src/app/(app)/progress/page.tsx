@@ -1,6 +1,7 @@
 'use client';
 export const dynamic = 'force-dynamic';
 
+import { saveWeightToHealth } from '@/lib/native/health';
 import { CombatStatsCard } from '@/components/progress/CombatStats';
 import { useState, useEffect, useRef } from 'react';
 import nextDynamic from 'next/dynamic';
@@ -122,6 +123,7 @@ export default function ProgressPage() {
       // A new number also goes in the weight log, like Log Weight.
       if (kg && Math.abs(kg - (profile?.currentWeightKg ?? 0)) >= 0.05) {
         await recordWeight(user.uid, kg).catch(() => {});
+        saveWeightToHealth(kg).catch(() => {});
         getWeightHistory(user.uid, 30).then(setWeightHistory).catch(() => {});
         refreshProfile().catch(() => {});
       }
@@ -205,6 +207,7 @@ export default function ProgressPage() {
     setSavingWeight(true);
     try {
       await recordWeight(user.uid, kg);
+      saveWeightToHealth(kg).catch(() => {});
       await refreshProfile();
       setWeightModal(false);
       setWeightInput('');
