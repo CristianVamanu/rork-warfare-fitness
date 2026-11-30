@@ -3051,3 +3051,5 @@ html.light .sr-you { background: linear-gradient(90deg, rgb(var(--accent-rgb) / 
 @keyframes sf-ember { 0%,100% { opacity: .25; } 50% { opacity: .7; } }
 @media (prefers-reduced-motion: reduce) { .hc-flame-v path, .hc-flame-v .sf-ember { animation: none !important; } }
 .hc-flame-v.is-lit .sf-glow { animation: sf-ember 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+.hc-flame-v .sf-img { transform-box: fill-box; transform-origin: 50% 100%; animation: sf-sway 2.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .hc-flame-v .sf-img, .hc-flame-v .sf-glow { animation: none !important; } }
