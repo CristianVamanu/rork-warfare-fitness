@@ -165,9 +165,10 @@ export function VerifyEmailNotice({ variant = 'banner' }: { variant?: 'banner' |
     // just mailed — the member typed the code they were given and was told it
     // was wrong. codeSent means one is already live; leave it alone.
     if (!statusChecked || codeSent || shared.expiresAt) return;
-    // Once per browser session, not once per locked page: opening another
-    // screen must not mail another code. After that, they ask for one.
-    try { if (sessionStorage.getItem(AUTO_KEY)) return; sessionStorage.setItem(AUTO_KEY, '1'); } catch { /* private mode: the ref still guards */ }
+    // Once per account on this device, ever: reopening the app or another
+    // locked screen must not mail another code. After the first one, a new
+    // code is only sent when they tap "Send a new code".
+    try { const k = `${AUTO_KEY}:${user.uid}`; if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch { return; }
     autoSent.current = true;
     void sendCodeRef.current?.();
   }, [variant, user, statusChecked, codeSent]);
