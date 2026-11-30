@@ -3207,3 +3207,24 @@ html.light .ws-glass.ws-rest { background: #fff; }
    on mid-range phones while scrolling. */
 html:not(.light) .ws-active, html:not(.light) .ws-glass:not(.ws-header-glass) { background-color: color-mix(in srgb, var(--accent-deep) 12%, #07060c); } .ws-glass:not(.ws-header-glass) { -webkit-backdrop-filter: none; backdrop-filter: none; }
 @media (prefers-reduced-motion: reduce) { html:not(.light) .ws-page::before { opacity: .6; } }
+
+/* Crisper dark workout: near-black glass surfaces, the accent only on edges,
+   glows and actions, so contrast stays high instead of a purple wash. */
+html:not(.light) .ws-page::before { opacity: .55; }
+html:not(.light) .ws-active {
+  background: radial-gradient(100% 40% at 50% 0%, rgb(var(--accent-rgb) / .14), transparent 70%), color-mix(in srgb, var(--accent-deep) 7%, #08070d);
+  border: 1px solid rgb(var(--accent-light-rgb) / .55);
+  box-shadow: 0 0 0 1px rgb(var(--accent-rgb) / .1), 0 0 40px -14px rgb(var(--accent-rgb) / .75), inset 0 1px 0 rgba(255,255,255,.1);
+}
+html:not(.light) .ws-glass, html:not(.light) .ws-glass:not(.ws-header-glass) {
+  background: color-mix(in srgb, var(--accent-deep) 6%, #09080e);
+  border: 1px solid rgb(var(--accent-light-rgb) / .3);
+}
+html:not(.light) .ws-glass.ws-header-glass { background: color-mix(in srgb, var(--accent-deep) 6%, rgb(9 8 14 / .82)); }
+html:not(.light) .ws-row { background: color-mix(in srgb, var(--accent-deep) 5%, #0b0a10); border-color: rgb(var(--accent-light-rgb) / .2); }
+html:not(.light) .ws-step, html:not(.light) .ws-icon-btn, html:not(.light) .ws-chip-off { background: #0d0c13; border-color: rgb(var(--accent-light-rgb) / .5); }
+html:not(.light) .ws-chip { background: #0d0c13; color: #fff; border-color: rgb(var(--accent-light-rgb) / .35); }
+html:not(.light) .ws-page .text-text-secondary { color: rgba(255,255,255,.78); }
+html:not(.light) .ws-page .text-text-tertiary { color: rgba(255,255,255,.55); }
+html:not(.light) .ws-page .text-accent { color: var(--accent-light); }
+html:not(.light) .ws-weight { background: linear-gradient(180deg, #fff 5%, var(--accent-light) 70%); -webkit-background-clip: text; background-clip: text; }
