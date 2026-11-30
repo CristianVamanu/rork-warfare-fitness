@@ -66,8 +66,8 @@ function PhotoCard({ href, img, icon: Icon, iconColor = AMBER, title, sub }: { h
   );
 }
 
-export function HomeCommand({ name, kcal, kcalGoal, protein, proteinGoal, waterMl, waterGoalMl, workouts, streak, startHref, sessionsThisWeek, daysPerWeek, onAddWater, onRemoveWater, waterBusy, onAddProtein, onRemoveProtein, proteinBusy }: {
-  name: string; kcal: number; kcalGoal: number; protein: number; proteinGoal: number; waterMl: number; waterGoalMl: number; workouts: number; streak: number;
+export function HomeCommand({ name, kcal, kcalGoal, protein, proteinGoal, waterMl, waterGoalMl, workouts, streak, daysSinceWorkout, startHref, sessionsThisWeek, daysPerWeek, onAddWater, onRemoveWater, waterBusy, onAddProtein, onRemoveProtein, proteinBusy }: {
+  name: string; kcal: number; kcalGoal: number; protein: number; proteinGoal: number; waterMl: number; waterGoalMl: number; workouts: number; streak: number; daysSinceWorkout?: number | null;
   startHref: string; sessionsThisWeek: number; daysPerWeek: number;
   onAddWater: () => void; onRemoveWater: () => void; waterBusy: boolean;
   /** +10 g protein, logged as a quick food entry. */ onAddProtein?: () => void; onRemoveProtein?: () => void; proteinBusy?: boolean;
@@ -146,7 +146,7 @@ export function HomeCommand({ name, kcal, kcalGoal, protein, proteinGoal, waterM
         </span>
         {/* Streak: the flame with the day count over it. */}
         <div className="absolute left-[14px] top-[34px] w-[136px] h-[130px]">
-          <StreakFlame lit={streak > 0} />
+          <StreakFlame lit={streak > 0} days={daysSinceWorkout ?? 0} />
           <div className="absolute inset-0 flex flex-col items-center justify-center pt-3">
             <span className="text-[46px] font-black italic text-white leading-none" style={{ textShadow: 'var(--hc-num-shadow)' }}>{streak}</span>
             <span className="text-[10px] font-bold text-white/85 uppercase tracking-[0.18em] mt-1" style={{ textShadow: '0 1px 6px rgba(0,0,0,0.8)' }}>{streak === 1 ? 'day' : 'days'}</span>
@@ -240,22 +240,25 @@ export function HomeCommand({ name, kcal, kcalGoal, protein, proteinGoal, waterM
  * accent family. Out (no streak yet, or a missed day): a cold, charcoal flame
  * with one dim ember at its base.
  */
-function StreakFlame({ lit }: { lit: boolean }) {
+function StreakFlame({ lit, days }: { lit: boolean; days: number }) {
+  // Trained today: full size. Each day without a session shrinks it, until
+  // the streak dies and it goes out.
+  const size = lit ? [1, 0.86, 0.72, 0.6, 0.5][Math.min(Math.max(days, 0), 4)] : 0.8;
   const outer = lit ? ['var(--accent-light)', 'var(--accent)', 'var(--accent-deep)'] : ['#8A8A8E', '#5E5E63', '#3A3A3E'];
   const mid = lit ? ['#FFE7A3', 'var(--accent-light)'] : ['#A3A3A8', '#6E6E73'];
   const inner = lit ? ['#FFFBEA', '#FFE08A'] : ['#C2C2C6', '#88888D'];
   return (
-    <svg viewBox="0 0 120 150" aria-hidden className="hc-flame-v absolute left-1/2 -translate-x-1/2 top-0 h-full w-auto"
-      style={{ filter: lit ? 'drop-shadow(0 8px 18px rgb(var(--accent-rgb) / .55))' : 'drop-shadow(0 6px 12px rgba(0,0,0,.35))', opacity: lit ? 1 : 0.75 }}>
+    <svg viewBox="0 0 120 150" aria-hidden className={`hc-flame-v absolute left-1/2 top-0 h-full w-auto${lit ? ' is-lit' : ''}`}
+      style={{ transform: `translateX(-50%) scale(${size})`, transformOrigin: '50% 92%', transition: 'transform .6s ease', filter: lit ? 'drop-shadow(0 8px 18px rgb(var(--accent-rgb) / .55))' : 'drop-shadow(0 6px 12px rgba(0,0,0,.35))', opacity: lit ? 1 : 0.75 }}>
       <defs>
         <linearGradient id="sfo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={outer[0]} /><stop offset=".55" stopColor={outer[1]} /><stop offset="1" stopColor={outer[2]} /></linearGradient>
         <linearGradient id="sfm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={mid[0]} /><stop offset="1" stopColor={mid[1]} /></linearGradient>
         <linearGradient id="sfi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={inner[0]} /><stop offset="1" stopColor={inner[1]} /></linearGradient>
       </defs>
-      <path fill="url(#sfo)" d="M62 4c6 20-4 30-14 42-6-8-8-16-7-24C22 38 10 60 10 86c0 32 22 58 50 58s50-24 50-56c0-20-9-36-20-48 1 10-2 18-8 24C84 44 78 20 62 4z" />
-      <path fill="url(#sfm)" fillOpacity={lit ? 1 : 0.55} d="M60 46c4 14-6 22-12 32-4-5-6-10-6-15-9 10-14 22-14 34 0 22 14 40 32 40s32-17 32-38c0-13-6-24-13-32 0 7-2 12-6 16-1-13-5-27-13-37z" />
-      <path fill="url(#sfi)" fillOpacity={lit ? 1 : 0.4} d="M60 86c2 9-5 13-8 20-3-3-4-6-4-9-5 6-7 12-7 18 0 13 8 23 19 23s19-10 19-22c0-8-4-15-8-20 0 4-1 8-4 10-1-7-3-14-7-20z" />
-      {!lit && <ellipse cx="60" cy="134" rx="9" ry="3.5" fill="var(--accent)" opacity=".55" />}
+      <path className="sf-o" fill="url(#sfo)" d="M62 4c6 20-4 30-14 42-6-8-8-16-7-24C22 38 10 60 10 86c0 32 22 58 50 58s50-24 50-56c0-20-9-36-20-48 1 10-2 18-8 24C84 44 78 20 62 4z" />
+      <path className="sf-m" fill="url(#sfm)" fillOpacity={lit ? 1 : 0.55} d="M60 46c4 14-6 22-12 32-4-5-6-10-6-15-9 10-14 22-14 34 0 22 14 40 32 40s32-17 32-38c0-13-6-24-13-32 0 7-2 12-6 16-1-13-5-27-13-37z" />
+      <path className="sf-i" fill="url(#sfi)" fillOpacity={lit ? 1 : 0.4} d="M60 86c2 9-5 13-8 20-3-3-4-6-4-9-5 6-7 12-7 18 0 13 8 23 19 23s19-10 19-22c0-8-4-15-8-20 0 4-1 8-4 10-1-7-3-14-7-20z" />
+      {!lit && <ellipse className="sf-ember" cx="60" cy="134" rx="9" ry="3.5" fill="var(--accent)" opacity=".55" />}
     </svg>
   );
 }

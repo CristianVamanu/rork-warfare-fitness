@@ -456,6 +456,7 @@ export default function DashboardPage() {
             waterGoalMl={goals.water}
             workouts={totalWorkouts}
             streak={streak}
+            daysSinceWorkout={streakView.daysSince}
             sessionsThisWeek={weekWorkouts ?? sessionsThisWeek}
             daysPerWeek={programSource?.daysPerWeek ?? 0}
             onAddWater={handleAddWater}
