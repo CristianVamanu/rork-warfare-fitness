@@ -20,7 +20,11 @@ import {
 import { DEFAULT_CHALLENGE_XP } from '@/types';
 import { Timestamp, collection, getDocs, doc, updateDoc, arrayUnion, arrayRemove, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
-import type { Challenge, ChallengeEntry, ChallengeDifficulty, ChallengeResultType, ChallengeStatus, PostMedia } from '@/types';
+import type { Challenge, ChallengeEntry, ChallengeDifficulty, ChallengeResultType, ChallengeStatus, PostMedia, ChallengeKind, ChallengeTask, PackColor, DailyTaskUnit, Channel } from '@/types';
+import { PrintedPack } from '@/components/challenges/PrintedPack';
+import { packPrint, PACK_COLOR_IDS, PACK_COLORS } from '@/lib/challengePack';
+import { MAX_TASKS, MAX_DAYS } from '@/lib/challengeDaily';
+import { getChannels } from '@/lib/firestore';
 
 const CAROUSEL_MAX = 10;
 
@@ -31,11 +35,21 @@ type Form = {
   resultType: ChallengeResultType; resultLabel: string;
   status: ChallengeStatus; startsAt: string; endsAt: string;
   xpReward: string;
+  kind: ChallengeKind;
+  packColor: PackColor | ''; packBig: string; packMid: string; packSmall: string;
+  requireReview: boolean; postChannelId: string;
+  days: string; restPasses: string; taskMode: 'all' | 'pick';
+  tasks: TaskForm[];
 };
+type TaskForm = { id: string; title: string; color: PackColor; unit: DailyTaskUnit; startMin: string; startMax: string; endMin: string; endMax: string };
+const newTask = (i: number): TaskForm => ({ id: Math.random().toString(36).slice(2, 9), title: '', color: PACK_COLOR_IDS[i % PACK_COLOR_IDS.length], unit: 'check', startMin: '', startMax: '', endMin: '', endMax: '' });
+const numOrU = (v: string) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n > 0 ? n : undefined; };
 const EMPTY: Form = {
   title: '', brief: '', rules: '', category: '', difficulty: 'hard', media: [],
   loadoutMen: '', loadoutWomen: '', resultType: 'time', resultLabel: '',
   status: 'draft', startsAt: '', endsAt: '', xpReward: String(DEFAULT_CHALLENGE_XP),
+  kind: 'single', packColor: '', packBig: '', packMid: '', packSmall: '',
+  requireReview: false, postChannelId: '', days: '30', restPasses: '0', taskMode: 'all', tasks: [],
 };
 
 function toInput(d: unknown): string {
@@ -177,10 +191,20 @@ function Editor({ challenge, uid, onClose, onSaved }: { challenge: Challenge | n
     resultType: challenge.resultType, resultLabel: challenge.resultLabel ?? '',
     status: challenge.status, startsAt: toInput(challenge.startsAt), endsAt: toInput(challenge.endsAt),
     xpReward: String(challenge.xpReward ?? DEFAULT_CHALLENGE_XP),
+    kind: challenge.kind ?? 'single',
+    packColor: challenge.pack?.color ?? '', packBig: challenge.pack?.big ?? '', packMid: challenge.pack?.mid ?? '', packSmall: challenge.pack?.small ?? '',
+    requireReview: challenge.requireReview === true, postChannelId: challenge.postChannelId ?? '',
+    days: String(challenge.days ?? 30), restPasses: String(challenge.restPasses ?? 0), taskMode: challenge.taskMode ?? 'all',
+    tasks: (challenge.tasks ?? []).map((t) => ({ id: t.id, title: t.title, color: t.color, unit: t.unit, startMin: String(t.startMin ?? ''), startMax: String(t.startMax ?? ''), endMin: String(t.endMin ?? ''), endMax: String(t.endMax ?? '') })),
   } : EMPTY);
+  const [channels, setChannels] = useState<Channel[]>([]);
+  useEffect(() => { getChannels().then(setChannels).catch(() => {}); }, []);
+  const setTask = (i: number, patch: Partial<TaskForm>) => setF((p) => ({ ...p, tasks: p.tasks.map((t, k) => (k === i ? { ...t, ...patch } : t)) }));
+  const daily = f.kind === 'daily';
+  const tasksOk = !daily || (f.tasks.length > 0 && f.tasks.every((t) => t.title.trim() && (t.unit === 'check' || numOrU(t.startMin))));
   const [saving, setSaving] = useState(false);
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((p) => ({ ...p, [k]: v }));
-  const ok = f.title.trim().length > 0 && f.brief.trim().length > 0;
+  const ok = f.title.trim().length > 0 && f.brief.trim().length > 0 && tasksOk;
 
   const save = async () => {
     if (!ok) return;
@@ -198,6 +222,27 @@ function Editor({ challenge, uid, onClose, onSaved }: { challenge: Challenge | n
         loadoutMen: f.loadoutMen.trim() || undefined, loadoutWomen: f.loadoutWomen.trim() || undefined,
         resultType: f.resultType, resultLabel: f.resultLabel.trim() || undefined,
         status: f.status, startsAt: fromInput(f.startsAt), endsAt: fromInput(f.endsAt),
+        kind: f.kind,
+        pack: {
+          ...(f.packColor ? { color: f.packColor } : {}),
+          ...(f.packBig.trim() ? { big: f.packBig.trim() } : {}),
+          ...(f.packMid.trim() ? { mid: f.packMid.trim() } : {}),
+          ...(f.packSmall.trim() ? { small: f.packSmall.trim() } : {}),
+        },
+        requireReview: f.requireReview,
+        postChannelId: f.postChannelId || undefined,
+        ...(daily ? {
+          days: Math.min(MAX_DAYS, Math.max(1, Math.round(Number(f.days)) || 30)),
+          restPasses: Math.max(0, Math.round(Number(f.restPasses)) || 0),
+          taskMode: f.taskMode,
+          tasks: f.tasks.slice(0, MAX_TASKS).map((t): ChallengeTask => {
+            const sMin = numOrU(t.startMin), sMax = numOrU(t.startMax), eMin = numOrU(t.endMin), eMax = numOrU(t.endMax);
+            return {
+              id: t.id, title: t.title.trim().slice(0, 40), color: t.color, unit: t.unit,
+              ...(t.unit !== 'check' && sMin ? { startMin: sMin, ...(sMax ? { startMax: Math.max(sMin, sMax) } : {}), ...(eMin ? { endMin: eMin } : {}), ...(eMax ? { endMax: Math.max(eMin ?? 0, eMax) } : {}) } : {}),
+            };
+          }),
+        } : {}),
       };
       let id = challenge?.id;
       if (challenge) await updateChallenge(challenge.id, input);
@@ -237,6 +282,99 @@ function Editor({ challenge, uid, onClose, onSaved }: { challenge: Challenge | n
           <div><label className={label}>Loadout · Women</label><textarea value={f.loadoutWomen} onChange={(e) => set('loadoutWomen', e.target.value)} rows={2} placeholder={'35 kg bar\n8–10 kg dumbbells'} className={`${inputCls} resize-none`} /></div>
         </div>
         <div>
+          <label className={label}>Type</label>
+          <div className="flex gap-2">
+            {([['single', 'One-off test'], ['daily', 'Daily (30, 75, 90 days ...)']] as const).map(([k, t]) => (
+              <button key={k} type="button" onClick={() => setF((p) => ({ ...p, kind: k, tasks: k === 'daily' && p.tasks.length === 0 ? [newTask(0)] : p.tasks }))} className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${f.kind === k ? 'bg-accent text-black' : 'bg-surface-elevated text-text-secondary'}`}>{t}</button>
+            ))}
+          </div>
+          <p className="text-[11px] text-text-tertiary mt-1.5">{daily ? 'Runs for a number of days from the day each member starts. They open packs every day.' : 'Done once. The member sends a result.'}</p>
+        </div>
+
+        <div className="rounded-2xl border border-white/10 p-3">
+          <label className={label}>The pack</label>
+          <div className="flex gap-4">
+            <PrintedPack print={packPrint({ id: challenge?.id ?? f.title, title: f.title || 'Challenge', brief: f.brief, category: f.category, kind: f.kind, days: Number(f.days) || 30, pack: { color: f.packColor || undefined, big: f.packBig, mid: f.packMid, small: f.packSmall } })} w={104} sheen={false} className="flex-shrink-0" />
+            <div className="flex-1 min-w-0 space-y-2">
+              <div className="flex gap-1.5 flex-wrap">
+                <button type="button" onClick={() => set('packColor', '')} className={`h-7 px-2 rounded-lg text-[11px] font-bold ${f.packColor === '' ? 'bg-accent text-black' : 'bg-surface-elevated text-text-secondary'}`}>Auto</button>
+                {PACK_COLOR_IDS.map((c) => (
+                  <button key={c} type="button" onClick={() => set('packColor', c)} aria-label={c} title={c} className={`w-7 h-7 rounded-lg border-2 ${f.packColor === c ? 'border-white' : 'border-transparent'}`} style={{ background: PACK_COLORS[c][1] }} />
+                ))}
+              </div>
+              <input value={f.packBig} onChange={(e) => set('packBig', e.target.value)} maxLength={18} placeholder="Big line, e.g. 60 (leave empty for auto)" className={inputCls} />
+              <input value={f.packMid} onChange={(e) => set('packMid', e.target.value)} maxLength={24} placeholder="Under it, e.g. press-ups" className={inputCls} />
+              <input value={f.packSmall} onChange={(e) => set('packSmall', e.target.value)} maxLength={32} placeholder="Bottom line, e.g. Cadence test" className={inputCls} />
+            </div>
+          </div>
+        </div>
+
+        {daily && (
+          <div className="rounded-2xl border border-white/10 p-3 space-y-3">
+            <div className="grid grid-cols-2 gap-2">
+              <div><label className={label}>Length in days</label><input type="number" min={1} max={MAX_DAYS} value={f.days} onChange={(e) => set('days', e.target.value)} className={inputCls} /></div>
+              <div><label className={label}>Rest passes (missed days forgiven)</label><input type="number" min={0} max={60} value={f.restPasses} onChange={(e) => set('restPasses', e.target.value)} className={inputCls} /></div>
+            </div>
+            <p className="text-[11px] text-text-tertiary -mt-1">With 0 passes, one missed day sends the member back to day 1 (75 Hard rules).</p>
+            <div>
+              <label className={label}>Each day the member does</label>
+              <div className="flex gap-2">
+                {([['all', 'Every pack'], ['pick', 'Any one pack']] as const).map(([k, t]) => (
+                  <button key={k} type="button" onClick={() => set('taskMode', k)} className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${f.taskMode === k ? 'bg-accent text-black' : 'bg-surface-elevated text-text-secondary'}`}>{t}</button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-2.5">
+              <label className={label}>Packs (up to {MAX_TASKS})</label>
+              {f.tasks.map((t, i) => (
+                <div key={t.id} className="rounded-xl bg-surface-elevated p-2.5 space-y-2">
+                  <div className="flex gap-2 items-center">
+                    <input value={t.title} onChange={(e) => setTask(i, { title: e.target.value })} maxLength={40} placeholder={i === 0 ? 'Push-ups' : 'Read 10 pages'} className={inputCls} />
+                    <button type="button" onClick={() => setF((p) => ({ ...p, tasks: p.tasks.filter((_, k) => k !== i) }))} className="p-2 text-text-tertiary hover:text-danger" aria-label="Remove pack"><Trash2 className="w-4 h-4" /></button>
+                  </div>
+                  <div className="flex gap-1.5 flex-wrap items-center">
+                    {PACK_COLOR_IDS.map((c) => (
+                      <button key={c} type="button" onClick={() => setTask(i, { color: c })} aria-label={c} title={c} className={`w-6 h-6 rounded-md border-2 ${t.color === c ? 'border-white' : 'border-transparent'}`} style={{ background: PACK_COLORS[c][1] }} />
+                    ))}
+                    <span className="w-2" />
+                    {([['check', 'Just tick'], ['reps', 'Reps'], ['seconds', 'Seconds'], ['minutes', 'Minutes']] as const).map(([u, t2]) => (
+                      <button key={u} type="button" onClick={() => setTask(i, { unit: u })} className={`px-2 py-1 rounded-md text-[11px] font-medium ${t.unit === u ? 'bg-accent text-black' : 'bg-surface text-text-secondary'}`}>{t2}</button>
+                    ))}
+                  </div>
+                  {t.unit !== 'check' && (
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {([['startMin', 'Day 1 from'], ['startMax', 'Day 1 to'], ['endMin', 'Last day from'], ['endMax', 'Last day to']] as const).map(([k, ph]) => (
+                        <div key={k}><label className="text-[10px] text-text-tertiary block mb-0.5">{ph}</label><input type="number" min={1} value={t[k]} onChange={(e) => setTask(i, { [k]: e.target.value })} className={`${inputCls} !px-2 !py-1.5`} /></div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+              {f.tasks.length < MAX_TASKS && <Button size="sm" variant="secondary" onClick={() => setF((p) => ({ ...p, tasks: [...p.tasks, newTask(p.tasks.length)] }))}><Plus className="w-4 h-4" /> Add a pack</Button>}
+              <p className="text-[11px] text-text-tertiary">A pack with numbers deals a target inside the day&apos;s range, climbing from the day 1 range to the last-day range. Leave &quot;to&quot; empty for a fixed number.</p>
+            </div>
+          </div>
+        )}
+
+        <div className="rounded-2xl border border-white/10 p-3 space-y-3">
+          {!daily && (
+            <button type="button" role="switch" aria-checked={f.requireReview} onClick={() => set('requireReview', !f.requireReview)} className="w-full flex items-center gap-3 text-left">
+              <span className="flex-1">
+                <span className="block text-sm font-bold text-white">Check results before they count</span>
+                <span className="block text-[11px] text-text-tertiary">Off: a result counts, pays XP and joins the board at once. On: proof is required and you verify each one.</span>
+              </span>
+              <span className={`relative w-11 h-6 rounded-full transition-colors flex-shrink-0 ${f.requireReview ? 'bg-accent' : 'bg-white/15'}`}><span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all ${f.requireReview ? 'left-[22px]' : 'left-0.5'}`} /></span>
+            </button>
+          )}
+          <div>
+            <label className={label}>Results are posted to this channel</label>
+            <select value={f.postChannelId} onChange={(e) => set('postChannelId', e.target.value)} className={inputCls}>
+              <option value="">Auto: the channel with &quot;challenge&quot; in its name</option>
+              {channels.map((c) => <option key={c.id} value={c.id}>{c.emoji ? `${c.emoji} ` : ''}{c.name}</option>)}
+            </select>
+          </div>
+        </div>
+        <div>
           <label className={label}>Difficulty</label>
           <div className="flex gap-2">
             {(Object.keys(DIFFICULTY) as ChallengeDifficulty[]).map((d) => (
@@ -244,7 +382,7 @@ function Editor({ challenge, uid, onClose, onSaved }: { challenge: Challenge | n
             ))}
           </div>
         </div>
-        <div>
+        <div className={daily ? 'hidden' : ''}>
           <label className={label}>Result type</label>
           <div className="flex gap-2 flex-wrap">
             {RESULT_TYPES.map((r) => (
@@ -254,7 +392,7 @@ function Editor({ challenge, uid, onClose, onSaved }: { challenge: Challenge | n
           <input value={f.resultLabel} onChange={(e) => set('resultLabel', e.target.value)} placeholder="Label over the input, e.g. Time to rung 20 (optional)" className={`${inputCls} mt-2`} />
         </div>
         <div>
-          <label className={label}>XP for a verified finish</label>
+          <label className={label}>XP for a finish</label>
           <div className="flex items-center gap-2">
             <input type="number" min={0} max={5000} step={10} value={f.xpReward} onChange={(e) => set('xpReward', e.target.value)} className={`${inputCls} w-32`} />
             <span className="text-xs text-text-tertiary">A workout is roughly 200–800 XP. {DEFAULT_CHALLENGE_XP} is the default; a brutal one can pay more.</span>

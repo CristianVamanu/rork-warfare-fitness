@@ -104,25 +104,8 @@ export async function enterChallenge(challengeId: string, user: { uid: string; d
   await updateDoc(doc(db, 'challenges', challengeId), { entryCount: increment(1) }).catch(() => {});
 }
 
-/**
- * Turns a result into a number the board can sort. Time is "mm:ss" or
- * "h:mm:ss" to seconds; everything else is the first number in the text.
- * Returns undefined when nothing parses, and the entry still saves — an
- * unsortable result is a board problem, not a reason to lose someone's
- * submission.
- */
-export function parseResultValue(type: ChallengeResultType, text: string): number | undefined {
-  const t = text.trim();
-  if (!t) return undefined;
-  if (type === 'done') return 1;
-  if (type === 'time') {
-    const parts = t.split(':').map((p) => Number(p));
-    if (parts.some((n) => Number.isNaN(n))) return undefined;
-    return parts.reduce((acc, n) => acc * 60 + n, 0);
-  }
-  const m = t.replace(',', '.').match(/-?\d+(\.\d+)?/);
-  return m ? Number(m[0]) : undefined;
-}
+export { parseResultValue } from './challengeResult';
+import { parseResultValue } from './challengeResult';
 
 export async function submitChallengeResult(
   challenge: Challenge,
@@ -222,7 +205,7 @@ export async function updateChallenge(id: string, patch: Partial<ChallengeInput>
   // optional ones.
   const data: UpdateData<DocumentData> = { ...clean(patch), updatedAt: serverTimestamp() };
   if (patch.media) data.media = cleanMedia(patch.media);
-  for (const k of ['rules', 'category', 'loadoutMen', 'loadoutWomen', 'resultLabel', 'startsAt', 'endsAt'] as const) {
+  for (const k of ['rules', 'category', 'loadoutMen', 'loadoutWomen', 'resultLabel', 'startsAt', 'endsAt', 'postChannelId'] as const) {
     if (k in patch && (patch[k] === undefined || patch[k] === '')) data[k] = deleteField();
   }
   await updateDoc(doc(db, 'challenges', id), data);
@@ -317,4 +300,32 @@ export async function reopenEntry(challengeId: string, uid: string) {
 export async function getChallenge(id: string): Promise<Challenge | null> {
   const snap = await getDoc(doc(db, 'challenges', id));
   return snap.exists() ? ({ id: snap.id, ...snap.data() } as Challenge) : null;
+}
+
+// ── Results and daily progress (server-written) ──────────────────────────
+
+/** Sends a one-off challenge result. Enters the member if they had not
+ *  entered, and posts the result card to the community channel when
+ *  `share` is on. Pays out at once unless the challenge needs review. */
+export async function sendChallengeResult(challengeId: string, input: { result: string; note?: string; proof: PostMedia[]; share: boolean }): Promise<{ status: 'submitted' | 'verified'; xp: number; newAchievements: string[]; posted: boolean }> {
+  const out = await adminPost<{ status: 'submitted' | 'verified'; xp: number; newAchievements: string[]; posted: boolean }>('/api/challenges/submit', { challengeId, ...input, proof: cleanMedia(input.proof) ?? [] });
+  if (out.status === 'submitted') adminPost('/api/challenges/submitted', { challengeId }).catch(() => {});
+  return out;
+}
+
+const localToday = () => new Date().toLocaleDateString('sv-SE');
+
+/** Start, restart, or mark one pack done in a daily challenge. */
+export async function dailyChallengeAction(challengeId: string, action: 'start' | 'restart' | 'task', task?: { taskId: string; amount: number }): Promise<{ finished: boolean; xp: number }> {
+  return adminPost('/api/challenges/daily', { challengeId, action, today: localToday(), ...(task ?? {}) });
+}
+
+/** Posts today's finished day (or the finished challenge) to the community channel. */
+export async function shareChallengeDay(challengeId: string, input: { note?: string; media: PostMedia[] }): Promise<{ postId: string }> {
+  return adminPost('/api/challenges/share', { challengeId, today: localToday(), note: input.note, media: cleanMedia(input.media) ?? [] });
+}
+
+export async function getMyEntry(challengeId: string, uid: string): Promise<ChallengeEntry | null> {
+  const snap = await getDoc(doc(db, 'challenges', challengeId, 'entries', uid));
+  return snap.exists() ? ({ id: snap.id, ...snap.data() } as ChallengeEntry) : null;
 }

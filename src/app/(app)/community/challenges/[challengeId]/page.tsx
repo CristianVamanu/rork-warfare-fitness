@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic';
 
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { ChevronLeft, Users, CheckCircle2, Trophy, Heart, Trash2, Send, ShieldCheck, Clock, Flame, Loader2, Flag } from 'lucide-react';
+import { ChevronLeft, ChevronDown, Users, CheckCircle2, Trophy, Heart, Trash2, Send, ShieldCheck, Clock, Flame, Loader2, Flag } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { Card } from '@/components/ui/Card';
@@ -21,8 +21,13 @@ import { DEFAULT_CHALLENGE_XP } from '@/types';
 import { RESULT_TYPES, DIFFICULTY, timeline, bucket, betterFirst, toDate } from '@/components/community/challengeFormat';
 import {
   subscribeChallenge, subscribeMyEntry, subscribeEntries, subscribeChallengePosts,
-  enterChallenge, submitChallengeResult, createChallengePost, likeChallengePost, deleteChallengePost,
+  enterChallenge, sendChallengeResult, createChallengePost, likeChallengePost, deleteChallengePost,
 } from '@/lib/challenges';
+import { packPrint } from '@/lib/challengePack';
+import { resultLine } from '@/lib/challengeResult';
+import { PrintedPack } from '@/components/challenges/PrintedPack';
+import { RipPack } from '@/components/challenges/RipPack';
+import { DailyChallenge } from '@/components/challenges/DailyChallenge';
 import type { Challenge, ChallengeEntry, ChallengePost, PostMedia } from '@/types';
 
 const PROOF_MAX = 6;
@@ -76,6 +81,11 @@ export default function ChallengePage() {
   // pending review. Rejected and merely-entered stay off it.
   const board = useMemo(() => {
     if (!challenge) return [];
+    // A daily challenge ranks by days done: finishers first, then whoever is furthest in.
+    if (challenge.kind === 'daily') {
+      return entries.filter((e) => (e.dayReached ?? 0) > 0 || e.status === 'verified')
+        .sort((a, b) => Number(b.status === 'verified') - Number(a.status === 'verified') || (b.dayReached ?? 0) - (a.dayReached ?? 0));
+    }
     const cmp = betterFirst(challenge.resultType);
     const verified = entries.filter((e) => e.status === 'verified' && typeof e.resultValue === 'number').sort((a, b) => cmp(a.resultValue!, b.resultValue!));
     const verifiedNoValue = entries.filter((e) => e.status === 'verified' && typeof e.resultValue !== 'number');
@@ -132,47 +142,69 @@ export default function ChallengePage() {
         </div>
 
         <div className="px-4 py-4 max-w-2xl mx-auto space-y-4">
-          {/* Carousel */}
-          {challenge.media?.length > 0 && <FeedCarousel items={challenge.media} className="!mt-0" />}
-
-          {/* Brief + numbers */}
-          <Card className="p-4 space-y-3">
-            <div>
-              <h1 className="text-2xl font-black text-white leading-tight">{challenge.title}</h1>
-              <p className="text-sm text-text-secondary mt-1 leading-relaxed">{challenge.brief}</p>
-            </div>
-            <div className="flex items-center gap-4 text-xs text-text-secondary">
+          {/* Title and numbers */}
+          <div>
+            <p className="wf-readout text-[10px] font-bold text-accent">{challenge.kind === 'daily' ? `${challenge.days ?? 30}-day challenge` : 'Challenge'}{challenge.category ? ` · ${challenge.category}` : ''}</p>
+            <h1 className="text-3xl font-black italic text-white uppercase leading-[0.95] mt-1">{challenge.title}</h1>
+            <p className="text-sm text-text-secondary mt-2 leading-relaxed">{challenge.brief}</p>
+            <div className="flex items-center gap-4 text-xs text-text-secondary mt-2.5 flex-wrap">
               <span className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5" /> {challenge.entryCount ?? 0} entered</span>
               <span className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5" /> {challenge.verifiedCount ?? 0} finished</span>
+              <span className="px-2.5 py-0.5 rounded-full border border-accent/40 text-accent font-black tabular-nums">+{challenge.xpReward ?? DEFAULT_CHALLENGE_XP} XP</span>
               {when && <span className="ml-auto flex items-center gap-1.5 text-text-tertiary"><Clock className="w-3.5 h-3.5" /> {when}</span>}
             </div>
-            {(challenge.loadoutMen || challenge.loadoutWomen) && (
-              <div className="grid grid-cols-2 gap-2">
-                {challenge.loadoutMen && <Loadout who="Men" text={challenge.loadoutMen} />}
-                {challenge.loadoutWomen && <Loadout who="Women" text={challenge.loadoutWomen} />}
-              </div>
-            )}
-            {challenge.rules && (
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-accent mb-1">The rules</p>
-                <p className="text-sm text-white whitespace-pre-wrap leading-relaxed">{challenge.rules}</p>
-              </div>
-            )}
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-[11px] text-text-tertiary">Result: {rt.label.toLowerCase()} · {rt.hint}. Checked by an admin before it counts.</p>
-              <span className="flex-shrink-0 px-2.5 py-1 rounded-full border border-accent/40 text-accent text-xs font-black tabular-nums">+{challenge.xpReward ?? DEFAULT_CHALLENGE_XP} XP</span>
-            </div>
-          </Card>
+          </div>
 
-          {/* Enter / submit / status */}
-          <EntryAction
-            live={live}
-            state={state}
-            entry={entry}
-            entering={entering}
-            onEnter={onEnter}
-            onSubmit={() => setShowSubmit(true)}
-          />
+          {challenge.kind === 'daily' ? (
+            user && <DailyChallenge challenge={challenge} entry={entry} uid={user.uid} live={live} />
+          ) : (
+            <>
+              {/* The pack. Sealed until you enter; ripping it open is entering. */}
+              {!entry ? (
+                live ? (
+                  <div className="flex justify-center py-2">
+                    <RipPack print={packPrint(challenge)} w={200} label="Rip it open to start" busy={entering} opened={false} onOpen={onEnter} />
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center gap-3 py-2">
+                    <PrintedPack print={packPrint(challenge)} w={170} sheen={false} />
+                    <p className="text-sm text-text-secondary text-center">{state === 'upcoming' ? 'Not open yet. Come back when it goes live.' : 'This challenge is closed. The board stays up.'}</p>
+                  </div>
+                )
+              ) : (
+                <div className="flex items-center gap-4 rounded-2xl border border-accent/30 bg-accent/[0.07] p-4 ripz-card-in">
+                  <PrintedPack print={packPrint(challenge)} w={84} sheen={false} />
+                  <div className="flex-1 min-w-0">
+                    <EntryAction live={live} state={state} entry={entry} entering={entering} onEnter={onEnter} onSubmit={() => setShowSubmit(true)} review={challenge.requireReview === true} />
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+
+          {(challenge.loadoutMen || challenge.loadoutWomen) && (
+            <div className="grid grid-cols-2 gap-2">
+              {challenge.loadoutMen && <Loadout who="Men" text={challenge.loadoutMen} />}
+              {challenge.loadoutWomen && <Loadout who="Women" text={challenge.loadoutWomen} />}
+            </div>
+          )}
+
+          {/* Rules and the demo: one tap away before you start, open once you are in. */}
+          {(challenge.rules || challenge.media?.length > 0) && (
+            <details className="group rounded-2xl border border-white/10" style={{ backgroundColor: 'var(--card-glass-bg)' }} open={!!entry && challenge.kind !== 'daily'}>
+              <summary className="list-none cursor-pointer flex items-center justify-between px-4 py-3.5 text-sm font-bold text-white">
+                <span>Rules{challenge.media?.length > 0 ? ' · watch the demo' : ''}</span>
+                <ChevronDown className="w-4 h-4 text-text-tertiary transition-transform group-open:rotate-180" />
+              </summary>
+              <div className="px-4 pb-4 space-y-3">
+                {challenge.media?.length > 0 && <FeedCarousel items={challenge.media} className="!mt-0" />}
+                {challenge.rules && <p className="text-sm text-white whitespace-pre-wrap leading-relaxed">{challenge.rules}</p>}
+                {challenge.kind !== 'daily' && (
+                  <p className="text-[11px] text-text-tertiary">Result: {rt.label.toLowerCase()} · {rt.hint}. {challenge.requireReview ? 'Checked by an admin before it counts.' : 'It counts as soon as you send it.'}</p>
+                )}
+              </div>
+            </details>
+          )}
 
           {/* Bringing someone in is the retention move: a challenge done
               with a partner is one you actually finish. Shown once entered,
@@ -248,8 +280,8 @@ function Loadout({ who, text }: { who: string; text: string }) {
   );
 }
 
-function EntryAction({ live, state, entry, entering, onEnter, onSubmit }: {
-  live: boolean; state: ReturnType<typeof bucket>; entry: ChallengeEntry | null; entering: boolean; onEnter: () => void; onSubmit: () => void;
+function EntryAction({ live, state, entry, entering, onEnter, onSubmit, review }: {
+  live: boolean; state: ReturnType<typeof bucket>; entry: ChallengeEntry | null; entering: boolean; onEnter: () => void; onSubmit: () => void; review?: boolean;
 }) {
   if (!entry) {
     if (state === 'upcoming') return <Card className="p-4 text-center text-sm text-text-secondary">Not open yet. Come back when it goes live.</Card>;
@@ -266,7 +298,7 @@ function EntryAction({ live, state, entry, entering, onEnter, onSubmit }: {
         <Button fullWidth size="lg" onClick={onSubmit} disabled={!live}>
           <Send className="w-4 h-4" /> Submit my result
         </Button>
-        <p className="text-center text-[11px] text-text-tertiary">{live ? "You're in. Do it, film the end, submit." : 'Submissions closed.'}</p>
+        <p className="text-center text-[11px] text-text-tertiary">{live ? (review ? "You're in. Do it, film the end, submit." : "You're in. Do it, then send your result.") : 'Submissions closed.'}</p>
       </div>
     );
   }
@@ -285,8 +317,9 @@ function EntryAction({ live, state, entry, entering, onEnter, onSubmit }: {
 }
 
 function Board({ board, challenge, meUid }: { board: ChallengeEntry[]; challenge: Challenge; meUid?: string }) {
+  const daily = challenge.kind === 'daily';
   if (board.length === 0) {
-    return <Card className="p-8 text-center"><p className="text-white font-bold">Board is empty</p><p className="text-text-secondary text-sm mt-1">First verified result takes the top.</p></Card>;
+    return <Card className="p-8 text-center"><p className="text-white font-bold">Board is empty</p><p className="text-text-secondary text-sm mt-1">{daily ? 'Finish a day to get on it.' : 'First result takes the top.'}</p></Card>;
   }
   let rank = 0;
   const top = board.filter((e) => e.status === 'verified').slice(0, 3);
@@ -304,11 +337,11 @@ function Board({ board, challenge, meUid }: { board: ChallengeEntry[]; challenge
             <Avatar name={e.displayName} src={e.photoURL} size="sm" />
             <div className="flex-1 min-w-0">
               <p className="text-sm font-bold text-white truncate">{e.displayName}{me && <span className="text-text-tertiary font-normal"> (you)</span>}</p>
-              <p className="text-[11px] text-text-tertiary">{verified ? 'Verified' : 'Pending review'}</p>
+              <p className="text-[11px] text-text-tertiary">{daily ? (verified ? 'Finished' : 'In progress') : verified ? 'Verified' : 'Pending review'}</p>
             </div>
             <div className="text-right">
-              <p className="text-base font-black text-white tabular-nums">{e.result}</p>
-              {challenge.resultType !== 'time' && challenge.resultType !== 'done' && <p className="text-[10px] text-text-tertiary">{RESULT_TYPES.find((r) => r.id === challenge.resultType)?.unit}</p>}
+              <p className="text-base font-black text-white tabular-nums">{daily ? `${e.dayReached ?? 0} days` : e.result}</p>
+              {!daily && challenge.resultType !== 'time' && challenge.resultType !== 'done' && <p className="text-[10px] text-text-tertiary">{RESULT_TYPES.find((r) => r.id === challenge.resultType)?.unit}</p>}
             </div>
           </div>
         );
@@ -440,37 +473,58 @@ function Composer({ challengeId, user }: { challengeId: string; user: { uid: str
   );
 }
 
-function SubmitModal({ open, onClose, challenge, user }: {
+function SubmitModal({ open, onClose, challenge }: {
   open: boolean; onClose: () => void; challenge: Challenge; user: { uid: string; displayName: string; photoURL?: string | null; isAdmin?: boolean };
 }) {
   const rt = RESULT_TYPES.find((r) => r.id === challenge.resultType) ?? RESULT_TYPES[0];
+  const review = challenge.requireReview === true;
   const [result, setResult] = useState(challenge.resultType === 'done' ? 'Done' : '');
   const [note, setNote] = useState('');
   const [proof, setProof] = useState<PostMedia[]>([]);
+  const [share, setShare] = useState(true);
   const [saving, setSaving] = useState(false);
-  const ok = result.trim().length > 0 && proof.length > 0;
+  const [done, setDone] = useState<{ status: 'submitted' | 'verified'; xp: number; posted: boolean; result: string } | null>(null);
+  const ok = result.trim().length > 0 && (!review || proof.length > 0);
+  const print = packPrint(challenge);
   const submit = async () => {
     if (!ok) return;
     setSaving(true);
     try {
-      await submitChallengeResult(challenge, user, { result, note, proof });
-      toast.success('Submitted. An admin will verify it.');
-      onClose();
+      const out = await sendChallengeResult(challenge.id, { result, note, proof, share });
+      setDone({ ...out, result: result.trim() });
     } catch (err) {
-      console.error('[challenge] submit failed', err);
-      toast.error('Could not submit — try again');
+      toast.error((err as Error).message || 'Could not submit. Try again.');
     } finally {
       setSaving(false);
     }
   };
+  const close = () => { setDone(null); onClose(); };
+
+  if (done) {
+    return (
+      <Modal open={open} onClose={close} title="Result in" footer={<Button fullWidth onClick={close}>Done</Button>}>
+        <div className="text-center py-2 ripz-card-in">
+          <p className="wf-readout text-[10px] font-bold text-accent">{challenge.title}</p>
+          <p className="text-6xl font-black italic text-white tabular-nums leading-none mt-3">{challenge.resultType === 'done' ? 'Done' : done.result}</p>
+          {challenge.resultType !== 'done' && challenge.resultType !== 'time' && <p className="text-lg font-black italic text-white uppercase mt-1">{resultLine(challenge.resultType, done.result).replace(done.result, '').trim()}</p>}
+          <div className="flex items-center justify-center gap-2 mt-4 flex-wrap">
+            {done.status === 'verified' && done.xp > 0 && <span className="px-3 py-1 rounded-full border border-accent/40 text-accent text-xs font-black">+{done.xp} XP</span>}
+            <span className="px-3 py-1 rounded-full bg-white/10 text-white text-xs font-bold">{done.status === 'verified' ? 'On the board' : 'Waiting for an admin to check it'}</span>
+            {done.posted && <span className="px-3 py-1 rounded-full bg-white/10 text-white text-xs font-bold">Posted to the community</span>}
+          </div>
+        </div>
+      </Modal>
+    );
+  }
+
   return (
-    <Modal open={open} onClose={onClose} title="Submit your result"
-      footer={<div className="flex gap-2"><Button variant="secondary" fullWidth onClick={onClose}>Cancel</Button><Button fullWidth onClick={submit} loading={saving} disabled={!ok}>Submit</Button></div>}>
+    <Modal open={open} onClose={onClose} title="Send your result"
+      footer={<div className="flex gap-2"><Button variant="secondary" fullWidth onClick={onClose}>Cancel</Button><Button fullWidth onClick={submit} loading={saving} disabled={!ok}>{share ? 'Send and post' : 'Send'}</Button></div>}>
       <div className="space-y-4">
         <div>
           <label className="text-xs text-text-secondary mb-1.5 block">{challenge.resultLabel || rt.label}{rt.unit ? ` (${rt.unit})` : ''}</label>
           {challenge.resultType === 'done' ? (
-            <p className="text-sm text-white">Finishing is the result. Attach proof of the last rep.</p>
+            <p className="text-sm text-white">Finishing is the result.</p>
           ) : (
             <input value={result} onChange={(e) => setResult(e.target.value)} placeholder={rt.placeholder} inputMode={challenge.resultType === 'time' ? 'numeric' : 'decimal'}
               className="w-full bg-surface-elevated border border-white/8 rounded-xl px-3 py-2.5 text-lg font-black text-white tabular-nums placeholder:text-text-tertiary placeholder:font-normal" />
@@ -478,15 +532,24 @@ function SubmitModal({ open, onClose, challenge, user }: {
           <p className="text-[11px] text-text-tertiary mt-1">{rt.hint}</p>
         </div>
         <div>
-          <label className="text-xs text-text-secondary mb-1.5 block">Proof <span className="text-danger">*</span></label>
-          <MediaPicker value={proof} onChange={setProof} max={PROOF_MAX} label="Add your proof — a clip of the last round is best" />
-          <p className="text-[11px] text-text-tertiary mt-1">No proof, no verification. Show the load and the last reps.</p>
+          <label className="text-xs text-text-secondary mb-1.5 block">Photo or clip {review ? <span className="text-danger">*</span> : '(optional)'}</label>
+          <MediaPicker value={proof} onChange={setProof} max={PROOF_MAX} label={review ? 'Add your proof: a clip of the last round is best' : 'Add a photo or clip of it'} />
+          {review && <p className="text-[11px] text-text-tertiary mt-1">No proof, no verification. Show the load and the last reps.</p>}
         </div>
         <div>
           <label className="text-xs text-text-secondary mb-1.5 block">Note (optional)</label>
           <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Where it hurt, what you'd do differently…"
             className="w-full bg-surface-elevated border border-white/8 rounded-xl px-3 py-2.5 text-sm text-white placeholder:text-text-tertiary resize-none" />
         </div>
+        <button type="button" role="switch" aria-checked={share} onClick={() => setShare((v) => !v)}
+          className="w-full flex items-center gap-3 rounded-2xl border border-accent/40 bg-accent/[0.08] p-3 text-left">
+          <PrintedPack print={print} w={40} sheen={false} />
+          <span className="flex-1 min-w-0">
+            <span className="block text-sm font-bold text-white">Post to the challenges channel</span>
+            <span className="block text-xs text-text-secondary">Your result and clip, with this challenge&apos;s card</span>
+          </span>
+          <span className={`relative w-11 h-6 rounded-full transition-colors flex-shrink-0 ${share ? 'bg-accent' : 'bg-white/15'}`}><span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all ${share ? 'left-[22px]' : 'left-0.5'}`} /></span>
+        </button>
       </div>
     </Modal>
   );

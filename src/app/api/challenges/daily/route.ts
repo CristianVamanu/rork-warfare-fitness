@@ -1,0 +1,97 @@
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+import { NextRequest, NextResponse } from 'next/server';
+import { FieldValue } from 'firebase-admin/firestore';
+import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
+import { verifyAuthedNotTfaPending } from '@/lib/verifyAdmin';
+import { rateLimit } from '@/lib/rateLimit';
+import { dailyView, logTask, isDateKey, totalDays, type DailyView } from '@/lib/challengeDaily';
+import { isOpen, payFinish } from '@/lib/challengesServer';
+import type { Challenge, DailyRecord } from '@/types';
+
+/**
+ * A member's day-by-day progress through a daily challenge.
+ *
+ *   start    begin the run today (entering the challenge if needed)
+ *   task     mark one pack done for today
+ *   restart  begin again from day 1, after a failed run
+ *
+ * The record lives on the member's entry and is only written here, so a
+ * day cannot be ticked from the browser's console. "Today" is the member's
+ * own calendar date, sent by the app and accepted only within a day of the
+ * server's date, which covers every time zone and nothing more. Finishing
+ * the last day pays out on the spot: XP, the badge, the board.
+ */
+export async function POST(req: NextRequest) {
+  const check = await verifyAuthedNotTfaPending(req);
+  if ('error' in check) return NextResponse.json({ error: check.error }, { status: check.status });
+  const limit = await rateLimit({ scope: 'challenge-daily', key: check.uid, windowMs: 60_000, max: 40 });
+  if (!limit.allowed) return NextResponse.json({ error: 'Slow down a moment.' }, { status: 429 });
+  const app = getAdminApp();
+  if (!app) return NextResponse.json({ error: 'Firebase Admin not configured' }, { status: 500 });
+
+  const body = await req.json().catch(() => null) as { challengeId?: string; action?: string; taskId?: string; amount?: number; today?: string } | null;
+  const challengeId = typeof body?.challengeId === 'string' ? body.challengeId : '';
+  const action = body?.action;
+  const today = body?.today;
+  if (!challengeId || (action !== 'start' && action !== 'task' && action !== 'restart')) return NextResponse.json({ error: 'Bad request' }, { status: 400 });
+  if (!isDateKey(today)) return NextResponse.json({ error: 'Bad date' }, { status: 400 });
+  const drift = Math.abs(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10)) - Date.now());
+  if (drift > 2 * 86_400_000) return NextResponse.json({ error: 'Check the date on your phone.' }, { status: 400 });
+
+  const db = getAdminDb(app);
+  const chRef = db.collection('challenges').doc(challengeId);
+  const entryRef = chRef.collection('entries').doc(check.uid);
+  const userRef = db.collection('users').doc(check.uid);
+
+  let out: { daily: DailyRecord; view: DailyView; finished: boolean; xp: number } | null = null;
+  try {
+    await db.runTransaction(async (tx) => {
+      const [ch, entry, user] = await Promise.all([tx.get(chRef), tx.get(entryRef), tx.get(userRef)]);
+      if (!ch.exists) throw new Error('Challenge not found');
+      const c = ch.data() as Omit<Challenge, 'id'>, u = user.data() ?? {};
+      if (c.kind !== 'daily') throw new Error('This is not a daily challenge.');
+      const e = entry.data();
+      const rec = (e?.daily ?? null) as DailyRecord | null;
+      const total = totalDays(c);
+
+      if (action === 'start' || action === 'restart') {
+        if (!isOpen(c)) throw new Error('This challenge is not open.');
+        const before = dailyView(c, rec, today);
+        if (action === 'start' && before.state !== 'none') { out = { daily: rec!, view: before, finished: false, xp: 0 }; return; }
+        if (action === 'restart' && before.state !== 'failed') throw new Error('You can only start again after a failed run.');
+        const daily: DailyRecord = { startedOn: today, log: {}, ...(action === 'restart' ? { restarts: (rec?.restarts ?? 0) + 1 } : {}) };
+        if (e) tx.update(entryRef, { daily, dayReached: 0, status: e.status === 'verified' ? 'verified' : 'entered' });
+        else {
+          tx.set(entryRef, {
+            challengeId, userId: check.uid, displayName: String(u.displayName || 'Athlete').slice(0, 80),
+            ...(u.photoURL ? { photoURL: String(u.photoURL) } : {}), status: 'entered', enteredAt: FieldValue.serverTimestamp(), daily, dayReached: 0,
+          });
+          tx.update(chRef, { entryCount: FieldValue.increment(1) });
+        }
+        out = { daily, view: dailyView(c, daily, today), finished: false, xp: 0 };
+        return;
+      }
+
+      if (!rec) throw new Error('Start the challenge first.');
+      const taskId = typeof body?.taskId === 'string' ? body.taskId : '';
+      const res = logTask(c, rec, today, taskId, Number(body?.amount));
+      if ('error' in res) throw new Error(res.error);
+      const finished = res.view.state === 'complete' && e?.status !== 'verified';
+      tx.update(entryRef, {
+        daily: res.rec, dayReached: res.view.doneCount,
+        ...(finished ? { status: 'verified', result: `${total} days`, resultValue: total, submittedAt: FieldValue.serverTimestamp(), reviewedAt: FieldValue.serverTimestamp() } : {}),
+      });
+      let xp = 0;
+      if (finished) { xp = payFinish(tx, { chRef, userRef }, challengeId, c, u, `${total} days`).xp; tx.update(chRef, { submissionCount: FieldValue.increment(1) }); }
+      out = { daily: res.rec, view: res.view, finished, xp };
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Could not save';
+    const known = /not found|not open|not a daily|start|run is over|already|not part/i.test(msg);
+    if (!known) console.error('[challenges/daily] failed:', err);
+    return NextResponse.json({ error: known ? msg : 'Could not save. Try again.' }, { status: known ? 400 : 500 });
+  }
+  return NextResponse.json({ ok: true, ...(out as unknown as object) });
+}

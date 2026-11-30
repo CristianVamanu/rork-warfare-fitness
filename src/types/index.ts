@@ -657,6 +657,47 @@ export type ChallengeStatus = 'draft' | 'live' | 'closed';
 export type ChallengeResultType = 'time' | 'reps' | 'load' | 'distance' | 'done';
 export type ChallengeDifficulty = 'standard' | 'hard' | 'brutal';
 
+/** The foil colours a challenge pack can be printed on (public/ripz/<color>_back.webp). */
+export type PackColor = 'gold' | 'blue' | 'green' | 'red' | 'purple' | 'teal' | 'steel';
+/** What is printed on a challenge's pack. Every line is optional: missing
+ *  ones are worked out from the title and brief (lib/challengePack). */
+export interface ChallengePackPrint { color?: PackColor; big?: string; mid?: string; small?: string }
+/** 'single' is a one-off test with a result; 'daily' runs for a number of days. */
+export type ChallengeKind = 'single' | 'daily';
+export type DailyTaskUnit = 'check' | 'reps' | 'seconds' | 'minutes';
+/** One pack of a daily challenge: a thing to do on a day. With a range the
+ *  pack deals a number that climbs from the start range to the end range
+ *  over the challenge; 'check' is simply done or not done. */
+export interface ChallengeTask {
+  id: string;
+  title: string;
+  color: PackColor;
+  unit: DailyTaskUnit;
+  startMin?: number; startMax?: number;
+  endMin?: number; endMax?: number;
+}
+/** A member's progress through a daily challenge, kept on their entry. */
+export interface DailyRecord {
+  /** Local calendar date of day 1, 'YYYY-MM-DD'. */
+  startedOn: string;
+  /** Per day number: the date it was logged on and what was done (task id → amount, 1 for a tick). */
+  log: Record<string, { date: string; done: Record<string, number> }>;
+  /** How many times the member has started over. */
+  restarts?: number;
+}
+/** The card a challenge result carries into a community channel post. */
+export interface ChallengeCard {
+  challengeId: string;
+  title: string;
+  color: PackColor;
+  big: string;
+  mid?: string;
+  /** The headline: "52 reps", "Day 12 of 75", "Finished". */
+  line: string;
+  sub?: string;
+  verified?: boolean;
+}
+
 export interface Challenge {
   id: string;
   title: string;
@@ -687,6 +728,23 @@ export interface Challenge {
   /** Shown as the banner at the top of every member's home screen while
    *  live. At most one challenge carries it; the admin list sets it. */
   featuredOnHome?: boolean;
+  /** The print on this challenge's foil pack. */
+  pack?: ChallengePackPrint;
+  /** true: a result only counts once an admin has verified it. Absent or
+   *  false: it counts, pays XP and joins the board as soon as it is sent. */
+  requireReview?: boolean;
+  /** Community channel results are posted into. Absent: the channel whose
+   *  name contains "challenge". */
+  postChannelId?: string;
+  kind?: ChallengeKind;
+  // ── daily challenges only ──
+  /** Length in days (7, 30, 75, 90 ...). */
+  days?: number;
+  /** Missed days forgiven before the run fails. */
+  restPasses?: number;
+  /** 'all': every pack every day. 'pick': any one pack a day. */
+  taskMode?: 'all' | 'pick';
+  tasks?: ChallengeTask[];
   createdBy: string;
   createdAt: unknown;
   updatedAt?: unknown;
@@ -727,6 +785,14 @@ export interface ChallengeEntry {
   reviewNote?: string;
   /** Set by the reminder cron so nobody is nagged twice. */
   remindedAt?: unknown;
+  /** Daily challenges: the day-by-day record. Written by the server. */
+  daily?: DailyRecord;
+  /** Furthest day completed, for the board. */
+  dayReached?: number;
+  /** Days already posted to the community channel ('done' for the finish). */
+  sharedDays?: string[];
+  /** The community channel post carrying this entry's result card. */
+  channelPostId?: string;
 }
 
 /** challenges/{id}/posts — the challenge feed. Same shape as a channel post
@@ -790,6 +856,8 @@ export interface ChannelPost {
   /** Ideas boards only: where the admin says this suggestion stands. In an
    *  ideas channel `likes` doubles as the vote list, one uid per vote. */
   status?: IdeaStatus;
+  /** A challenge result shared into the channel; written by the server. */
+  challengeCard?: ChallengeCard;
   createdAt: unknown;
 }
 

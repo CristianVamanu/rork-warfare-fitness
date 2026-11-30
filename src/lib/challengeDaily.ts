@@ -1,0 +1,131 @@
+/**
+ * Daily challenges: the rules, with no clock and no storage.
+ *
+ * A daily challenge runs for a set number of days from the day the member
+ * starts. Each day has packs (tasks). In 'all' mode the day counts once
+ * every pack is done; in 'pick' mode any one pack will do. A missed day
+ * spends a rest pass; one miss more than the passes allow and the run has
+ * failed, and the member starts again from day 1. The days are calendar
+ * days in the member's own time zone, the same as the 30-day Ripz
+ * challenge. Pure, so the server route and the screen agree and the tests
+ * can pin every promise.
+ */
+import type { Challenge, ChallengeTask, DailyRecord } from '@/types';
+
+export const MAX_DAYS = 365;
+export const MAX_TASKS = 8;
+
+type DailyChallenge = Pick<Challenge, 'days' | 'restPasses' | 'taskMode' | 'tasks'>;
+
+export const totalDays = (c: DailyChallenge) => Math.min(MAX_DAYS, Math.max(1, Math.round(Number(c.days) || 30)));
+export const passesFor = (c: DailyChallenge) => Math.max(0, Math.round(Number(c.restPasses) || 0));
+export const tasksOf = (c: DailyChallenge): ChallengeTask[] => (Array.isArray(c.tasks) ? c.tasks.slice(0, MAX_TASKS) : []);
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+export const isDateKey = (s: unknown): s is string => typeof s === 'string' && DATE.test(s);
+
+/** Day number of `today` for a run that began on `startedOn` (1-based). */
+export function dayNumber(startedOn: string, today: string): number {
+  const a = Date.UTC(+startedOn.slice(0, 4), +startedOn.slice(5, 7) - 1, +startedOn.slice(8, 10));
+  const b = Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10));
+  return Math.round((b - a) / 86_400_000) + 1;
+}
+
+/** Is everything a day asks for done? */
+export function dayComplete(c: DailyChallenge, done: Record<string, number> | undefined): boolean {
+  const tasks = tasksOf(c);
+  if (!done || tasks.length === 0) return false;
+  const n = tasks.filter((t) => done[t.id] != null).length;
+  return c.taskMode === 'pick' ? n >= 1 : n === tasks.length;
+}
+
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+/**
+ * What a pack asks for on a given day: null for a tick-box task, otherwise
+ * a number inside the day's range. The range slides from the start range
+ * on day 1 to the end range on the last day. The number is fixed by the
+ * seed (member + challenge), so opening the pack twice shows the same one.
+ */
+export function taskTarget(task: ChallengeTask, day: number, total: number, seed: string): number | null {
+  if (task.unit === 'check') return null;
+  const sMin = Number(task.startMin), sMax = Number(task.startMax ?? task.startMin);
+  if (!(sMin > 0)) return null;
+  const eMin = Number(task.endMin) > 0 ? Number(task.endMin) : sMin;
+  const eMax = Number(task.endMax) > 0 ? Number(task.endMax) : Math.max(eMin, Number.isFinite(sMax) ? sMax : sMin);
+  const k = total <= 1 ? 0 : Math.min(1, Math.max(0, (day - 1) / (total - 1)));
+  const lo = sMin + (eMin - sMin) * k, hi = Math.max(lo, (Number.isFinite(sMax) ? sMax : sMin) + (eMax - (Number.isFinite(sMax) ? sMax : sMin)) * k);
+  const step = hi >= 40 ? 5 : 1;
+  const a = Math.max(1, Math.round(lo / step)), b = Math.max(a, Math.round(hi / step));
+  return (a + (hash(`${seed}|${task.id}|${day}`) % (b - a + 1))) * step;
+}
+
+export type DailyState = 'none' | 'active' | 'failed' | 'complete';
+export interface DailyView {
+  state: DailyState;
+  /** Today's day number, 1..total (total once past the end). */
+  day: number;
+  total: number;
+  doneToday: boolean;
+  /** Task ids done today. */
+  doneTasks: string[];
+  doneCount: number;
+  missed: number;
+  passesLeft: number;
+  /** One entry per day 1..total. */
+  grid: ('done' | 'missed' | 'today' | 'ahead')[];
+}
+
+export function dailyView(c: DailyChallenge, rec: DailyRecord | null | undefined, today: string): DailyView {
+  const total = totalDays(c), passes = passesFor(c);
+  const empty: DailyView = { state: 'none', day: 1, total, doneToday: false, doneTasks: [], doneCount: 0, missed: 0, passesLeft: passes, grid: Array(total).fill('ahead') };
+  if (!rec || !isDateKey(rec.startedOn) || !isDateKey(today)) return empty;
+  const raw = dayNumber(rec.startedOn, today);
+  if (raw < 1) return empty; // clock moved backwards: treat as not started
+  const log = rec.log ?? {};
+  const isDone = (d: number) => dayComplete(c, log[String(d)]?.done);
+  const day = Math.min(total, raw), past = raw > total;
+  let missed = 0, doneCount = 0;
+  const grid: DailyView['grid'] = [];
+  for (let d = 1; d <= total; d++) {
+    if (isDone(d)) { doneCount++; grid.push('done'); }
+    else if (d < raw) { missed++; grid.push('missed'); }
+    else if (d === raw) grid.push('today');
+    else grid.push('ahead');
+  }
+  const state: DailyState = missed > passes ? 'failed' : (isDone(total) || past) ? 'complete' : 'active';
+  const doneTasks = past ? [] : Object.keys(log[String(day)]?.done ?? {});
+  return { state, day, total, doneToday: !past && isDone(day), doneTasks, doneCount, missed, passesLeft: Math.max(0, passes - missed), grid };
+}
+
+/**
+ * Marks one pack done for today and returns the new record, or an error
+ * the caller can show. `amount` is what was done (reps, seconds); a
+ * tick-box task records 1.
+ */
+export function logTask(c: DailyChallenge, rec: DailyRecord, today: string, taskId: string, amount: number): { rec: DailyRecord; view: DailyView } | { error: string } {
+  const before = dailyView(c, rec, today);
+  if (before.state === 'none') return { error: 'Start the challenge first.' };
+  if (before.state === 'failed') return { error: 'This run is over. Start again from day 1.' };
+  if (before.state === 'complete') return { error: 'You have already finished this challenge.' };
+  const task = tasksOf(c).find((t) => t.id === taskId);
+  if (!task) return { error: 'That pack is not part of this challenge.' };
+  const key = String(before.day);
+  const dayLog = rec.log?.[key] ?? { date: today, done: {} };
+  if (dayLog.done[taskId] != null) return { rec, view: before };
+  const value = task.unit === 'check' ? 1 : Math.min(100000, Math.max(1, Math.round(Number(amount) || 0)));
+  const next: DailyRecord = { ...rec, log: { ...(rec.log ?? {}), [key]: { date: today, done: { ...dayLog.done, [taskId]: value } } } };
+  return { rec: next, view: dailyView(c, next, today) };
+}
+
+/** "45 reps", "2:30", "20 min". */
+export function formatTarget(task: Pick<ChallengeTask, 'unit'>, n: number | null): string {
+  if (n == null) return '';
+  if (task.unit === 'seconds') return n >= 60 ? `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}` : `${n} sec`;
+  if (task.unit === 'minutes') return `${n} min`;
+  return `${n} reps`;
+}

@@ -11,7 +11,14 @@ import { Card } from '@/components/ui/Card';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { PaywallGate } from '@/components/ui/PaywallGate';
 import { CommunityTabs } from '@/components/community/CommunityTabs';
-import { getChallenges } from '@/lib/challenges';
+import { useRouter } from 'next/navigation';
+import { getChallenges, getMyEntry } from '@/lib/challenges';
+import { packPrint } from '@/lib/challengePack';
+import { dailyView } from '@/lib/challengeDaily';
+import { useLocalDate } from '@/hooks/useLocalDate';
+import { PrintedPack } from '@/components/challenges/PrintedPack';
+import { ChallengeWheel } from '@/components/challenges/ChallengeWheel';
+import { DEFAULT_CHALLENGE_XP, type ChallengeEntry } from '@/types';
 import { bucket, timeline, DIFFICULTY } from '@/components/community/challengeFormat';
 import type { Challenge } from '@/types';
 
@@ -21,7 +28,12 @@ import type { Challenge } from '@/types';
  * people tap — how many are in, how many have finished.
  */
 export default function ChallengesPage() {
-  const { profile } = useAuth();
+  const { user, profile } = useAuth();
+  const router = useRouter();
+  const today = useLocalDate();
+  const [frontId, setFrontId] = useState<string | null>(null);
+  // The member's own entries in the live challenges, for "Day 12 of 75" and "Entered".
+  const [mine, setMine] = useState<Record<string, ChallengeEntry | null>>({});
   const isAdmin = profile?.role === 'admin' || profile?.role === 'trainer';
   const [all, setAll] = useState<Challenge[]>([]);
   const [loading, setLoading] = useState(true);
@@ -29,6 +41,13 @@ export default function ChallengesPage() {
   useEffect(() => {
     getChallenges().then(setAll).catch(() => {}).finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    const live = all.filter((c) => bucket(c) === 'live').slice(0, 12);
+    Promise.all(live.map((c) => getMyEntry(c.id, user.uid).then((e) => [c.id, e] as const).catch(() => [c.id, null] as const)))
+      .then((rows) => setMine(Object.fromEntries(rows)));
+  }, [all, user]);
 
   const groups = {
     live: all.filter((c) => bucket(c) === 'live'),
@@ -66,7 +85,46 @@ export default function ChallengesPage() {
             </Card>
           ) : (
             <>
-              <Section title="Live now" items={groups.live} emphasis />
+              {groups.live.length > 0 && (() => {
+                const front = groups.live.find((c) => c.id === frontId) ?? groups.live[0];
+                const e = mine[front.id];
+                const diff = DIFFICULTY[front.difficulty] ?? DIFFICULTY.standard;
+                const v = front.kind === 'daily' && e?.daily ? dailyView(front, e.daily, today) : null;
+                return (
+                  <section>
+                    <h2 className="text-xs font-bold uppercase tracking-[0.18em] mb-1 text-accent">Live now · pick your challenge</h2>
+                    <ChallengeWheel
+                      items={groups.live.slice(0, 12).map((c) => ({ key: c.id, label: c.title, print: packPrint(c) }))}
+                      onPick={(it) => router.push(`/community/challenges/${it.key}`)}
+                      onFront={(it) => setFrontId(it.key)}
+                      pickLabel={(it) => `Open ${it.label}`}
+                      spinLabel="Spin for a random challenge"
+                    />
+                    <Link href={`/community/challenges/${front.id}`} className="block mt-4 rounded-2xl border border-accent/30 bg-accent/[0.07] p-4">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="px-2 py-0.5 rounded-full bg-accent text-black text-[10px] font-black tracking-wider uppercase">Live</span>
+                        <span className="px-2 py-0.5 rounded-full border border-accent/40 text-accent text-[10px] font-black">+{front.xpReward ?? DEFAULT_CHALLENGE_XP} XP</span>
+                        {front.kind === 'daily' && <span className="px-2 py-0.5 rounded-full bg-white/10 text-white text-[10px] font-bold uppercase">{v && v.state === 'active' ? `Day ${v.day} of ${v.total}` : `${front.days ?? 30} days`}</span>}
+                        {e && front.kind !== 'daily' && <span className="px-2 py-0.5 rounded-full bg-white/10 text-white text-[10px] font-bold uppercase">{e.status === 'verified' ? 'Done' : e.status === 'submitted' ? 'Sent' : 'Entered'}</span>}
+                        <span className="ml-auto flex items-center gap-0.5" aria-label={diff.label} title={diff.label}>
+                          {[1, 2, 3].map((n) => <span key={n} className={`w-1.5 h-3 rounded-sm ${n <= diff.bars ? 'bg-accent' : 'bg-white/20'}`} />)}
+                        </span>
+                      </div>
+                      <p className="text-xl font-black text-white leading-tight mt-2">{front.title}</p>
+                      <p className="text-sm text-text-secondary mt-1 line-clamp-2">{front.brief}</p>
+                      <div className="flex items-center gap-4 text-xs text-text-secondary mt-2.5">
+                        <span className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5" /> {front.entryCount ?? 0} entered</span>
+                        <span className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5" /> {front.verifiedCount ?? 0} finished</span>
+                        {timeline(front) && <span className="ml-auto text-text-tertiary">{timeline(front)}</span>}
+                        <ChevronRight className="w-4 h-4 text-text-tertiary" />
+                      </div>
+                      {v && v.state === 'active' && (
+                        <div className="h-1.5 rounded-full bg-white/10 overflow-hidden mt-3"><div className="h-full rounded-full bg-accent" style={{ width: `${Math.round((v.doneCount / v.total) * 100)}%` }} /></div>
+                      )}
+                    </Link>
+                  </section>
+                );
+              })()}
               <Section title="Coming up" items={groups.upcoming} />
               <Section title="Completed" items={groups.completed} />
               {isAdmin && <Section title="Drafts (only you see these)" items={groups.draft} />}
@@ -91,54 +149,28 @@ function Section({ title, items, emphasis = false }: { title: string; items: Cha
 }
 
 function ChallengeCard({ c, index }: { c: Challenge; index: number }) {
-  const cover = c.media?.[0];
   const when = timeline(c);
   const state = bucket(c);
-  const diff = DIFFICULTY[c.difficulty] ?? DIFFICULTY.standard;
   return (
     <div className="wf-rise" style={{ animationDelay: `${index * 0.05}s` }}>
       <Link href={`/community/challenges/${c.id}`}>
-        <Card className="overflow-hidden hover:border-accent/30 transition-colors card-float">
-          {/* Cover: the first carousel frame, shown whole. The frames are
-              portrait reel covers with the headline running most of their
-              height, so any crop cuts the words in half; instead the frame
-              sits in a 4:5 box, letterboxed over a blurred copy of itself. */}
-          <div className="wf-dark relative aspect-[4/5] bg-black overflow-hidden">
-            {cover ? (
-              <>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={cover.type === 'video' ? (cover.posterURL ?? cover.url) : cover.url} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover scale-125 blur-2xl opacity-60" />
-                {cover.type === 'video'
-                  ? <video src={cover.url} poster={cover.posterURL} muted playsInline preload="metadata" className="absolute inset-0 w-full h-full object-contain" />
-                  // eslint-disable-next-line @next/next/no-img-element
-                  : <img src={cover.url} alt="" className="absolute inset-0 w-full h-full object-contain" />}
-              </>
-            ) : (
-              <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 70% 60% at 50% 40%, rgba(var(--accent-rgb) / 0.3), rgba(0,0,0,0.6) 100%)' }} />
-            )}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
-            <div className="absolute top-3 left-3 flex items-center gap-2">
-              {state === 'live' && (
-                <span className="px-2 py-0.5 rounded-full bg-accent text-black text-[10px] font-black tracking-wider uppercase shadow-glow-sm">Live</span>
-              )}
-              {state === 'upcoming' && <span className="px-2 py-0.5 rounded-full bg-white/15 backdrop-blur text-white text-[10px] font-bold tracking-wider uppercase">Soon</span>}
-              {state === 'completed' && <span className="px-2 py-0.5 rounded-full bg-white/10 backdrop-blur text-text-secondary text-[10px] font-bold tracking-wider uppercase">Closed</span>}
+        <Card className="p-3 flex items-center gap-3.5 hover:border-accent/30 transition-colors">
+          <PrintedPack print={packPrint(c)} w={62} sheen={false} className="flex-shrink-0" />
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2">
+              {state === 'upcoming' && <span className="px-2 py-0.5 rounded-full bg-white/15 text-white text-[10px] font-bold tracking-wider uppercase">Soon</span>}
+              {state === 'completed' && <span className="px-2 py-0.5 rounded-full bg-white/10 text-text-secondary text-[10px] font-bold tracking-wider uppercase">Closed</span>}
               {state === 'draft' && <span className="px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-[10px] font-bold tracking-wider uppercase flex items-center gap-1"><Lock className="w-2.5 h-2.5" /> Draft</span>}
+              {c.category && <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-accent truncate">{c.category}</span>}
             </div>
-            <div className="absolute top-3 right-3 flex items-center gap-0.5" aria-label={diff.label} title={diff.label}>
-              {[1, 2, 3].map((n) => <span key={n} className={`w-1.5 h-3 rounded-sm ${n <= diff.bars ? 'bg-accent' : 'bg-white/20'}`} />)}
-            </div>
-            <div className="absolute bottom-3 left-4 right-4">
-              {c.category && <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-accent mb-0.5">{c.category}</p>}
-              <p className="text-xl font-black text-white leading-tight">{c.title}</p>
-            </div>
+            <p className="text-base font-black text-white leading-tight mt-1 truncate">{c.title}</p>
+            <p className="text-xs text-text-secondary mt-1 flex items-center gap-3">
+              <span className="flex items-center gap-1"><Users className="w-3 h-3" /> {c.entryCount ?? 0}</span>
+              <span className="flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /> {c.verifiedCount ?? 0}</span>
+              {when && <span className="text-text-tertiary">{when}</span>}
+            </p>
           </div>
-          <div className="px-4 py-3 flex items-center gap-4 text-xs text-text-secondary">
-            <span className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5" /> {c.entryCount ?? 0} entered</span>
-            <span className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5" /> {c.verifiedCount ?? 0} finished</span>
-            {when && <span className="ml-auto text-text-tertiary">{when}</span>}
-            <ChevronRight className="w-4 h-4 text-text-tertiary" />
-          </div>
+          <ChevronRight className="w-4 h-4 text-text-tertiary flex-shrink-0" />
         </Card>
       </Link>
     </div>

@@ -12,6 +12,7 @@ import { extractVideoThumbnail } from '@/lib/videoThumbnail';
 import { getIdToken } from 'firebase/auth';
 import { FeedMedia } from '@/components/community/FeedMedia';
 import { FeedCarousel } from '@/components/community/FeedCarousel';
+import { ChallengeResultCard } from '@/components/challenges/ChallengeResultCard';
 import toast from 'react-hot-toast';
 import { ReportModal, type ReportSubject } from '@/components/community/ReportModal';
 import { useAuth } from '@/contexts/AuthContext';
@@ -453,6 +454,7 @@ function PostCard({
         </p>
       )}
       <FeedCarousel items={mediaOf(post)} />
+      {post.challengeCard && <ChallengeResultCard card={post.challengeCard} />}
       <div className="flex items-center gap-4 mt-4">
         {ideas ? (
           <button
