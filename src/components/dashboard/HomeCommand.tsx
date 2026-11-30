@@ -6,6 +6,7 @@
  * today's numbers, the Nutrition / Hydration / Recovery cards, today's
  * challenge and the streak. Dark glass with amber glow, same on web and apps.
  */
+import { FluidFlame } from './FluidFlame';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Sparkles, Play, ChevronRight, Flame, Droplet, Dumbbell, Trophy, Utensils, Flower2, Plus, Minus, Beef, Footprints, CalendarCheck } from 'lucide-react';
@@ -244,6 +245,8 @@ function StreakFlame({ lit, days }: { lit: boolean; days: number }) {
   // Trained today: full size. Each day without a session shrinks it, until
   // the streak dies and it goes out.
   const size = lit ? [1, 0.86, 0.72, 0.6, 0.5][Math.min(Math.max(days, 0), 4)] : 0.8;
+  // Lit: the live shader fire. Out: the still, grey flame below.
+  if (lit) return <FluidFlame size={size} />;
   return (
     <svg viewBox="-20 -8 160 340" aria-hidden className={`hc-flame-v absolute left-1/2 top-0 h-full w-auto overflow-visible${lit ? ' is-lit' : ''}`}
       style={{ transform: `translateX(-50%) scale(${size})`, transformOrigin: '50% 90%', transition: 'transform .6s ease' }}>
