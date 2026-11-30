@@ -128,7 +128,8 @@ export function FluidFlame({ size, className = '' }: { size: number; className?:
       raf = 0;
       if (!visible || document.hidden) return;
       resize();
-      gl.uniform2f(uR, cv.width, cv.height); gl.uniform1f(uT, ((performance.now() - t0) / 1000) % 1800); // kept small for precision gl.uniform1f(uK, 1);
+      gl.uniform2f(uR, cv.width, cv.height); // the clock wraps every 30 min so it stays precise on low-precision GPUs
+      gl.uniform1f(uT, ((performance.now() - t0) / 1000) % 1800); gl.uniform1f(uK, 1);
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       raf = requestAnimationFrame(frame);
     };
