@@ -245,7 +245,7 @@ function StreakFlame({ lit, days }: { lit: boolean; days: number }) {
   // the streak dies and it goes out.
   const size = lit ? [1, 0.86, 0.72, 0.6, 0.5][Math.min(Math.max(days, 0), 4)] : 0.8;
   return (
-    <svg viewBox="-12 -10 144 192" aria-hidden className={`hc-flame-v absolute left-1/2 top-0 h-full w-auto overflow-visible${lit ? ' is-lit' : ''}`}
+    <svg viewBox="-20 -8 160 340" aria-hidden className={`hc-flame-v absolute left-1/2 top-0 h-full w-auto overflow-visible${lit ? ' is-lit' : ''}`}
       style={{ transform: `translateX(-50%) scale(${size})`, transformOrigin: '50% 90%', transition: 'transform .6s ease' }}>
       <defs>
         <radialGradient id="sfg" cx=".5" cy=".7" r=".5"><stop offset="0" stopColor="#FF8A1F" stopOpacity=".5" /><stop offset="1" stopColor="#FF5A00" stopOpacity="0" /></radialGradient>
@@ -258,10 +258,10 @@ function StreakFlame({ lit, days }: { lit: boolean; days: number }) {
         </filter>
         <filter id="sfout"><feColorMatrix type="saturate" values="0" /><feComponentTransfer><feFuncR type="linear" slope=".55" /><feFuncG type="linear" slope=".55" /><feFuncB type="linear" slope=".6" /></feComponentTransfer></filter>
       </defs>
-      {lit && <ellipse cx="60" cy="110" rx="62" ry="70" fill="url(#sfg)" className="sf-glow" />}
-      <image href="/home/flame-real.webp" x="0" y="0" width="120" height="172" className={lit ? 'sf-img' : undefined}
+      {lit && <ellipse cx="60" cy="230" rx="72" ry="105" fill="url(#sfg)" className="sf-glow" />}
+      <image href="/home/flame-real.webp" x="0" y="0" width="120" height="322" className={lit ? 'sf-img' : undefined}
         filter={lit ? 'url(#sfx)' : 'url(#sfout)'} opacity={lit ? 1 : 0.7} />
-      {!lit && <ellipse className="sf-ember" cx="60" cy="160" rx="12" ry="4" fill="#FF6A00" opacity=".55" />}
+      {!lit && <ellipse className="sf-ember" cx="60" cy="314" rx="22" ry="6" fill="#FF6A00" opacity=".55" />}
     </svg>
   );
 }
