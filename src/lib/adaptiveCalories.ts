@@ -25,7 +25,7 @@ export interface AdaptiveResult {
 }
 
 const DAY = 86_400_000;
-const dayKey = (t: number) => new Date(t).toISOString().slice(0, 10);
+const dayKey = (t: number) => new Date(t).toLocaleDateString('sv-SE'); // local day: late meals count to the right day
 
 export function estimateAdaptive(meals: Intake[], weights: WeighIn[], goal: FitnessGoal | undefined, now = Date.now()): AdaptiveResult | { needs: string } {
   const since = now - 28 * DAY;

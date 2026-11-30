@@ -769,7 +769,7 @@ export async function getWeightHistory(userId: string, limitCount = 30): Promise
       const payload = d.data().payload as Record<string, unknown>;
       const ts = d.data().createdAt as Timestamp | null;
       return {
-        date: ts?.toDate?.().toISOString().slice(0, 10) ?? '',
+        date: ts?.toDate?.().toLocaleDateString('sv-SE') ?? '', // the member's own day, not UTC's
         weightKg: Number(payload.weightKg ?? 0),
       };
     })

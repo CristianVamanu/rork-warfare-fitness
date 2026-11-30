@@ -67,7 +67,7 @@ function scoreAt(workouts: StatWorkout[], now: number, daysPerWeek: number) {
     const k = weight((now - t) / DAY); if (k === 0) continue;
     const s = splitWorkout(w);
     sets += k * s.strengthSets; mins += k * s.cardioMinutes;
-    const day = new Date(t).toISOString().slice(0, 10);
+    const day = new Date(t).toLocaleDateString('sv-SE'); // local day
     days.set(day, Math.max(days.get(day) ?? 0, k)); // a day counts once, however many sessions
   }
   const dayScore = [...days.values()].reduce((a, b) => a + b, 0);
