@@ -18,7 +18,7 @@ describe('weekCount', () => {
   it('does not invent a count it never had', () => { bumpWeekCount('u'); expect(readWeekCount('u')).toBeNull(); });
   it('is per account', () => { writeWeekCount('a', 3); expect(readWeekCount('b')).toBeNull(); });
   it('weeks start on Monday', () => {
-    expect(mondayKey(new Date(2026, 10, 30))).toBe('2026-11-24'); // Sun 30 Nov -> Mon 24 Nov
+    expect(mondayKey(new Date(2026, 10, 29))).toBe('2026-11-23'); // Sun 29 Nov -> Mon 23 Nov
     expect(mondayKey(new Date(2026, 11, 1))).toBe('2026-11-30');  // Tue 1 Dec -> Mon 30 Nov
   });
 });
