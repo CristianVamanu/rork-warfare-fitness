@@ -45,6 +45,30 @@ function cleanMedia(list: PostMedia[] | undefined): PostMedia[] | undefined {
  * what they are allowed to read; admins keep the full list. Sorted here
  * rather than by the query, so no composite index is needed.
  */
+const LIST_KEY = 'wf.challenges.list.v1';
+
+/**
+ * The members' list as it was last time, straight from this device, so the
+ * Challenges page has something to show the instant it opens instead of
+ * waiting on the network. Dates come back as plain milliseconds, which
+ * every reader here (toDate, bucket, timeline) already accepts.
+ */
+export function cachedChallenges(): Challenge[] | null {
+  try {
+    const raw = localStorage.getItem(LIST_KEY);
+    const rows = raw ? JSON.parse(raw) : null;
+    return Array.isArray(rows) && rows.length ? (rows as Challenge[]) : null;
+  } catch { return null; }
+}
+function rememberChallenges(rows: Challenge[]) {
+  try {
+    const ms = (v: unknown) => (v as { toMillis?: () => number } | undefined)?.toMillis?.();
+    localStorage.setItem(LIST_KEY, JSON.stringify(rows.slice(0, 40).map((c) => ({
+      ...c, startsAt: ms(c.startsAt) ?? null, endsAt: ms(c.endsAt) ?? null, createdAt: ms(c.createdAt) ?? null, updatedAt: null,
+    }))));
+  } catch { /* private mode, or full */ }
+}
+
 export async function getChallenges(opts: { includeDrafts?: boolean } = {}): Promise<Challenge[]> {
   const base = collection(db, 'challenges');
   const q = opts.includeDrafts
@@ -53,7 +77,9 @@ export async function getChallenges(opts: { includeDrafts?: boolean } = {}): Pro
   const snap = await getDocs(q);
   const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Challenge);
   const ms = (v: unknown) => (v as { toMillis?: () => number })?.toMillis?.() ?? 0;
-  return rows.sort((a, b) => ms(b.createdAt) - ms(a.createdAt));
+  const sorted = rows.sort((a, b) => ms(b.createdAt) - ms(a.createdAt));
+  if (!opts.includeDrafts) rememberChallenges(sorted);
+  return sorted;
 }
 
 export function subscribeChallenge(id: string, onUpdate: (c: Challenge | null) => void, onError?: (e: Error) => void) {

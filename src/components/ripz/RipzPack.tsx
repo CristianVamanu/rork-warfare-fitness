@@ -1,18 +1,19 @@
 'use client';
 
 /**
- * The pack. Drag a finger across it to tear the top off; it shakes and
- * crackles harder the further the tear gets, then gives with a rip and deals
- * the challenge. Letting go early springs it shut. Keyboard and screen-reader
- * users get a plain "Rip it open" button that does the same thing.
+ * The pack. Slash a finger across it in any direction: a blade follows the
+ * finger and the pack is cut in two along that line, the halves fall away
+ * and the challenge is dealt. A swipe that only clips a corner cuts
+ * nothing. Keyboard and screen-reader users get a plain "Rip it open"
+ * button that does the same thing.
  */
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { ChevronsRight, ChevronLeft } from 'lucide-react';
 import { RIPZ_TIERS, isTimed, type RipzChallenge, type RipzPackDef } from '@/lib/ripz';
 import { packVars, PackArt } from './RipzWheel';
 import { RipzAudio, buzz } from './ripzAudio';
+import { SlashPack, type SlashHandle } from '@/components/challenges/RipPack';
 
-const OPEN_AT = 0.9;
 
 export function RipzPack({ challenge, audio, packKey, onRevealed, pack, onBack }: {
   /** Back to the wheel while the pack is still sealed: a mis-tap costs nothing. */
@@ -25,22 +26,17 @@ export function RipzPack({ challenge, audio, packKey, onRevealed, pack, onBack }
   packKey: number;
   onRevealed: () => void;
 }) {
-  const [progress, setProgress] = useState(0);
   const [phase, setPhase] = useState<'sealed' | 'opening' | 'revealed'>('sealed');
   const [shown, setShown] = useState(0);
-  const [jitter, setJitter] = useState({ x: 0, y: 0, r: 0 });
-  const drag = useRef<{ lastX: number; lastT: number; lastBuzz: number } | null>(null);
-  const box = useRef<HTMLDivElement>(null);
-  const progressRef = useRef(0);
   const tier = RIPZ_TIERS[challenge.tier];
 
   useEffect(() => {
-    setProgress(0); progressRef.current = 0; setPhase('sealed'); setShown(0); setJitter({ x: 0, y: 0, r: 0 });
+    setPhase('sealed'); setShown(0);
   }, [packKey]);
 
   const open = useCallback(() => {
     if (phase !== 'sealed') return;
-    setPhase('opening'); setProgress(1); progressRef.current = 1; setJitter({ x: 0, y: 0, r: 0 });
+    setPhase('opening');
     audio.dragEnd(); audio.rip(); buzz([30, 40, 90]);
     window.setTimeout(() => setPhase('revealed'), 420);
   }, [phase, audio]);
@@ -62,34 +58,7 @@ export function RipzPack({ challenge, audio, packKey, onRevealed, pack, onBack }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase]);
 
-  function down(e: React.PointerEvent) {
-    if (phase !== 'sealed') return;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    drag.current = { lastX: e.clientX, lastT: performance.now(), lastBuzz: 0 };
-    audio.dragStart();
-  }
-  function move(e: React.PointerEvent) {
-    const d = drag.current;
-    if (!d || phase !== 'sealed' || !box.current) return;
-    const w = box.current.getBoundingClientRect().width || 1;
-    const now = performance.now();
-    const dx = Math.abs(e.clientX - d.lastX);
-    const speed = Math.min(1, dx / Math.max(1, now - d.lastT) / 1.2);
-    d.lastX = e.clientX; d.lastT = now;
-    const p = Math.min(1, progressRef.current + dx / (w * 0.95));
-    progressRef.current = p; setProgress(p);
-    audio.dragMove(speed);
-    const amp = 1 + p * 5;
-    setJitter({ x: (Math.random() - 0.5) * amp, y: (Math.random() - 0.5) * amp, r: (Math.random() - 0.5) * amp * 0.6 });
-    if (p - d.lastBuzz > 0.12) { d.lastBuzz = p; buzz(8); }
-    if (p >= OPEN_AT) { drag.current = null; open(); }
-  }
-  function up() {
-    if (!drag.current) return;
-    drag.current = null; audio.dragEnd();
-    if (phase === 'sealed') { progressRef.current = 0; setProgress(0); setJitter({ x: 0, y: 0, r: 0 }); }
-  }
-
+  const slash = useRef<SlashHandle>(null);
   const sealed = phase === 'sealed';
   return (
     <div className="relative mx-auto w-[240px] h-[380px] select-none">
@@ -109,48 +78,23 @@ export function RipzPack({ challenge, audio, packKey, onRevealed, pack, onBack }
         )}
       </div>
 
-      {/* The pack itself. */}
-      <div
-        ref={box}
-        role="img"
-        aria-label="Sealed Ripz pack"
-        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-        className={`absolute inset-0 ${sealed ? (progress === 0 ? 'ripz-idle cursor-grab' : 'cursor-grabbing') : 'pointer-events-none'}`}
-        style={{ ...packVars(pack), touchAction: 'none', transform: sealed && progress > 0 ? `translate(${jitter.x}px, ${jitter.y}px) rotate(${jitter.r}deg)` : undefined }}
-      >
-        {/* Torn-off top strip: the top slice of the same artwork */}
-        <div
-          className="absolute inset-x-0 top-0 h-[58px] overflow-hidden ripz-glow transition-all duration-500 ease-out"
-          style={phase !== 'sealed'
-            ? { transform: 'translate(70px, -150px) rotate(28deg)', opacity: 0 }
-            : { transform: `rotate(${progress * 3}deg) translateY(${-progress * 6}px)`, transformOrigin: '100% 100%', transitionDuration: '0ms' }}
-        >
-          <PackArt pack={pack} w={240} />
-        </div>
-        {/* Body: the rest of it */}
-        <div className={`absolute inset-x-0 top-[58px] bottom-0 overflow-hidden ripz-glow transition-all duration-500 ${phase === 'sealed' ? '' : 'translate-y-10 opacity-0 scale-95'}`}>
-          <div className="absolute inset-x-0 -top-[58px]"><PackArt pack={pack} w={240} /></div>
-        </div>
-        {/* Tear line: fills behind the finger */}
-        {sealed && (
-          <div className="absolute inset-x-0 top-[54px] h-2" aria-hidden>
-            <div className="absolute inset-x-2 top-[3px] border-t-2 border-dashed border-white/70" />
-            <div className="absolute left-0 top-0 h-2 rounded-r-full bg-white shadow-[0_0_14px_4px_rgba(255,255,255,0.85)]" style={{ width: `${progress * 100}%` }} />
-          </div>
-        )}
-        {/* Flash as it gives */}
-        {phase === 'opening' && <div className="absolute inset-0 rounded-xl bg-white ripz-flash" aria-hidden />}
+      {/* The pack itself: slashed open. It sits 20px out on every side so a
+          slash can begin and end beside the pack. */}
+      <div className="absolute" style={{ left: -20, top: -20, ...packVars(pack) }}>
+        <SlashPack ref={slash} key={packKey} w={240} color={pack.colors[1]} audio={audio} quietCut
+          art={() => <div className="relative" style={{ width: 240, height: 380 }}><PackArt pack={pack} w={240} /></div>}
+          onCut={open} />
       </div>
 
       {sealed && (
         <div className="absolute inset-x-0 -bottom-[92px] flex flex-col items-center gap-3">
-          <p className="flex items-center gap-1 wf-readout text-[11px] font-bold text-accent ripz-hint">Swipe across to rip <ChevronsRight className="w-4 h-4" /></p>
+          <p className="flex items-center gap-1 wf-readout text-[11px] font-bold text-accent ripz-hint">Slash the pack to rip it <ChevronsRight className="w-4 h-4" /></p>
           {onBack && (
             <button type="button" onClick={() => { audio.dragEnd(); onBack(); }} className="flex items-center gap-1 px-4 py-2 rounded-xl border border-white/15 text-sm font-semibold text-text-secondary hover:text-white">
               <ChevronLeft className="w-4 h-4" /> Choose another pack
             </button>
           )}
-          <button type="button" onClick={open} className="sr-only focus:not-sr-only focus:text-xs focus:text-white focus:underline">Rip it open</button>
+          <button type="button" onClick={() => slash.current?.slash()} className="sr-only focus:not-sr-only focus:text-xs focus:text-white focus:underline">Rip it open</button>
         </div>
       )}
     </div>

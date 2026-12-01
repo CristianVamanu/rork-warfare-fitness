@@ -12,7 +12,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { PaywallGate } from '@/components/ui/PaywallGate';
 import { CommunityTabs } from '@/components/community/CommunityTabs';
 import { useRouter } from 'next/navigation';
-import { getChallenges, getMyEntry } from '@/lib/challenges';
+import { getChallenges, getMyEntry, cachedChallenges } from '@/lib/challenges';
 import { packPrint } from '@/lib/challengePack';
 import { dailyView } from '@/lib/challengeDaily';
 import { useLocalDate } from '@/hooks/useLocalDate';
@@ -43,9 +43,13 @@ export default function ChallengesPage() {
   // for as long as it did. It now gives up after a few seconds, tries once
   // more by itself, and after that says so with a button.
   const load = (attempt = 0) => {
-    setLoading(true); setFailed(false);
+    // Last visit's list first: the wheel is on screen at once and the fresh list replaces it when it lands.
+    const cached = attempt === 0 ? cachedChallenges() : null;
+    if (cached) { setAll(cached); setLoading(false); } else if (attempt === 0) setLoading(true);
+    setFailed(false);
     let settled = false;
     const timer = window.setTimeout(() => { if (settled) return; settled = true; if (attempt < 1) load(attempt + 1); else { setLoading(false); setFailed(true); } }, 7000);
+    void cached;
     getChallenges()
       .then((cs) => { if (settled) { setAll(cs); setFailed(false); setLoading(false); return; } settled = true; window.clearTimeout(timer); setAll(cs); setLoading(false); })
       .catch(() => { if (settled) return; settled = true; window.clearTimeout(timer); if (attempt < 1) load(attempt + 1); else { setLoading(false); setFailed(true); } });

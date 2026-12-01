@@ -9,14 +9,15 @@
  * nothing. The button underneath makes the same cut by itself, for anyone
  * who would rather tap (and for keyboards and screen readers).
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { PACK_COLORS, type PackPrint } from '@/lib/challengePack';
 import { RipzAudio, buzz } from '@/components/ripz/ripzAudio';
 import { PrintedPack } from './PrintedPack';
 
 const RATIO = 1.5855;
 /** Room round the pack so a slash can start and end outside it. */
-const PAD = 40;
+export const SLASH_PAD = 40;
+const PAD = SLASH_PAD;
 /** How much of the pack's width a stroke must cross to count as a cut. */
 const MIN_CHORD = 0.6;
 const TRAIL_MS = 170;
@@ -50,17 +51,25 @@ function halfOf(s: Pt, d: Pt, w: number, h: number, sign: 1 | -1): Pt[] {
   return out;
 }
 
-export function RipPack({ print, w = 200, label = 'Slash it open', hint = 'Slash across the pack', busy, onOpen, opened, children }: {
-  print: PackPrint; w?: number; label?: string; hint?: string; busy?: boolean;
-  /** Called once when the pack is cut. */
-  onOpen: () => void;
-  /** When true the pack is gone and `children` show. */
-  opened: boolean;
-  children?: React.ReactNode;
-}) {
-  const audio = useMemo(() => new RipzAudio(), []);
+export interface SlashHandle { slash: () => void }
+
+/**
+ * The pack and the cut, with nothing round it: draws `art` (any pack
+ * artwork, w wide), follows the finger with the blade, and when the stroke
+ * crosses the pack splits it along that line and lets the halves fall.
+ * `onCut` fires at the moment of the cut. `resetKey` puts a whole pack
+ * back (a failed request, a new pack). The Ripz pack and the challenge
+ * packs both open with this.
+ */
+export const SlashPack = forwardRef<SlashHandle, {
+  w: number; color: string; art: (sheen: boolean) => React.ReactNode; disabled?: boolean;
+  onCut: () => void; resetKey?: string | number;
+  /** Share the caller's sound, and let it play the rip itself. */
+  audio?: RipzAudio; quietCut?: boolean;
+}>(function SlashPack({ w, color, art, disabled: busy, onCut, resetKey, audio: given, quietCut }, ref) {
+  const own = useMemo(() => new RipzAudio(), []);
+  const audio = given ?? own;
   const h = w * RATIO;
-  const color = PACK_COLORS[print.color][1];
   const box = useRef<HTMLDivElement>(null);
   const stroke = useRef<{ start: Pt; pts: (Pt & { t: number })[] } | null>(null);
   const pts = useRef<(Pt & { t: number })[]>([]);
@@ -98,17 +107,13 @@ export function RipPack({ print, w = 200, label = 'Slash it open', hint = 'Slash
       const k = Math.random(), sgn = Math.random() < 0.5 ? -1 : 1, v = 40 + Math.random() * 90;
       return { x: p0.x + (p1.x - p0.x) * k, y: p0.y + (p1.y - p0.y) * k, dx: n.x * sgn * v + d.x * (Math.random() - 0.3) * 70, dy: n.y * sgn * v + d.y * (Math.random() - 0.3) * 70 + 30, s: 3 + Math.random() * 5 };
     });
-    stroke.current = null; audio.dragEnd(); audio.rip(); buzz([20, 30, 90]);
+    stroke.current = null; audio.dragEnd(); if (!quietCut) { audio.rip(); buzz([20, 30, 90]); }
     setCut({ a: halfOf(s, d, w, h, 1), b: halfOf(s, d, w, h, -1), n, mid: { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 }, len, angle: Math.atan2(d.y, d.x) * 180 / Math.PI, sparks });
     requestAnimationFrame(() => requestAnimationFrame(() => setFly(true)));
-    timers.current.push(window.setTimeout(() => onOpen(), 560));
+    onCut();
   }
-  // If the caller could not open it after all (a failed request), put the pack back.
-  useEffect(() => {
-    if (!cut || opened || busy) return;
-    const t = window.setTimeout(() => { setCut(null); setFly(false); }, 1600);
-    return () => window.clearTimeout(t);
-  }, [cut, opened, busy]);
+  // A new key means a whole pack again.
+  useEffect(() => { setCut(null); setFly(false); pts.current = []; setTrail([]); }, [resetKey]);
 
   function down(e: React.PointerEvent) {
     if (!sealed || busy || !box.current) return;
@@ -154,8 +159,8 @@ export function RipPack({ print, w = 200, label = 'Slash it open', hint = 'Slash
     };
     raf.current = requestAnimationFrame(frame);
   }
+  useImperativeHandle(ref, () => ({ slash: auto }));
 
-  if (opened) return <div className="ripz-card-in">{children}</div>;
   const poly = (p: Pt[]) => `polygon(${p.map((q) => `${q.x.toFixed(1)}px ${q.y.toFixed(1)}px`).join(',')})`;
   const path = trail.map((p, i) => `${i ? 'L' : 'M'}${(p.x + PAD).toFixed(1)} ${(p.y + PAD).toFixed(1)}`).join(' ');
   const half = (sign: 1 | -1): React.CSSProperties => ({
@@ -166,41 +171,70 @@ export function RipPack({ print, w = 200, label = 'Slash it open', hint = 'Slash
   });
 
   return (
-    <div className="flex flex-col items-center select-none">
-      <div ref={box} role="img" aria-label="Sealed pack"
-        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-        className={`relative ${sealed ? 'cursor-crosshair' : 'pointer-events-none'}`}
-        style={{ width: w + PAD * 2, height: h + PAD * 2, touchAction: 'none', margin: -PAD / 2 }}>
-        <div className="absolute" style={{ left: PAD, top: PAD, width: w, height: h, ['--ripz-2' as string]: color }}>
-          {sealed ? (
-            <div className="ripz-idle ripz-glow"><PrintedPack print={print} w={w} /></div>
-          ) : (
-            <>
-              <div className="absolute inset-0 ripz-glow" style={half(1)}><PrintedPack print={print} w={w} sheen={false} /></div>
-              <div className="absolute inset-0 ripz-glow" style={half(-1)}><PrintedPack print={print} w={w} sheen={false} /></div>
-              {/* The cut itself: a white-hot line that widens and fades. */}
-              <div className="absolute rounded-full bg-white" aria-hidden
-                style={{ left: cut!.mid.x - (cut!.len + 60) / 2, top: cut!.mid.y - 3, width: cut!.len + 60, height: 6, boxShadow: `0 0 24px 8px #fff, 0 0 60px 18px ${color}`,
-                  transform: `rotate(${cut!.angle}deg) scaleY(${fly ? 0.1 : 1.6})`, opacity: fly ? 0 : 1, transition: 'transform 360ms ease-out, opacity 360ms ease-out' }} />
-              {cut!.sparks.map((sp, i) => (
-                <div key={i} className="absolute rounded-full" aria-hidden
-                  style={{ left: sp.x, top: sp.y, width: sp.s, height: sp.s, background: i % 3 ? '#fff' : color, boxShadow: `0 0 8px 2px ${color}`,
-                    transform: fly ? `translate(${sp.dx}px, ${sp.dy}px) scale(0.2)` : 'none', opacity: fly ? 0 : 1, transition: `transform ${480 + (i % 5) * 60}ms cubic-bezier(0.1, 0.7, 0.3, 1), opacity ${480 + (i % 5) * 60}ms ease-in` }} />
-              ))}
-              <div className="absolute -inset-6 rounded-3xl bg-white ripz-flash" aria-hidden style={{ opacity: 0.5 }} />
-            </>
-          )}
-        </div>
-        {/* The blade. */}
-        {trail.length > 1 && (
-          <svg className="absolute inset-0 pointer-events-none" width={w + PAD * 2} height={h + PAD * 2} aria-hidden style={{ overflow: 'visible' }}>
-            <path d={path} fill="none" stroke={color} strokeWidth={16} strokeLinecap="round" strokeLinejoin="round" opacity={0.45} style={{ filter: 'blur(6px)' }} />
-            <path d={path} fill="none" stroke="#fff" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" style={{ filter: `drop-shadow(0 0 6px #fff) drop-shadow(0 0 14px ${color})` }} />
-          </svg>
+    <div ref={box} role="img" aria-label="Sealed pack"
+      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+      className={`relative ${sealed ? 'cursor-crosshair' : 'pointer-events-none'}`}
+      style={{ width: w + PAD * 2, height: h + PAD * 2, touchAction: 'none', margin: -PAD / 2 }}>
+      <div className="absolute" style={{ left: PAD, top: PAD, width: w, height: h, ['--ripz-2' as string]: color }}>
+        {sealed ? (
+          <div className="ripz-idle ripz-glow">{art(true)}</div>
+        ) : (
+          <>
+            <div className="absolute inset-0 ripz-glow" style={half(1)}>{art(false)}</div>
+            <div className="absolute inset-0 ripz-glow" style={half(-1)}>{art(false)}</div>
+            {/* The cut itself: a white-hot line that widens and fades. */}
+            <div className="absolute rounded-full bg-white" aria-hidden
+              style={{ left: cut!.mid.x - (cut!.len + 60) / 2, top: cut!.mid.y - 3, width: cut!.len + 60, height: 6, boxShadow: `0 0 24px 8px #fff, 0 0 60px 18px ${color}`,
+                transform: `rotate(${cut!.angle}deg) scaleY(${fly ? 0.1 : 1.6})`, opacity: fly ? 0 : 1, transition: 'transform 360ms ease-out, opacity 360ms ease-out' }} />
+            {cut!.sparks.map((sp, i) => (
+              <div key={i} className="absolute rounded-full" aria-hidden
+                style={{ left: sp.x, top: sp.y, width: sp.s, height: sp.s, background: i % 3 ? '#fff' : color, boxShadow: `0 0 8px 2px ${color}`,
+                  transform: fly ? `translate(${sp.dx}px, ${sp.dy}px) scale(0.2)` : 'none', opacity: fly ? 0 : 1, transition: `transform ${480 + (i % 5) * 60}ms cubic-bezier(0.1, 0.7, 0.3, 1), opacity ${480 + (i % 5) * 60}ms ease-in` }} />
+            ))}
+            <div className="absolute -inset-6 rounded-3xl bg-white ripz-flash" aria-hidden style={{ opacity: 0.5 }} />
+          </>
         )}
       </div>
+      {/* The blade. */}
+      {trail.length > 1 && (
+        <svg className="absolute inset-0 pointer-events-none" width={w + PAD * 2} height={h + PAD * 2} aria-hidden style={{ overflow: 'visible' }}>
+          <path d={path} fill="none" stroke={color} strokeWidth={16} strokeLinecap="round" strokeLinejoin="round" opacity={0.45} style={{ filter: 'blur(6px)' }} />
+          <path d={path} fill="none" stroke="#fff" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" style={{ filter: `drop-shadow(0 0 6px #fff) drop-shadow(0 0 14px ${color})` }} />
+        </svg>
+      )}
+    </div>
+  );
+});
+
+export function RipPack({ print, w = 200, label = 'Slash it open', hint = 'Slash across the pack', busy, onOpen, opened, children }: {
+  print: PackPrint; w?: number; label?: string; hint?: string; busy?: boolean;
+  /** Called once, a moment after the pack is cut. */
+  onOpen: () => void;
+  /** When true the pack is gone and `children` show. */
+  opened: boolean;
+  children?: React.ReactNode;
+}) {
+  const color = PACK_COLORS[print.color][1];
+  const handle = useRef<SlashHandle>(null);
+  const [cutAt, setCutAt] = useState(0);
+  const [resetKey, setResetKey] = useState(0);
+  const timer = useRef<number | null>(null);
+  useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current); }, []);
+  // If the caller could not open it after all (a failed request), put the pack back.
+  useEffect(() => {
+    if (!cutAt || opened || busy) return;
+    const t = window.setTimeout(() => { setCutAt(0); setResetKey((k) => k + 1); }, 1600);
+    return () => window.clearTimeout(t);
+  }, [cutAt, opened, busy]);
+
+  if (opened) return <div className="ripz-card-in">{children}</div>;
+  return (
+    <div className="flex flex-col items-center select-none">
+      <SlashPack ref={handle} w={w} color={color} disabled={busy} resetKey={resetKey}
+        art={(sheen) => <PrintedPack print={print} w={w} sheen={sheen} />}
+        onCut={() => { setCutAt(Date.now()); timer.current = window.setTimeout(() => onOpen(), 560); }} />
       {hint && <p className="wf-readout text-[11px] font-bold text-accent ripz-hint mt-3">{hint}</p>}
-      <button type="button" onClick={auto} disabled={busy || !sealed}
+      <button type="button" onClick={() => handle.current?.slash()} disabled={busy || !!cutAt}
         className="mt-3 h-12 px-7 rounded-2xl font-black text-black flex items-center gap-2 disabled:opacity-60 active:scale-95 transition-transform"
         style={{ background: color, boxShadow: `0 0 26px -6px ${color}` }}>
         {label}
