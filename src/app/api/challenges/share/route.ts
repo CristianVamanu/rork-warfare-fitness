@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { verifyAuthedNotTfaPending } from '@/lib/verifyAdmin';
 import { rateLimit } from '@/lib/rateLimit';
-import { dailyView, isDateKey } from '@/lib/challengeDaily';
+import { dailyView, isDateKey, hasLevels, isDailyLevel, isTier } from '@/lib/challengeDaily';
 import { cleanMediaList, postResultCard } from '@/lib/challengesServer';
 import type { Challenge, DailyRecord } from '@/types';
 
@@ -48,6 +48,8 @@ export async function POST(req: NextRequest) {
       line: finished ? `All ${view.total} days done` : `Day ${view.day} of ${view.total}`,
       sub: finished ? 'Challenge complete' : `${view.doneCount} days done`,
       verified: finished, note, media,
+      ...(hasLevels(c) && isDailyLevel(e.daily?.level) ? { level: e.daily.level } : {}),
+      ...(finished && isTier(e.tier) ? { tier: e.tier } : {}),
     });
     if (!postId) return NextResponse.json({ error: 'There is no challenges channel to post to.' }, { status: 400 });
     await entryRef.update({ sharedDays: [...shared.slice(-120), key] });

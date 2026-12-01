@@ -686,6 +686,10 @@ export interface DailyRecord {
   restarts?: number;
   /** The level chosen at the start, when the challenge offers levels. */
   level?: 'beginner' | 'intermediate' | 'advanced';
+  /** Day number the current level started on (1 when never changed). */
+  levelSince?: number;
+  /** The level held before the last move up. */
+  levelFrom?: 'beginner' | 'intermediate' | 'advanced';
 }
 /** The card a challenge result carries into a community channel post. */
 export interface ChallengeCard {
@@ -698,6 +702,9 @@ export interface ChallengeCard {
   line: string;
   sub?: string;
   verified?: boolean;
+  /** Level the member is doing it at, and the badge earned on a finish. */
+  level?: 'beginner' | 'intermediate' | 'advanced';
+  tier?: 'bronze' | 'silver' | 'gold';
 }
 
 export interface Challenge {
@@ -765,6 +772,8 @@ export interface ChallengeBadge {
   title: string;
   result?: string;
   earnedAt: unknown;
+  /** Bronze, silver or gold, for a daily challenge finished at a level. */
+  tier?: 'bronze' | 'silver' | 'gold';
 }
 
 export type ChallengeEntryStatus = 'entered' | 'submitted' | 'verified' | 'rejected';
@@ -795,6 +804,8 @@ export interface ChallengeEntry {
   daily?: DailyRecord;
   /** Furthest day completed, for the board. */
   dayReached?: number;
+  /** Best badge earned on this challenge. */
+  tier?: 'bronze' | 'silver' | 'gold';
   /** Days already posted to the community channel ('done' for the finish). */
   sharedDays?: string[];
   /** The community channel post carrying this entry's result card. */

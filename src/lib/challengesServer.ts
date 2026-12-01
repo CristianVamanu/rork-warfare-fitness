@@ -36,11 +36,11 @@ export function isOpen(c: DocumentData, now = Date.now()): boolean {
  * moment a result is sent, for challenges that need no review.
  * All reads must already have happened: this only writes.
  */
-export function payFinish(tx: Transaction, refs: { chRef: DocumentReference; userRef: DocumentReference }, challengeId: string, c: DocumentData, u: DocumentData, result: string | null): { xp: number; newAchievements: string[] } {
+export function payFinish(tx: Transaction, refs: { chRef: DocumentReference; userRef: DocumentReference }, challengeId: string, c: DocumentData, u: DocumentData, result: string | null, tier?: 'bronze' | 'silver' | 'gold' | null): { xp: number; newAchievements: string[] } {
   const xp = typeof c.xpReward === 'number' && c.xpReward >= 0 ? Math.min(c.xpReward, 5000) : DEFAULT_CHALLENGE_XP;
   const badges: { challengeId: string }[] = Array.isArray(u.challengeBadges) ? u.challengeBadges : [];
   const achievements: string[] = Array.isArray(u.achievements) ? u.achievements : [];
-  const nextBadges = [...badges.filter((b) => b.challengeId !== challengeId), { challengeId, title: String(c.title ?? 'Challenge'), result, earnedAt: new Date() }];
+  const nextBadges = [...badges.filter((b) => b.challengeId !== challengeId), { challengeId, title: String(c.title ?? 'Challenge'), result, earnedAt: new Date(), ...(tier ? { tier } : {}) }];
   const n = nextBadges.length;
   const newAchievements = ([[1, 'challenge_1'], [5, 'challenge_5'], [10, 'challenge_10'], [25, 'challenge_25']] as const)
     .filter(([at, id]) => n >= at && !achievements.includes(id)).map(([, id]) => id as string);
@@ -89,6 +89,7 @@ export function canPost(u: DocumentData, now = Date.now()): boolean {
 export async function postResultCard(db: Firestore, args: {
   challengeId: string; challenge: DocumentData; uid: string; user: DocumentData;
   line: string; sub?: string; verified?: boolean; note?: string; media?: PostMedia[];
+  level?: ChallengeCard['level']; tier?: ChallengeCard['tier'];
 }): Promise<string | null> {
   const { challengeId, challenge: c, uid, user: u } = args;
   if (!canPost(u)) return null;
@@ -99,6 +100,7 @@ export async function postResultCard(db: Firestore, args: {
     challengeId, title: String(c.title ?? 'Challenge').slice(0, 120), color: print.color, big: print.big,
     ...(print.mid ? { mid: print.mid } : {}), line: args.line.slice(0, 60),
     ...(args.sub ? { sub: args.sub.slice(0, 80) } : {}), ...(args.verified ? { verified: true } : {}),
+    ...(args.level ? { level: args.level } : {}), ...(args.tier ? { tier: args.tier } : {}),
   };
   const media = args.media ?? [];
   const ref = db.collection('channels').doc(channelId).collection('posts').doc();

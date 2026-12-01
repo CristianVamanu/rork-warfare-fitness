@@ -39,6 +39,8 @@ import { QuestBadgeRow } from '@/components/ui/QuestBadgeRow';
 import { ReferralCard } from '@/components/profile/ReferralCard';
 import { Modal } from '@/components/ui/Modal';
 import { announceOnce } from '@/lib/purchaseNotice';
+import { TierBadge } from '@/components/challenges/TierBadge';
+import { isTier } from '@/lib/challengeDaily';
 import { HealthScreeningFields, LifestyleHabitsFields } from '@/components/ui/HealthScreening';
 import type { MembershipConfig, MembershipPlan, CoachingPlan, CoachingApplication, PlanBillingPeriodMonths, MedicalHistoryAnswers } from '@/types';
 
@@ -777,7 +779,7 @@ export default function ProfilePage() {
               <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1" style={{ scrollbarWidth: 'none' }}>
                 {[...(profile?.challengeBadges ?? [])].reverse().map((b) => (
                   <Link key={b.challengeId} href={`/community/challenges/${b.challengeId}`} className="flex-shrink-0 w-32 rounded-xl border border-accent/30 px-3 py-2.5" style={{ background: 'linear-gradient(135deg, rgba(var(--accent-rgb) / 0.18), rgba(var(--accent-rgb) / 0.03))' }}>
-                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-accent">Verified</p>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-accent flex items-center gap-1.5">Verified{isTier(b.tier) && <TierBadge tier={b.tier} />}</p>
                     <p className="text-xs font-bold text-white mt-0.5 line-clamp-2 leading-snug">{b.title}</p>
                     {b.result && <p className="text-[11px] text-text-secondary tabular-nums mt-1">{b.result}</p>}
                   </Link>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { dailyView, logTask, taskTarget, taskRange, hasLevels, undoToday, dayComplete, formatTarget, totalDays, dailyReminder } from './challengeDaily';
+import { dailyView, logTask, taskTarget, taskRange, hasLevels, levelUpOffer, finishTier, levelUpDeadline, undoToday, dayComplete, formatTarget, totalDays, dailyReminder } from './challengeDaily';
 import { packPrint } from './challengePack';
 import type { ChallengeTask, DailyRecord } from '@/types';
 
@@ -169,6 +169,23 @@ describe('levels', () => {
     expect(hasLevels({ ...one, levels: true })).toBe(true);
     expect(hasLevels({ ...hard, levels: true })).toBe(false);
     expect(hasLevels(one)).toBe(false);
+  });
+  const lv = { ...one, levels: true };
+  it('offer the next level after a week, up only', () => {
+    expect(levelUpOffer(lv, { level: 'beginner' }, 7)).toBe(null);
+    expect(levelUpOffer(lv, { level: 'beginner' }, 8)).toBe('intermediate');
+    expect(levelUpOffer(lv, { level: 'intermediate', levelSince: 8 }, 14)).toBe(null);
+    expect(levelUpOffer(lv, { level: 'intermediate', levelSince: 8 }, 15)).toBe('advanced');
+    expect(levelUpOffer(lv, { level: 'advanced' }, 40)).toBe(null);
+    expect(levelUpOffer(one, { level: 'beginner' }, 40)).toBe(null);
+  });
+  it('pay the badge of the level, and a late move up pays the level before', () => {
+    expect(finishTier(lv, { level: 'beginner' }, 30)).toBe('bronze');
+    expect(finishTier(lv, { level: 'advanced' }, 30)).toBe('gold');
+    expect(levelUpDeadline(30)).toBe(15);
+    expect(finishTier(lv, { level: 'intermediate', levelSince: 15, levelFrom: 'beginner' }, 30)).toBe('silver');
+    expect(finishTier(lv, { level: 'intermediate', levelSince: 16, levelFrom: 'beginner' }, 30)).toBe('bronze');
+    expect(finishTier(one, { level: 'advanced' }, 30)).toBe(null);
   });
 });
 

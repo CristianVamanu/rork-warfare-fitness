@@ -69,6 +69,37 @@ export const isDailyLevel = (v: unknown): v is DailyLevel => v === 'beginner' ||
 /** Does this challenge have anything a level could scale? Tick-box packs have no number. */
 export const hasLevels = (c: DailyChallenge & { levels?: boolean }) => c.levels === true && tasksOf(c).some((t) => t.unit !== 'check' && Number(t.startMin) > 0);
 
+/** The badge a finish earns at each level. */
+export type LevelTier = 'bronze' | 'silver' | 'gold';
+export const LEVEL_TIER: Record<DailyLevel, LevelTier> = { beginner: 'bronze', intermediate: 'silver', advanced: 'gold' };
+export const TIER_LABEL: Record<LevelTier, string> = { bronze: 'Bronze', silver: 'Silver', gold: 'Gold' };
+export const TIER_COLOR: Record<LevelTier, string> = { bronze: '#CD8B5A', silver: '#C9CED6', gold: '#F5C542' };
+export const isTier = (v: unknown): v is LevelTier => v === 'bronze' || v === 'silver' || v === 'gold';
+const LEVEL_ORDER: DailyLevel[] = ['beginner', 'intermediate', 'advanced'];
+export const levelRank = (l: DailyLevel) => LEVEL_ORDER.indexOf(l);
+export const tierRank = (t: LevelTier | null | undefined) => (t ? ['bronze', 'silver', 'gold'].indexOf(t) : -1);
+export const nextLevel = (l: DailyLevel): DailyLevel | null => LEVEL_ORDER[levelRank(l) + 1] ?? null;
+/** Days at a level before the next one is offered. */
+export const LEVEL_UP_AFTER = 7;
+type LevelRec = { level?: DailyLevel; levelSince?: number; levelFrom?: DailyLevel } | null | undefined;
+/** The last day a move up still counts for the higher badge: the halfway day. */
+export const levelUpDeadline = (total: number) => Math.max(1, Math.ceil(total / 2));
+/** The level a member may move up to today, or null. Up only, after a week at the current one. */
+export function levelUpOffer(c: DailyChallenge & { levels?: boolean }, rec: LevelRec, day: number): DailyLevel | null {
+  if (!hasLevels(c) || !rec) return null;
+  const cur = isDailyLevel(rec.level) ? rec.level : 'advanced';
+  if (day - (rec.levelSince ?? 1) < LEVEL_UP_AFTER) return null;
+  return nextLevel(cur);
+}
+/** The badge a finished run earns. A level reached after the halfway day
+ *  counts as the one before it, so nobody jumps to gold on the last day. */
+export function finishTier(c: DailyChallenge & { levels?: boolean }, rec: LevelRec, total: number): LevelTier | null {
+  if (!hasLevels(c)) return null;
+  const cur = isDailyLevel(rec?.level) ? rec!.level! : 'advanced';
+  const late = (rec?.levelSince ?? 1) > levelUpDeadline(total) && isDailyLevel(rec?.levelFrom);
+  return LEVEL_TIER[late ? rec!.levelFrom! : cur];
+}
+
 /** The range a pack can deal on a given day, or null for a tick-box task.
  *  A level below advanced scales the range down. */
 export function taskRange(task: ChallengeTask, day: number, total: number, level: DailyLevel = 'advanced'): { min: number; max: number; step: number } | null {

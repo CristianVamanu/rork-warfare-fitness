@@ -9,6 +9,8 @@ import Link from 'next/link';
 import { ChevronRight, ShieldCheck } from 'lucide-react';
 import { PrintedPack } from './PrintedPack';
 import { isPackColor } from '@/lib/challengePack';
+import { TierBadge } from './TierBadge';
+import { isDailyLevel, isTier } from '@/lib/challengeDaily';
 import type { ChallengeCard } from '@/types';
 
 export function ChallengeResultCard({ card }: { card: ChallengeCard }) {
@@ -22,6 +24,7 @@ export function ChallengeResultCard({ card }: { card: ChallengeCard }) {
         <p className="text-sm font-bold text-white truncate">{card.title}</p>
         <p className="text-2xl font-black italic text-white uppercase leading-tight tabular-nums truncate">{card.line}</p>
         {card.sub && <p className="text-[11px] text-text-secondary truncate">{card.sub}</p>}
+        {(isTier(card.tier) || isDailyLevel(card.level)) && <div className="mt-1"><TierBadge tier={isTier(card.tier) ? card.tier : null} level={isDailyLevel(card.level) ? card.level : null} /></div>}
         <p className="text-xs font-bold text-accent mt-1 flex items-center gap-0.5">Take the challenge <ChevronRight className="w-3.5 h-3.5" /></p>
       </div>
     </Link>

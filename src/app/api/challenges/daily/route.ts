@@ -6,7 +6,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { verifyAuthedNotTfaPending } from '@/lib/verifyAdmin';
 import { rateLimit } from '@/lib/rateLimit';
-import { dailyView, logTask, undoToday, isDateKey, totalDays, hasLevels, isDailyLevel, type DailyView } from '@/lib/challengeDaily';
+import { dailyView, logTask, undoToday, isDateKey, totalDays, hasLevels, isDailyLevel, levelUpOffer, finishTier, tierRank, LEVEL_TIER, type DailyView, type LevelTier } from '@/lib/challengeDaily';
 import { isOpen, payFinish } from '@/lib/challengesServer';
 import type { Challenge, DailyRecord } from '@/types';
 
@@ -17,6 +17,7 @@ import type { Challenge, DailyRecord } from '@/types';
  *   task     mark one pack done for today
  *   restart  begin again from day 1, after a failed run
  *   undo     reopen today, for a day marked done by mistake
+ *   levelup  move up one level, after a week at the current one
  *
  * The record lives on the member's entry and is only written here, so a
  * day cannot be ticked from the browser's console. "Today" is the member's
@@ -36,7 +37,7 @@ export async function POST(req: NextRequest) {
   const challengeId = typeof body?.challengeId === 'string' ? body.challengeId : '';
   const action = body?.action;
   const today = body?.today;
-  if (!challengeId || (action !== 'start' && action !== 'task' && action !== 'restart' && action !== 'undo')) return NextResponse.json({ error: 'Bad request' }, { status: 400 });
+  if (!challengeId || (action !== 'start' && action !== 'task' && action !== 'restart' && action !== 'undo' && action !== 'levelup')) return NextResponse.json({ error: 'Bad request' }, { status: 400 });
   if (!isDateKey(today)) return NextResponse.json({ error: 'Bad date' }, { status: 400 });
   const drift = Math.abs(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10)) - Date.now());
   if (drift > 2 * 86_400_000) return NextResponse.json({ error: 'Check the date on your phone.' }, { status: 400 });
@@ -46,7 +47,7 @@ export async function POST(req: NextRequest) {
   const entryRef = chRef.collection('entries').doc(check.uid);
   const userRef = db.collection('users').doc(check.uid);
 
-  let out: { daily: DailyRecord; view: DailyView; finished: boolean; xp: number } | null = null;
+  let out: { daily: DailyRecord; view: DailyView; finished: boolean; xp: number; tier?: LevelTier | null } | null = null;
   try {
     await db.runTransaction(async (tx) => {
       const [ch, entry, user] = await Promise.all([tx.get(chRef), tx.get(entryRef), tx.get(userRef)]);
@@ -61,9 +62,11 @@ export async function POST(req: NextRequest) {
         if (!isOpen(c)) throw new Error('This challenge is not open.');
         const before = dailyView(c, rec, today);
         if (action === 'start' && before.state !== 'none') { out = { daily: rec!, view: before, finished: false, xp: 0 }; return; }
-        if (action === 'restart' && before.state !== 'failed') throw new Error('You can only start again after a failed run.');
-        // The level is fixed for the run; a restart may pick another.
+        // The level is chosen at the start; a restart may pick another.
         const level = hasLevels(c) ? (isDailyLevel(body?.level) ? body.level : (rec?.level ?? 'beginner')) : undefined;
+        // A finished challenge can be run again, only at a level above the badge already earned.
+        const again = action === 'restart' && before.state === 'complete' && !!level && tierRank(LEVEL_TIER[level]) > tierRank(e?.tier as LevelTier | undefined);
+        if (action === 'restart' && before.state !== 'failed' && !again) throw new Error(before.state === 'complete' ? 'Pick a higher level to start again.' : 'You can only start again after a failed run.');
         const daily: DailyRecord = { startedOn: today, log: {}, ...(action === 'restart' ? { restarts: (rec?.restarts ?? 0) + 1 } : {}), ...(level ? { level } : {}) };
         if (e) tx.update(entryRef, { daily, dayReached: 0, status: e.status === 'verified' ? 'verified' : 'entered' });
         else {
@@ -78,6 +81,18 @@ export async function POST(req: NextRequest) {
       }
 
       if (!rec) throw new Error('Start the challenge first.');
+      if (action === 'levelup') {
+        const view = dailyView(c, rec, today);
+        if (view.state !== 'active') throw new Error('Start the challenge first.');
+        const to = levelUpOffer(c, rec, view.day);
+        if (!to) throw new Error('You can move up a level after a week at this one.');
+        // Days already logged keep their numbers; the next open day uses the new level.
+        const since = view.doneToday ? view.day + 1 : view.day;
+        const daily: DailyRecord = { ...rec, level: to, levelSince: since, levelFrom: isDailyLevel(rec.level) ? rec.level : 'advanced' };
+        tx.update(entryRef, { daily });
+        out = { daily, view: dailyView(c, daily, today), finished: false, xp: 0 };
+        return;
+      }
       if (action === 'undo') {
         const un = undoToday(c, rec, today);
         if ('error' in un) throw new Error(un.error);
@@ -88,18 +103,27 @@ export async function POST(req: NextRequest) {
       const taskId = typeof body?.taskId === 'string' ? body.taskId : '';
       const res = logTask(c, rec, today, taskId, Number(body?.amount));
       if ('error' in res) throw new Error(res.error);
-      const finished = res.view.state === 'complete' && e?.status !== 'verified';
+      const complete = res.view.state === 'complete';
+      const finished = complete && e?.status !== 'verified';
+      const tier = complete ? finishTier(c, res.rec, total) : null;
+      // A second run at a higher level upgrades the badge; XP is paid once.
+      const upgrade = complete && !finished && !!tier && tierRank(tier) > tierRank(e?.tier as LevelTier | undefined);
       tx.update(entryRef, {
         daily: res.rec, dayReached: res.view.doneCount,
+        ...(tier && (finished || upgrade) ? { tier } : {}),
         ...(finished ? { status: 'verified', result: `${total} days`, resultValue: total, submittedAt: FieldValue.serverTimestamp(), reviewedAt: FieldValue.serverTimestamp() } : {}),
       });
       let xp = 0;
-      if (finished) { xp = payFinish(tx, { chRef, userRef }, challengeId, c, u, `${total} days`).xp; tx.update(chRef, { submissionCount: FieldValue.increment(1) }); }
-      out = { daily: res.rec, view: res.view, finished, xp };
+      if (finished) { xp = payFinish(tx, { chRef, userRef }, challengeId, c, u, `${total} days`, tier).xp; tx.update(chRef, { submissionCount: FieldValue.increment(1) }); }
+      else if (upgrade) {
+        const badges: { challengeId: string }[] = Array.isArray(u.challengeBadges) ? u.challengeBadges : [];
+        tx.set(userRef, { challengeBadges: badges.map((b) => (b.challengeId === challengeId ? { ...b, tier } : b)) }, { merge: true });
+      }
+      out = { daily: res.rec, view: res.view, finished: finished || upgrade, xp, tier };
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Could not save';
-    const known = /not found|not open|not a daily|start|run is over|already|not part|undo|reopened/i.test(msg);
+    const known = /not found|not open|not a daily|start|run is over|already|not part|undo|reopened|level/i.test(msg);
     if (!known) console.error('[challenges/daily] failed:', err);
     return NextResponse.json({ error: known ? msg : 'Could not save. Try again.' }, { status: known ? 400 : 500 });
   }

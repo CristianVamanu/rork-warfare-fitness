@@ -13,11 +13,11 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Check, Flame, RotateCcw, Trophy, Send } from 'lucide-react';
+import { Check, Flame, RotateCcw, Trophy, Send, ArrowUp } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { useLocalDate } from '@/hooks/useLocalDate';
-import { dailyView, tasksOf, tasksForDay, taskTarget, taskRange, formatTarget, passesFor, totalDays, hasLevels, isDailyLevel, DAILY_LEVELS, type DailyLevel } from '@/lib/challengeDaily';
+import { dailyView, tasksOf, tasksForDay, taskTarget, taskRange, formatTarget, passesFor, totalDays, hasLevels, isDailyLevel, DAILY_LEVELS, levelUpOffer, levelUpDeadline, nextLevel, isTier, tierRank, LEVEL_TIER, TIER_LABEL, type DailyLevel } from '@/lib/challengeDaily';
 import { packPrint, type PackPrint } from '@/lib/challengePack';
 import { dailyChallengeAction, shareChallengeDay } from '@/lib/challenges';
 import { DEFAULT_CHALLENGE_XP, type Challenge, type ChallengeEntry, type ChallengeTask } from '@/types';
@@ -25,6 +25,7 @@ import { ChallengeWheel, type WheelItem } from './ChallengeWheel';
 import { DayGrid } from './DayGrid';
 import { RipPack } from './RipPack';
 import { ShareToChannel } from './ShareToChannel';
+import { TierBadge } from './TierBadge';
 
 const UNIT_WORD: Record<ChallengeTask['unit'], string> = { check: '', reps: 'reps', seconds: 'sec', minutes: 'min' };
 
@@ -49,6 +50,12 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
   const levels = hasLevels(challenge);
   const level: DailyLevel = levels && isDailyLevel(entry?.daily?.level) ? entry!.daily!.level! : 'advanced';
   const [pick, setPick] = useState<DailyLevel>('beginner');
+  // Moving up: offered after a week at a level. Up only.
+  const upTo = view.state === 'active' ? levelUpOffer(challenge, entry?.daily, view.day) : null;
+  const [confirmUp, setConfirmUp] = useState(false);
+  const earned = isTier(entry?.tier) ? entry!.tier! : null;
+  // After a finish: the levels still above the badge already earned.
+  const higher = levels ? DAILY_LEVELS.filter((l) => tierRank(LEVEL_TIER[l.id]) > tierRank(earned)) : [];
   const [open, setOpen] = useState<ChallengeTask | null>(null);
   // Which of today's packs are open (slashed), remembered on this device for the day.
   const openKey = `wf.ch.open.${challenge.id}.${entry?.daily?.startedOn ?? ''}.${view.day}`;
@@ -76,13 +83,28 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
     catch (e) { toast.error((e as Error).message || 'Could not start'); }
     finally { setBusy(false); }
   };
+  const levelUp = async () => {
+    setBusy(true);
+    try { await dailyChallengeAction(challenge.id, 'levelup'); setConfirmUp(false); toast.success(`Moved up to ${upTo}. Go.`); }
+    catch (e) { toast.error((e as Error).message || 'Could not move up'); }
+    finally { setBusy(false); }
+  };
+  const goAgain = async (lv: DailyLevel) => {
+    setBusy(true);
+    try {
+      await dailyChallengeAction(challenge.id, 'restart', undefined, lv);
+      try { localStorage.setItem(`wf.ch.open.${challenge.id}.${today}.1`, JSON.stringify(tasksForDay(challenge, 1).map((t) => t.id))); } catch { /* private mode */ }
+      toast.success(`Day 1 again, ${lv} this time.`);
+    } catch (e) { toast.error((e as Error).message || 'Could not start'); }
+    finally { setBusy(false); }
+  };
   const markDone = async (t: ChallengeTask) => {
     setBusy(true);
     try {
       const target = taskTarget(t, view.day, total, `${uid}|${challenge.id}`, level);
       const res = await dailyChallengeAction(challenge.id, 'task', { taskId: t.id, amount: target ?? 1 });
       setOpen(null);
-      if (res.finished) toast.success(`Challenge complete. +${res.xp} XP`);
+      if (res.finished) toast.success(res.xp ? `Challenge complete. +${res.xp} XP${res.tier ? ` · ${TIER_LABEL[res.tier]} badge` : ''}` : `Challenge complete. ${res.tier ? `${TIER_LABEL[res.tier]} badge earned` : ''}`);
     } catch (e) { toast.error((e as Error).message || 'Could not save'); }
     finally { setBusy(false); }
   };
@@ -155,7 +177,7 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
           </button>
         ))}
       </div>
-      <p className="text-[11px] text-text-tertiary mt-2">{sample?.title}: {span(pick)}. The whole challenge uses this level.</p>
+      <p className="text-[11px] text-text-tertiary mt-2">{sample?.title}: {span(pick)}. Finish for the {TIER_LABEL[LEVEL_TIER[pick]]} badge.{nextLevel(pick) ? ' You can move up a level after a week.' : ''}</p>
     </div>
   );
 
@@ -195,9 +217,23 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
             <h2 className="text-3xl font-black text-white mt-1">Complete.</h2>
             <p className="text-5xl font-black text-white tabular-nums mt-4">{view.doneCount}</p>
             <p className="text-sm text-text-secondary">days done of {total}</p>
+            {earned && <div className="mt-4"><TierBadge tier={earned} size="lg" /></div>}
           </div>
           <DayGrid view={view} />
           {!alreadyShared && <Button fullWidth onClick={() => setSharing(true)}><Send className="w-4 h-4" /> Post it to the community</Button>}
+          {live && higher.length > 0 && (
+            <div className="rounded-2xl border border-white/8 bg-surface p-3">
+              <p className="text-xs font-bold text-white">Go again for a higher badge</p>
+              <p className="text-[11px] text-text-tertiary mt-0.5">Starts from day 1. Your {earned ? TIER_LABEL[earned] : ''} badge is kept until you beat it.</p>
+              <div className="grid grid-cols-2 gap-2 mt-2">
+                {higher.map((l) => (
+                  <button key={l.id} type="button" disabled={busy} onClick={() => goAgain(l.id)} className="h-10 rounded-full border border-white/12 text-sm font-semibold text-white hover:border-accent disabled:opacity-50 flex items-center justify-center gap-1.5">
+                    {l.label} <TierBadge tier={LEVEL_TIER[l.id]} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -210,7 +246,12 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
             </div>
             <p className="text-xs text-text-tertiary text-right">{passes === 0 ? 'No rest passes' : `${view.passesLeft} rest ${view.passesLeft === 1 ? 'pass' : 'passes'} left`}</p>
           </div>
-          {levels && <p className="text-[11px] text-text-tertiary mt-0.5 capitalize">{level} level</p>}
+          {levels && (
+            <div className="flex items-center gap-2 mt-1.5">
+              <TierBadge level={level} />
+              {upTo && <button type="button" onClick={() => setConfirmUp(true)} className="inline-flex items-center gap-1 text-[11px] font-bold text-accent"><ArrowUp className="w-3 h-3" /> Ready for more? Move up to {upTo}</button>}
+            </div>
+          )}
           <div className="mt-3"><DayGrid view={view} /></div>
 
           {view.doneToday ? (
@@ -260,6 +301,19 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
                 {card(open)}
               </RipPack>
             </div>
+          </div>
+        )}
+      </Modal>
+
+      <Modal open={confirmUp} onClose={() => { if (!busy) setConfirmUp(false); }} title={`Move up to ${upTo ?? ''}?`}>
+        {upTo && (
+          <div className="space-y-3">
+            <p className="text-sm text-text-secondary">Your days done and your streak stay. From your next day the targets go up{sample ? `: ${span(upTo)} at this level` : ''}.</p>
+            <p className="text-sm text-text-secondary">{view.day <= levelUpDeadline(total)
+              ? `Finish from here and you earn the ${TIER_LABEL[LEVEL_TIER[upTo]]} badge.`
+              : `It is past the halfway day, so this run still pays the ${TIER_LABEL[LEVEL_TIER[level]]} badge. The harder targets are for you.`} You cannot move back down.</p>
+            <Button fullWidth onClick={levelUp} loading={busy}><ArrowUp className="w-4 h-4" /> Move up to {upTo}</Button>
+            <button type="button" onClick={() => setConfirmUp(false)} disabled={busy} className="w-full text-center text-xs text-text-tertiary py-1">Stay at {level}</button>
           </div>
         )}
       </Modal>

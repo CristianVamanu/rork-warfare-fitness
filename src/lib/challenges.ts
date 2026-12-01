@@ -342,7 +342,7 @@ export async function sendChallengeResult(challengeId: string, input: { result: 
 const localToday = () => new Date().toLocaleDateString('sv-SE');
 
 /** Start, restart, mark one pack done, or reopen today in a daily challenge. */
-export async function dailyChallengeAction(challengeId: string, action: 'start' | 'restart' | 'task' | 'undo', task?: { taskId: string; amount: number }, level?: string): Promise<{ finished: boolean; xp: number }> {
+export async function dailyChallengeAction(challengeId: string, action: 'start' | 'restart' | 'task' | 'undo' | 'levelup', task?: { taskId: string; amount: number }, level?: string): Promise<{ finished: boolean; xp: number; tier?: 'bronze' | 'silver' | 'gold' | null }> {
   return adminPost('/api/challenges/daily', { challengeId, action, today: localToday(), ...(task ?? {}), ...(level ? { level } : {}) });
 }
 

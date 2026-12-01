@@ -28,6 +28,8 @@ import { resultLine } from '@/lib/challengeResult';
 import { PrintedPack } from '@/components/challenges/PrintedPack';
 import { RipPack } from '@/components/challenges/RipPack';
 import { DailyChallenge } from '@/components/challenges/DailyChallenge';
+import { TierBadge } from '@/components/challenges/TierBadge';
+import { isDailyLevel, isTier } from '@/lib/challengeDaily';
 import type { Challenge, ChallengeEntry, ChallengePost, PostMedia } from '@/types';
 
 const PROOF_MAX = 6;
@@ -338,11 +340,11 @@ function Board({ board, challenge, meUid }: { board: ChallengeEntry[]; challenge
             <span className={`w-7 text-center font-black tabular-nums ${verified && rank <= 3 ? 'text-accent' : 'text-text-tertiary'}`}>{verified ? rank : '·'}</span>
             <Avatar name={e.displayName} src={e.photoURL} size="sm" />
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-bold text-white truncate">{e.displayName}{me && <span className="text-text-tertiary font-normal"> (you)</span>}</p>
+              <p className="text-sm font-bold text-white truncate flex items-center gap-1.5"><span className="truncate">{e.displayName}{me && <span className="text-text-tertiary font-normal"> (you)</span>}</span>{daily && <TierBadge tier={verified && isTier(e.tier) ? e.tier : null} level={isDailyLevel(e.daily?.level) ? e.daily!.level! : null} className="flex-shrink-0" />}</p>
               <p className="text-[11px] text-text-tertiary">{daily ? (verified ? 'Finished' : 'In progress') : verified ? 'Verified' : 'Pending review'}</p>
             </div>
             <div className="text-right">
-              <p className="text-base font-black text-white tabular-nums">{daily ? `${e.dayReached ?? 0} days` : e.result}</p>
+              <p className="text-base font-black text-white tabular-nums">{daily ? `${verified ? Math.max(e.dayReached ?? 0, Number(e.resultValue) || 0) : e.dayReached ?? 0} days` : e.result}</p>
               {!daily && challenge.resultType !== 'time' && challenge.resultType !== 'done' && <p className="text-[10px] text-text-tertiary">{RESULT_TYPES.find((r) => r.id === challenge.resultType)?.unit}</p>}
             </div>
           </div>
