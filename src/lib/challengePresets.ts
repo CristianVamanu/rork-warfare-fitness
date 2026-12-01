@@ -10,15 +10,9 @@ type Preset = Omit<ChallengeInput, 'media' | 'status' | 'resultType' | 'kind'>;
 const t = (id: string, title: string, color: ChallengeTask['color'], unit: ChallengeTask['unit'] = 'check', range?: [number, number, number, number]): ChallengeTask =>
   ({ id, title, color, unit, ...(range ? { startMin: range[0], startMax: range[1], endMin: range[2], endMax: range[3] } : {}) });
 
+// One thing a day, every one of them. Simple enough to start tonight,
+// long enough to mean something.
 const PRESETS: Preset[] = [
-  {
-    title: '75 Hard', category: 'Discipline', difficulty: 'brutal', xpReward: 2000,
-    brief: 'Six tasks a day for 75 days. No rest days, no excuses. Miss one and you start again.',
-    rules: 'Every day for 75 days:\n1. Two 45-minute workouts. One of them must be outdoors.\n2. Drink 4 litres of water.\n3. Read 10 pages of a non-fiction book.\n4. Follow your diet. No cheat meals, no alcohol.\n5. Take a progress photo.\n\nMiss any task on any day and you are back on day 1.',
-    days: 75, restPasses: 0, taskMode: 'all',
-    pack: { color: 'red', big: '75', mid: 'Hard', small: 'Challenge pack' },
-    tasks: [t('w1', 'Workout 1', 'gold'), t('w2', 'Outdoor workout', 'green'), t('h2o', '4 L water', 'blue'), t('read', 'Read 10 pages', 'purple'), t('diet', 'Follow your diet', 'teal'), t('photo', 'Progress photo', 'steel')],
-  },
   {
     title: '100 Push-Ups a Day', category: 'Upper body', difficulty: 'hard', xpReward: 1500,
     brief: '100 push-ups every day for 75 days. That is 7,500 by the end.',
@@ -26,6 +20,14 @@ const PRESETS: Preset[] = [
     days: 75, restPasses: 3, taskMode: 'all',
     pack: { color: 'gold', big: '100', mid: 'push-ups a day', small: '75-day pack' },
     tasks: [t('pu', 'Push-ups', 'gold', 'reps', [100, 100, 100, 100])],
+  },
+  {
+    title: '75 Cold', category: 'Discipline', difficulty: 'brutal', xpReward: 1500,
+    brief: 'A cold shower or an ice bath every day for 75 days. Two minutes. No warm water to finish.',
+    rules: 'Every day: at least two minutes in cold water. A cold shower counts, an ice bath counts, a lake counts.\nCold from start to finish of those two minutes. No easing in with warm.\nNo rest passes: miss a day and you start again from day 1.',
+    days: 75, restPasses: 0, taskMode: 'all',
+    pack: { color: 'blue', big: '75', mid: 'Cold', small: 'Challenge pack' },
+    tasks: [t('cold', 'Cold water', 'blue', 'minutes', [2, 2, 2, 2])],
   },
   {
     title: '30-Day Plank', category: 'Core', difficulty: 'standard', xpReward: 500,
@@ -48,8 +50,8 @@ const PRESETS: Preset[] = [
     brief: 'Bodyweight squats every day for 90 days. 50 on day one, 150 by the end.',
     rules: 'Bodyweight squats, hips below knees, heels down. Split them into sets however you like.\nThe number climbs a little every day.\nFive rest passes over the 90 days.',
     days: 90, restPasses: 5, taskMode: 'all',
-    pack: { color: 'blue', big: 'Squat', mid: '90', small: 'Challenge pack' },
-    tasks: [t('sq', 'Squats', 'blue', 'reps', [50, 60, 140, 160])],
+    pack: { color: 'red', big: 'Squat', mid: '90', small: 'Challenge pack' },
+    tasks: [t('sq', 'Squats', 'red', 'reps', [50, 60, 140, 160])],
   },
   {
     title: '30-Day Abs', category: 'Core', difficulty: 'standard', xpReward: 500,
@@ -60,12 +62,15 @@ const PRESETS: Preset[] = [
     tasks: [t('su', 'Sit-ups', 'gold', 'reps', [20, 40, 60, 100]), t('lr', 'Leg raises', 'red', 'reps', [10, 20, 30, 50]), t('mc', 'Mountain climbers', 'purple', 'reps', [30, 50, 80, 120]), t('pk', 'Plank', 'teal', 'seconds', [30, 45, 120, 180])],
   },
   {
-    title: 'Iron Discipline 21', category: 'Discipline', difficulty: 'hard', xpReward: 600,
-    brief: 'Four habits a day for 21 days. A shorter road than 75 Hard, and no easier on the day.',
-    rules: 'Every day for 21 days:\n1. Train for 30 minutes.\n2. Take a cold shower, at least the last minute.\n3. No added sugar.\n4. Read 10 pages.\n\nOne rest pass. Miss a second day and you start again.',
-    days: 21, restPasses: 1, taskMode: 'all',
-    pack: { color: 'steel', big: 'Iron', mid: 'Discipline 21', small: 'Challenge pack' },
-    tasks: [t('tr', 'Train 30 min', 'gold'), t('cs', 'Cold shower', 'blue'), t('ns', 'No added sugar', 'red'), t('rd', 'Read 10 pages', 'purple')],
+    title: 'Full Body 30', category: 'Full body', difficulty: 'hard', xpReward: 800,
+    brief: 'One pack a day for 30 days, and a different one every day. You never do the same thing twice in a row.',
+    rules: 'Each day has its own pack: push-ups, then squats, then sit-ups, lunges, burpees and a plank, round and round.\nRip the pack, do the number, mark it done. The numbers climb as the month goes on.\nTwo rest passes.',
+    days: 30, restPasses: 2, taskMode: 'rotate',
+    pack: { color: 'steel', big: 'Full body', mid: '30', small: 'Challenge pack' },
+    tasks: [
+      t('pu', 'Push-ups', 'gold', 'reps', [20, 40, 60, 100]), t('sq', 'Squats', 'blue', 'reps', [30, 50, 80, 120]), t('su', 'Sit-ups', 'green', 'reps', [20, 40, 60, 100]),
+      t('lu', 'Lunges', 'red', 'reps', [20, 40, 60, 100]), t('bu', 'Burpees', 'purple', 'reps', [10, 20, 30, 50]), t('pl', 'Plank', 'teal', 'seconds', [30, 60, 120, 180]),
+    ],
   },
 ];
 

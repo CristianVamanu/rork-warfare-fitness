@@ -742,8 +742,9 @@ export interface Challenge {
   days?: number;
   /** Missed days forgiven before the run fails. */
   restPasses?: number;
-  /** 'all': every pack every day. 'pick': any one pack a day. */
-  taskMode?: 'all' | 'pick';
+  /** 'all': every pack every day. 'pick': any one pack a day. 'rotate': one
+   *  pack a day, taken in order (day 1 the first, day 2 the second, round again). */
+  taskMode?: 'all' | 'pick' | 'rotate';
   tasks?: ChallengeTask[];
   createdBy: string;
   createdAt: unknown;

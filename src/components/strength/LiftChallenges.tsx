@@ -20,8 +20,13 @@ const field = 'mt-1 w-full rounded-xl bg-surface-elevated border border-white/10
 const day = (t: number) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 const iso = (t: number) => new Date(t - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
-/** Lift challenges: scored automatically from the lifts members log. Shown inside Community → Challenges. */
-export function LiftChallenges() {
+/**
+ * Lift challenges: scored automatically from the lifts members log. Shown
+ * inside Community → Challenges. The form that creates one is staff work,
+ * so it only appears with `admin` (Admin → Challenges), not in the middle
+ * of the members' page.
+ */
+export function LiftChallenges({ admin = false }: { admin?: boolean }) {
   const [data, setData] = useState<Awaited<ReturnType<typeof getChallenges>> | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
@@ -38,6 +43,8 @@ export function LiftChallenges() {
   };
   const liftName = (c: ChallengeView) => data?.lifts.find((l) => l.id === c.exerciseId)?.name;
 
+  // Members with nothing to join see nothing: no empty heading, no rules for a challenge that is not there.
+  if (!admin && data && data.challenges.length === 0) return null;
   return (
     <section aria-labelledby="lift-ch-h" className="space-y-3">
       <div>
@@ -120,9 +127,9 @@ export function LiftChallenges() {
           Only workouts you log after joining, and before the end date, count. Scores are strength ratings, already adjusted for sex and bodyweight. Improvement is measured from your rating when you joined. A lift far above the top standard, or a very large jump, is checked by an admin before it counts. The top three earn a challenge medal.
         </Card>
 
-        {data?.canCreate && (
+        {admin && data?.canCreate && (
           <Card className="p-4">
-            <p className="text-sm font-bold text-white">Create a challenge</p>
+            <p className="text-sm font-bold text-white">Create a lift challenge</p>
             <label className="block text-xs text-text-secondary mt-3">Title<input className={field} value={form.title} maxLength={60} placeholder="December bench press challenge" onChange={(e) => setForm({ ...form, title: e.target.value })} /></label>
             <label className="block text-xs text-text-secondary mt-3">Type
               <select className={field} value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as keyof typeof TYPES })}>{Object.entries(TYPES).map(([k, v]) => <option key={k} value={k}>{v[0]}</option>)}</select>

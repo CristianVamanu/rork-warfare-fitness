@@ -132,3 +132,22 @@ describe('daily reminder', () => {
     expect(dailyReminder({ challenge: c, rec: part, today: '2026-01-01', localHour: 18 })?.body).toContain('1 pack left');
   });
 });
+
+describe('a different pack each day', () => {
+  const rot = { days: 30, restPasses: 0, taskMode: 'rotate' as const, tasks: [pushups, water, read] };
+  it('asks for one pack, in turn', () => {
+    expect(dailyView(rot, rec('2026-01-01'), '2026-01-01').state).toBe('active');
+    const a = logTask(rot, rec('2026-01-01'), '2026-01-01', 'p', 30);
+    if ('error' in a) throw new Error(a.error);
+    expect(a.view.doneToday).toBe(true);
+    // day 2 is the second pack, and only that one
+    expect(logTask(rot, a.rec, '2026-01-02', 'p', 30)).toHaveProperty('error');
+    const b = logTask(rot, a.rec, '2026-01-02', 'w', 1);
+    if ('error' in b) throw new Error(b.error);
+    expect(b.view.doneCount).toBe(2);
+  });
+  it('comes back round to the first pack', () => {
+    expect(dayComplete(rot, { p: 30 }, 4)).toBe(true);
+    expect(dayComplete(rot, { p: 30 }, 5)).toBe(false);
+  });
+});

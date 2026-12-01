@@ -145,7 +145,7 @@ export default function ChallengePage() {
           {/* Title and numbers */}
           <div>
             <p className="wf-readout text-[10px] font-bold text-accent">{challenge.kind === 'daily'
-              ? `${challenge.days ?? 30} days · ${challenge.taskMode === 'pick' || (challenge.tasks?.length ?? 1) === 1 ? 'one pack a day' : `${challenge.tasks?.length} packs a day`}`
+              ? `${challenge.days ?? 30} days · ${challenge.taskMode === 'pick' || challenge.taskMode === 'rotate' || (challenge.tasks?.length ?? 1) === 1 ? 'one pack a day' : `${challenge.tasks?.length} packs a day`}`
               : `Challenge${challenge.category ? ` · ${challenge.category}` : ''}`}</p>
             <h1 className="text-3xl font-black italic text-white uppercase leading-[0.95] mt-1">{challenge.title}</h1>
             {!(challenge.kind === 'daily' && entry?.daily) && <p className="text-sm text-text-secondary mt-2 leading-relaxed">{challenge.brief}</p>}

@@ -3,7 +3,8 @@
  *
  * A daily challenge runs for a set number of days from the day the member
  * starts. Each day has packs (tasks). In 'all' mode the day counts once
- * every pack is done; in 'pick' mode any one pack will do. A missed day
+ * every pack is done; in 'pick' mode any one pack will do; in 'rotate'
+ * mode each day has one pack, taken in turn. A missed day
  * spends a rest pass; one miss more than the passes allow and the run has
  * failed, and the member starts again from day 1. The days are calendar
  * days in the member's own time zone, the same as the 30-day Ripz
@@ -31,9 +32,16 @@ export function dayNumber(startedOn: string, today: string): number {
   return Math.round((b - a) / 86_400_000) + 1;
 }
 
-/** Is everything a day asks for done? */
-export function dayComplete(c: DailyChallenge, done: Record<string, number> | undefined): boolean {
+/** The packs due on a given day: all of them, or in 'rotate' mode the one whose turn it is. */
+export function tasksForDay(c: DailyChallenge, day: number): ChallengeTask[] {
   const tasks = tasksOf(c);
+  if (c.taskMode !== 'rotate' || tasks.length === 0) return tasks;
+  return [tasks[(Math.max(1, day) - 1) % tasks.length]];
+}
+
+/** Is everything a day asks for done? */
+export function dayComplete(c: DailyChallenge, done: Record<string, number> | undefined, day = 1): boolean {
+  const tasks = tasksForDay(c, day);
   if (!done || tasks.length === 0) return false;
   const n = tasks.filter((t) => done[t.id] != null).length;
   return c.taskMode === 'pick' ? n >= 1 : n === tasks.length;
@@ -96,7 +104,7 @@ export function dailyView(c: DailyChallenge, rec: DailyRecord | null | undefined
   const raw = dayNumber(rec.startedOn, today);
   if (raw < 1) return empty; // clock moved backwards: treat as not started
   const log = rec.log ?? {};
-  const isDone = (d: number) => dayComplete(c, log[String(d)]?.done);
+  const isDone = (d: number) => dayComplete(c, log[String(d)]?.done, d);
   const day = Math.min(total, raw), past = raw > total;
   let missed = 0, doneCount = 0;
   const grid: DailyView['grid'] = [];
@@ -121,8 +129,8 @@ export function logTask(c: DailyChallenge, rec: DailyRecord, today: string, task
   if (before.state === 'none') return { error: 'Start the challenge first.' };
   if (before.state === 'failed') return { error: 'This run is over. Start again from day 1.' };
   if (before.state === 'complete') return { error: 'You have already finished this challenge.' };
-  const task = tasksOf(c).find((t) => t.id === taskId);
-  if (!task) return { error: 'That pack is not part of this challenge.' };
+  const task = tasksForDay(c, before.day).find((t) => t.id === taskId);
+  if (!task) return { error: 'That pack is not part of today.' };
   const key = String(before.day);
   const dayLog = rec.log?.[key] ?? { date: today, done: {} };
   if (dayLog.done[taskId] != null) return { rec, view: before };
@@ -154,7 +162,7 @@ export function dailyReminder(input: { challenge: DailyChallenge & { title?: str
   const v = dailyView(c, rec, today);
   if (v.state !== 'active' || v.doneToday) return null;
   const name = c.title || 'Your challenge';
-  const tasks = tasksOf(c);
+  const tasks = tasksForDay(c, v.day);
   const left = c.taskMode === 'pick' ? 1 : tasks.length - v.doneTasks.length;
   const what = left === 1 ? '1 pack' : `${left} packs`;
   if (v.day === v.total) return { title: `${name}: day ${v.total}. The last one.`, body: `${what} to go and the challenge is yours.` };

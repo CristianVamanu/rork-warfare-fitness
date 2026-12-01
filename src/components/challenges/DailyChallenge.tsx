@@ -13,7 +13,7 @@ import { Check, Flame, RotateCcw, Trophy, Send } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { useLocalDate } from '@/hooks/useLocalDate';
-import { dailyView, tasksOf, taskTarget, taskRange, formatTarget, passesFor, totalDays } from '@/lib/challengeDaily';
+import { dailyView, tasksOf, tasksForDay, taskTarget, taskRange, formatTarget, passesFor, totalDays } from '@/lib/challengeDaily';
 import { packPrint, type PackPrint } from '@/lib/challengePack';
 import { dailyChallengeAction, shareChallengeDay } from '@/lib/challenges';
 import { DEFAULT_CHALLENGE_XP, type Challenge, type ChallengeEntry, type ChallengeTask } from '@/types';
@@ -31,7 +31,10 @@ function taskPrint(t: ChallengeTask, day: number, total: number): PackPrint {
 export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Challenge; entry: ChallengeEntry | null; uid: string; live: boolean }) {
   const today = useLocalDate();
   const view = useMemo(() => dailyView(challenge, entry?.daily, today), [challenge, entry?.daily, today]);
-  const tasks = tasksOf(challenge);
+  const every = tasksOf(challenge);
+  // Today's packs: in a rotating challenge, just the one whose turn it is.
+  const tasks = tasksForDay(challenge, view.day);
+  const rotate = challenge.taskMode === 'rotate';
   const total = totalDays(challenge), passes = passesFor(challenge);
   const all = challenge.taskMode !== 'pick';
   const print = packPrint(challenge);
@@ -69,13 +72,13 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
   const rules = (
     <ul className="text-sm text-text-secondary mt-2 space-y-1.5">
       <li>{total} days in a row, starting the day you begin.</li>
-      <li>{tasks.length === 1 ? `One pack a day: ${tasks[0].title}.` : all ? `${tasks.length} packs a day. The day counts when every one is done.` : `${tasks.length} packs to choose from. Do any one each day.`}</li>
+      <li>{every.length === 1 ? `One pack a day: ${every[0].title}.` : rotate ? `One pack a day, a different one each day: ${every.map((t) => t.title).join(', ')}.` : all ? `${every.length} packs a day. The day counts when every one is done.` : `${every.length} packs to choose from. Do any one each day.`}</li>
       <li>{passes === 0 ? 'No rest passes. Miss a day and you start again from day 1.' : `${passes} rest ${passes === 1 ? 'pass' : 'passes'}. Miss more than that and you start again from day 1.`}</li>
       <li>Finish all {total} days for +{xp} XP and the badge.</li>
     </ul>
   );
 
-  if (tasks.length === 0) return <div className="rounded-2xl border border-white/10 p-4 text-sm text-text-secondary text-center">This challenge has no packs yet.</div>;
+  if (every.length === 0) return <div className="rounded-2xl border border-white/10 p-4 text-sm text-text-secondary text-center">This challenge has no packs yet.</div>;
 
   return (
     <div>
@@ -83,7 +86,7 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
         <div className="space-y-4">
           <div className="flex justify-center pt-1"><RipPack print={print} w={190} label={live ? 'Rip it open: start day 1' : 'Not open'} busy={busy || !live} opened={false} onOpen={() => run('start')} /></div>
           <div className="rounded-2xl border border-accent/30 bg-accent/[0.07] p-4">
-            <h2 className="text-xl font-black text-white">{total} days. {tasks.length === 1 ? 'One pack a day.' : all ? `${tasks.length} packs a day.` : 'One pack a day.'}</h2>
+            <h2 className="text-xl font-black text-white">{total} days. {every.length === 1 || rotate || !all ? 'One pack a day.' : `${every.length} packs a day.`}</h2>
             {rules}
           </div>
         </div>

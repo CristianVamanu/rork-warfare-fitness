@@ -26,6 +26,7 @@ import { packPrint, PACK_COLOR_IDS, PACK_COLORS } from '@/lib/challengePack';
 import { MAX_TASKS, MAX_DAYS } from '@/lib/challengeDaily';
 import { getChannels } from '@/lib/firestore';
 import { CHALLENGE_PRESETS } from '@/lib/challengePresets';
+import { LiftChallenges } from '@/components/strength/LiftChallenges';
 
 const CAROUSEL_MAX = 10;
 
@@ -39,7 +40,7 @@ type Form = {
   kind: ChallengeKind;
   packColor: PackColor | ''; packBig: string; packMid: string; packSmall: string;
   requireReview: boolean; postChannelId: string;
-  days: string; restPasses: string; taskMode: 'all' | 'pick';
+  days: string; restPasses: string; taskMode: 'all' | 'pick' | 'rotate';
   tasks: TaskForm[];
 };
 type TaskForm = { id: string; title: string; color: PackColor; unit: DailyTaskUnit; startMin: string; startMax: string; endMin: string; endMax: string };
@@ -187,6 +188,13 @@ export default function AdminChallengesPage() {
             })}
           </div>
         )}
+
+        {/* Lift challenges are scored from logged lifts. Created here, not on the members' page. */}
+        <div className="mt-8 pt-6 border-t border-white/10">
+          <h2 className="text-lg font-black text-white mb-1">Lift challenges</h2>
+          <p className="text-sm text-text-secondary mb-3">Scored automatically from the lifts members log. Create and delete them here.</p>
+          <LiftChallenges admin />
+        </div>
       </div>
 
       {editing && user && (
@@ -337,8 +345,8 @@ function Editor({ challenge, uid, onClose, onSaved }: { challenge: Challenge | n
             <p className="text-[11px] text-text-tertiary -mt-1">With 0 passes, one missed day sends the member back to day 1 (75 Hard rules).</p>
             <div>
               <label className={label}>Each day the member does</label>
-              <div className="flex gap-2">
-                {([['all', 'Every pack'], ['pick', 'Any one pack']] as const).map(([k, t]) => (
+              <div className="flex gap-2 flex-wrap">
+                {([['rotate', 'One pack, a different one each day'], ['pick', 'Any one pack'], ['all', 'Every pack']] as const).map(([k, t]) => (
                   <button key={k} type="button" onClick={() => set('taskMode', k)} className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${f.taskMode === k ? 'bg-accent text-black' : 'bg-surface-elevated text-text-secondary'}`}>{t}</button>
                 ))}
               </div>
