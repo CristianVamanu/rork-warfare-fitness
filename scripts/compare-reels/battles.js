@@ -12,4 +12,14 @@ window.BATTLES = {
     ],
     winner: 'a', final: ['Chin-up', 'wins 2 – 1'], verdict: 'Lats worked very hard in both. Do both.',
   },
+  db_bb_bench: {
+    basis: 'Muscle activity (EMG) · not growth',
+    hook: ['Dumbbell vs', 'barbell bench'], hookSub: '2 rounds. Who wins?', ask: ['Dumbbells or', 'barbell?'],
+    a: { name: 'Dumbbell Bench', fr: 'fr_dbbench' }, b: { name: 'Barbell Bench', fr: 'fr_flatbench' },
+    rounds: [
+      { cat: 'Biceps', win: 'a', why: 'Two free dumbbells: the biceps worked harder to steady them' },
+      { cat: 'Triceps', win: 'b', why: 'One fixed bar: the triceps worked harder on the barbell' },
+    ],
+    final: ['1 – 1', 'it\'s a draw'], verdict: 'Dumbbells for range and balance. Barbell to go heavy.',
+  },
 };

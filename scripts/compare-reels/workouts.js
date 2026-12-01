@@ -49,4 +49,16 @@ window.WORKOUTS = {
       { name: 'Burpee', fr: 'hw_m_burpee', n: 198, m: 'Full body, conditioning', sets: 3, reps: '10' },
       { name: 'Lying Leg Raise', fr: 'hw_m_legraise', n: 197, m: 'Abs, hip flexors', sets: 3, reps: '12–15', abs: 1 },
     ] },
+  dumbbell_upper: {
+    title: ['Ultimate', 'Dumbbell', 'Upper Body'], sub: '7 moves · just dumbbells · chest, back, arms',
+    rest: 'Rest 60–90 s', foot: '2 days a week · rest 60–90 s · stop 1 to 2 reps before failure',
+    ex: [
+      { name: 'Dumbbell Bench Press', fr: 'fr_dbbench', m: 'Chest, triceps, front delts', sets: 3, reps: '8–12' },
+      { name: 'Dumbbell Row', fr: 'fr_dbrow', m: 'Lats, mid back, biceps', sets: 3, reps: '10', per: 'each side' },
+      { name: 'Arnold Press', fr: 'fr_arnold', m: 'Shoulders, triceps', sets: 3, reps: '8–12' },
+      { name: 'Dumbbell Fly', fr: 'fr_fly', m: 'Chest', sets: 3, reps: '10–15' },
+      { name: 'Lateral Raise', fr: 'fr_latraise', m: 'Side delts', sets: 3, reps: '12–15' },
+      { name: 'Hammer Curl', fr: 'fr_hammer', m: 'Biceps, forearms', sets: 3, reps: '10–12' },
+      { name: 'Overhead Extension', fr: 'fr_ohext', m: 'Triceps', sets: 3, reps: '10–12' },
+    ]},
 };

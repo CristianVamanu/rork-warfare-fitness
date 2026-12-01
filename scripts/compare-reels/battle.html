@@ -60,7 +60,7 @@ const fin=h(`<div class="card" style="border-color:var(--o);box-shadow:0 0 60px 
 const hook=h(`<div class="full" style="background:radial-gradient(900px 700px at 50% 45%,rgba(255,122,26,.22),transparent 65%),#0B0B0D">
   <img src="logo-wf.webp" style="height:54px;position:absolute;top:262px">
   <div class="kan" style="font-size:${(B.hook[0]+B.hook[1]).length>20?112:136}px"><span class="wh">${B.hook[0]}</span><br><span class="or">${B.hook[1]}</span></div>
-  <div style="margin-top:40px;font:700 48px Barlow;text-transform:uppercase;letter-spacing:.03em;color:#E6E6EA">${N} rounds. One winner.</div></div>`,document.body);
+  <div style="margin-top:40px;font:700 48px Barlow;text-transform:uppercase;letter-spacing:.03em;color:#E6E6EA">${B.hookSub||N+" rounds. One winner."}</div></div>`,document.body);
 const cta=h(`<div class="full" style="background:rgba(8,8,10,.95);opacity:0">
   <img src="logo-wf.webp" style="height:70px;margin-bottom:56px">
   <div class="kan" style="font-size:96px"><span class="wh">${B.ask[0]}</span><br><span class="or">${B.ask[1]}</span></div>

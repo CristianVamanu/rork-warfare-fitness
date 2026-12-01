@@ -63,4 +63,12 @@ window.INFOS = {
     { type:'take', d:2.0, big:['Hit it','twice.'], sub:'Split your weekly sets for each muscle over 2 sessions.', small:'Total weekly sets matter most.' },
     { type:'cta', d:1.6, line:['Save this','for your next split'], sub:'Send it to the bro split guy' },
   ]},
+  free_machines: { sections: [
+    { type:'hook', d:2.4, big:['Machines don\'t','build real muscle?'], sub:'13 studies settled it' },
+    { type:'pair', d:3.4, title:['Free weights','vs machines'], a:{name:'Free weights',note:'Dumbbells and barbells',fr:'fr_dbbench',from:0,to:196}, b:{name:'Machines',note:'Fixed path, guided',fr:'fr_pulldown',from:0,to:196} },
+    { type:'versus', d:5.8, title:['After 6+','weeks'], study:'13 studies · 1,016 adults · Haugen et al., 2023', keys:['Free weights','Machines'],
+      rows:[{name:'Muscle growth',a:'Same',b:'Same',win:'tie'},{name:'Overall strength',a:'Same',b:'Same',win:'tie'},{name:'Strength on free-weight tests',a:'More',b:'Less',win:'a'}], foot:'You get strongest at the lift you actually train.' },
+    { type:'take', d:1.8, big:['Use both.','Train hard.'], sub:'Muscle grows from effort, not from the equipment. Pick what you enjoy and can push hard on.', small:'Meta-analysis of 13 training studies.' },
+    { type:'cta', d:1.6, line:['Save this','and stop arguing'], sub:'Send it to the gym bro who hates machines' },
+  ]},
 };
