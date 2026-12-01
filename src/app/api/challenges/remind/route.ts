@@ -38,6 +38,8 @@ export async function POST(req: NextRequest) {
 
   for (const ch of live.docs) {
     const c = ch.data();
+    // Daily challenges have nothing to submit; they get their own 6pm nudge.
+    if (c.kind === 'daily') continue;
     const end = c.endsAt?.toDate?.() as Date | undefined;
     if (!end) continue;
     const left = end.getTime() - now;

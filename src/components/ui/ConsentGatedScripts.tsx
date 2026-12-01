@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Script from 'next/script';
 import { getStoredConsent, COOKIE_CONSENT_EVENT } from './CookieConsent';
+import { nativePlatform } from '@/lib/native/health';
 
 // Analytics scripts set their own cookies, so they only mount once the user
 // has accepted the cookie banner, and un-mount if they later change their
@@ -11,6 +12,9 @@ export function ConsentGatedScripts({ nonce }: { nonce?: string }) {
   const [accepted, setAccepted] = useState(false);
 
   useEffect(() => {
+    // Never inside the iPhone app: an ad pixel there counts as tracking and
+    // Apple requires its own permission prompt before any of it may load.
+    if (nativePlatform() === 'ios') return;
     setAccepted(getStoredConsent() === 'accepted');
     const onChange = () => setAccepted(getStoredConsent() === 'accepted');
     window.addEventListener(COOKIE_CONSENT_EVENT, onChange);

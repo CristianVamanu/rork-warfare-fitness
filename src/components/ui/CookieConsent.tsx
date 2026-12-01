@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { nativePlatform } from '@/lib/native/health';
 
 export const COOKIE_CONSENT_KEY = 'cookieConsent';
 // Fired on every consent change (accept, reject, or reset from Settings) so
@@ -43,6 +44,8 @@ export function CookieConsent() {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
+    // The iPhone app loads no analytics at all, so there is nothing to ask.
+    if (nativePlatform() === 'ios') return;
     if (getStoredConsent() === null) setVisible(true);
     const onChange = () => setVisible(getStoredConsent() === null);
     window.addEventListener(COOKIE_CONSENT_EVENT, onChange);
