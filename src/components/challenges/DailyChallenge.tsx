@@ -1,15 +1,18 @@
 'use client';
 
 /**
- * A daily challenge, played: "Day 12 of 75", the day grid, and today's
- * packs on the wheel. Pick a pack, rip it open, do what it says, mark it
- * done. In an every-pack challenge the day counts when all of them are
- * done; in a pick-one challenge the first pack does it. A finished day
- * (and the finished challenge) can be posted to the community channel.
+ * A daily challenge, played: "Day 12 of 75", the days, and today's pack.
+ *
+ * Nothing is hidden: what today asks for is written above the pack. The
+ * member does it, then slashes the pack to mark the day done. One slash a
+ * day, and it means "finished", not "show me". A challenge with one pack
+ * a day shows that pack straight away; one with several puts them on the
+ * wheel, and choosing one brings up the same slash. A finished day (and
+ * the finished challenge) can be posted to the community channel.
  */
 import { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Check, Flame, RotateCcw, Trophy, Send } from 'lucide-react';
+import { Check, RotateCcw, Trophy, Send } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { useLocalDate } from '@/hooks/useLocalDate';
@@ -41,7 +44,6 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
   const xp = challenge.xpReward ?? DEFAULT_CHALLENGE_XP;
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<ChallengeTask | null>(null);
-  const [revealed, setRevealed] = useState(false);
   const [sharing, setSharing] = useState(false);
   const sharedKey = view.state === 'complete' ? 'done' : String(view.day);
   const alreadyShared = !!entry?.sharedDays?.includes(sharedKey);
@@ -57,7 +59,7 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
     try {
       const target = taskTarget(t, view.day, total, `${uid}|${challenge.id}`);
       const res = await dailyChallengeAction(challenge.id, 'task', { taskId: t.id, amount: target ?? 1 });
-      setOpen(null); setRevealed(false);
+      setOpen(null);
       if (res.finished) toast.success(`Challenge complete. +${res.xp} XP`);
     } catch (e) { toast.error((e as Error).message || 'Could not save'); }
     finally { setBusy(false); }
@@ -78,13 +80,28 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
     </ul>
   );
 
+  const ask = (t: ChallengeTask) => {
+    const target = taskTarget(t, view.day, total, `${uid}|${challenge.id}`);
+    return (
+      <div className="text-center">
+        <p className="wf-readout text-[10px] font-bold text-accent">Today · day {view.day} of {total}</p>
+        {target != null ? (
+          <>
+            <p className="text-6xl font-black italic text-white tabular-nums leading-none mt-2">{t.unit === 'seconds' ? formatTarget(t, target) : target}</p>
+            <p className="text-lg font-black italic text-white uppercase mt-1">{t.unit === 'seconds' ? t.title : `${UNIT_WORD[t.unit]} · ${t.title}`}</p>
+          </>
+        ) : <p className="text-3xl font-black italic text-white uppercase leading-tight mt-2">{t.title}</p>}
+      </div>
+    );
+  };
+
   if (every.length === 0) return <div className="rounded-2xl border border-white/10 p-4 text-sm text-text-secondary text-center">This challenge has no packs yet.</div>;
 
   return (
     <div>
       {view.state === 'none' && (
         <div className="space-y-4">
-          <div className="flex justify-center pt-1"><RipPack print={print} w={190} label={live ? 'Rip it open: start day 1' : 'Not open'} busy={busy || !live} opened={false} onOpen={() => run('start')} /></div>
+          <div className="flex justify-center pt-1"><RipPack print={print} w={190} label={live ? 'Start day 1' : 'Not open'} hint={live ? 'Slash the pack to start' : ''} busy={busy || !live} opened={false} onOpen={() => run('start')} /></div>
           <div className="rounded-2xl border border-accent/30 bg-accent/[0.07] p-4">
             <h2 className="text-xl font-black text-white">{total} days. {every.length === 1 || rotate || !all ? 'One pack a day.' : `${every.length} packs a day.`}</h2>
             {rules}
@@ -138,41 +155,37 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
               </div>
               {!alreadyShared && <Button fullWidth onClick={() => setSharing(true)}><Send className="w-4 h-4" /> Post day {view.day} to the community</Button>}
             </div>
+          ) : tasks.length === 1 ? (
+            /* One pack today: what it asks, and the pack to slash when it is done. */
+            <div className="mt-6">
+              {ask(tasks[0])}
+              <div className="flex justify-center mt-2">
+                <RipPack print={taskPrint(tasks[0], view.day, total)} w={170} opened={false} busy={busy} label="Done" hint="Done it? Slash the pack" onOpen={() => markDone(tasks[0])} />
+              </div>
+            </div>
           ) : (
             <div className="mt-4">
               <ChallengeWheel
                 items={items}
-                onPick={(it) => { const t = tasks.find((x) => x.id === it.key); if (t && !it.done) { setRevealed(false); setOpen(t); } }}
-                pickLabel={(it) => (it.done ? `${it.label}: done` : `Open ${it.label}`)}
+                onPick={(it) => { const t = tasks.find((x) => x.id === it.key); if (t && !it.done) setOpen(t); }}
+                pickLabel={(it) => (it.done ? `${it.label}: done` : `Choose ${it.label}`)}
                 spinLabel={all ? null : 'Spin for a random pack'}
-                hint={all ? 'Swipe through today’s packs · rip each one open' : 'Swipe to choose · or spin and let luck decide'}
+                hint={all ? 'Swipe through today’s packs · slash each one when it is done' : 'Swipe to choose · or spin and let luck decide'}
               />
             </div>
           )}
         </>
       )}
 
-      <Modal open={!!open} onClose={() => { if (!busy) { setOpen(null); setRevealed(false); } }} title={open?.title ?? ''}>
-        {open && (() => {
-          const target = taskTarget(open, view.day, total, `${uid}|${challenge.id}`);
-          return (
-            <div className="py-2">
-              <RipPack print={taskPrint(open, view.day, total)} w={180} opened={revealed} onOpen={() => setRevealed(true)}>
-                <div className="rounded-2xl border border-accent/50 bg-accent/[0.09] p-6 text-center" style={{ boxShadow: '0 0 60px rgb(var(--accent-rgb) / 0.22)' }}>
-                  <p className="wf-readout text-[10px] font-bold text-accent">Day {view.day} of {total}</p>
-                  {target != null ? (
-                    <>
-                      <p className="text-6xl font-black text-white tabular-nums mt-2 leading-none">{open.unit === 'seconds' ? formatTarget(open, target) : target}</p>
-                      <p className="text-lg font-black text-white uppercase mt-1">{open.unit === 'seconds' ? open.title : `${UNIT_WORD[open.unit]} · ${open.title}`}</p>
-                    </>
-                  ) : <p className="text-3xl font-black text-white mt-2 leading-tight">{open.title}</p>}
-                  <Button fullWidth className="mt-5" onClick={() => markDone(open)} loading={busy}><Flame className="w-4 h-4" /> Done</Button>
-                  <p className="text-[11px] text-text-tertiary mt-2">Do it first. Then mark it done.</p>
-                </div>
-              </RipPack>
+      <Modal open={!!open} onClose={() => { if (!busy) setOpen(null); }} title={open?.title ?? ''}>
+        {open && (
+          <div className="py-2">
+            {ask(open)}
+            <div className="flex justify-center mt-2">
+              <RipPack print={taskPrint(open, view.day, total)} w={160} opened={false} busy={busy} label="Done" hint="Done it? Slash the pack" onOpen={() => markDone(open)} />
             </div>
-          );
-        })()}
+          </div>
+        )}
       </Modal>
 
       <ShareToChannel open={sharing} onClose={() => setSharing(false)} print={print} title={challenge.title}

@@ -1,136 +1,205 @@
 'use client';
 
 /**
- * One sealed pack, torn open the way the Ripz pack is: drag a finger
- * across it and a bright tear runs along the top behind your finger, the
- * pack crackling and shaking harder the further it gets. Past the end the
- * top strip flies off, the pack drops away with a flash and what was
- * inside (`children`) takes its place. Letting go early springs it shut.
- * The button underneath does the same tear by itself, for anyone who
- * would rather tap (and for keyboards and screen readers).
+ * One sealed pack, opened with a slash. Swipe a finger across it in any
+ * direction: a bright blade follows the finger, and the moment the stroke
+ * has crossed the pack it is cut in two along that exact line. The halves
+ * fall apart, sparks fly off the cut, and what the caller passes as
+ * `children` takes the pack's place. A swipe that only clips a corner cuts
+ * nothing. The button underneath makes the same cut by itself, for anyone
+ * who would rather tap (and for keyboards and screen readers).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronsRight } from 'lucide-react';
 import { PACK_COLORS, type PackPrint } from '@/lib/challengePack';
 import { RipzAudio, buzz } from '@/components/ripz/ripzAudio';
 import { PrintedPack } from './PrintedPack';
 
-const OPEN_AT = 0.9;
 const RATIO = 1.5855;
+/** Room round the pack so a slash can start and end outside it. */
+const PAD = 40;
+/** How much of the pack's width a stroke must cross to count as a cut. */
+const MIN_CHORD = 0.6;
+const TRAIL_MS = 170;
 
-export function RipPack({ print, w = 200, label = 'Rip it open', busy, onOpen, opened, children }: {
-  print: PackPrint; w?: number; label?: string; busy?: boolean;
-  /** Called once when the pack gives. */
+type Pt = { x: number; y: number };
+type Cut = { a: Pt[]; b: Pt[]; n: Pt; mid: Pt; len: number; angle: number; sparks: { x: number; y: number; dx: number; dy: number; s: number }[] };
+
+/** The part of segment s→c inside the w×h box, as [t0, t1] along it, or null. */
+function clipToBox(s: Pt, c: Pt, w: number, h: number): [number, number] | null {
+  let t0 = 0, t1 = 1;
+  const dx = c.x - s.x, dy = c.y - s.y;
+  for (const [p, q] of [[-dx, s.x], [dx, w - s.x], [-dy, s.y], [dy, h - s.y]] as const) {
+    if (p === 0) { if (q < 0) return null; continue; }
+    const r = q / p;
+    if (p < 0) { if (r > t1) return null; if (r > t0) t0 = r; }
+    else { if (r < t0) return null; if (r < t1) t1 = r; }
+  }
+  return [t0, t1];
+}
+
+/** The box on one side of the line through s along d (Sutherland–Hodgman, one edge). */
+function halfOf(s: Pt, d: Pt, w: number, h: number, sign: 1 | -1): Pt[] {
+  const side = (p: Pt) => sign * (d.x * (p.y - s.y) - d.y * (p.x - s.x));
+  const box: Pt[] = [{ x: 0, y: 0 }, { x: w, y: 0 }, { x: w, y: h }, { x: 0, y: h }];
+  const out: Pt[] = [];
+  for (let i = 0; i < box.length; i++) {
+    const p = box[i], q = box[(i + 1) % box.length], sp = side(p), sq = side(q);
+    if (sp >= 0) out.push(p);
+    if ((sp >= 0) !== (sq >= 0)) { const t = sp / (sp - sq); out.push({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t }); }
+  }
+  return out;
+}
+
+export function RipPack({ print, w = 200, label = 'Slash it open', hint = 'Slash across the pack', busy, onOpen, opened, children }: {
+  print: PackPrint; w?: number; label?: string; hint?: string; busy?: boolean;
+  /** Called once when the pack is cut. */
   onOpen: () => void;
   /** When true the pack is gone and `children` show. */
   opened: boolean;
   children?: React.ReactNode;
 }) {
   const audio = useMemo(() => new RipzAudio(), []);
-  const [progress, setProgress] = useState(0);
-  const [phase, setPhase] = useState<'sealed' | 'opening'>('sealed');
-  const [jitter, setJitter] = useState({ x: 0, y: 0, r: 0 });
-  const drag = useRef<{ lastX: number; lastT: number; lastBuzz: number } | null>(null);
-  const progressRef = useRef(0);
-  const box = useRef<HTMLDivElement>(null);
-  const raf = useRef(0);
-  const timer = useRef<number | null>(null);
-  useEffect(() => () => { cancelAnimationFrame(raf.current); if (timer.current) window.clearTimeout(timer.current); audio.dragEnd(); }, [audio]);
-
-  const color = PACK_COLORS[print.color][1];
   const h = w * RATIO;
-  const strip = Math.round(h * 0.153);      // where the Ripz pack tears: just under the crimp
-  const sealed = phase === 'sealed';
+  const color = PACK_COLORS[print.color][1];
+  const box = useRef<HTMLDivElement>(null);
+  const stroke = useRef<{ start: Pt; pts: (Pt & { t: number })[] } | null>(null);
+  const pts = useRef<(Pt & { t: number })[]>([]);
+  const raf = useRef(0);
+  const timers = useRef<number[]>([]);
+  const [trail, setTrail] = useState<Pt[]>([]);
+  const [cut, setCut] = useState<Cut | null>(null);
+  const [fly, setFly] = useState(false);
+  const sealed = !cut;
 
-  function give() {
-    if (phase !== 'sealed') return;
-    setPhase('opening'); setProgress(1); progressRef.current = 1; setJitter({ x: 0, y: 0, r: 0 });
-    audio.dragEnd(); audio.rip(); buzz([30, 40, 90]);
-    timer.current = window.setTimeout(() => { onOpen(); }, 520);
+  useEffect(() => () => { cancelAnimationFrame(raf.current); timers.current.forEach((t) => window.clearTimeout(t)); audio.dragEnd(); }, [audio]);
+
+  // The blade: only the last moments of the stroke, so it reads as a moving edge.
+  function tick() {
+    const now = performance.now();
+    pts.current = pts.current.filter((p) => now - p.t < TRAIL_MS);
+    setTrail(pts.current.map(({ x, y }) => ({ x, y })));
+    if (pts.current.length > 0 || stroke.current) raf.current = requestAnimationFrame(tick);
   }
-  // If the caller could not open it after all (a failed request), seal it again.
+  const local = (e: { clientX: number; clientY: number }): Pt => {
+    const r = box.current!.getBoundingClientRect();
+    return { x: e.clientX - r.left - PAD, y: e.clientY - r.top - PAD };
+  };
+
+  function slice(s: Pt, c: Pt) {
+    const len0 = Math.hypot(c.x - s.x, c.y - s.y) || 1;
+    const d = { x: (c.x - s.x) / len0, y: (c.y - s.y) / len0 };
+    const clip = clipToBox({ x: s.x - d.x * 2000, y: s.y - d.y * 2000 }, { x: s.x + d.x * 2000, y: s.y + d.y * 2000 }, w, h);
+    if (!clip) return;
+    const at = (t: number): Pt => ({ x: s.x - d.x * 2000 + d.x * 4000 * t, y: s.y - d.y * 2000 + d.y * 4000 * t });
+    const p0 = at(clip[0]), p1 = at(clip[1]);
+    const n = { x: -d.y, y: d.x };
+    const len = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+    const sparks = Array.from({ length: 14 }, () => {
+      const k = Math.random(), sgn = Math.random() < 0.5 ? -1 : 1, v = 40 + Math.random() * 90;
+      return { x: p0.x + (p1.x - p0.x) * k, y: p0.y + (p1.y - p0.y) * k, dx: n.x * sgn * v + d.x * (Math.random() - 0.3) * 70, dy: n.y * sgn * v + d.y * (Math.random() - 0.3) * 70 + 30, s: 3 + Math.random() * 5 };
+    });
+    stroke.current = null; audio.dragEnd(); audio.rip(); buzz([20, 30, 90]);
+    setCut({ a: halfOf(s, d, w, h, 1), b: halfOf(s, d, w, h, -1), n, mid: { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 }, len, angle: Math.atan2(d.y, d.x) * 180 / Math.PI, sparks });
+    requestAnimationFrame(() => requestAnimationFrame(() => setFly(true)));
+    timers.current.push(window.setTimeout(() => onOpen(), 560));
+  }
+  // If the caller could not open it after all (a failed request), put the pack back.
   useEffect(() => {
-    if (phase !== 'opening' || opened || busy) return;
-    const t = window.setTimeout(() => { setPhase('sealed'); setProgress(0); progressRef.current = 0; }, 1400);
+    if (!cut || opened || busy) return;
+    const t = window.setTimeout(() => { setCut(null); setFly(false); }, 1600);
     return () => window.clearTimeout(t);
-  }, [phase, opened, busy]);
+  }, [cut, opened, busy]);
 
   function down(e: React.PointerEvent) {
-    if (!sealed || busy) return;
+    if (!sealed || busy || !box.current) return;
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    drag.current = { lastX: e.clientX, lastT: performance.now(), lastBuzz: 0 };
+    const p = local(e);
+    stroke.current = { start: p, pts: [{ ...p, t: performance.now() }] };
+    pts.current = [{ ...p, t: performance.now() }];
     audio.unlock(); audio.dragStart();
+    cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(tick);
   }
   function move(e: React.PointerEvent) {
-    const d = drag.current;
-    if (!d || !sealed || !box.current) return;
-    const bw = box.current.getBoundingClientRect().width || 1;
+    const st = stroke.current;
+    if (!st || !sealed || !box.current) return;
+    const p = local(e), last = pts.current[pts.current.length - 1];
     const now = performance.now();
-    const dx = Math.abs(e.clientX - d.lastX);
-    const speed = Math.min(1, dx / Math.max(1, now - d.lastT) / 1.2);
-    d.lastX = e.clientX; d.lastT = now;
-    const p = Math.min(1, progressRef.current + dx / (bw * 0.95));
-    progressRef.current = p; setProgress(p);
-    audio.dragMove(speed);
-    const amp = 1 + p * 5;
-    setJitter({ x: (Math.random() - 0.5) * amp, y: (Math.random() - 0.5) * amp, r: (Math.random() - 0.5) * amp * 0.6 });
-    if (p - d.lastBuzz > 0.12) { d.lastBuzz = p; buzz(8); }
-    if (p >= OPEN_AT) { drag.current = null; give(); }
+    if (last) audio.dragMove(Math.min(1, Math.hypot(p.x - last.x, p.y - last.y) / Math.max(1, now - last.t) / 1.2));
+    pts.current.push({ ...p, t: now });
+    // A slash follows the hand, not where it first touched: measure the last
+    // half second of the stroke, so a slow, deliberate cut counts as well as a flick.
+    st.pts.push({ ...p, t: now });
+    while (st.pts.length > 1 && now - st.pts[0].t > 500) st.pts.shift();
+    const from = st.pts[0] ?? st.start;
+    const clip = clipToBox(from, p, w, h);
+    if (clip && Math.hypot(p.x - from.x, p.y - from.y) * (clip[1] - clip[0]) >= w * MIN_CHORD) slice(from, p);
   }
   function up() {
-    if (!drag.current) return;
-    drag.current = null; audio.dragEnd();
-    if (sealed) { progressRef.current = 0; setProgress(0); setJitter({ x: 0, y: 0, r: 0 }); }
+    if (!stroke.current) return;
+    stroke.current = null; audio.dragEnd();
   }
-  // The button: the same tear, run across by itself.
+  // The button: the same cut, drawn by itself corner to corner.
   function auto() {
     if (!sealed || busy) return;
     audio.unlock(); audio.dragStart();
-    const t0 = performance.now(), dur = 420;
-    let lastBuzz = 0;
+    const s = { x: -24, y: h * 0.3 }, c = { x: w + 24, y: h * 0.64 };
+    const t0 = performance.now(), dur = 150;
     const frame = (now: number) => {
-      const p = Math.min(1, (now - t0) / dur);
-      progressRef.current = p; setProgress(p);
-      audio.dragMove(0.8);
-      const amp = 1 + p * 5;
-      setJitter({ x: (Math.random() - 0.5) * amp, y: (Math.random() - 0.5) * amp, r: (Math.random() - 0.5) * amp * 0.6 });
-      if (p - lastBuzz > 0.2) { lastBuzz = p; buzz(8); }
-      if (p >= OPEN_AT) { give(); return; }
-      raf.current = requestAnimationFrame(frame);
+      const k = Math.min(1, (now - t0) / dur);
+      pts.current.push({ x: s.x + (c.x - s.x) * k, y: s.y + (c.y - s.y) * k, t: now });
+      setTrail(pts.current.map(({ x, y }) => ({ x, y })));
+      if (k < 1) { raf.current = requestAnimationFrame(frame); return; }
+      slice(s, c);
+      raf.current = requestAnimationFrame(tick);
     };
     raf.current = requestAnimationFrame(frame);
   }
 
   if (opened) return <div className="ripz-card-in">{children}</div>;
+  const poly = (p: Pt[]) => `polygon(${p.map((q) => `${q.x.toFixed(1)}px ${q.y.toFixed(1)}px`).join(',')})`;
+  const path = trail.map((p, i) => `${i ? 'L' : 'M'}${(p.x + PAD).toFixed(1)} ${(p.y + PAD).toFixed(1)}`).join(' ');
+  const half = (sign: 1 | -1): React.CSSProperties => ({
+    clipPath: poly(sign === 1 ? cut!.a : cut!.b),
+    transition: 'transform 640ms cubic-bezier(0.2, 0.7, 0.3, 1), opacity 420ms ease-in 220ms',
+    transform: fly ? `translate(${cut!.n.x * sign * 54}px, ${cut!.n.y * sign * 54 + (sign === 1 ? 70 : 96)}px) rotate(${sign * (cut!.n.x >= 0 ? 13 : -13)}deg)` : 'none',
+    opacity: fly ? 0 : 1,
+  });
+
   return (
     <div className="flex flex-col items-center select-none">
-      <div
-        ref={box} role="img" aria-label="Sealed pack"
+      <div ref={box} role="img" aria-label="Sealed pack"
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-        className={`relative ${sealed ? (progress === 0 ? 'ripz-idle cursor-grab' : 'cursor-grabbing') : 'pointer-events-none'}`}
-        style={{ width: w, height: h, ['--ripz-2' as string]: color, touchAction: 'none', transform: sealed && progress > 0 ? `translate(${jitter.x}px, ${jitter.y}px) rotate(${jitter.r}deg)` : undefined }}
-      >
-        {/* The torn-off top strip: the top slice of the same pack. */}
-        <div className="absolute inset-x-0 top-0 overflow-hidden ripz-glow transition-all duration-500 ease-out"
-          style={{ height: strip, ...(sealed
-            ? { transform: `rotate(${progress * 3}deg) translateY(${-progress * 6}px)`, transformOrigin: '100% 100%', transitionDuration: '0ms' }
-            : { transform: `translate(${w * 0.3}px, ${-h * 0.4}px) rotate(28deg)`, opacity: 0 }) }}>
-          <PrintedPack print={print} w={w} sheen={sealed && progress === 0} />
+        className={`relative ${sealed ? 'cursor-crosshair' : 'pointer-events-none'}`}
+        style={{ width: w + PAD * 2, height: h + PAD * 2, touchAction: 'none', margin: -PAD / 2 }}>
+        <div className="absolute" style={{ left: PAD, top: PAD, width: w, height: h, ['--ripz-2' as string]: color }}>
+          {sealed ? (
+            <div className="ripz-idle ripz-glow"><PrintedPack print={print} w={w} /></div>
+          ) : (
+            <>
+              <div className="absolute inset-0 ripz-glow" style={half(1)}><PrintedPack print={print} w={w} sheen={false} /></div>
+              <div className="absolute inset-0 ripz-glow" style={half(-1)}><PrintedPack print={print} w={w} sheen={false} /></div>
+              {/* The cut itself: a white-hot line that widens and fades. */}
+              <div className="absolute rounded-full bg-white" aria-hidden
+                style={{ left: cut!.mid.x - (cut!.len + 60) / 2, top: cut!.mid.y - 3, width: cut!.len + 60, height: 6, boxShadow: `0 0 24px 8px #fff, 0 0 60px 18px ${color}`,
+                  transform: `rotate(${cut!.angle}deg) scaleY(${fly ? 0.1 : 1.6})`, opacity: fly ? 0 : 1, transition: 'transform 360ms ease-out, opacity 360ms ease-out' }} />
+              {cut!.sparks.map((sp, i) => (
+                <div key={i} className="absolute rounded-full" aria-hidden
+                  style={{ left: sp.x, top: sp.y, width: sp.s, height: sp.s, background: i % 3 ? '#fff' : color, boxShadow: `0 0 8px 2px ${color}`,
+                    transform: fly ? `translate(${sp.dx}px, ${sp.dy}px) scale(0.2)` : 'none', opacity: fly ? 0 : 1, transition: `transform ${480 + (i % 5) * 60}ms cubic-bezier(0.1, 0.7, 0.3, 1), opacity ${480 + (i % 5) * 60}ms ease-in` }} />
+              ))}
+              <div className="absolute -inset-6 rounded-3xl bg-white ripz-flash" aria-hidden style={{ opacity: 0.5 }} />
+            </>
+          )}
         </div>
-        {/* The rest of it, which drops away once the top is off. */}
-        <div className={`absolute inset-x-0 bottom-0 overflow-hidden ripz-glow transition-all duration-500 ${sealed ? '' : 'translate-y-10 opacity-0 scale-95'}`} style={{ top: strip }}>
-          <div className="absolute inset-x-0" style={{ top: -strip }}><PrintedPack print={print} w={w} sheen={sealed && progress === 0} /></div>
-        </div>
-        {/* The tear: a dashed guide, and a bright cut that follows the finger. */}
-        {sealed && (
-          <div className="absolute inset-x-0 h-2" style={{ top: strip - 4 }} aria-hidden>
-            <div className="absolute inset-x-2 top-[3px] border-t-2 border-dashed border-white/70" />
-            <div className="absolute left-0 top-0 h-2 rounded-r-full bg-white shadow-[0_0_14px_4px_rgba(255,255,255,0.85)]" style={{ width: `${progress * 100}%` }} />
-          </div>
+        {/* The blade. */}
+        {trail.length > 1 && (
+          <svg className="absolute inset-0 pointer-events-none" width={w + PAD * 2} height={h + PAD * 2} aria-hidden style={{ overflow: 'visible' }}>
+            <path d={path} fill="none" stroke={color} strokeWidth={16} strokeLinecap="round" strokeLinejoin="round" opacity={0.45} style={{ filter: 'blur(6px)' }} />
+            <path d={path} fill="none" stroke="#fff" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" style={{ filter: `drop-shadow(0 0 6px #fff) drop-shadow(0 0 14px ${color})` }} />
+          </svg>
         )}
-        {!sealed && <div className="absolute inset-0 rounded-xl bg-white ripz-flash" aria-hidden />}
       </div>
-      <p className="flex items-center gap-1 wf-readout text-[11px] font-bold text-accent ripz-hint mt-4">Swipe across the top to rip <ChevronsRight className="w-4 h-4" /></p>
+      {hint && <p className="wf-readout text-[11px] font-bold text-accent ripz-hint mt-3">{hint}</p>}
       <button type="button" onClick={auto} disabled={busy || !sealed}
         className="mt-3 h-12 px-7 rounded-2xl font-black text-black flex items-center gap-2 disabled:opacity-60 active:scale-95 transition-transform"
         style={{ background: color, boxShadow: `0 0 26px -6px ${color}` }}>

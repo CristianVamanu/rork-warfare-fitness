@@ -161,11 +161,11 @@ export default function ChallengePage() {
             user && <DailyChallenge challenge={challenge} entry={entry} uid={user.uid} live={live} />
           ) : (
             <>
-              {/* The pack. Sealed until you enter; ripping it open is entering. */}
+              {/* The pack. Sealed until you enter; slashing it open is entering. */}
               {!entry ? (
                 live ? (
                   <div className="flex justify-center py-2">
-                    <RipPack print={packPrint(challenge)} w={200} label="Rip it open to start" busy={entering} opened={false} onOpen={onEnter} />
+                    <RipPack print={packPrint(challenge)} w={200} label="Start the challenge" hint="Slash the pack to start" busy={entering} opened={false} onOpen={onEnter} />
                   </div>
                 ) : (
                   <div className="flex flex-col items-center gap-3 py-2">
