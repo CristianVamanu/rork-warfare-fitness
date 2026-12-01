@@ -1,6 +1,8 @@
 'use client';
 
+import { useEffect } from 'react';
 import Link from 'next/link';
+import { warmPackArt } from '@/lib/challengePack';
 
 /**
  * The two halves of Community, as one segmented control.
@@ -17,6 +19,8 @@ import Link from 'next/link';
  * subscription have no business mounting when someone is reading channels.
  */
 export function CommunityTabs({ active }: { active: 'channels' | 'prs' | 'challenges' }) {
+  // Whichever tab they land on, fetch the challenge packs in the background so Challenges opens with them ready.
+  useEffect(() => { warmPackArt(); }, []);
   const tabs = [
     { key: 'channels', href: '/community', label: 'Channels' },
     { key: 'prs', href: '/community/prs', label: 'PR wall' },

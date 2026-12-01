@@ -43,8 +43,11 @@ export function LiftChallenges({ admin = false }: { admin?: boolean }) {
   };
   const liftName = (c: ChallengeView) => data?.lifts.find((l) => l.id === c.exerciseId)?.name;
 
-  // Members with nothing to join see nothing: no empty heading, no rules for a challenge that is not there.
-  if (!admin && data && data.challenges.length === 0) return null;
+  // Members see this only once there is a lift challenge to show. While it is
+  // still loading, or when there is none, it takes no room: it used to hold a
+  // heading, an empty box and the rules above everything else on the page and
+  // then vanish, shoving the challenge packs down and back up.
+  if (!admin && (!data || data.challenges.length === 0)) return null;
   return (
     <section aria-labelledby="lift-ch-h" className="space-y-3">
       <div>

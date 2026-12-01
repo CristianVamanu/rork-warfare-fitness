@@ -53,3 +53,20 @@ export function packPrint(c: PackSource): PackPrint {
   const small = (p.small ?? '').trim() || 'Challenge pack';
   return { color, big: big.slice(0, 18), mid: mid.slice(0, 24), small: small.slice(0, 28) };
 }
+
+let warmed = false;
+/**
+ * Fetches the pack artwork ahead of the wheel, once per visit: the small
+ * fronts and the backs of all seven colours. Called when the member reaches
+ * Community, so by the time they open Challenges the packs are already in
+ * the browser and appear with the wheel instead of popping in one by one.
+ */
+export function warmPackArt(): void {
+  if (warmed || typeof window === 'undefined') return;
+  warmed = true;
+  const go = () => {
+    for (const c of PACK_COLOR_IDS) for (const kind of ['_blank_sm', '_back']) { const im = new Image(); im.decoding = 'async'; im.src = `/ripz/${c}${kind}.webp`; }
+  };
+  const idle = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
+  if (idle) idle(go, { timeout: 1500 }); else window.setTimeout(go, 300);
+}

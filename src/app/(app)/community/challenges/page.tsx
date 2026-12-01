@@ -13,7 +13,7 @@ import { PaywallGate } from '@/components/ui/PaywallGate';
 import { CommunityTabs } from '@/components/community/CommunityTabs';
 import { useRouter } from 'next/navigation';
 import { getChallenges, getMyEntry, cachedChallenges } from '@/lib/challenges';
-import { packPrint } from '@/lib/challengePack';
+import { packPrint, PACK_COLOR_IDS } from '@/lib/challengePack';
 import { dailyView } from '@/lib/challengeDaily';
 import { useLocalDate } from '@/hooks/useLocalDate';
 import { PrintedPack } from '@/components/challenges/PrintedPack';
@@ -73,6 +73,8 @@ export default function ChallengesPage() {
 
   return (
     <div className="min-h-screen pb-24">
+      {/* The packs are fetched with the page, not after the list arrives. */}
+      {PACK_COLOR_IDS.map((c) => <link key={c} rel="preload" as="image" href={`/ripz/${c}_blank_sm.webp`} />)}
       <Header title="Community" />
       <div className="px-4 pt-4 max-w-2xl mx-auto w-full">
         <CommunityTabs active="challenges" />
@@ -89,7 +91,6 @@ export default function ChallengesPage() {
               <span className="block text-xs text-text-secondary">It ramps up every week. Start any day.</span>
             </span>
           </Link>
-          <LiftChallenges />
           {loading ? (
             <div className="space-y-3">{[1, 2].map((i) => <Skeleton key={i} className="h-56 rounded-2xl" />)}</div>
           ) : failed && all.length === 0 ? (
@@ -151,6 +152,8 @@ export default function ChallengesPage() {
               {isAdmin && <Section title="Drafts (only you see these)" items={groups.draft} />}
             </>
           )}
+          {/* Under the packs, and only when there is one to join. */}
+          <LiftChallenges />
         </div>
       </PaywallGate>
     </div>
