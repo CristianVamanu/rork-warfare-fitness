@@ -3,6 +3,7 @@ import { getMessaging } from 'firebase-admin/messaging';
 import type { Firestore } from 'firebase-admin/firestore';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { getSecret } from '@/lib/secrets';
+import { sendApns } from '@/lib/apns';
 
 /**
  * The one place a web push is actually sent.
@@ -56,6 +57,13 @@ export async function sendPushToUsers(db: Firestore, userIds: string[] | null, p
     // of a Web Push subscription. Same document shape otherwise, same
     // pruning rule: a token FCM no longer knows is deleted.
     const fcmToken = d.data()?.fcmToken as string | undefined;
+    // The iPhone app holds a raw Apple token, sent to Apple directly.
+    if (fcmToken && d.data()?.platform === 'ios') {
+      const r = await sendApns(fcmToken, payload);
+      if (r === 'ok') return;
+      if (r === 'dead') await d.ref.delete().catch(() => {});
+      throw new Error(r === 'dead' ? 'APNs token removed' : r);
+    }
     if (fcmToken) {
       const app = getAdminApp();
       if (!app) throw new Error('Firebase Admin not configured for FCM');

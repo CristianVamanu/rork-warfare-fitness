@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
 
   const planId = process.env.REVENUECAT_PLAN_ID || undefined;
   if (change.kind === 'grant') {
-    await setSubscriptionStatus(db, change.uid, 'membership', 'active', change.expiresAt, planId, planId ? 'Google Play' : undefined,
+    await setSubscriptionStatus(db, change.uid, 'membership', 'active', change.expiresAt, planId, planId ? ((event as { store?: string }).store === 'APP_STORE' ? 'App Store' : 'Google Play') : undefined,
       // A Play trial counts as the account's trial, so it cannot be followed
       // by a second free trial on the website.
       undefined, change.cancelAtPeriodEnd, event.type === 'INITIAL_PURCHASE' ? true : undefined, change.eventCreated, 'RevenueCat webhook');
