@@ -154,7 +154,7 @@ export default function AdminChallengesPage() {
                         ? <video src={c.media[0].url} poster={c.media[0].posterURL} muted playsInline preload="metadata" className="w-16 h-20 rounded-xl object-cover bg-black flex-shrink-0" />
                         // eslint-disable-next-line @next/next/no-img-element
                         : <img src={c.media[0].url} alt="" className="w-16 h-20 rounded-xl object-cover flex-shrink-0" />
-                    ) : <div className="w-16 h-20 rounded-xl bg-accent-muted flex-shrink-0" />}
+                    ) : <PrintedPack print={packPrint(c)} w={64} sheen={false} className="flex-shrink-0" />}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <p className="text-sm font-bold text-white">{c.title}</p>
