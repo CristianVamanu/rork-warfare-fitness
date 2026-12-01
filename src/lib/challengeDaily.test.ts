@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { dailyView, logTask, taskTarget, taskRange, hasLevels, dayComplete, formatTarget, totalDays, dailyReminder } from './challengeDaily';
+import { dailyView, logTask, taskTarget, taskRange, hasLevels, undoToday, dayComplete, formatTarget, totalDays, dailyReminder } from './challengeDaily';
 import { packPrint } from './challengePack';
 import type { ChallengeTask, DailyRecord } from '@/types';
 
@@ -169,5 +169,22 @@ describe('levels', () => {
     expect(hasLevels({ ...one, levels: true })).toBe(true);
     expect(hasLevels({ ...hard, levels: true })).toBe(false);
     expect(hasLevels(one)).toBe(false);
+  });
+});
+
+describe('undo today', () => {
+  it('reopens a day marked by mistake', () => {
+    const a = logTask(one, rec('2026-01-01'), '2026-01-01', 'p', 30);
+    if ('error' in a) throw new Error(a.error);
+    const u = undoToday(one, a.rec, '2026-01-01');
+    if ('error' in u) throw new Error(u.error);
+    expect(u.view.doneToday).toBe(false);
+    expect(u.view.doneCount).toBe(0);
+  });
+  it('leaves earlier days alone and refuses when there is nothing to undo', () => {
+    const a = logTask(one, rec('2026-01-01'), '2026-01-01', 'p', 30);
+    if ('error' in a) throw new Error(a.error);
+    expect(undoToday(one, a.rec, '2026-01-02')).toHaveProperty('error');
+    expect(dailyView(one, a.rec, '2026-01-02').doneCount).toBe(1);
   });
 });

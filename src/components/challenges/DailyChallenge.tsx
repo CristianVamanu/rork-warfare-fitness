@@ -3,16 +3,17 @@
 /**
  * A daily challenge, played: "Day 12 of 75", the days, and today's pack.
  *
- * Nothing is hidden: what today asks for is written above the pack. The
- * member does it, then slashes the pack to mark the day done. One slash a
- * day, and it means "finished", not "show me". A challenge with one pack
- * a day shows that pack straight away; one with several puts them on the
- * wheel, and choosing one brings up the same slash. A finished day (and
- * the finished challenge) can be posted to the community channel.
+ * Each day there is a pack. Slashing it opens it and shows what today
+ * asks for; a separate "Mark done" button logs the day once the work is
+ * done, so a slash can never complete a day by accident. Slashing the
+ * challenge's own pack to start already opens day 1, so nobody slashes
+ * twice in a row. An opened pack stays open if the screen is left and
+ * come back to. A day marked by mistake can be undone until midnight. A
+ * finished day (and the finished challenge) can be posted to the channel.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Check, RotateCcw, Trophy, Send } from 'lucide-react';
+import { Check, Flame, RotateCcw, Trophy, Send } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { useLocalDate } from '@/hooks/useLocalDate';
@@ -49,13 +50,29 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
   const level: DailyLevel = levels && isDailyLevel(entry?.daily?.level) ? entry!.daily!.level! : 'advanced';
   const [pick, setPick] = useState<DailyLevel>('beginner');
   const [open, setOpen] = useState<ChallengeTask | null>(null);
+  // Which of today's packs are open (slashed), remembered on this device for the day.
+  const openKey = `wf.ch.open.${challenge.id}.${entry?.daily?.startedOn ?? ''}.${view.day}`;
+  const [opened, setOpened] = useState<string[]>([]);
+  useEffect(() => {
+    try { const v = JSON.parse(localStorage.getItem(openKey) ?? '[]'); setOpened(Array.isArray(v) ? v : []); } catch { setOpened([]); }
+  }, [openKey]);
+  const markOpened = (id: string) => setOpened((cur) => {
+    const next = cur.includes(id) ? cur : [...cur, id];
+    try { localStorage.setItem(openKey, JSON.stringify(next)); } catch { /* private mode */ }
+    return next;
+  });
   const [sharing, setSharing] = useState(false);
   const sharedKey = view.state === 'complete' ? 'done' : String(view.day);
   const alreadyShared = !!entry?.sharedDays?.includes(sharedKey);
 
   const run = async (action: 'start' | 'restart') => {
     setBusy(true);
-    try { await dailyChallengeAction(challenge.id, action, undefined, levels ? pick : undefined); toast.success(action === 'start' ? 'Day 1. Go.' : 'Back to day 1. Go.'); }
+    try {
+      await dailyChallengeAction(challenge.id, action, undefined, levels ? pick : undefined);
+      // The pack just slashed was day 1's: it is already open.
+      try { localStorage.setItem(`wf.ch.open.${challenge.id}.${today}.1`, JSON.stringify(tasksForDay(challenge, 1).map((t) => t.id))); } catch { /* private mode */ }
+      toast.success(action === 'start' ? 'Day 1. Go.' : 'Back to day 1. Go.');
+    }
     catch (e) { toast.error((e as Error).message || 'Could not start'); }
     finally { setBusy(false); }
   };
@@ -85,6 +102,25 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
     </ul>
   );
 
+  const undo = async () => {
+    setBusy(true);
+    try { await dailyChallengeAction(challenge.id, 'undo'); toast('Day reopened'); }
+    catch (e) { toast.error((e as Error).message || 'Could not undo'); }
+    finally { setBusy(false); }
+  };
+  /** What was logged today, e.g. "55 reps · Squats". */
+  const doneLine = (t: ChallengeTask) => {
+    const n = entry?.daily?.log?.[String(view.day)]?.done?.[t.id];
+    return t.unit === 'check' || n == null ? t.title : t.unit === 'seconds' ? `${formatTarget(t, n)} · ${t.title}` : `${n} ${UNIT_WORD[t.unit]} · ${t.title}`;
+  };
+  /** The open pack: today's task in full, and the button that logs it. */
+  const card = (t: ChallengeTask) => (
+    <div className="rounded-2xl border border-accent/50 bg-accent/[0.09] p-6" style={{ boxShadow: '0 0 60px rgb(var(--accent-rgb) / 0.22)' }}>
+      {ask(t)}
+      <Button fullWidth className="mt-5" onClick={() => markDone(t)} loading={busy}><Flame className="w-4 h-4" /> Mark day {view.day} done</Button>
+      <p className="text-center text-[11px] text-text-tertiary mt-2">Do it first, then mark it done.</p>
+    </div>
+  );
   const ask = (t: ChallengeTask) => {
     const target = taskTarget(t, view.day, total, `${uid}|${challenge.id}`, level);
     return (
@@ -182,16 +218,24 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
               <div className="rounded-2xl border border-accent/50 bg-accent/[0.09] p-6 text-center ripz-card-in" style={{ boxShadow: '0 0 60px rgb(var(--accent-rgb) / 0.22)' }}>
                 <div className="w-16 h-16 rounded-full bg-accent flex items-center justify-center mx-auto"><Check className="w-9 h-9 text-black" strokeWidth={3} /></div>
                 <p className="wf-readout text-[10px] font-bold text-accent mt-4">Day {view.day} complete</p>
-                <p className="text-sm text-text-secondary mt-2">{view.day < total ? `Day ${view.day + 1} opens tomorrow.` : 'That was the last one.'}</p>
+                {tasks.filter((t) => view.doneTasks.includes(t.id)).map((t) => (
+                  <p key={t.id} className="text-xl font-black italic text-white uppercase mt-1">{doneLine(t)}</p>
+                ))}
+                <p className="text-sm text-text-secondary mt-3">{view.day < total ? `Day ${view.day + 1} opens tomorrow.` : 'That was the last one.'}</p>
+                {view.day < total && <button type="button" onClick={undo} disabled={busy} className="text-[11px] text-text-tertiary underline mt-3 disabled:opacity-50">Marked it by mistake? Undo</button>}
               </div>
               {!alreadyShared && <Button fullWidth onClick={() => setSharing(true)}><Send className="w-4 h-4" /> Post day {view.day} to the community</Button>}
             </div>
           ) : tasks.length === 1 ? (
-            /* One pack today: what it asks, and the pack to slash when it is done. */
+            /* One pack today: slash it open to see the day, then mark it done. */
             <div className="mt-6">
-              {ask(tasks[0])}
-              <div className="flex justify-center mt-2">
-                <RipPack print={taskPrint(tasks[0], view.day, total)} w={170} opened={false} busy={busy} label="Done" hint="Done it? Slash the pack" onOpen={() => markDone(tasks[0])} />
+              {!opened.includes(tasks[0].id) && <p className="text-center wf-readout text-[10px] font-bold text-accent mb-1">Today&apos;s pack · day {view.day} of {total}</p>}
+              <div className="flex justify-center">
+                <div className={opened.includes(tasks[0].id) ? 'w-full' : ''}>
+                  <RipPack print={taskPrint(tasks[0], view.day, total)} w={170} opened={opened.includes(tasks[0].id)} label="Open today's pack" hint="Slash the pack to open it" onOpen={() => markOpened(tasks[0].id)}>
+                    {card(tasks[0])}
+                  </RipPack>
+                </div>
               </div>
             </div>
           ) : (
@@ -201,7 +245,7 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
                 onPick={(it) => { const t = tasks.find((x) => x.id === it.key); if (t && !it.done) setOpen(t); }}
                 pickLabel={(it) => (it.done ? `${it.label}: done` : `Choose ${it.label}`)}
                 spinLabel={all ? null : 'Spin for a random pack'}
-                hint={all ? 'Swipe through today’s packs · slash each one when it is done' : 'Swipe to choose · or spin and let luck decide'}
+                hint={all ? 'Swipe through today’s packs · slash each one open' : 'Swipe to choose · or spin and let luck decide'}
               />
             </div>
           )}
@@ -210,10 +254,11 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
 
       <Modal open={!!open} onClose={() => { if (!busy) setOpen(null); }} title={open?.title ?? ''}>
         {open && (
-          <div className="py-2">
-            {ask(open)}
-            <div className="flex justify-center mt-2">
-              <RipPack print={taskPrint(open, view.day, total)} w={160} opened={false} busy={busy} label="Done" hint="Done it? Slash the pack" onOpen={() => markDone(open)} />
+          <div className="py-2 flex justify-center">
+            <div className={opened.includes(open.id) ? 'w-full' : ''}>
+              <RipPack print={taskPrint(open, view.day, total)} w={160} opened={opened.includes(open.id)} label="Open the pack" hint="Slash the pack to open it" onOpen={() => markOpened(open.id)}>
+                {card(open)}
+              </RipPack>
             </div>
           </div>
         )}

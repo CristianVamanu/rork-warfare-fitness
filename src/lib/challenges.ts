@@ -315,8 +315,8 @@ export async function sendChallengeResult(challengeId: string, input: { result: 
 
 const localToday = () => new Date().toLocaleDateString('sv-SE');
 
-/** Start, restart, or mark one pack done in a daily challenge. */
-export async function dailyChallengeAction(challengeId: string, action: 'start' | 'restart' | 'task', task?: { taskId: string; amount: number }, level?: string): Promise<{ finished: boolean; xp: number }> {
+/** Start, restart, mark one pack done, or reopen today in a daily challenge. */
+export async function dailyChallengeAction(challengeId: string, action: 'start' | 'restart' | 'task' | 'undo', task?: { taskId: string; amount: number }, level?: string): Promise<{ finished: boolean; xp: number }> {
   return adminPost('/api/challenges/daily', { challengeId, action, today: localToday(), ...(task ?? {}), ...(level ? { level } : {}) });
 }
 

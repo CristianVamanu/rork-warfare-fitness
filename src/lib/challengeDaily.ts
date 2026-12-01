@@ -151,6 +151,21 @@ export function logTask(c: DailyChallenge, rec: DailyRecord, today: string, task
   return { rec: next, view: dailyView(c, next, today) };
 }
 
+/**
+ * Reopens today: removes what was logged for today's day, for a day marked
+ * by mistake. Only today, only while the run is still going. Earlier days
+ * and a finished challenge stay as they are.
+ */
+export function undoToday(c: DailyChallenge, rec: DailyRecord, today: string): { rec: DailyRecord; view: DailyView } | { error: string } {
+  const v = dailyView(c, rec, today);
+  if (v.state !== 'active') return { error: v.state === 'complete' ? 'A finished challenge cannot be reopened.' : 'There is nothing to undo.' };
+  const key = String(v.day);
+  if (!rec.log?.[key]) return { error: 'There is nothing to undo.' };
+  const log = { ...rec.log }; delete log[key];
+  const next = { ...rec, log };
+  return { rec: next, view: dailyView(c, next, today) };
+}
+
 /** "45 reps", "2:30", "20 min". */
 export function formatTarget(task: Pick<ChallengeTask, 'unit'>, n: number | null): string {
   if (n == null) return '';

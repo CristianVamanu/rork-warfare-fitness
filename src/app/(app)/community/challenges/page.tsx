@@ -38,9 +38,20 @@ export default function ChallengesPage() {
   const [all, setAll] = useState<Challenge[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    getChallenges().then(setAll).catch(() => {}).finally(() => setLoading(false));
-  }, []);
+  const [failed, setFailed] = useState(false);
+  // The list can stall on a weak connection, and used to sit on empty boxes
+  // for as long as it did. It now gives up after a few seconds, tries once
+  // more by itself, and after that says so with a button.
+  const load = (attempt = 0) => {
+    setLoading(true); setFailed(false);
+    let settled = false;
+    const timer = window.setTimeout(() => { if (settled) return; settled = true; if (attempt < 1) load(attempt + 1); else { setLoading(false); setFailed(true); } }, 7000);
+    getChallenges()
+      .then((cs) => { if (settled) { setAll(cs); setFailed(false); setLoading(false); return; } settled = true; window.clearTimeout(timer); setAll(cs); setLoading(false); })
+      .catch(() => { if (settled) return; settled = true; window.clearTimeout(timer); if (attempt < 1) load(attempt + 1); else { setLoading(false); setFailed(true); } });
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -77,6 +88,12 @@ export default function ChallengesPage() {
           <LiftChallenges />
           {loading ? (
             <div className="space-y-3">{[1, 2].map((i) => <Skeleton key={i} className="h-56 rounded-2xl" />)}</div>
+          ) : failed && all.length === 0 ? (
+            <Card className="p-8 text-center">
+              <p className="text-white font-bold">Challenges did not load</p>
+              <p className="text-text-secondary text-sm mt-1">Check your connection and try again.</p>
+              <button type="button" onClick={() => load()} className="mt-4 h-10 px-5 rounded-xl bg-accent text-black text-sm font-black">Try again</button>
+            </Card>
           ) : all.length === 0 ? (
             <Card className="p-10 text-center">
               <Flame className="w-10 h-10 text-text-tertiary mx-auto mb-3" />

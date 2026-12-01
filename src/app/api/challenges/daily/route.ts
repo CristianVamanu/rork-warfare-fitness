@@ -6,7 +6,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { verifyAuthedNotTfaPending } from '@/lib/verifyAdmin';
 import { rateLimit } from '@/lib/rateLimit';
-import { dailyView, logTask, isDateKey, totalDays, hasLevels, isDailyLevel, type DailyView } from '@/lib/challengeDaily';
+import { dailyView, logTask, undoToday, isDateKey, totalDays, hasLevels, isDailyLevel, type DailyView } from '@/lib/challengeDaily';
 import { isOpen, payFinish } from '@/lib/challengesServer';
 import type { Challenge, DailyRecord } from '@/types';
 
@@ -16,6 +16,7 @@ import type { Challenge, DailyRecord } from '@/types';
  *   start    begin the run today (entering the challenge if needed)
  *   task     mark one pack done for today
  *   restart  begin again from day 1, after a failed run
+ *   undo     reopen today, for a day marked done by mistake
  *
  * The record lives on the member's entry and is only written here, so a
  * day cannot be ticked from the browser's console. "Today" is the member's
@@ -35,7 +36,7 @@ export async function POST(req: NextRequest) {
   const challengeId = typeof body?.challengeId === 'string' ? body.challengeId : '';
   const action = body?.action;
   const today = body?.today;
-  if (!challengeId || (action !== 'start' && action !== 'task' && action !== 'restart')) return NextResponse.json({ error: 'Bad request' }, { status: 400 });
+  if (!challengeId || (action !== 'start' && action !== 'task' && action !== 'restart' && action !== 'undo')) return NextResponse.json({ error: 'Bad request' }, { status: 400 });
   if (!isDateKey(today)) return NextResponse.json({ error: 'Bad date' }, { status: 400 });
   const drift = Math.abs(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10)) - Date.now());
   if (drift > 2 * 86_400_000) return NextResponse.json({ error: 'Check the date on your phone.' }, { status: 400 });
@@ -77,6 +78,13 @@ export async function POST(req: NextRequest) {
       }
 
       if (!rec) throw new Error('Start the challenge first.');
+      if (action === 'undo') {
+        const un = undoToday(c, rec, today);
+        if ('error' in un) throw new Error(un.error);
+        tx.update(entryRef, { daily: un.rec, dayReached: un.view.doneCount });
+        out = { daily: un.rec, view: un.view, finished: false, xp: 0 };
+        return;
+      }
       const taskId = typeof body?.taskId === 'string' ? body.taskId : '';
       const res = logTask(c, rec, today, taskId, Number(body?.amount));
       if ('error' in res) throw new Error(res.error);
@@ -91,7 +99,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Could not save';
-    const known = /not found|not open|not a daily|start|run is over|already|not part/i.test(msg);
+    const known = /not found|not open|not a daily|start|run is over|already|not part|undo|reopened/i.test(msg);
     if (!known) console.error('[challenges/daily] failed:', err);
     return NextResponse.json({ error: known ? msg : 'Could not save. Try again.' }, { status: known ? 400 : 500 });
   }
