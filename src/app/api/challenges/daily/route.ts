@@ -6,7 +6,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { verifyAuthedNotTfaPending } from '@/lib/verifyAdmin';
 import { rateLimit } from '@/lib/rateLimit';
-import { dailyView, logTask, isDateKey, totalDays, type DailyView } from '@/lib/challengeDaily';
+import { dailyView, logTask, isDateKey, totalDays, hasLevels, isDailyLevel, type DailyView } from '@/lib/challengeDaily';
 import { isOpen, payFinish } from '@/lib/challengesServer';
 import type { Challenge, DailyRecord } from '@/types';
 
@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
   const app = getAdminApp();
   if (!app) return NextResponse.json({ error: 'Firebase Admin not configured' }, { status: 500 });
 
-  const body = await req.json().catch(() => null) as { challengeId?: string; action?: string; taskId?: string; amount?: number; today?: string } | null;
+  const body = await req.json().catch(() => null) as { challengeId?: string; action?: string; taskId?: string; amount?: number; today?: string; level?: string } | null;
   const challengeId = typeof body?.challengeId === 'string' ? body.challengeId : '';
   const action = body?.action;
   const today = body?.today;
@@ -61,7 +61,9 @@ export async function POST(req: NextRequest) {
         const before = dailyView(c, rec, today);
         if (action === 'start' && before.state !== 'none') { out = { daily: rec!, view: before, finished: false, xp: 0 }; return; }
         if (action === 'restart' && before.state !== 'failed') throw new Error('You can only start again after a failed run.');
-        const daily: DailyRecord = { startedOn: today, log: {}, ...(action === 'restart' ? { restarts: (rec?.restarts ?? 0) + 1 } : {}) };
+        // The level is fixed for the run; a restart may pick another.
+        const level = hasLevels(c) ? (isDailyLevel(body?.level) ? body.level : (rec?.level ?? 'beginner')) : undefined;
+        const daily: DailyRecord = { startedOn: today, log: {}, ...(action === 'restart' ? { restarts: (rec?.restarts ?? 0) + 1 } : {}), ...(level ? { level } : {}) };
         if (e) tx.update(entryRef, { daily, dayReached: 0, status: e.status === 'verified' ? 'verified' : 'entered' });
         else {
           tx.set(entryRef, {

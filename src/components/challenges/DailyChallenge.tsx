@@ -16,7 +16,7 @@ import { Check, RotateCcw, Trophy, Send } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { useLocalDate } from '@/hooks/useLocalDate';
-import { dailyView, tasksOf, tasksForDay, taskTarget, taskRange, formatTarget, passesFor, totalDays } from '@/lib/challengeDaily';
+import { dailyView, tasksOf, tasksForDay, taskTarget, taskRange, formatTarget, passesFor, totalDays, hasLevels, isDailyLevel, DAILY_LEVELS, type DailyLevel } from '@/lib/challengeDaily';
 import { packPrint, type PackPrint } from '@/lib/challengePack';
 import { dailyChallengeAction, shareChallengeDay } from '@/lib/challenges';
 import { DEFAULT_CHALLENGE_XP, type Challenge, type ChallengeEntry, type ChallengeTask } from '@/types';
@@ -43,6 +43,11 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
   const print = packPrint(challenge);
   const xp = challenge.xpReward ?? DEFAULT_CHALLENGE_XP;
   const [busy, setBusy] = useState(false);
+  // Levels: chosen before the first day, fixed for the run. Beginner by default,
+  // so nobody's first day is a wall.
+  const levels = hasLevels(challenge);
+  const level: DailyLevel = levels && isDailyLevel(entry?.daily?.level) ? entry!.daily!.level! : 'advanced';
+  const [pick, setPick] = useState<DailyLevel>('beginner');
   const [open, setOpen] = useState<ChallengeTask | null>(null);
   const [sharing, setSharing] = useState(false);
   const sharedKey = view.state === 'complete' ? 'done' : String(view.day);
@@ -50,14 +55,14 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
 
   const run = async (action: 'start' | 'restart') => {
     setBusy(true);
-    try { await dailyChallengeAction(challenge.id, action); toast.success(action === 'start' ? 'Day 1. Go.' : 'Back to day 1. Go.'); }
+    try { await dailyChallengeAction(challenge.id, action, undefined, levels ? pick : undefined); toast.success(action === 'start' ? 'Day 1. Go.' : 'Back to day 1. Go.'); }
     catch (e) { toast.error((e as Error).message || 'Could not start'); }
     finally { setBusy(false); }
   };
   const markDone = async (t: ChallengeTask) => {
     setBusy(true);
     try {
-      const target = taskTarget(t, view.day, total, `${uid}|${challenge.id}`);
+      const target = taskTarget(t, view.day, total, `${uid}|${challenge.id}`, level);
       const res = await dailyChallengeAction(challenge.id, 'task', { taskId: t.id, amount: target ?? 1 });
       setOpen(null);
       if (res.finished) toast.success(`Challenge complete. +${res.xp} XP`);
@@ -66,7 +71,7 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
   };
 
   // "Today: 30–40 reps" for a one-pack challenge, like the Ripz header.
-  const r1 = tasks.length === 1 ? taskRange(tasks[0], view.day, total) : null;
+  const r1 = tasks.length === 1 ? taskRange(tasks[0], view.day, total, level) : null;
   const todayLine = r1
     ? `Today: ${r1.min === r1.max ? formatTarget(tasks[0], r1.min) : `${r1.min}–${formatTarget(tasks[0], r1.max)}`}`
     : all && tasks.length > 1 ? `Today: ${view.doneTasks.length} of ${tasks.length} packs done` : `Today: pick 1 of ${tasks.length} packs`;
@@ -81,7 +86,7 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
   );
 
   const ask = (t: ChallengeTask) => {
-    const target = taskTarget(t, view.day, total, `${uid}|${challenge.id}`);
+    const target = taskTarget(t, view.day, total, `${uid}|${challenge.id}`, level);
     return (
       <div className="text-center">
         <p className="wf-readout text-[10px] font-bold text-accent">Today · day {view.day} of {total}</p>
@@ -95,6 +100,29 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
     );
   };
 
+  // What the chosen level means in numbers, for the first numbered pack.
+  const sample = every.find((t) => t.unit !== 'check' && Number(t.startMin) > 0);
+  const span = (lv: DailyLevel) => {
+    if (!sample) return '';
+    const a = taskRange(sample, 1, total, lv)!, b = taskRange(sample, total, total, lv)!;
+    const one = (r: { min: number; max: number }) => (r.min === r.max ? formatTarget(sample, r.min) : `${r.min}–${formatTarget(sample, r.max)}`);
+    return a.min === b.min && a.max === b.max ? `${one(a)} a day` : `${one(a)} on day 1, ${one(b)} on day ${total}`;
+  };
+  const levelPicker = levels && (
+    <div className="rounded-2xl border border-white/8 bg-surface p-3">
+      <p className="text-xs font-bold text-white mb-2">Your level</p>
+      <div role="radiogroup" aria-label="Your level" className="grid grid-cols-3 gap-2">
+        {DAILY_LEVELS.map((l) => (
+          <button key={l.id} type="button" role="radio" aria-checked={pick === l.id} onClick={() => setPick(l.id)}
+            className={`h-10 rounded-full border text-sm font-semibold transition-colors ${pick === l.id ? 'border-accent bg-accent/10 text-white shadow-[0_0_16px_-4px_rgb(var(--accent-rgb)/.7)]' : 'border-white/12 text-text-secondary hover:text-white'}`}>
+            {l.label}
+          </button>
+        ))}
+      </div>
+      <p className="text-[11px] text-text-tertiary mt-2">{sample?.title}: {span(pick)}. The whole challenge uses this level.</p>
+    </div>
+  );
+
   if (every.length === 0) return <div className="rounded-2xl border border-white/10 p-4 text-sm text-text-secondary text-center">This challenge has no packs yet.</div>;
 
   return (
@@ -102,6 +130,7 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
       {view.state === 'none' && (
         <div className="space-y-4">
           <div className="flex justify-center pt-1"><RipPack print={print} w={190} label={live ? 'Start day 1' : 'Not open'} hint={live ? 'Slash the pack to start' : ''} busy={busy || !live} opened={false} onOpen={() => run('start')} /></div>
+          {levelPicker}
           <div className="rounded-2xl border border-accent/30 bg-accent/[0.07] p-4">
             <h2 className="text-xl font-black text-white">{total} days. {every.length === 1 || rotate || !all ? 'One pack a day.' : `${every.length} packs a day.`}</h2>
             {rules}
@@ -117,6 +146,7 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
             <p className="text-sm text-text-secondary mt-2">You got {view.doneCount} {view.doneCount === 1 ? 'day' : 'days'} in. That work still counts. Day 1 is waiting when you are.</p>
           </div>
           <DayGrid view={view} />
+          {levelPicker}
           <Button fullWidth onClick={() => run('restart')} loading={busy} disabled={!live}><RotateCcw className="w-4 h-4" /> Start again from day 1</Button>
         </div>
       )}
@@ -144,6 +174,7 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
             </div>
             <p className="text-xs text-text-tertiary text-right">{passes === 0 ? 'No rest passes' : `${view.passesLeft} rest ${view.passesLeft === 1 ? 'pass' : 'passes'} left`}</p>
           </div>
+          {levels && <p className="text-[11px] text-text-tertiary mt-0.5 capitalize">{level} level</p>}
           <div className="mt-3"><DayGrid view={view} /></div>
 
           {view.doneToday ? (

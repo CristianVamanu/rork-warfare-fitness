@@ -684,6 +684,8 @@ export interface DailyRecord {
   log: Record<string, { date: string; done: Record<string, number> }>;
   /** How many times the member has started over. */
   restarts?: number;
+  /** The level chosen at the start, when the challenge offers levels. */
+  level?: 'beginner' | 'intermediate' | 'advanced';
 }
 /** The card a challenge result carries into a community channel post. */
 export interface ChallengeCard {
@@ -745,6 +747,9 @@ export interface Challenge {
   /** 'all': every pack every day. 'pick': any one pack a day. 'rotate': one
    *  pack a day, taken in order (day 1 the first, day 2 the second, round again). */
   taskMode?: 'all' | 'pick' | 'rotate';
+  /** Members choose beginner, intermediate or advanced when they start, and
+   *  the numbers scale down for the first two. Advanced is the full amount. */
+  levels?: boolean;
   tasks?: ChallengeTask[];
   createdBy: string;
   createdAt: unknown;

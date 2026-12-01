@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { dailyView, logTask, taskTarget, dayComplete, formatTarget, totalDays, dailyReminder } from './challengeDaily';
+import { dailyView, logTask, taskTarget, taskRange, hasLevels, dayComplete, formatTarget, totalDays, dailyReminder } from './challengeDaily';
 import { packPrint } from './challengePack';
 import type { ChallengeTask, DailyRecord } from '@/types';
 
@@ -149,5 +149,25 @@ describe('a different pack each day', () => {
   it('comes back round to the first pack', () => {
     expect(dayComplete(rot, { p: 30 }, 4)).toBe(true);
     expect(dayComplete(rot, { p: 30 }, 5)).toBe(false);
+  });
+});
+
+describe('levels', () => {
+  const hundred: ChallengeTask = { id: 'h', title: 'Push-ups', color: 'gold', unit: 'reps', startMin: 100, startMax: 100, endMin: 100, endMax: 100 };
+  it('scale the numbers down for beginners and intermediates', () => {
+    expect(taskTarget(hundred, 1, 75, 'me', 'advanced')).toBe(100);
+    expect(taskTarget(hundred, 1, 75, 'me', 'intermediate')).toBe(55);
+    expect(taskTarget(hundred, 1, 75, 'me', 'beginner')).toBe(25);
+    expect(taskTarget(hundred, 1, 75, 'me')).toBe(100);
+  });
+  it('keep the climb', () => {
+    const a = taskRange(pushups, 1, 90, 'beginner')!, b = taskRange(pushups, 90, 90, 'beginner')!;
+    expect(b.min).toBeGreaterThan(a.min);
+    expect(a.min).toBeGreaterThanOrEqual(1);
+  });
+  it('are only offered when there is a number to scale', () => {
+    expect(hasLevels({ ...one, levels: true })).toBe(true);
+    expect(hasLevels({ ...hard, levels: true })).toBe(false);
+    expect(hasLevels(one)).toBe(false);
   });
 });

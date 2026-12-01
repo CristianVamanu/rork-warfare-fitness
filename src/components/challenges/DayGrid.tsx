@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The days of a daily challenge. A month or so shows as the whole grid,
+ * The days of a daily challenge. Up to 30 days shows as the whole grid,
  * the way the 30-day Ripz challenge does. A longer run (75, 90 ...) would
  * fill the screen with squares, so it shows this week and a progress bar,
  * and opens into the whole grid on a tap.
@@ -28,7 +28,7 @@ function Cells({ grid, from, to, cols }: { grid: DailyView['grid']; from: number
 export function DayGrid({ view }: { view: DailyView }) {
   const [open, setOpen] = useState(false);
   const total = view.total;
-  if (total <= 35) return <Cells grid={view.grid} from={0} to={total} cols={10} />;
+  if (total <= 30) return <Cells grid={view.grid} from={0} to={total} cols={10} />;
   const weekStart = Math.floor((view.day - 1) / 7) * 7;
   const pct = Math.round((view.doneCount / total) * 100);
   return (

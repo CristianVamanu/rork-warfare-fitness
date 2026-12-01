@@ -59,8 +59,19 @@ function hash(s: string): number {
  * on day 1 to the end range on the last day. The number is fixed by the
  * seed (member + challenge), so opening the pack twice shows the same one.
  */
-/** The range a pack can deal on a given day, or null for a tick-box task. */
-export function taskRange(task: ChallengeTask, day: number, total: number): { min: number; max: number; step: number } | null {
+export type DailyLevel = 'beginner' | 'intermediate' | 'advanced';
+export const DAILY_LEVELS: { id: DailyLevel; label: string }[] = [
+  { id: 'beginner', label: 'Beginner' }, { id: 'intermediate', label: 'Intermediate' }, { id: 'advanced', label: 'Advanced' },
+];
+/** How much of the full amount each level is asked for: the same split as Ripz. */
+export const LEVEL_SCALE: Record<DailyLevel, number> = { beginner: 0.25, intermediate: 0.55, advanced: 1 };
+export const isDailyLevel = (v: unknown): v is DailyLevel => v === 'beginner' || v === 'intermediate' || v === 'advanced';
+/** Does this challenge have anything a level could scale? Tick-box packs have no number. */
+export const hasLevels = (c: DailyChallenge & { levels?: boolean }) => c.levels === true && tasksOf(c).some((t) => t.unit !== 'check' && Number(t.startMin) > 0);
+
+/** The range a pack can deal on a given day, or null for a tick-box task.
+ *  A level below advanced scales the range down. */
+export function taskRange(task: ChallengeTask, day: number, total: number, level: DailyLevel = 'advanced'): { min: number; max: number; step: number } | null {
   if (task.unit === 'check') return null;
   const sMin = Number(task.startMin);
   if (!(sMin > 0)) return null;
@@ -68,14 +79,15 @@ export function taskRange(task: ChallengeTask, day: number, total: number): { mi
   const eMin = Number(task.endMin) > 0 ? Number(task.endMin) : sMin;
   const eMax = Number(task.endMax) > 0 ? Math.max(eMin, Number(task.endMax)) : Math.max(eMin, sMax);
   const k = total <= 1 ? 0 : Math.min(1, Math.max(0, (day - 1) / (total - 1)));
-  const lo = sMin + (eMin - sMin) * k, hi = Math.max(lo, sMax + (eMax - sMax) * k);
+  const scale = LEVEL_SCALE[level] ?? 1;
+  const lo = (sMin + (eMin - sMin) * k) * scale, hi = Math.max(lo, (sMax + (eMax - sMax) * k) * scale);
   const step = hi >= 40 ? 5 : 1;
   const a = Math.max(1, Math.round(lo / step)), b = Math.max(a, Math.round(hi / step));
   return { min: a * step, max: b * step, step };
 }
 
-export function taskTarget(task: ChallengeTask, day: number, total: number, seed: string): number | null {
-  const r = taskRange(task, day, total);
+export function taskTarget(task: ChallengeTask, day: number, total: number, seed: string, level: DailyLevel = 'advanced'): number | null {
+  const r = taskRange(task, day, total, level);
   if (!r) return null;
   const n = (r.max - r.min) / r.step;
   return r.min + (hash(`${seed}|${task.id}|${day}`) % (n + 1)) * r.step;

@@ -40,7 +40,7 @@ type Form = {
   kind: ChallengeKind;
   packColor: PackColor | ''; packBig: string; packMid: string; packSmall: string;
   requireReview: boolean; postChannelId: string;
-  days: string; restPasses: string; taskMode: 'all' | 'pick' | 'rotate';
+  days: string; restPasses: string; taskMode: 'all' | 'pick' | 'rotate'; levels: boolean;
   tasks: TaskForm[];
 };
 type TaskForm = { id: string; title: string; color: PackColor; unit: DailyTaskUnit; startMin: string; startMax: string; endMin: string; endMax: string };
@@ -51,7 +51,7 @@ const EMPTY: Form = {
   loadoutMen: '', loadoutWomen: '', resultType: 'time', resultLabel: '',
   status: 'draft', startsAt: '', endsAt: '', xpReward: String(DEFAULT_CHALLENGE_XP),
   kind: 'single', packColor: '', packBig: '', packMid: '', packSmall: '',
-  requireReview: false, postChannelId: '', days: '30', restPasses: '0', taskMode: 'all', tasks: [],
+  requireReview: false, postChannelId: '', days: '30', restPasses: '0', taskMode: 'all', levels: true, tasks: [],
 };
 
 function toInput(d: unknown): string {
@@ -221,7 +221,7 @@ function Editor({ challenge, uid, onClose, onSaved }: { challenge: Challenge | n
     kind: challenge.kind ?? 'single',
     packColor: challenge.pack?.color ?? '', packBig: challenge.pack?.big ?? '', packMid: challenge.pack?.mid ?? '', packSmall: challenge.pack?.small ?? '',
     requireReview: challenge.requireReview === true, postChannelId: challenge.postChannelId ?? '',
-    days: String(challenge.days ?? 30), restPasses: String(challenge.restPasses ?? 0), taskMode: challenge.taskMode ?? 'all',
+    days: String(challenge.days ?? 30), restPasses: String(challenge.restPasses ?? 0), taskMode: challenge.taskMode ?? 'all', levels: challenge.levels === true,
     tasks: (challenge.tasks ?? []).map((t) => ({ id: t.id, title: t.title, color: t.color, unit: t.unit, startMin: String(t.startMin ?? ''), startMax: String(t.startMax ?? ''), endMin: String(t.endMin ?? ''), endMax: String(t.endMax ?? '') })),
   } : EMPTY);
   const [channels, setChannels] = useState<Channel[]>([]);
@@ -262,6 +262,7 @@ function Editor({ challenge, uid, onClose, onSaved }: { challenge: Challenge | n
           days: Math.min(MAX_DAYS, Math.max(1, Math.round(Number(f.days)) || 30)),
           restPasses: Math.max(0, Math.round(Number(f.restPasses)) || 0),
           taskMode: f.taskMode,
+          levels: f.levels,
           tasks: f.tasks.slice(0, MAX_TASKS).map((t): ChallengeTask => {
             const sMin = numOrU(t.startMin), sMax = numOrU(t.startMax), eMin = numOrU(t.endMin), eMax = numOrU(t.endMax);
             return {
@@ -351,6 +352,13 @@ function Editor({ challenge, uid, onClose, onSaved }: { challenge: Challenge | n
                 ))}
               </div>
             </div>
+            <button type="button" role="switch" aria-checked={f.levels} onClick={() => set('levels', !f.levels)} className="w-full flex items-center gap-3 text-left">
+              <span className="flex-1">
+                <span className="block text-sm font-bold text-white">Offer levels</span>
+                <span className="block text-[11px] text-text-tertiary">Members choose beginner, intermediate or advanced when they start. The numbers you set are advanced; intermediate is about half, beginner about a quarter. Tick-box packs are not affected.</span>
+              </span>
+              <span className={`relative w-11 h-6 rounded-full transition-colors flex-shrink-0 ${f.levels ? 'bg-accent' : 'bg-white/15'}`}><span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all ${f.levels ? 'left-[22px]' : 'left-0.5'}`} /></span>
+            </button>
             <div className="space-y-2.5">
               <label className={label}>Packs (up to {MAX_TASKS})</label>
               {f.tasks.map((t, i) => (
