@@ -13,7 +13,8 @@ name: iOS app
 #   APPLE_TEAM_ID          10-character Team ID (Membership details page)
 #   ASC_KEY_ID             the API key's Key ID
 #   ASC_ISSUER_ID          the Issuer ID shown above the keys list
-#   ASC_PRIVATE_KEY_BASE64 base64 of the downloaded AuthKey_XXXX.p8 (base64 -w0)
+#   ASC_PRIVATE_KEY_BASE64 the downloaded AuthKey_XXXX.p8: its text pasted as it is,
+#                          or its base64 (base64 -w0); both work
 #
 # The app loads the live site, so it only needs rebuilding when the native
 # shell changes (icon, name, plugins, permissions, version), never for web
@@ -84,7 +85,11 @@ jobs:
           ISSUER: ${{ secrets.ASC_ISSUER_ID }}
         run: |
           KEY="$RUNNER_TEMP/AuthKey_$KEY_ID.p8"
-          echo "$ASC_KEY" | base64 -d > "$KEY"
+          # The secret may hold the .p8 file's text as it is, or its base64.
+          case "$ASC_KEY" in
+            *BEGIN*) printf '%s\n' "$ASC_KEY" > "$KEY" ;;
+            *) echo "$ASC_KEY" | base64 -d > "$KEY" ;;
+          esac
           AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
           xcodebuild -project App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
