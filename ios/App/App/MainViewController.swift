@@ -16,14 +16,7 @@ class MainViewController: CAPBridgeViewController {
         super.viewDidLoad()
         cover.backgroundColor = UIColor(red: 10 / 255, green: 10 / 255, blue: 10 / 255, alpha: 1)
         cover.isUserInteractionEnabled = false
-        cover.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(cover)
-        NSLayoutConstraint.activate([
-            cover.topAnchor.constraint(equalTo: view.topAnchor),
-            cover.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            cover.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            cover.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor)
-        ])
         if #available(iOS 15.0, *) {
             watch = webView?.observe(\.themeColor, options: [.initial, .new]) { [weak self] web, _ in
                 let colour = web.themeColor
@@ -32,9 +25,25 @@ class MainViewController: CAPBridgeViewController {
         }
     }
 
+    // The strip is sized from the window's safe area on every layout pass. The
+    // web view reports no safe area of its own once it manages its content
+    // inset, so a constraint to its layout guide gave the strip no height.
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        let top = view.window?.safeAreaInsets.top ?? UIApplication.shared.connectedScenes
+            .compactMap { ($0 as? UIWindowScene)?.windows.first }.first?.safeAreaInsets.top ?? 0
+        cover.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: top)
+        view.bringSubviewToFront(cover)
+    }
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        view.setNeedsLayout()
+    }
+
     private func apply(_ colour: UIColor?) {
         guard let colour = colour else { return }
-        cover.backgroundColor = colour
+        cover.backgroundColor = colour.withAlphaComponent(1)
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         colour.getRed(&r, green: &g, blue: &b, alpha: &a)
         lightText = (0.299 * r + 0.587 * g + 0.114 * b) < 0.6
