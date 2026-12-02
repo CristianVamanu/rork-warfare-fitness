@@ -1,4 +1,5 @@
 'use client';
+import { THEMES, DEFAULT_THEME } from '@/lib/themes';
 import { OverviewDash } from '@/components/admin/OverviewDash';
 export const dynamic = 'force-dynamic';
 
@@ -3709,6 +3710,17 @@ function AdminPageInner() {
                   >
                     <span className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-all ${membership.enabled ? 'left-6' : 'left-1'}`} />
                   </button>
+                </div>
+                <div>
+                  <label className="text-xs text-text-secondary mb-2 block">Default theme</label>
+                  <select
+                    value={membership.defaultTheme ?? DEFAULT_THEME}
+                    onChange={(e) => setMembership(m => ({ ...m, defaultTheme: e.target.value }))}
+                    className="w-full rounded-xl bg-surface border border-white/10 px-3 py-2 text-sm text-white"
+                  >
+                    {THEMES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  </select>
+                  <p className="text-xs text-text-tertiary mt-1.5">What every member sees, on the website and in both apps, until they choose a theme of their own. A member&apos;s own choice only ever applies to their account.</p>
                 </div>
                 {membership.enabled && (
                   <>

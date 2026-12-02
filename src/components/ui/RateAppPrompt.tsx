@@ -18,6 +18,7 @@ import { db } from '@/lib/firebase';
 import { useAuth } from '@/contexts/AuthContext';
 import { createSupportTicket } from '@/lib/firestore';
 import { PLAY_STORE_URL } from '@/lib/storeLinks';
+import { iosApp } from '@/lib/native/billing';
 import { Modal } from './Modal';
 import { Button } from './Button';
 
@@ -70,6 +71,8 @@ export function RateAppPrompt() {
 
   if (!open) return null;
 
+  // The rating link goes to Google Play; the iPhone app does not show it.
+  if (iosApp()) return null;
   return (
     <Modal open={open} onClose={() => close(step === 'ask' ? 'dismissed' : step)} title={step === 'ask' ? 'Enjoying Warfare Fitness?' : step === 'happy' ? 'That means a lot' : step === 'unhappy' ? 'Tell us what is wrong' : 'Thank you'}>
       {step === 'ask' && (

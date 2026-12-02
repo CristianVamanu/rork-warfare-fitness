@@ -13,6 +13,7 @@ import { ChunkErrorReloader } from '@/components/ui/ChunkErrorReloader';
 import { ErrorReporter } from '@/components/ui/ErrorReporter';
 import { CookieConsent } from '@/components/ui/CookieConsent';
 import { ConsentGatedScripts } from '@/components/ui/ConsentGatedScripts';
+import { NativeStatusColour } from '@/components/ui/NativeStatusColour';
 
 // generateMetadata runs on EVERY server render — and with the app layout
 // force-dynamic, that is every navigation. It read system/config from
@@ -112,7 +113,8 @@ export async function generateViewport(): Promise<Viewport> {
     width: 'device-width',
     initialScale: 1,
     ...(iosApp ? { maximumScale: 1, userScalable: false } : { maximumScale: 5 }),
-    themeColor: '#F5A623',
+    // The iPhone app paints its status bar strip in this colour (MainViewController.swift).
+    themeColor: iosApp ? '#0A0A0A' : '#F5A623',
   };
 }
 
@@ -174,6 +176,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <AuthProvider>
         <ThemeProvider>
           {children}
+          <NativeStatusColour />
           <ServiceWorkerUpdater />
           <ChunkErrorReloader />
           <ErrorReporter />

@@ -988,6 +988,22 @@ export default function ProfilePage() {
           </Card>
         </motion.div>
 
+        {/* Native apps, no membership yet: the way to the store's plans. */}
+        {nativeBillingBlocked() && !isActive && (
+          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.22 }}>
+            <Link href="/membership" className="block">
+              <Card className="p-4 flex items-center gap-3">
+                <div className="w-11 h-11 rounded-xl bg-accent/15 flex items-center justify-center flex-shrink-0"><Crown className="w-5 h-5 text-accent" /></div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-base font-bold text-white">Membership</p>
+                  <p className="text-xs text-text-secondary">{inTrial ? 'You are on the free trial. See the plans.' : 'See the plans and subscribe.'}</p>
+                </div>
+                <ChevronRight className="w-5 h-5 text-text-tertiary" />
+              </Card>
+            </Link>
+          </motion.div>
+        )}
+
         {/* Native apps: status and cancel only. The stores forbid selling
             outside their billing inside an app, but cancelling an existing
             subscription is not a sale, and an easy cancel keeps members out

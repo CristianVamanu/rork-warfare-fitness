@@ -26,3 +26,9 @@ export function redirectToNativeMembershipNotice(): boolean {
   window.location.href = NATIVE_MEMBERSHIP_PATH;
   return true;
 }
+
+/** Inside the iPhone app (by its user-agent marker, so it is right from the first paint). */
+export function iosApp(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return navigator.userAgent.includes('WarfareFitnessNative') && /iPhone|iPad|iPod/.test(navigator.userAgent);
+}

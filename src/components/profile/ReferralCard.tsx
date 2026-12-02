@@ -7,6 +7,7 @@ import { Users, Copy } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Card } from '@/components/ui/Card';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { iosApp } from '@/lib/native/billing';
 
 /**
  * "X people started training because of you."
@@ -57,6 +58,9 @@ export function ReferralCard() {
     }
   }
 
+  // The reward runs on website and Google Play billing, not the App Store's,
+  // so the iPhone app does not offer it.
+  if (iosApp()) return null;
   if (!loaded) return null; // no skeleton flash for a card that may not render at all
   if (!data) return null;
 

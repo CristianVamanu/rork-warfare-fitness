@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
+import { getMembershipConfig } from '@/lib/firestore';
 import { useAuth } from '@/contexts/AuthContext';
 import { resolveTheme, type Theme } from '@/lib/theme';
 import { DEFAULT_THEME, normalizeTheme, themeById, type ThemeId } from '@/lib/themes';
@@ -69,12 +70,19 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     if (!user) return;
     getDoc(doc(db, 'userPreferences', user.uid))
       .then((snap) => {
-        if (!snap.exists()) return;
-        const saved = normalizeTheme(snap.data()?.theme);
+        const saved = snap.exists() ? normalizeTheme(snap.data()?.theme) : null;
         if (saved) {
           setPreference(saved);
           try { localStorage.setItem('theme', saved); } catch { /* ignore */ }
+          return;
         }
+        // No choice of their own yet: the default the admin set, never the
+        // theme the last person signed in on this device happened to pick.
+        return getMembershipConfig().catch(() => null).then((cfg) => {
+          const def = normalizeTheme(cfg?.defaultTheme) ?? DEFAULT_THEME;
+          setPreference(def);
+          try { localStorage.setItem('theme', def); } catch { /* ignore */ }
+        });
       })
       .catch(() => {});
   }, [user]);

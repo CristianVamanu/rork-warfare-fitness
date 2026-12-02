@@ -1243,6 +1243,8 @@ export interface MembershipConfig {
   lockedFeatures?: string[];
   lockedProgramIds?: string[];
   fullLock: boolean; // lock entire app for non-members/non-trial users
+  /** Theme a member sees until they pick their own (a ThemeId from lib/themes). Absent: the built-in default. */
+  defaultTheme?: string;
   trialDays: 0 | 7 | 14 | 30; // trial length; grants full access to every feature regardless of plan
   discountPercent?: number;   // 1-100, applied to new checkouts while active
   discountExpiresAt?: string; // ISO datetime; discount inactive after this
