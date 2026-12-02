@@ -101,15 +101,20 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export const viewport: Viewport = {
-  width: 'device-width',
-  initialScale: 1,
-  // Pinch-to-zoom was disabled entirely (maximumScale: 1, userScalable:
-  // false) — a common but real accessibility failure that blocks
-  // low-vision users from zooming in on any page. Allow zoom up to 5x.
-  maximumScale: 5,
-  themeColor: '#F5A623',
-};
+// In the iPhone app the page must not zoom: iOS zooms the web view in when a
+// text field is tapped (the sign-in email, for one) and leaves it zoomed, so
+// every screen after that sits off to the side with fixed bars displaced.
+// Everywhere else pinch-to-zoom stays on, up to 5x, for low-vision users.
+export async function generateViewport(): Promise<Viewport> {
+  const ua = (await headers()).get('user-agent') || '';
+  const iosApp = ua.includes('WarfareFitnessNative') && /iPhone|iPad|iPod/.test(ua);
+  return {
+    width: 'device-width',
+    initialScale: 1,
+    ...(iosApp ? { maximumScale: 1, userScalable: false } : { maximumScale: 5 }),
+    themeColor: '#F5A623',
+  };
+}
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Set by src/middleware.ts on every request — required to authorize the
@@ -137,7 +142,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             __html: "try{if(localStorage.getItem('wf:session')==='1')document.documentElement.setAttribute('data-wf-session','1')}catch(e){}"
               // The phone apps are marked with html.wf-native (for app-only tweaks).
               // The shell's UA marker is there before any script, so no flash.
-              + "try{if(navigator.userAgent.indexOf('WarfareFitnessNative')>-1){document.documentElement.classList.add('wf-native')}}catch(e){}",
+              + "try{if(navigator.userAgent.indexOf('WarfareFitnessNative')>-1){document.documentElement.classList.add('wf-native');if(/iPhone|iPad|iPod/.test(navigator.userAgent)){document.documentElement.classList.add('wf-native-ios');var v=document.querySelector('meta[name=viewport]');if(v)v.setAttribute('content','width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no')}}}catch(e){}",
           }}
         />
         {/* Light mode, early, on app-shell paths only — so a signed-in

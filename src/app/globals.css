@@ -3236,3 +3236,8 @@ html.light .wf-flake { background: var(--accent-light); }
 @keyframes wf-fall { from { transform: translateY(-30px) rotate(0deg); } to { transform: translateY(280px) rotate(240deg); } }
 @keyframes wf-sway { from { margin-left: -10px; } to { margin-left: 10px; } }
 @media (prefers-reduced-motion: reduce) { .wf-flake { animation: none; top: 30%; } }
+
+/* iPhone app: a text field under 16px makes iOS zoom the whole web view in on
+   focus. The viewport already forbids zoom there (layout.tsx); this keeps the
+   fields at the size that never triggers it. */
+html.wf-native-ios input, html.wf-native-ios textarea, html.wf-native-ios select { font-size: 16px !important; }
