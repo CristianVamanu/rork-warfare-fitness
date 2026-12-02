@@ -4,7 +4,7 @@ name: iOS app
 #
 # Every push that touches the native shell does an unsigned simulator build,
 # which proves the project still compiles. A manual run with the App Store
-# Connect secrets present archives a signed release and uploads it to
+# Connect secrets present signs a release (ios/App/fastlane/Fastfile) and uploads it to
 # TestFlight / App Store Connect.
 #
 # Secrets (Settings → Secrets and variables → Actions), all from
@@ -72,6 +72,7 @@ jobs:
         if: env.ASC_KEY == '' || github.event_name != 'workflow_dispatch'
         working-directory: ios/App
         run: |
+          set -o pipefail
           xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO build | tail -40
@@ -84,26 +85,15 @@ jobs:
           KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ISSUER: ${{ secrets.ASC_ISSUER_ID }}
         run: |
-          KEY="$RUNNER_TEMP/AuthKey_$KEY_ID.p8"
+          set -eo pipefail
+          export KEY_PATH="$RUNNER_TEMP/AuthKey_$KEY_ID.p8"
           # The secret may hold the .p8 file's text as it is, or its base64.
           case "$ASC_KEY" in
-            *BEGIN*) printf '%s\n' "$ASC_KEY" > "$KEY" ;;
-            *) echo "$ASC_KEY" | base64 -d > "$KEY" ;;
+            *BEGIN*) printf '%s\n' "$ASC_KEY" > "$KEY_PATH" ;;
+            *) echo "$ASC_KEY" | base64 -d > "$KEY_PATH" ;;
           esac
-          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
-          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
-            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
-            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic "${AUTH[@]}" archive | tail -40
-          cat > "$RUNNER_TEMP/export.plist" <<EOF
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-            <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
-            <key>teamID</key><string>$TEAM</string>
-            <key>signingStyle</key><string>automatic</string>
-          </dict></plist>
-          EOF
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
-            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" "${AUTH[@]}" | tail -40
-          rm -f "$KEY"
+          trap 'rm -f "$KEY_PATH"' EXIT
+          # App Store builds use the production push environment.
+          /usr/libexec/PlistBuddy -c "Set :aps-environment production" App/App.entitlements
+          command -v fastlane >/dev/null || brew install fastlane
+          fastlane ios release

@@ -1,0 +1,32 @@
+# Signs the app for the App Store and uploads it to App Store Connect / TestFlight.
+# Run by .github/workflows/ios.yml on a macOS runner; needs KEY_ID, ISSUER, KEY_PATH and TEAM.
+#
+# Signing is manual with an App Store profile, so no registered test device is
+# needed (Xcode's automatic signing asks for one). The distribution certificate
+# is made fresh on each run because the runner keeps nothing; Apple allows only
+# a few at a time, so older ones are revoked first. Builds already uploaded are
+# not affected by that.
+default_platform(:ios)
+BUNDLE = 'com.warfarefitness.app'
+
+platform :ios do
+  lane :release do
+    key = app_store_connect_api_key(key_id: ENV['KEY_ID'], issuer_id: ENV['ISSUER'], key_filepath: ENV['KEY_PATH'], in_house: false)
+    setup_ci
+    begin
+      Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.create(key_id: ENV['KEY_ID'], issuer_id: ENV['ISSUER'], filepath: ENV['KEY_PATH'])
+      old = Spaceship::ConnectAPI::Certificate.all.select { |c| %w[DISTRIBUTION IOS_DISTRIBUTION].include?(c.certificate_type) }
+      old.each { |c| UI.message("Revoking old distribution certificate #{c.id}"); c.delete! } if old.length >= 2
+    rescue => e
+      UI.important("Could not tidy old certificates: #{e.message}")
+    end
+    get_certificates(development: false, api_key: key, keychain_path: File.expand_path('~/Library/Keychains/fastlane_tmp_keychain-db'), keychain_password: '')
+    get_provisioning_profile(app_identifier: BUNDLE, api_key: key, force: true)
+    profile = lane_context[SharedValues::SIGH_NAME]
+    update_code_signing_settings(use_automatic_signing: false, path: 'App.xcodeproj', targets: ['App'], team_id: ENV['TEAM'],
+                                 bundle_identifier: BUNDLE, profile_name: profile, code_sign_identity: 'Apple Distribution')
+    build_app(project: 'App.xcodeproj', scheme: 'App', configuration: 'Release', export_method: 'app-store',
+              output_directory: ENV['RUNNER_TEMP'], export_options: { provisioningProfiles: { BUNDLE => profile } })
+    upload_to_testflight(api_key: key, skip_waiting_for_build_processing: true)
+  end
+end
