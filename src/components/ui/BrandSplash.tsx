@@ -66,6 +66,7 @@ export function BrandSplash({ label = 'Loading', gated = false }: { label?: stri
   return (
     <div
       {...(gated ? { 'data-brand-splash': '' } : {})}
+      data-status-colour="#0A0A0A"
       className="wf-dark fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden"
       // Always the brand's dark look, whatever the member's theme: it follows
       // the app's dark launch screen, and a themed (light) splash in between
@@ -85,8 +86,10 @@ export function BrandSplash({ label = 'Loading', gated = false }: { label?: stri
         />
         <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[440px] h-[440px] rounded-full bg-accent/[0.10] blur-3xl" />
       </div>
-      <div className="relative w-32 h-32">
-        <BrandVideo className="w-full h-full rounded-2xl object-cover shadow-glow-accent" />
+      {/* The glow sits on the wrapper, which is rounded like the logo; on the
+          video itself iPhone drew it around a square. */}
+      <div className="relative w-32 h-32 rounded-2xl shadow-glow-accent">
+        <BrandVideo className="w-full h-full rounded-2xl object-cover" />
       </div>
       {/* Same width as the logo, sitting just under it. The track is faint;
           the fill is the brand accent with a soft glow so it reads on the

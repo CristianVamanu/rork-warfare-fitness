@@ -89,7 +89,13 @@ export function BrandVideo({
   }, []);
 
   return (
-    <span className={`${className ?? ''} relative block overflow-hidden`}>
+    // iPhone web views ignore overflow-hidden + border-radius on a <video>
+    // and paint it square, which showed as a dark square box behind the
+    // rounded logo. A mask and its own compositing layer make WebKit clip it.
+    <span
+      className={`${className ?? ''} relative block overflow-hidden`}
+      style={{ WebkitMaskImage: '-webkit-radial-gradient(white, black)', isolation: 'isolate', transform: 'translateZ(0)' }}
+    >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/videos/hero-logo-poster.jpg"
@@ -99,7 +105,7 @@ export function BrandVideo({
       />
       <video
         ref={ref}
-        className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ${live ? 'opacity-100' : 'opacity-0'}`}
+        className={`absolute inset-0 w-full h-full object-cover rounded-[inherit] transition-opacity duration-500 ${live ? 'opacity-100' : 'opacity-0'}`}
         muted
         loop
         playsInline

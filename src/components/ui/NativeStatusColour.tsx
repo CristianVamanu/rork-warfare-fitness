@@ -22,7 +22,11 @@ export function NativeStatusColour() {
         if (al !== undefined && al < 0.5) return null;
         return `rgb(${r}, ${g}, ${b2})`;
       };
-      const bg = solid(getComputedStyle(document.body).backgroundColor) ?? solid(getComputedStyle(document.documentElement).backgroundColor) ?? 'rgb(10, 10, 10)';
+      // A full-screen overlay (the loading splash) paints over the page, so the
+      // strip takes its colour, not the theme's underneath. Hidden ones (the
+      // landing page keeps a gated splash in the HTML) do not count.
+      const overlay = [...document.querySelectorAll<HTMLElement>('[data-status-colour]')].find((e) => e.offsetParent !== null || getComputedStyle(e).position === 'fixed' && getComputedStyle(e).display !== 'none');
+      const bg = overlay?.dataset.statusColour ? overlay.dataset.statusColour : solid(getComputedStyle(document.body).backgroundColor) ?? solid(getComputedStyle(document.documentElement).backgroundColor) ?? 'rgb(10, 10, 10)';
       let meta = document.querySelector('meta[name="theme-color"]');
       if (!meta) { meta = document.createElement('meta'); meta.setAttribute('name', 'theme-color'); document.head.appendChild(meta); }
       if (meta.getAttribute('content') !== bg) meta.setAttribute('content', bg);
@@ -36,7 +40,12 @@ export function NativeStatusColour() {
     // Theme and light/dark changes arrive as class or attribute changes on <html>.
     const mo = new MutationObserver(settle);
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
-    return () => { timers.forEach(clearTimeout); mo.disconnect(); };
+    // The splash appearing or going away changes the colour too.
+    // Throttled: this fires on every DOM change, so read at most every 250ms.
+    let pending = false;
+    const mo2 = new MutationObserver(() => { if (pending) return; pending = true; setTimeout(() => { pending = false; sync(); }, 250); });
+    mo2.observe(document.body, { childList: true, subtree: true });
+    return () => { timers.forEach(clearTimeout); mo.disconnect(); mo2.disconnect(); };
   }, [pathname]);
   return null;
 }
