@@ -105,9 +105,10 @@ export function AppTour({ ready }: { ready: boolean }) {
   // Measure the current target and follow it while the page moves.
   useLayoutEffect(() => {
     if (index === null) return;
-    const nav = document.querySelector<HTMLElement>('[data-tour^="nav-"]')?.closest('nav');
-    const nr = nav?.getBoundingClientRect();
-    const bottomGap = nr && nr.height > 0 && nr.top > window.innerHeight / 2 ? Math.round(window.innerHeight - nr.top) + 10 : 20;
+    // The tab bar, when it is on screen: the highest of its visible buttons marks its top edge.
+    const tabs = Array.from(document.querySelectorAll<HTMLElement>('[data-tour^="nav-"]')).map((n) => n.getBoundingClientRect())
+      .filter((r) => r.width > 4 && r.height > 4 && r.top > window.innerHeight / 2);
+    const bottomGap = tabs.length ? Math.round(window.innerHeight - Math.min(...tabs.map((r) => r.top))) + 18 : 20;
     setDock(bottomGap);
     const el = visibleEl(STEPS[index].target);
     if (!el) { setRect(null); return; }
@@ -121,7 +122,7 @@ export function AppTour({ ready }: { ready: boolean }) {
     };
     // Scroll only as far as needed to fit the target between the top of the
     // screen and the docked card. Things pinned to the screen never scroll.
-    if (getComputedStyle(el).position !== 'fixed' && !el.closest('nav')) {
+    if (getComputedStyle(el).position !== 'fixed' && !el.closest('nav') && !el.matches('[data-tour^="nav-"]')) {
       const r = el.getBoundingClientRect();
       const top = 14, bottom = window.innerHeight - bottomGap - (cardRef.current?.offsetHeight ?? cardH) - 22;
       let delta = 0;
