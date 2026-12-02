@@ -14,6 +14,7 @@ import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { hasActiveSubscription } from '@/lib/membership';
 import { inAppPurchasesEnabled } from '@/lib/native/purchases';
+import { iosApp } from '@/lib/native/billing';
 import { PlayPaywall } from '@/components/ui/PlayPaywall';
 
 export default function MembershipNoticePage() {
@@ -34,7 +35,8 @@ export default function MembershipNoticePage() {
             {active
               ? profile?.membership && (profile.membership as { source?: string }).source === 'google_play'
                 ? ((profile.membership as { store?: string }).store === 'app_store' ? 'Your membership is billed through the App Store. Manage or cancel it in Settings → Apple Account → Subscriptions.' : 'Your membership is billed through Google Play. Manage or cancel it in Google Play → Subscriptions.')
-                : 'Your membership is managed on the Warfare Fitness website, including plan changes and billing.'
+                // The iPhone app never points at billing outside the App Store.
+                : (iosApp() ? 'Your membership is active. Every program and feature is open.' : 'Your membership is managed on the Warfare Fitness website, including plan changes and billing.')
               : sellsInApp
                 ? 'Every program, the AI coach, nutrition tracking and your weekly report.'
                 : 'This part of Warfare Fitness is for members. Membership isn\u2019t available to buy in this app yet.'}

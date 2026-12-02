@@ -14,6 +14,7 @@ import { updateUserDoc, getSystemConfig } from '@/lib/firestore';
 import { subscribeToPush, unsubscribeFromPush, getCurrentSubscription } from '@/lib/pushNotifications';
 import { isNativeApp } from '@/lib/native/health';
 import { nativePushEnabled, nativePushEnable, nativePushDisable } from '@/lib/native/push';
+import { nativeBillingBlocked } from '@/lib/native/billing';
 import { Header } from '@/components/layout/Header';
 import { ThemeGrid } from '@/components/ui/ThemePicker';
 import { HealthSettings } from '@/components/settings/HealthSettings';
@@ -349,7 +350,7 @@ export default function SettingsPage() {
         {
           icon: Info,
           label: 'Version',
-          description: 'Warfare Fitness PWA',
+          description: nativeBillingBlocked() ? 'Warfare Fitness app' : 'Warfare Fitness PWA',
           action: null,
           rightLabel: `v${process.env.NEXT_PUBLIC_APP_VERSION ?? '1.0.0'}`,
         },

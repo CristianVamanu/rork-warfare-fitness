@@ -413,7 +413,7 @@ function NutritionPageInner() {
             )}
             {isToday && (
               <div className="flex gap-2 mt-2 items-stretch">
-                <label className="flex-1 flex items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 focus-within:border-blue-400/60 focus-within:shadow-[0_0_0_1px_rgba(96,165,250,0.35),0_0_20px_rgba(96,165,250,0.15)] transition-all">
+                <label className="flex-1 min-w-0 flex items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 focus-within:border-blue-400/60 focus-within:shadow-[0_0_0_1px_rgba(96,165,250,0.35),0_0_20px_rgba(96,165,250,0.15)] transition-all">
                   <span className="text-[10px] font-semibold tracking-[0.24em] text-text-tertiary uppercase">Custom</span>
                   <input
                     type="number"
@@ -426,7 +426,7 @@ function NutritionPageInner() {
                   />
                   <span className="text-[11px] font-bold text-text-tertiary">ml</span>
                 </label>
-                <button onClick={handleCustomWater} aria-label="Add custom amount" className="w-10 rounded-xl bg-blue-400/15 border border-blue-400/25 text-blue-200 flex items-center justify-center hover:bg-blue-400/25 hover:shadow-[0_0_18px_rgba(96,165,250,0.3)] active:scale-95 transition-all">
+                <button onClick={handleCustomWater} aria-label="Add custom amount" className="w-10 flex-shrink-0 rounded-xl bg-blue-400/15 border border-blue-400/25 text-blue-200 flex items-center justify-center hover:bg-blue-400/25 hover:shadow-[0_0_18px_rgba(96,165,250,0.3)] active:scale-95 transition-all">
                   <Plus className="w-4 h-4" />
                 </button>
               </div>
