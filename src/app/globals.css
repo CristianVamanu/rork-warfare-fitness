@@ -2649,8 +2649,11 @@ html.light .wf-breath [class*="text-[var(--accent)]"] { color: var(--accent-deep
 /* Guided app tour (AppTour.tsx). The spotlight is one box whose huge shadow dims everything else. */
 .wf-tour { position: fixed; inset: 0; z-index: 200; }
 .wf-tour-dim { position: absolute; inset: 0; background: rgba(0,0,0,.74); }
-.wf-tour-spot { position: absolute; border-radius: 22px; border: 2px solid var(--accent); box-shadow: 0 0 0 9999px rgba(0,0,0,.74), 0 0 28px rgb(var(--accent-rgb) / .75), inset 0 0 18px rgb(var(--accent-rgb) / .25); transition: left .28s ease, top .28s ease, width .28s ease, height .28s ease; pointer-events: none; }
+.wf-tour-spot { position: absolute; border-radius: 22px; border: 2px solid var(--accent); box-shadow: 0 0 0 9999px rgba(0,0,0,.74), 0 0 28px rgb(var(--accent-rgb) / .75), inset 0 0 18px rgb(var(--accent-rgb) / .25); transition: width .22s ease, height .22s ease; pointer-events: none; }
 .wf-tour-card { position: absolute; left: 14px; right: 14px; max-width: 420px; margin: 0 auto; padding: 18px 18px 14px; border-radius: 22px; outline: none; background: linear-gradient(180deg, #1B1610, #0E0C0A); border: 1px solid rgb(var(--accent-rgb) / .45); box-shadow: 0 18px 50px rgba(0,0,0,.6), 0 0 30px rgb(var(--accent-rgb) / .16); color: #fff; transition: top .28s ease; }
+.wf-tour-themes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.wf-tour-card button.wf-tour-sw { width: 36px; height: 36px; padding: 0; border-radius: 50%; border: 2px solid rgba(255,255,255,.28); box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+.wf-tour-card button.wf-tour-sw[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / .35), 0 2px 8px rgba(0,0,0,.35); }
 .wf-tour-count { font: 700 10px/1 Inter, system-ui, sans-serif; letter-spacing: .24em; color: var(--accent); }
 .wf-tour-card h2 { font-size: 20px; font-weight: 800; line-height: 1.15; margin-top: 8px; color: #fff; }
 .wf-tour-body { font-size: 14px; line-height: 1.5; margin-top: 6px; color: rgba(255,255,255,.72); }

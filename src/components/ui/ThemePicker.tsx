@@ -68,7 +68,7 @@ export function ThemeSwitcherButton({ className = '', iconClass = 'w-[19px] h-[1
   }, [open]);
   return (
     <>
-      <button ref={btn} type="button" onClick={() => setOpen((v) => !v)} aria-label="Change theme" title="Theme" aria-haspopup="dialog" aria-expanded={open} className={className}>
+      <button ref={btn} data-tour="theme" type="button" onClick={() => setOpen((v) => !v)} aria-label="Change theme" title="Theme" aria-haspopup="dialog" aria-expanded={open} className={className}>
         <Palette className={iconClass} strokeWidth={1.75} />
       </button>
       {open && typeof document !== 'undefined' && createPortal(

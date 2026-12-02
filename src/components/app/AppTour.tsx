@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import { useTheme } from '@/contexts/ThemeContext';
+import { THEMES } from '@/lib/themes';
 
 /**
  * Guided tour of the home screen. Runs once per device the first time a
@@ -9,14 +11,22 @@ import { usePathname, useRouter } from 'next/navigation';
  * in Profile (startAppTour). Each step spotlights one real element on the
  * page, found by its data-tour attribute, and explains it in a sentence. A
  * step whose element is not on screen (desktop layout, hidden card) is skipped.
+ *
+ * The card stays docked at the bottom (above the tab bar) for the whole tour
+ * and only the spotlight moves. The page scrolls just far enough to bring a
+ * target into the space above the card, never to centre it, so the screen
+ * moves steadily down the page instead of jumping down and back up. The
+ * steps run top to bottom for the same reason: theme button, then the cards
+ * in page order, then the tab bar.
  */
 const DONE_KEY = 'wf:tour-done:v1';
 const START_KEY = 'wf:tour-start';
 const START_EVENT = 'wf:tour-start';
 
-interface Step { target?: string; title: string; body: string }
+interface Step { target?: string; title: string; body: string; themes?: boolean }
 const STEPS: Step[] = [
   { title: 'Welcome to Warfare Fitness', body: 'A 30-second look at where everything lives. You can skip at any time and retake it from Profile.' },
+  { target: '[data-tour="theme"]', title: 'Make it yours', body: 'Eight colour themes, dark and light. Tap one to try it now. You can change it any time from this button.', themes: true },
   { target: '[data-tour="week"]', title: 'Your week', body: 'Your streak and how many sessions you have done this week. Start Workout opens today’s session.' },
   { target: '[data-tour="today"]', title: 'Today’s numbers', body: 'Calories, sessions this week, total workouts and protein, updated as you log.' },
   { target: '[data-tour="tiles"]', title: 'Fuel and recovery', body: 'Jump straight to Nutrition, Hydration and Recovery.' },
@@ -24,7 +34,7 @@ const STEPS: Step[] = [
   { target: '[data-tour="nav-training"]', title: 'Training', body: 'Your program, the exercise library and every way to start a workout.' },
   { target: '[data-tour="nav-progress"]', title: 'Progress', body: 'Your stats, personal records and body measurements over time.' },
   { target: '[data-tour="nav-community"]', title: 'Community', body: 'Challenges, leaderboards and chat with other members.' },
-  { target: '[data-tour="nav-profile"]', title: 'Profile', body: 'Your level, achievements, quests, support and light or dark mode. The tour lives here too.' },
+  { target: '[data-tour="nav-profile"]', title: 'Profile', body: 'Your level, achievements, quests and support. The tour lives here too.' },
   { title: 'You’re set', body: 'Start today’s workout whenever you’re ready.' },
 ];
 
@@ -51,6 +61,9 @@ export function AppTour({ ready }: { ready: boolean }) {
   const [rect, setRect] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const [cardH, setCardH] = useState(190);
+  // Distance from the bottom of the screen to the card: clear of the tab bar when there is one.
+  const [dock, setDock] = useState(20);
+  const { theme, setTheme } = useTheme();
 
   const finish = useCallback(() => {
     setIndex(null);
@@ -89,17 +102,45 @@ export function AppTour({ ready }: { ready: boolean }) {
     if (i >= STEPS.length) finish(); else if (i >= 0) setIndex(i);
   }, [finish]);
 
-  // Measure the current target, keeping it in view and tracking scroll/resize.
+  // Measure the current target and follow it while the page moves.
   useLayoutEffect(() => {
     if (index === null) return;
+    const nav = document.querySelector<HTMLElement>('[data-tour^="nav-"]')?.closest('nav');
+    const nr = nav?.getBoundingClientRect();
+    const bottomGap = nr && nr.height > 0 && nr.top > window.innerHeight / 2 ? Math.round(window.innerHeight - nr.top) + 10 : 20;
+    setDock(bottomGap);
     const el = visibleEl(STEPS[index].target);
     if (!el) { setRect(null); return; }
-    if (getComputedStyle(el).position !== 'fixed' && !el.closest('nav')) el.scrollIntoView({ block: 'center', behavior: 'auto' });
-    const measure = () => { const r = el.getBoundingClientRect(); setRect({ x: r.left, y: r.top, w: r.width, h: r.height }); };
+    let last = '';
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      const key = `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}`;
+      if (key === last) return;
+      last = key;
+      setRect({ x: r.left, y: r.top, w: r.width, h: r.height });
+    };
+    // Scroll only as far as needed to fit the target between the top of the
+    // screen and the docked card. Things pinned to the screen never scroll.
+    if (getComputedStyle(el).position !== 'fixed' && !el.closest('nav')) {
+      const r = el.getBoundingClientRect();
+      const top = 14, bottom = window.innerHeight - bottomGap - (cardRef.current?.offsetHeight ?? cardH) - 22;
+      let delta = 0;
+      if (r.height > bottom - top || r.top < top) delta = r.top - top;
+      else if (r.bottom > bottom) delta = r.bottom - bottom;
+      if (Math.abs(delta) > 4) {
+        const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        window.scrollBy({ top: delta, behavior: calm ? 'auto' : 'smooth' });
+      }
+    }
     measure();
-    const t = setTimeout(measure, 250);
+    // Follow the element frame by frame while the smooth scroll runs, so the
+    // spotlight stays on it instead of catching up afterwards.
+    let raf = 0; const until = performance.now() + 900;
+    const loop = () => { measure(); if (performance.now() < until) raf = requestAnimationFrame(loop); };
+    raf = requestAnimationFrame(loop);
     window.addEventListener('resize', measure); window.addEventListener('scroll', measure, { passive: true });
-    return () => { clearTimeout(t); window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure); };
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', measure); window.removeEventListener('scroll', measure); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
 
   useLayoutEffect(() => { if (cardRef.current) setCardH(cardRef.current.offsetHeight); }, [index, rect]);
@@ -119,14 +160,7 @@ export function AppTour({ ready }: { ready: boolean }) {
   if (index === null) return null;
   const step = STEPS[index];
   const last = index === STEPS.length - 1;
-  const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
   const PAD = 6;
-  // Card goes under the target when there is room, otherwise above it.
-  let cardTop: number | undefined;
-  if (rect) {
-    const below = rect.y + rect.h + PAD + 14;
-    cardTop = below + cardH + 12 <= vh ? below : Math.max(12, rect.y - PAD - 14 - cardH);
-  }
 
   return (
     <div className="wf-tour" role="dialog" aria-modal="true" aria-label="App tour">
@@ -137,11 +171,19 @@ export function AppTour({ ready }: { ready: boolean }) {
         ref={cardRef}
         tabIndex={-1}
         className="wf-tour-card"
-        style={rect ? { top: cardTop } : { top: '50%', transform: 'translateY(-50%)' }}
+        style={step.target ? { bottom: dock } : { top: '50%', transform: 'translateY(-50%)' }}
       >
         <p className="wf-tour-count">{index + 1} / {STEPS.length}</p>
         <h2>{step.title}</h2>
         <p className="wf-tour-body">{step.body}</p>
+        {step.themes && (
+          <div className="wf-tour-themes" role="group" aria-label="Themes">
+            {THEMES.map((t) => (
+              <button key={t.id} type="button" className="wf-tour-sw" aria-label={t.name} aria-pressed={theme === t.id} title={t.name}
+                onClick={() => setTheme(t.id)} style={{ background: `linear-gradient(135deg, ${t.swatch[0]} 0 50%, ${t.swatch[2]} 50% 100%)` }} />
+            ))}
+          </div>
+        )}
         <div className="wf-tour-bar" aria-hidden><i style={{ width: `${((index + 1) / STEPS.length) * 100}%` }} /></div>
         <div className="wf-tour-actions">
           {!last && <button type="button" className="wf-tour-skip" onClick={finish}>Skip</button>}
