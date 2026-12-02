@@ -1,5 +1,5 @@
 /**
- * Google Play subscriptions in the Android app, through RevenueCat.
+ * Google Play and App Store subscriptions in the apps, through RevenueCat.
  *
  * On inside the app; the public "goog_..." SDK key is below (overridable
  * with NEXT_PUBLIC_REVENUECAT_ANDROID_KEY). The member is logged in to
@@ -14,9 +14,9 @@ import { nativePlatform } from '@/lib/native/health';
 // every app build); an env value overrides it.
 const KEY = process.env.NEXT_PUBLIC_REVENUECAT_ANDROID_KEY || 'goog_hybWGqQAoooKClEMBLOffJKUyld';
 
-// RevenueCat's public App Store SDK key ("appl_..."), set at build time.
-// Until it is set the iPhone app sells nothing.
-const IOS_KEY = process.env.NEXT_PUBLIC_REVENUECAT_IOS_KEY || '';
+// RevenueCat's public App Store SDK key. Public by design, like the Google
+// Play one; an env value overrides it.
+const IOS_KEY = process.env.NEXT_PUBLIC_REVENUECAT_IOS_KEY || 'appl_VlaAVOismZuSNWQEQkjZpdVolAK';
 
 const keyForPlatform = () => (nativePlatform() === 'ios' ? IOS_KEY : nativePlatform() === 'android' ? KEY : '');
 
