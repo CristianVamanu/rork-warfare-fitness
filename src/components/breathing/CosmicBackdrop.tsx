@@ -25,6 +25,9 @@ export function CosmicBackdrop({ drive = 0.4, className = '' }: { drive?: number
   useEffect(() => {
     const canvas = ref.current; if (!canvas) return;
     const ctx = canvas.getContext('2d', { alpha: false }); if (!ctx) return;
+    const probe = document.createElement('span');
+    probe.style.display = 'none'; document.body.appendChild(probe);
+    const colourCache = new Map<string, string>();
     const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
     const dpr = Math.min(1.5, typeof devicePixelRatio === 'number' ? devicePixelRatio : 1);
     let w = 0, h = 0, cx = 0, cy = 0;
@@ -56,11 +59,24 @@ export function CosmicBackdrop({ drive = 0.4, className = '' }: { drive?: number
       const speed = (0.035 + k * 0.07) * dt;
       // Light theme: warm cream sky with amber lines instead of space.
       const L = document.documentElement.classList.contains('light');
+      // Canvas cannot read CSS variables or color-mix(): Safari throws
+      // "The string did not match the expected pattern" on such a colour stop.
+      // Each theme colour is resolved to plain rgb by the browser first.
+      const C = (expr: string) => {
+        const key = `${document.documentElement.getAttribute('data-theme')}|${L}|${expr}`;
+        let v = colourCache.get(key);
+        if (!v) {
+          probe.style.color = ''; probe.style.color = expr;
+          v = getComputedStyle(probe).color || 'rgba(0,0,0,0)';
+          colourCache.set(key, v);
+        }
+        return v;
+      };
       const ink = L ? '170,98,0' : '255,217,160', dot = L ? '190,112,0' : '255,228,190';
       // space
-      ctx.fillStyle = L ? 'var(--accent-soft, var(--surface-elevated))' : '#040302'; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = L ? C('var(--accent-soft, var(--surface-elevated))') : '#040302'; ctx.fillRect(0, 0, w, h);
       const neb = ctx.createRadialGradient(cx + Math.sin(t * 0.05) * w * 0.08, cy + Math.cos(t * 0.04) * h * 0.05, 0, cx, cy, Math.max(w, h) * 0.75);
-      neb.addColorStop(0, `rgba(${L ? '255,176,60' : '214,140,50'},${(L ? 0.16 : 0.10) + k * 0.08})`); neb.addColorStop(0.45, L ? 'rgb(var(--accent-light-rgb) / 0.10)' : 'color-mix(in srgb, color-mix(in srgb, var(--accent-deep) 45%, #000) 8%, transparent)'); neb.addColorStop(1, L ? 'color-mix(in srgb, var(--accent-soft, var(--surface-elevated)) 0%, transparent)' : 'rgba(4,3,2,0)');
+      neb.addColorStop(0, `rgba(${L ? '255,176,60' : '214,140,50'},${(L ? 0.16 : 0.10) + k * 0.08})`); neb.addColorStop(0.45, L ? C('rgb(var(--accent-light-rgb) / 0.10)') : C('color-mix(in srgb, color-mix(in srgb, var(--accent-deep) 45%, #000) 8%, transparent)')); neb.addColorStop(1, L ? C('color-mix(in srgb, var(--accent-soft, var(--surface-elevated)) 0%, transparent)') : 'rgba(4,3,2,0)');
       ctx.fillStyle = neb; ctx.fillRect(0, 0, w, h);
       // horizon grid, perspective lines fading up to the vanishing point
       const hy = h * 0.78; ctx.lineWidth = 1 * dpr;
@@ -90,11 +106,11 @@ export function CosmicBackdrop({ drive = 0.4, className = '' }: { drive?: number
       }
       // vignette so the edges stay dark and the circle owns the middle
       const v = ctx.createRadialGradient(cx, h * 0.5, Math.min(w, h) * 0.25, cx, h * 0.5, Math.max(w, h) * 0.75);
-      v.addColorStop(0, L ? 'color-mix(in srgb, var(--accent-soft, var(--surface-elevated)) 0%, transparent)' : 'rgba(0,0,0,0)'); v.addColorStop(1, L ? 'rgb(var(--accent-light-rgb) / 0.55)' : 'rgba(0,0,0,0.85)');
+      v.addColorStop(0, L ? C('color-mix(in srgb, var(--accent-soft, var(--surface-elevated)) 0%, transparent)') : 'rgba(0,0,0,0)'); v.addColorStop(1, L ? C('rgb(var(--accent-light-rgb) / 0.55)') : 'rgba(0,0,0,0.85)');
       ctx.fillStyle = v; ctx.fillRect(0, 0, w, h);
     };
 
-    if (reduced) { draw(0.016); return () => { ro?.disconnect(); }; }
+    if (reduced) { draw(0.016); return () => { ro?.disconnect(); probe.remove(); }; }
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const dt = now - last; last = now; acc += dt;
@@ -104,7 +120,7 @@ export function CosmicBackdrop({ drive = 0.4, className = '' }: { drive?: number
       draw(step);
     };
     raf = requestAnimationFrame(loop);
-    return () => { cancelAnimationFrame(raf); ro?.disconnect(); };
+    return () => { cancelAnimationFrame(raf); ro?.disconnect(); probe.remove(); };
   }, []);
 
   return <canvas ref={ref} aria-hidden className={className} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', display: 'block' }} />;
