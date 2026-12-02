@@ -14,8 +14,15 @@ export function NativeStatusColour() {
   useEffect(() => {
     if (!iosApp()) return;
     const sync = () => {
-      const bg = getComputedStyle(document.body).backgroundColor;
-      if (!bg || bg === 'transparent' || bg === 'rgba(0, 0, 0, 0)') return;
+      // Always a solid colour: a see-through one lets the page show behind the clock.
+      // Screens with a see-through body (the workout session) fall back to <html>.
+      const solid = (c: string) => {
+        const m = c.match(/rgba?\(([^)]+)\)/); if (!m) return null;
+        const [r, g, b2, al] = m[1].split(/[,\s/]+/).filter(Boolean).map(Number);
+        if (al !== undefined && al < 0.5) return null;
+        return `rgb(${r}, ${g}, ${b2})`;
+      };
+      const bg = solid(getComputedStyle(document.body).backgroundColor) ?? solid(getComputedStyle(document.documentElement).backgroundColor) ?? 'rgb(10, 10, 10)';
       let meta = document.querySelector('meta[name="theme-color"]');
       if (!meta) { meta = document.createElement('meta'); meta.setAttribute('name', 'theme-color'); document.head.appendChild(meta); }
       if (meta.getAttribute('content') !== bg) meta.setAttribute('content', bg);
