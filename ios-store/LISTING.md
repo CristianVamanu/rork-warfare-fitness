@@ -56,7 +56,7 @@ Privacy Policy URL: https://warfarefitness.com/privacy
 - Data is not sold. No third-party advertising inside the app.
 
 ## Screenshots
-ios-store/screenshots/WF_AppStore_1..6.png, 1290 × 2796 (iPhone 6.9" slot). App Store Connect scales these for smaller iPhones. The app is iPhone-only, so no iPad screenshots are needed.
+ios-store/screenshots/WF_AppStore_1..10.png, 1290 × 2796 (iPhone 6.9" slot). App Store Connect scales these for smaller iPhones. The app is iPhone-only, so no iPad screenshots are needed.
 
 ## Before submitting — open items
 1. In-app purchase: the iPhone app has no way to buy a membership yet. Set up App Store subscriptions (RevenueCat) before review, or Apple is likely to reject under guideline 3.1.1.
