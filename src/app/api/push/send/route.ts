@@ -2,7 +2,7 @@ export const runtime = 'nodejs';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminApp, getAdminDb as getDb } from '@/lib/firebase-admin';
-import { initWebPush, sendPushToUsers } from '@/lib/pushSend';
+import { sendPushToUsers } from '@/lib/pushSend';
 import { timingSafeEqualString } from '@/lib/crypto';
 
 function getAdminDb() {
@@ -26,8 +26,6 @@ export async function POST(req: NextRequest) {
   }
 
   const { userId, title, body, url } = await req.json() as { userId?: string; title: string; body: string; url?: string };
-
-  if (!(await initWebPush())) return NextResponse.json({ error: 'VAPID keys not configured' }, { status: 500 });
 
   const db = getAdminDb();
   if (!db) return NextResponse.json({ error: 'Firebase Admin not configured' }, { status: 500 });

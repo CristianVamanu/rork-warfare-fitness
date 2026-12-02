@@ -8,10 +8,14 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
-import { nativePushListen } from '@/lib/native/push';
+import { nativePushListen, nativePushRefresh } from '@/lib/native/push';
+import { useAuth } from '@/contexts/AuthContext';
 
 export function NativePushListener() {
   const router = useRouter();
+  const { user } = useAuth();
+  const uid = user?.uid;
+  useEffect(() => { if (uid) nativePushRefresh(uid); }, [uid]);
   useEffect(() => nativePushListen(
     (url) => { try { router.push(new URL(url, window.location.origin).pathname + new URL(url, window.location.origin).search); } catch { router.push(url); } },
     (title, body) => toast(`${title}${body ? ' — ' + body : ''}`, { duration: 6000 }),

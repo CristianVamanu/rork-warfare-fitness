@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { verifyAdmin } from '@/lib/verifyAdmin';
-import { initWebPush, sendPushToUsers } from '@/lib/pushSend';
+import { sendPushToUsers } from '@/lib/pushSend';
 import { xpToPowerLevel } from '@/lib/xp';
 import { DEFAULT_CHALLENGE_XP } from '@/types';
 
@@ -113,7 +113,7 @@ export async function POST(req: NextRequest) {
     read: false,
     createdAt: FieldValue.serverTimestamp(),
   }).catch((e) => console.error('[challenges/review] notification failed:', e));
-  if (await initWebPush().catch(() => false)) {
+  {
     await sendPushToUsers(db, [userId], { title: verified ? `${title}: verified ✓` : `${title}: not verified`, body: text, url }).catch(() => {});
   }
 

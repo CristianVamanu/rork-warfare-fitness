@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { verifyAuthed } from '@/lib/verifyAdmin';
-import { initWebPush, sendPushToUsers } from '@/lib/pushSend';
+import { sendPushToUsers } from '@/lib/pushSend';
 
 /**
  * A member submitted a challenge result: tell the admins.
@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
     batch.update(entryRef, { adminNotifiedAt: FieldValue.serverTimestamp() });
     await batch.commit();
 
-    if (adminIds.length && await initWebPush().catch(() => false)) {
+    if (adminIds.length) {
       await sendPushToUsers(db, adminIds, { title: `${title}: result to review`, body: text, url }).catch(() => {});
     }
     return NextResponse.json({ ok: true, notified: adminIds.length });

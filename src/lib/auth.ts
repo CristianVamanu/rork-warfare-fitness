@@ -161,6 +161,9 @@ export async function signOut() {
   // data for everyone — but on a shared device it is still wrong to leave the
   // previous account's fetched data sitting in memory for the next person, and
   // clearing costs nothing.
+  // While still signed in: the next account on this phone must not get this one's notifications.
+  const leaving = auth.currentUser?.uid;
+  if (leaving) await import('@/lib/native/push').then((m) => m.nativePushDetach(leaving)).catch(() => {});
   await firebaseSignOut(auth);
   invalidateWorkoutsCache();
   invalidateProgramsCache();

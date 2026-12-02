@@ -35,6 +35,13 @@ export async function initWebPush(): Promise<boolean> {
   return true;
 }
 
+let webPushReady: Promise<boolean> | null = null;
+/** Web Push is set up once per process, and only when a browser device needs it. */
+function ensureWebPush(): Promise<boolean> {
+  if (!webPushReady) webPushReady = initWebPush().catch(() => false).then((ok) => { if (!ok) webPushReady = null; return ok; });
+  return webPushReady;
+}
+
 export interface PushPayload { title: string; body: string; url?: string }
 
 /**
@@ -42,7 +49,7 @@ export interface PushPayload { title: string; body: string; url?: string }
  * `userIds` is null. Dead subscriptions (404/410) are deleted as they are
  * found — nothing else in the app prunes them.
  */
-export async function sendPushToUsers(db: Firestore, userIds: string[] | null, payload: PushPayload): Promise<{ sent: number; failed: number }> {
+export async function sendPushToUsers(db: Firestore, userIds: string[] | null, payload: PushPayload): Promise<{ sent: number; failed: number; devices: number; errors: string[] }> {
   let docs: FirebaseFirestore.QueryDocumentSnapshot[] = [];
   if (userIds === null) {
     const snap = await db.collectionGroup('devices').get();
@@ -86,7 +93,9 @@ export async function sendPushToUsers(db: Firestore, userIds: string[] | null, p
       return;
     }
     const sub = d.data()?.subscription;
-    if (!sub) return;
+    if (!sub) throw new Error('device has no token');
+    // Missing browser keys must not stop the phone apps above from sending.
+    if (!(await ensureWebPush())) throw new Error('browser push keys (VAPID) not configured');
     try {
       await webpush.sendNotification(sub, body);
     } catch (err) {
@@ -114,5 +123,6 @@ export async function sendPushToUsers(db: Firestore, userIds: string[] | null, p
     console.error(`[push] ${failed} of ${docs.length} sends failed:`,
       results.filter((r) => r.status === 'rejected').map((r) => (r as PromiseRejectedResult).reason?.message ?? r));
   }
-  return { sent, failed };
+  const errors = results.filter((r) => r.status === 'rejected').map((r) => String((r as PromiseRejectedResult).reason?.message ?? r).slice(0, 200));
+  return { sent, failed, devices: docs.length, errors };
 }

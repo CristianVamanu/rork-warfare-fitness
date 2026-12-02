@@ -24,6 +24,8 @@ async function load(): Promise<{ M: Mod }> {
 
 const TOKEN_KEY = 'wf.nativePushToken';
 const DEVICE_KEY = 'wf.nativeDeviceId';
+// Set when the member switches notifications off, so an app start does not switch them back on.
+const OFF_KEY = 'wf.nativePushOff';
 // One document per install, not per platform: a phone and a tablet on the
 // same account must not overwrite each other's token.
 function deviceId(): string {
@@ -79,15 +81,40 @@ export async function nativePushEnable(userId: string): Promise<boolean> {
     platform: nativePlatform(),
     updatedAt: serverTimestamp(),
   });
-  try { localStorage.setItem(TOKEN_KEY, token); } catch { /* private mode */ }
+  try { localStorage.setItem(TOKEN_KEY, token); localStorage.removeItem(OFF_KEY); } catch { /* private mode */ }
   return true;
+}
+
+/**
+ * Runs on every app start. A phone that already allowed notifications gets
+ * its token stored again for whoever is signed in now: tokens change, and
+ * before this a changed token (or a different account on the same phone)
+ * silently stopped receiving anything until the switch was toggled by hand.
+ * Never shows a permission prompt.
+ */
+export async function nativePushRefresh(userId: string): Promise<void> {
+  if (!isNativeApp()) return;
+  try {
+    const { M } = await load();
+    const perm = await M.PushNotifications.checkPermissions();
+    if (perm.receive !== 'granted') return;
+    if (localStorage.getItem(OFF_KEY)) return;
+    await nativePushEnable(userId);
+  } catch { /* next start tries again */ }
+}
+
+/** Sign-out: this phone stops receiving the account's notifications. */
+export async function nativePushDetach(userId: string): Promise<void> {
+  if (!isNativeApp()) return;
+  await deleteDoc(doc(db, 'pushSubscriptions', userId, 'devices', deviceId())).catch(() => {});
+  try { localStorage.removeItem(TOKEN_KEY); } catch { /* noop */ }
 }
 
 export async function nativePushDisable(userId: string): Promise<void> {
   if (!isNativeApp()) return;
   try { const { M } = await load(); await M.PushNotifications.unregister(); } catch { /* noop */ }
   await deleteDoc(doc(db, 'pushSubscriptions', userId, 'devices', deviceId())).catch(() => {});
-  try { localStorage.removeItem(TOKEN_KEY); } catch { /* noop */ }
+  try { localStorage.removeItem(TOKEN_KEY); localStorage.setItem(OFF_KEY, '1'); } catch { /* noop */ }
 }
 
 /**

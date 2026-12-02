@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { timingSafeEqualString } from '@/lib/crypto';
-import { initWebPush, sendPushToUsers } from '@/lib/pushSend';
+import { sendPushToUsers } from '@/lib/pushSend';
 
 /**
  * Daily cron: nudge entrants who have not submitted, once, when a live
@@ -32,7 +32,6 @@ export async function POST(req: NextRequest) {
 
   const now = Date.now();
   const live = await db.collection('challenges').where('status', '==', 'live').get();
-  const pushReady = await initWebPush().catch(() => false);
   let reminded = 0;
   const touched: string[] = [];
 
@@ -64,7 +63,7 @@ export async function POST(req: NextRequest) {
       });
     }
     await batch.commit();
-    if (pushReady) await sendPushToUsers(db, due.map((e) => e.id), { title, body, url }).catch(() => {});
+    await sendPushToUsers(db, due.map((e) => e.id), { title, body, url }).catch(() => {});
     reminded += due.length;
   }
 

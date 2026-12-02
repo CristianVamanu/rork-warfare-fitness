@@ -5,7 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { verifyAdmin } from '@/lib/verifyAdmin';
-import { initWebPush, sendPushToUsers } from '@/lib/pushSend';
+import { sendPushToUsers } from '@/lib/pushSend';
 
 /**
  * "New challenge live" — a push to every device, once per challenge.
@@ -32,7 +32,6 @@ export async function POST(req: NextRequest) {
   if (c.announcedAt) return NextResponse.json({ ok: true, sent: 0, alreadyAnnounced: true });
 
   await ref.update({ announcedAt: FieldValue.serverTimestamp() });
-  if (!(await initWebPush().catch(() => false))) return NextResponse.json({ ok: true, sent: 0, push: 'not configured' });
 
   const brief = String(c.brief ?? '').slice(0, 140);
   const result = await sendPushToUsers(db, null, {

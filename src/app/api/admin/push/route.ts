@@ -3,7 +3,7 @@ export const runtime = 'nodejs';
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { verifyAdmin } from '@/lib/verifyAdmin';
-import { initWebPush, sendPushToUsers } from '@/lib/pushSend';
+import { sendPushToUsers } from '@/lib/pushSend';
 
 /**
  * A push an admin sends from the browser, on the back of something they just
@@ -33,7 +33,6 @@ export async function POST(req: NextRequest) {
 
   const app = getAdminApp();
   if (!app) return NextResponse.json({ error: 'Firebase Admin not configured' }, { status: 500 });
-  if (!(await initWebPush())) return NextResponse.json({ error: 'VAPID keys not configured' }, { status: 500 });
 
   const url = typeof body?.url === 'string' && body.url.startsWith('/') ? body.url : undefined;
   const result = await sendPushToUsers(getAdminDb(app), recipients, { title, body: text, url });
