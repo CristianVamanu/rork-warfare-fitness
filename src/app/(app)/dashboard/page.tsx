@@ -39,6 +39,7 @@ import { DailyTip } from '@/components/dashboard/DailyTip';
 import { DaysWithoutWidget } from '@/components/dashboard/DaysWithoutWidget';
 import { Ring } from '@/components/dashboard/Ring';
 import { Medallion } from '@/components/dashboard/Medallion';
+import { NativePushPrompt } from '@/components/app/NativePushPrompt';
 import { Header } from '@/components/layout/Header';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Badge } from '@/components/ui/Badge';
@@ -451,6 +452,7 @@ export default function DashboardPage() {
       <div className="relative">
       <div className="wf-only-mobile"><Header overlay /></div>
       <div className="wf-home-stack relative px-4 pt-0 pb-4 flex flex-col gap-3.5">
+        <div className="wf-home-ask empty:hidden"><NativePushPrompt /></div>
         {/* Top of Home: hero, readiness / weekly score, today's numbers,
             Nutrition / Hydration / Recovery, today's challenge and the streak. */}
         <motion.div className="wf-home-top" {...stagger.item} initial={stagger.item.initial} animate={stagger.item.animate}>

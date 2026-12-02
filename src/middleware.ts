@@ -16,6 +16,19 @@ import type { NextRequest } from 'next/server';
 // so the explicit host allowlist below is a fallback for older browsers
 // that don't support strict-dynamic, not the primary trust mechanism.
 export function middleware(request: NextRequest) {
+  // Page code for routes with an id in the path lives under folders like
+  // "[id]", requested as "%5Bid%5D". Some networks re-spell that as "%5bid%5d",
+  // which the static file server does not recognise, and the screen fails to
+  // load. Answer the lowercase spelling with the same file.
+  {
+    const raw = new URL(request.url).pathname;
+    if (raw.startsWith('/_next/static/')) {
+      const fixed = raw.replace(/%[0-9a-fA-F]{2}/g, (m) => m.toUpperCase());
+      if (fixed === raw) return NextResponse.next();
+      const to = new URL(request.url); to.pathname = fixed;
+      return NextResponse.rewrite(to);
+    }
+  }
   const { pathname } = request.nextUrl;
 
   // Rewrite (not redirect — invisible to the browser, still shows
@@ -208,5 +221,6 @@ export const config = {
   // reach the rewrite logic above. This matcher used to skip middleware
   // for it entirely, silently making that rewrite dead code no request
   // could ever actually hit.
-  matcher: ['/((?!_next/static|_next/image).*)'],
+  // The second entry is only for the escape-spelling fix at the top of middleware().
+  matcher: ['/((?!_next/static|_next/image).*)', '/_next/static/chunks/app/:path*'],
 };

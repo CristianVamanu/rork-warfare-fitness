@@ -91,7 +91,7 @@ export function PlayPaywall({ uid }: { uid: string }) {
             {plan?.description && <p className="text-xs text-text-secondary mt-2 leading-relaxed">{plan.description}</p>}
             {!!plan?.features?.length && (
               <ul className="mt-4 space-y-2">
-                {plan.features.map((f) => (
+                {plan.features.map((f) => (ios ? f.replace(/Cancel anytime in your account/i, 'Cancel anytime') : f)).map((f) => (
                   <li key={f} className="flex items-start gap-2 text-xs text-text-secondary">
                     <CheckCircle className="w-3.5 h-3.5 text-accent flex-shrink-0 mt-0.5" /> {f}
                   </li>
