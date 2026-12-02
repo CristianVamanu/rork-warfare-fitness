@@ -17,13 +17,19 @@ import type { NextRequest } from 'next/server';
 // that don't support strict-dynamic, not the primary trust mechanism.
 export function middleware(request: NextRequest) {
   // Page code for routes with an id in the path lives under folders like
-  // "[id]", requested as "%5Bid%5D". Some networks re-spell that as "%5bid%5d",
-  // which the static file server does not recognise, and the screen fails to
-  // load. Answer the lowercase spelling with the same file.
+  // "[id]", requested as "%5Bid%5D". Some networks re-spell that path
+  // ("%5bid%5d", "%28app%29", a second layer of escaping), and the static
+  // file server only knows one spelling, so the screen fails to load. Every
+  // spelling is answered with the same file: each segment is decoded and
+  // written back the one way the file server expects.
   {
     const raw = new URL(request.url).pathname;
     if (raw.startsWith('/_next/static/')) {
-      const fixed = raw.replace(/%[0-9a-fA-F]{2}/g, (m) => m.toUpperCase());
+      const fixed = raw.split('/').map((seg) => {
+        let d = seg;
+        for (let i = 0; i < 3; i++) { try { const n = decodeURIComponent(d); if (n === d) break; d = n; } catch { break; } }
+        return encodeURIComponent(d);
+      }).join('/');
       if (fixed === raw) return NextResponse.next();
       const to = new URL(request.url); to.pathname = fixed;
       return NextResponse.rewrite(to);
