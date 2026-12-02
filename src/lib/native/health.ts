@@ -14,6 +14,7 @@
 import { Capacitor } from '@capacitor/core';
 import { getIdToken } from 'firebase/auth';
 import type { User } from 'firebase/auth';
+import { auth } from '@/lib/firebase';
 
 export const HEALTH_READ_TYPES = ['steps', 'sleep', 'heartRate', 'restingHeartRate', 'weight', 'calories', 'totalCalories', 'heartRateVariability', 'workouts'] as const;
 /**
@@ -106,6 +107,26 @@ export const lastHealthDiag: Record<string, string> = {};
 /** The permission check's own answer, for the same Details view. */
 export const lastHealthAuth: { allowed?: string; denied?: string } = {};
 
+/**
+ * The phone's health data belongs to one person, but the phone's permission
+ * is per app, not per account. So the account that connected health on this
+ * phone is remembered, and only that account reads or writes it. Signing in
+ * as someone else on the same phone shows health as not connected until they
+ * choose to connect it themselves; before this, the phone owner's steps,
+ * sleep and heart rate were uploaded into whichever account was signed in.
+ */
+const OWNER_KEY = 'wf.healthOwner';
+const healthOwner = (): string | null => { try { return localStorage.getItem(OWNER_KEY); } catch { return null; } };
+const linkHealthTo = (uid: string) => { try { localStorage.setItem(OWNER_KEY, uid); } catch { /* private mode */ } };
+/** True when the signed-in account is the one that connected health on this phone. */
+function healthIsThisAccounts(): boolean {
+  const uid = auth.currentUser?.uid;
+  // No owner recorded (a phone connected before this was tracked) counts as
+  // not connected: one tap on Connect records it. Guessing the owner from
+  // whoever happens to be signed in would repeat the mistake this prevents.
+  return !!uid && healthOwner() === uid;
+}
+
 export async function checkHealthAuth(): Promise<HealthAuthState> {
   if (!(await isHealthAvailable())) return 'unavailable';
   try {
@@ -113,6 +134,8 @@ export async function checkHealthAuth(): Promise<HealthAuthState> {
     lastHealthAuth.allowed = s.readAuthorized.join(', ') || 'none';
     lastHealthAuth.denied = s.readDenied.join(', ') || 'none';
     if (s.readAuthorized.length === 0) return 'denied';
+    // Connected on this phone by a different account: not connected for this one.
+    if (!healthIsThisAccounts()) return 'denied';
     return s.readDenied.length === 0 ? 'granted' : 'partial';
   } catch { return 'denied'; }
 }
@@ -124,6 +147,8 @@ export async function requestHealthAuth(): Promise<HealthAuthState> {
     // iPhone also asks to save weight and workout energy to Apple Health.
     const s = await (await load()).H.requestAuthorization({ read: readTypes(), ...(nativePlatform() === 'ios' ? { write: ['weight', 'calories'] as never } : {}), requestHistoryAccess: true });
     if (s.readAuthorized.length === 0) return 'denied';
+    // Asking is the consent: from here this account is the one health is connected to.
+    if (auth.currentUser?.uid) linkHealthTo(auth.currentUser.uid);
     return s.readDenied.length === 0 ? 'granted' : 'partial';
   } catch { return 'denied'; }
 }
@@ -134,13 +159,13 @@ export async function requestHealthAuth(): Promise<HealthAuthState> {
  * happens and nothing is shown.
  */
 export async function saveWeightToHealth(kg: number): Promise<void> {
-  if (nativePlatform() !== 'ios' || !(kg > 0)) return;
+  if (nativePlatform() !== 'ios' || !(kg > 0) || !healthIsThisAccounts()) return;
   try { await (await load()).H.saveSample({ dataType: 'weight', value: kg, startDate: new Date().toISOString() } as never); } catch { /* not allowed */ }
 }
 
 /** The energy burned in a finished workout, spread over its real time span: it counts toward the Move ring. */
 export async function saveWorkoutEnergyToHealth(kcal: number, startMs: number, endMs: number): Promise<void> {
-  if (nativePlatform() !== 'ios' || !(kcal > 0) || !(endMs > startMs)) return;
+  if (nativePlatform() !== 'ios' || !(kcal > 0) || !(endMs > startMs) || !healthIsThisAccounts()) return;
   try {
     await (await load()).H.saveSample({ dataType: 'calories', value: Math.round(kcal), startDate: new Date(startMs).toISOString(), endDate: new Date(endMs).toISOString() } as never);
   } catch { /* not allowed */ }
@@ -295,6 +320,8 @@ export async function readHealthDays(days = 3): Promise<HealthDaySummary[]> {
 /** Reads the phone's health data and stores the summaries. Returns today's. */
 export async function syncHealth(user: User, days = 3): Promise<HealthDaySummary | null> {
   if (!isNativeApp()) return null;
+  // Never upload this phone's health data into an account that did not connect it.
+  if (auth.currentUser?.uid !== user.uid || !healthIsThisAccounts()) return null;
   // A native call that never answers (Health Connect mid-update, a provider
   // crash) must not leave the card spinning forever.
   const summaries = await Promise.race([
