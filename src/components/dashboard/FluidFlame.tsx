@@ -87,6 +87,11 @@ void main(){
     float s=smoothstep(.016,.0,dd)*(1.-life*.8)*(.75+.25*sin(t*19.+fi*1.7));
     col+=mix(vec3(1.,.45,.08),vec3(1.,.75,.3),h(vec2(fi,5.)))*s*1.5; al=max(al,s);
   }
+  // Fade to nothing at the canvas edges. The glow reaches them faintly, and
+  // once the flame is drawn smaller (days without training) the canvas edge
+  // sits inside the tile and showed as a faint box and lines.
+  float ef = smoothstep(0., .14, uv.x) * smoothstep(1., .86, uv.x) * smoothstep(0., .1, uv.y) * smoothstep(1., .9, uv.y);
+  col *= ef; al *= ef;
   gl_FragColor = vec4(col*k, al*k);
 }`;
 
