@@ -45,50 +45,6 @@ function HoloScan({ art }: { art: string }) {
   );
 }
 
-/** Wireframe figure with scan rings, for members with no artwork yet. */
-function BodyScan() {
-  // Left half of the body outline; the right half is the same path mirrored.
-  const half = 'M100 62 L91 62 C88 74 70 76 58 82 C44 88 40 104 41 120 C40 150 34 170 31 196 C28 215 26 232 25 246 C22 262 26 274 32 272 C37 270 38 258 39 248 C43 225 48 200 51 176 C53 160 56 140 58 124 C60 150 64 170 66 188 C62 205 60 222 61 240 C60 280 64 310 66 330 C64 350 64 380 70 402 C66 412 62 418 72 420 L88 420 C92 414 88 404 88 396 C90 370 90 350 89 332 C92 300 96 270 100 250';
-  const a = 'rgb(var(--accent-rgb) / ';
-  return (
-    <svg viewBox="0 0 200 440" className="w-full h-full" role="img" aria-label="Body scan illustration">
-      <defs>
-        <clipPath id="wfBody">
-          <ellipse cx="100" cy="36" rx="21" ry="26" />
-          <path d={`${half} Z`} /><path d={`${half} Z`} transform="translate(200 0) scale(-1 1)" />
-        </clipPath>
-        <linearGradient id="wfScan" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="var(--accent)" stopOpacity="0" /><stop offset="0.8" stopColor="var(--accent)" stopOpacity="0.55" /><stop offset="1" stopColor="var(--accent)" stopOpacity="0.9" />
-        </linearGradient>
-        <radialGradient id="wfAura" cx="50%" cy="45%" r="50%"><stop offset="0" stopColor="var(--accent)" stopOpacity="0.28" /><stop offset="1" stopColor="var(--accent)" stopOpacity="0" /></radialGradient>
-      </defs>
-      <ellipse cx="100" cy="210" rx="100" ry="210" fill="url(#wfAura)" />
-      {/* platform */}
-      {[0, 1, 2].map((i) => <ellipse key={i} cx="100" cy="422" rx={44 + i * 22} ry={6 + i * 3.4} fill="none" stroke={`${a}${0.75 - i * 0.22})`} strokeWidth={i === 0 ? 2 : 1.2} />)}
-      <ellipse cx="100" cy="422" rx="40" ry="5" fill={`${a}0.25)`} />
-      {/* back halves of the scan rings */}
-      {[130, 250].map((y, i) => <path key={y} d={`M ${18 - i * 4} ${y} A ${82 + i * 4} 15 0 0 1 ${182 + i * 4} ${y}`} fill="none" stroke={`${a}0.3)`} strokeWidth="1.2" />)}
-      {/* body: faint fill, wire mesh, bright outline */}
-      <g clipPath="url(#wfBody)">
-        <rect width="200" height="440" fill={`${a}0.12)`} />
-        {Array.from({ length: 30 }, (_, i) => <path key={i} d={`M 10 ${12 + i * 14} Q 100 ${22 + i * 14} 190 ${12 + i * 14}`} fill="none" stroke={`${a}0.5)`} strokeWidth="0.9" />)}
-        {[-56, -42, -28, -14, 0, 14, 28, 42, 56].map((x) => <path key={x} d={`M ${100 + x} 0 Q ${100 + x * 0.82} 220 ${100 + x * 0.6} 440`} fill="none" stroke={`${a}0.35)`} strokeWidth="0.8" />)}
-        {/* chest, abs, knees */}
-        <path d="M100 96 C88 92 70 96 66 112 C74 124 92 124 100 116 C108 124 126 124 134 112 C130 96 112 92 100 96" fill="none" stroke={`${a}0.9)`} strokeWidth="1.3" />
-        <path d="M100 118 L100 236 M84 140 L116 140 M83 160 L117 160 M83 180 L117 180 M72 204 Q100 226 128 204" fill="none" stroke={`${a}0.8)`} strokeWidth="1.1" />
-        <ellipse cx="77" cy="332" rx="9" ry="12" fill="none" stroke={`${a}0.8)`} strokeWidth="1.1" /><ellipse cx="123" cy="332" rx="9" ry="12" fill="none" stroke={`${a}0.8)`} strokeWidth="1.1" />
-        <rect className="wf-scan-sweep" x="0" y="-90" width="200" height="90" fill="url(#wfScan)" />
-      </g>
-      <g fill="none" stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" style={{ filter: 'drop-shadow(0 0 5px rgb(var(--accent-rgb) / 0.9))' }}>
-        <ellipse cx="100" cy="36" rx="21" ry="26" />
-        <path d={half} /><path d={half} transform="translate(200 0) scale(-1 1)" />
-      </g>
-      {/* front halves of the scan rings */}
-      {[130, 250].map((y, i) => <path key={y} className="wf-scan-ring" d={`M ${18 - i * 4} ${y} A ${82 + i * 4} 15 0 0 0 ${182 + i * 4} ${y}`} fill="none" stroke="var(--accent)" strokeWidth="1.8" style={{ filter: 'drop-shadow(0 0 4px rgb(var(--accent-rgb) / 0.9))', animationDelay: `${i * 0.9}s` }} />)}
-    </svg>
-  );
-}
-
 function Delta({ v, suffix = '' }: { v: number | null; suffix?: string }) {
   if (v === null) return <span className="text-[10px] text-text-tertiary">New</span>;
   const Icon = v > 0 ? ArrowUp : v < 0 ? ArrowDown : Minus;
@@ -181,7 +137,7 @@ export function AnalyticsLab() {
       {/* Body scan + composition */}
       <div className="grid grid-cols-[1.15fr_1fr] gap-3 wf-rise">
         <div className="rounded-[20px] h-[330px] overflow-hidden" style={{ border: '1px solid rgb(var(--accent-rgb) / 0.45)', background: 'radial-gradient(circle at 50% 45%, rgb(var(--accent-rgb) / 0.16), #0A0A0A 72%)', boxShadow: 'var(--hc-card-shadow)' }}>
-          {((profile as { sex?: string } | null)?.sex ?? profile?.onboarding?.sex) === 'female' ? <HoloScan art="scan-female" /> : <div className="p-2 h-full"><BodyScan /></div>}
+          {((profile as { sex?: string } | null)?.sex ?? profile?.onboarding?.sex) === 'female' ? <HoloScan art="scan-female" /> : <HoloScan art="scan-male" />}
         </div>
         <div className="rounded-[20px] p-3.5 flex flex-col" style={GLOW}>
           <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-text-secondary">Body composition</p>
