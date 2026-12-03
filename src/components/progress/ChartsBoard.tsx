@@ -15,6 +15,7 @@ import { isCardioName } from '@/lib/timedHold';
 import { kgToLbs } from '@/lib/utils';
 import TrendChart from '@/components/progress/TrendChart';
 import { Hud } from '@/components/progress/Hud';
+import { Modal } from '@/components/ui/Modal';
 
 const DAY = 86_400_000;
 const RANGES = [
@@ -107,6 +108,7 @@ export function ChartsBoard({ consistency, onWeight }: { consistency: { value: n
   const [weights, setWeights] = useState<{ t: number; kg: number }[]>([]);
   const [lift, setLift] = useState<string | null>(null);
   const [pickOpen, setPickOpen] = useState(false);
+  const [q, setQ] = useState('');
   const R = RANGES.find((x) => x.k === range)!;
 
   useEffect(() => {
@@ -201,15 +203,7 @@ export function ChartsBoard({ consistency, onWeight }: { consistency: { value: n
       <div className="grid grid-cols-2 gap-3">
         <Hud onClick={() => pick('strength')} pressed={view === 'strength'} label="Strength progression" className="p-3.5 h-full" outerClassName="h-full">
           <CardHead Icon={Dumbbell} title="Strength" action={
-            lifts.length > 1 ? <span role="button" tabIndex={0} aria-label="Choose a lift" onClick={(e) => { e.stopPropagation(); setPickOpen((o) => !o); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); setPickOpen((o) => !o); } }} className="p-1 -m-1"><ChevronDown className={`w-4 h-4 text-text-secondary transition-transform ${pickOpen ? 'rotate-180' : ''}`} /></span> : undefined} />
-          {pickOpen && (
-            <span className="block mt-2 rounded-xl overflow-hidden max-h-40 overflow-y-auto" style={{ background: 'var(--surface)', border: '1px solid rgb(var(--accent-rgb) / 0.4)' }}>
-              {lifts.map(([n]) => (
-                <span key={n} role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); setLift(n); setPickOpen(false); setView('strength'); }} onKeyDown={(e) => { if (e.key === 'Enter') { setLift(n); setPickOpen(false); } }}
-                  className={`block px-3 py-2 text-xs ${n === liftName ? 'text-accent font-bold' : 'text-white'}`}>{n}</span>
-              ))}
-            </span>
-          )}
+            lifts.length > 0 ? <span role="button" tabIndex={0} aria-label="Choose a lift" onClick={(e) => { e.stopPropagation(); setPickOpen((o) => !o); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); setPickOpen((o) => !o); } }} className="p-1 -m-1"><ChevronDown className="w-4 h-4 text-text-secondary" /></span> : undefined} />
           <p className="text-sm text-text-secondary mt-2 truncate">{liftName ?? 'No weighted lifts yet'}</p>
           <div className="flex items-baseline gap-2 flex-wrap">
             <p className="text-[32px] font-black italic text-white leading-none tabular-nums">{liftPts.length ? liftPts[liftPts.length - 1].v : '—'}<span className="text-sm font-semibold not-italic text-text-secondary ml-1">{unit}</span></p>
@@ -219,7 +213,7 @@ export function ChartsBoard({ consistency, onWeight }: { consistency: { value: n
         </Hud>
 
         <Hud onClick={() => pick('time')} pressed={view === 'time'} label="Training time" className="p-3.5 h-full" outerClassName="h-full">
-          <CardHead Icon={Timer} title="Training time" />
+          <CardHead Icon={Timer} title="Time" />
           <p className="text-sm text-text-secondary mt-2">{sessions} session{sessions === 1 ? '' : 's'}</p>
           <div className="flex items-baseline gap-2 flex-wrap">
             <p className="text-[32px] font-black italic text-white leading-none tabular-nums">{timeTotal >= 60 ? Math.round(timeTotal / 6) / 10 : timeTotal}<span className="text-sm font-semibold not-italic text-text-secondary ml-1">{timeTotal >= 60 ? 'h' : 'min'}</span></p>
@@ -266,6 +260,27 @@ export function ChartsBoard({ consistency, onWeight }: { consistency: { value: n
           </div>
         ) : <p className="text-xs text-text-tertiary mt-3">Log a strength workout to see which muscles you train most.</p>}
       </Hud>
+      <Modal open={pickOpen} onClose={() => setPickOpen(false)} title="Choose a lift">
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your lifts" aria-label="Search your lifts"
+          className="w-full rounded-xl px-4 py-2.5 text-sm bg-surface-elevated text-white border border-border outline-none focus:border-accent mb-3" />
+        <div className="space-y-1.5 max-h-[55vh] overflow-y-auto -mx-1 px-1">
+          {lifts.filter(([n]) => n.toLowerCase().includes(q.trim().toLowerCase())).map(([n, d]) => {
+            const best = Math.max(...d.pts.map((p) => p.v)), on = n === liftName;
+            return (
+              <button key={n} type="button" onClick={() => { setLift(n); setView('strength'); setPickOpen(false); setQ(''); }}
+                className="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors"
+                style={on ? { background: 'rgb(var(--accent-rgb) / 0.14)', border: '1px solid var(--accent)' } : { background: 'var(--hc-tile-bg)', border: '1px solid var(--hc-tile-border)' }}>
+                <Dumbbell className="w-4 h-4 text-accent flex-shrink-0" />
+                <span className="flex-1 min-w-0">
+                  <span className={`block text-sm font-semibold truncate ${on ? 'text-accent' : 'text-white'}`}>{n}</span>
+                  <span className="block text-[11px] text-text-tertiary">{d.n} session{d.n === 1 ? '' : 's'} in {R.days} days</span>
+                </span>
+                <span className="text-sm font-black text-white tabular-nums flex-shrink-0">{Math.round(conv(best) * 10) / 10} <span className="text-[11px] font-semibold text-text-secondary">{unit}</span></span>
+              </button>
+            );
+          })}
+        </div>
+      </Modal>
       <p className="text-[10px] text-text-tertiary px-1">From your logged workouts and weigh-ins. Volume is weight × reps. Consistency is your training-days score for the last four weeks. Muscle groups count completed sets, grouped by each exercise&apos;s main muscle. Tap a card to chart it above.</p>
     </div>
   );
