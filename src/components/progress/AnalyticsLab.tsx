@@ -91,7 +91,6 @@ export function AnalyticsLab() {
     setFatLog(rows.filter((r) => typeof r.payload.bodyFat === 'number').map((r) => ({ t: r.at, v: r.payload.bodyFat as number })).sort((a, b) => a.t - b.t));
   }, []);
   useEffect(() => { if (user) loadFat(user.uid); }, [user, loadFat]);
-  const busy = workouts !== null && loaded < need;
 
   const lbs = profile?.weightUnit === 'lbs';
   const p = profile as (typeof profile & { bodyFatPercent?: number }) | null;
@@ -102,15 +101,34 @@ export function AnalyticsLab() {
   const fatKg = fat !== null && weightKg ? weightKg * (fat / 100) : null;
 
   const r = RANGES.find((x) => x.k === range)!;
-  const series = useMemo(() => (workouts ? statSeries(workouts, r.days, r.points, Date.now(), 4) : []), [workouts, r.days, r.points]);
-  const inRange = useMemo(() => (workouts ?? []).filter((w) => { const t = toMillis(w.completedAt); return t !== null && t >= Date.now() - r.days * 86_400_000; }).length, [workouts, r.days]);
+  // The last result for each view is kept on the phone and shown at once;
+  // the fresh one replaces it when the workouts have loaded.
+  const fresh = workouts !== null && loaded >= need;
+  const cacheKey = user ? `wf.trend.${user.uid}.${range}` : null;
+  const live = useMemo(() => {
+    if (!fresh || !workouts) return null;
+    return {
+      series: statSeries(workouts, r.days, r.points, Date.now(), 4),
+      inRange: workouts.filter((w) => { const t = toMillis(w.completedAt); return t !== null && t >= Date.now() - r.days * 86_400_000; }).length,
+      any: workouts.length > 0,
+    };
+  }, [fresh, workouts, r.days, r.points]);
+  const [saved, setSaved] = useState<typeof live>(null);
+  useEffect(() => {
+    if (!cacheKey) return;
+    try { setSaved(JSON.parse(localStorage.getItem(cacheKey) || 'null')); } catch { setSaved(null); }
+  }, [cacheKey]);
+  useEffect(() => { if (cacheKey && live) { try { localStorage.setItem(cacheKey, JSON.stringify(live)); } catch { /* storage full or off */ } } }, [cacheKey, live]);
+  const view = live ?? saved;
+  const series = useMemo(() => view?.series ?? [], [view]);
+  const inRange = view?.inRange ?? 0;
   const now = series[series.length - 1], start = series[0];
   // Change in points across the period. "New" when the period began with no score.
   const change = (k: Metric): number | null => (!now || !start ? null : start[k] === 0 && now[k] > 0 ? null : now[k] - start[k]);
 
   const insight = useMemo(() => {
-    if (!workouts) return null;
-    if (workouts.length === 0) return { head: 'Log your first workout and your trends start here.', lines: [] as string[] };
+    if (!view) return null;
+    if (!view.any) return { head: 'Log your first workout and your trends start here.', lines: [] as string[] };
     if (!now || inRange === 0) return { head: `No workouts logged in the last ${r.days} days. Your scores fade until you train again.`, lines: [] };
     const lines = METRICS.map(({ k, label }) => {
       const c = change(k);
@@ -125,7 +143,7 @@ export function AnalyticsLab() {
       : `Your scores are steady over the last ${r.days} days.`;
     return { head, lines: [...lines, `${inRange} workout${inRange === 1 ? '' : 's'} logged in the last ${r.days} days.`] };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workouts, series, inRange, r.days]);
+  }, [view, series, inRange, r.days]);
 
   const saveFat = async () => {
     if (!user) return;
@@ -201,9 +219,9 @@ export function AnalyticsLab() {
               style={range === x.k ? { background: 'var(--accent)', color: '#fff', boxShadow: '0 0 14px rgb(var(--accent-rgb) / 0.55)' } : undefined}>{x.k}</button>
           ))}
         </div>
-        {workouts === null ? (
+        {!view ? (
           <div className="h-[310px] rounded-[20px] animate-pulse" style={GLOW} />
-        ) : workouts.length === 0 ? (
+        ) : !view.any ? (
           <div className="rounded-[20px] px-4 py-8 text-center" style={GLOW}>
             <p className="text-sm font-bold text-white">No training data yet</p>
             <p className="text-xs text-text-tertiary mt-1">Finish a workout and your strength, cardio and consistency scores appear here.</p>
@@ -222,7 +240,7 @@ export function AnalyticsLab() {
                 </button>
               ))}
             </div>
-            <div className={`rounded-[20px] mt-3 pt-3 px-2 pb-1 transition-opacity ${busy ? 'opacity-50' : ''}`} style={GLOW} aria-busy={busy}>
+            <div className="rounded-[20px] mt-3 pt-3 px-2 pb-1" style={GLOW} aria-busy={!live}>
               <p className="px-4 text-[10px] font-bold uppercase tracking-[0.14em] text-text-tertiary">{metricLabel} score · last {r.days} days</p>
               <TrendChart data={series.map((s) => ({ t: s.t, v: s[metric] }))} label={metricLabel} />
             </div>
