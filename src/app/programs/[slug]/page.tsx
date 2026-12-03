@@ -45,7 +45,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       title: m.seoTitle,
       description: m.seoDescription,
       type: 'article',
-      ...(program.imageUrl ? { images: [{ url: program.imageUrl }] } : {}),
+      images: [program.imageUrl ? { url: program.imageUrl } : '/og-share.jpg'],
     },
   };
 }

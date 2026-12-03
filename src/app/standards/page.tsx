@@ -11,6 +11,7 @@ export const metadata: Metadata = {
     title: 'Could you pass selection?',
     description: 'Real published fitness standards from eleven selection courses. Enter your numbers and find out where you stand.',
     type: 'website',
+    images: ['/og-share.jpg'],
   },
 };
 

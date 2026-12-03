@@ -56,7 +56,7 @@ export async function generateMetadata(): Promise<Metadata> {
   if (!data) return { title: 'Free plan', robots: { index: false } };
   const title = `Pick your free ${DAYS_WORD[data.plan.days] ?? `${data.plan.days} days`} of training`;
   const description = 'Choose a program. One real session lands in your inbox every morning. No account, no card.';
-  return { title, description, alternates: { canonical: '/free-plan/pick' }, openGraph: { title, description } };
+  return { title, description, alternates: { canonical: '/free-plan/pick' }, openGraph: { title, description, images: ['/og-share.jpg'] } };
 }
 
 export default async function PickPage() {

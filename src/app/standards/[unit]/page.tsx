@@ -49,7 +49,7 @@ export async function generateMetadata({ params }: { params: Promise<{ unit: str
     title,
     description,
     alternates: { canonical: `/standards/${slugFor(s.id)}` },
-    openGraph: { title: `Could you pass the ${s.label} standard?`, description, type: 'article' },
+    openGraph: { title: `Could you pass the ${s.label} standard?`, description, type: 'article', images: ['/og-share.jpg'] },
   };
 }
 

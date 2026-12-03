@@ -11,7 +11,7 @@ const T_TITLE = 'White-Label Fitness App for Personal Trainers & Gyms | Warfare 
 const T_DESC = 'Your own branded fitness app: web, Android and iPhone, with your logo, programs and pricing. AI program matching, nutrition, community and a coach dashboard. One-time price, you own it.';
 export const metadata: Metadata = {
   title: T_TITLE, description: T_DESC, alternates: { canonical: '/trainers' },
-  openGraph: { title: T_TITLE, description: T_DESC, url: '/trainers', type: 'website' },
+  openGraph: { title: T_TITLE, description: T_DESC, url: '/trainers', type: 'website', images: ['/og-share.jpg'] },
 };
 
 export default async function Page() {

@@ -15,7 +15,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Search 
   const shared = move && Number.isInteger(n) && n >= 5 && n <= (move.id === 'plank' ? 300 : RIPZ_MAX);
   const title = shared ? `I pulled ${n} ${move.name.toLowerCase()} on Ripz. What do you get?` : 'Ripz: rip a pack, get your challenge';
   const description = `Pick a pack, swipe to rip it open and pick your level and do what it deals: from 5 reps for beginners up to ${RIPZ_MAX} of push-ups, squats, sit-ups, lunges or mountain climbers. Free, no account.`;
-  return { title, description, alternates: { canonical: '/ripz' }, openGraph: { title, description, type: 'website' } };
+  return { title, description, alternates: { canonical: '/ripz' }, openGraph: { title, description, type: 'website', images: ['/og-share.jpg'] } };
 }
 
 export default async function RipzPage() {
