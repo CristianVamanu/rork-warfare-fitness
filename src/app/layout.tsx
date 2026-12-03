@@ -44,7 +44,8 @@ export async function generateMetadata(): Promise<Metadata> {
   // square app icon), then the uploaded favicon, and only then the bundled
   // file — which is the same two-color placeholder as the rest of
   // /icons/*, so it should be the last resort rather than the second.
-  const ogImage = logoUrl || faviconUrl || `${appUrl}/icons/icon-512x512.png`;
+  // The share picture for any link without its own (WhatsApp, iMessage, X…).
+  const ogImage = `${appUrl}/og-share.jpg`;
 
   return {
     metadataBase: new URL(appUrl),
@@ -90,11 +91,11 @@ export async function generateMetadata(): Promise<Metadata> {
       description,
       url: appUrl,
       siteName: name,
-      images: [{ url: ogImage, width: 512, height: 512 }],
+      images: [{ url: ogImage, width: 1200, height: 630 }],
       type: 'website',
     },
     twitter: {
-      card: 'summary',
+      card: 'summary_large_image',
       title: name,
       description,
       images: [ogImage],

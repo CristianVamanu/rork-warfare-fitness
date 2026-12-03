@@ -27,7 +27,8 @@ export async function generateMetadata({ params }: { params: Promise<{ challenge
   const { challengeId } = await params;
   const c = await getChallenge(challengeId);
   if (!c) return { title: 'Challenge not found' };
-  const image = c.cover ? (c.cover.type === 'video' ? c.cover.posterURL : c.cover.url) : null;
+  // The uploaded cover when there is one; otherwise the challenge's own pack, drawn on request.
+  const image = (c.cover ? (c.cover.type === 'video' ? c.cover.posterURL : c.cover.url) : null) ?? `/api/og/challenge/${challengeId}`;
   const title = `${c.title} — Warfare Fitness challenge`;
   return {
     title,
