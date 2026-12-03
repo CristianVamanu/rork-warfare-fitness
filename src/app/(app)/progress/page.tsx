@@ -8,7 +8,7 @@ import { useState, useEffect, useRef } from 'react';
 import nextDynamic from 'next/dynamic';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
-import { TrendingUp, Award, Flame, Dumbbell, Scale, Zap, Plus, Target, Camera, Lock, Trash2, GitCompare, ChevronRight } from 'lucide-react';
+import { TrendingUp, Award, Flame, Activity, Trophy, Image as ImageIcon, Dumbbell, Scale, Zap, Plus, Target, Camera, Lock, Trash2, GitCompare, ChevronRight } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getUserWorkouts, getWeightHistory, getSystemConfig, subscribeProgressPhotos, createProgressPhoto, deleteProgressPhoto, getWeeklySummary, type WeeklySummary } from '@/lib/firestore';
 import { recordWeight } from '@/lib/actions';
@@ -243,11 +243,11 @@ export default function ProgressPage() {
 
         {/* Analytics, Milestones, Photos */}
         <div className="grid grid-cols-3 gap-1.5" role="tablist" aria-label="Progress sections">
-          {(['analytics', 'milestones', 'photos'] as const).map((k) => (
+          {([['analytics', Activity], ['milestones', Trophy], ['photos', ImageIcon]] as const).map(([k, Icon]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-              className={`py-2 rounded-full text-sm font-bold capitalize transition-all border ${tab === k ? 'text-accent border-accent' : 'text-text-secondary border-transparent'}`}
-              style={tab === k ? { background: 'rgb(var(--accent-rgb) / 0.14)', boxShadow: '0 0 14px rgb(var(--accent-rgb) / 0.35)' } : { background: 'var(--hc-tile-bg)', borderColor: 'var(--hc-tile-border)' }}>
-              {k}
+              className={`py-2.5 rounded-full text-sm font-bold capitalize transition-all border flex items-center justify-center gap-1.5 ${tab === k ? 'text-accent border-accent' : 'text-text-secondary border-transparent'}`}
+              style={tab === k ? { background: 'rgb(var(--accent-rgb) / 0.12)', boxShadow: '0 0 16px rgb(var(--accent-rgb) / 0.4), inset 0 0 12px rgb(var(--accent-rgb) / 0.12)' } : { background: 'var(--hc-tile-bg)', borderColor: 'var(--hc-tile-border)' }}>
+              <Icon className="w-4 h-4 flex-shrink-0" strokeWidth={1.9} />{k}
             </button>
           ))}
         </div>
