@@ -26,7 +26,7 @@ const SC = {
 export const LEGPUMP_PRO_FRAMES = Math.round((W[W.length - 1][2] + 2.6) * FPS);
 const END = Math.round((W[W.length - 1][2] + 0.25) * FPS);
 
-const INK = '#1F1A17', SKIN = '#FFFFFF', SKIN2 = '#EFE7DC', OR = '#F59E0B', ORD = '#D97706', CHAIR = '#5B6270', CHAIR2 = '#3F4550';
+export const INK = '#1F1A17', SKIN = '#FFFFFF', SKIN2 = '#EFE7DC', OR = '#F59E0B', ORD = '#D97706', CHAIR = '#5B6270', CHAIR2 = '#3F4550';
 const WOOD = '#B9733B', WOOD2 = '#94582A', MUS = '#F1777A', MUS2 = '#DC5A5E', VEIN = '#4A7BF7', ART = '#E5484D', CELL = '#D72C3B', SKY1 = '#FFF7EA', SKY2 = '#FFE4BC', FLOOR = '#F6C887', FLOOR2 = '#E8AE62';
 const ease = Easing.bezier(0.45, 0, 0.2, 1);
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -36,13 +36,13 @@ const ramp = (f: number, a: number, d: number) => ease(cl((f - a) / d));
 // ── drawing helpers ────────────────────────────────────────────────────
 type P = [number, number];
 /** A limb: an ink outline with a white core, round ends. */
-const Limb: React.FC<{ a: P; b: P; w: number; fill?: string }> = ({ a, b, w, fill = SKIN }) => (
+export const Limb: React.FC<{ a: P; b: P; w: number; fill?: string }> = ({ a, b, w, fill = SKIN }) => (
   <g strokeLinecap="round">
     <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={INK} strokeWidth={w + 14} />
     <line x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={fill} strokeWidth={w} />
   </g>
 );
-const Pill: React.FC<{ x: number; y: number; text: string; s?: number; color?: string; bg?: string; o?: number }> = ({ x, y, text, s = 1, color = INK, bg = '#fff', o = 1 }) => {
+export const Pill: React.FC<{ x: number; y: number; text: string; s?: number; color?: string; bg?: string; o?: number }> = ({ x, y, text, s = 1, color = INK, bg = '#fff', o = 1 }) => {
   const w = text.length * 17 + 44;
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`} opacity={o}>
@@ -54,7 +54,7 @@ const Pill: React.FC<{ x: number; y: number; text: string; s?: number; color?: s
 const pop = (f: number, a: number) => { const k = cl((f - a) / 9); return k <= 0 ? 0 : 1 + 0.18 * Math.sin(k * Math.PI) * (1 - k) + 0 * k - (1 - k) * (1 - k) * 0.9; };
 
 /** Red blood cells as discs with a darker dimple. */
-const Cell: React.FC<{ x: number; y: number; r?: number; rot?: number }> = ({ x, y, r = 16, rot = 0 }) => (
+export const Cell: React.FC<{ x: number; y: number; r?: number; rot?: number }> = ({ x, y, r = 16, rot = 0 }) => (
   <g transform={`translate(${x} ${y}) rotate(${rot})`}>
     <ellipse rx={r} ry={r * 0.78} fill={CELL} stroke={INK} strokeWidth={3} />
     <ellipse rx={r * 0.45} ry={r * 0.3} fill="#A81E2B" opacity={0.65} />
@@ -97,7 +97,7 @@ const Desk: React.FC = () => (
     <circle cx={934} cy={826} r={6} fill="#ffffffaa" />
   </g>
 );
-const Face: React.FC<{ x: number; y: number; mood?: 'calm' | 'happy' | 'focus'; blink?: number; look?: number }> = ({ x, y, mood = 'calm', blink = 0, look = 0 }) => (
+export const Face: React.FC<{ x: number; y: number; mood?: 'calm' | 'happy' | 'focus'; blink?: number; look?: number }> = ({ x, y, mood = 'calm', blink = 0, look = 0 }) => (
   <g transform={`translate(${x} ${y})`}>
     <ellipse cx={42 + look * 6} cy={-6} rx={9} ry={14 * (1 - 0.9 * blink)} fill={INK} />
     <circle cx={45 + look * 6} cy={-11} r={3.2} fill="#fff" opacity={blink > 0.5 ? 0 : 1} />
@@ -218,7 +218,7 @@ const CalfSection: React.FC<{ f: number; squeeze: number; valves?: number; flow:
 };
 
 /** Lab-coat scientist with goggles, clipboard and a stopwatch. */
-const Scientist: React.FC<{ f: number; x: number; y: number; s: number }> = ({ f, x, y, s }) => {
+export const Scientist: React.FC<{ f: number; x: number; y: number; s: number }> = ({ f, x, y, s }) => {
   const blink = Math.max(0, 1 - Math.abs(((f % 95) - 40) / 3));
   return (
     <g transform={`translate(${x} ${y}) scale(${s})`}>
