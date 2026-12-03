@@ -1,0 +1,22 @@
+{
+  "name": "warfare-studio",
+  "private": true,
+  "description": "Warfare Fitness content studio: reels as React templates, rendered in bulk from data files.",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "node scripts/render.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.548",
+    "@remotion/renderer": "4.0.548",
+    "@remotion/bundler": "4.0.548",
+    "remotion": "4.0.548",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.12",
+    "typescript": "5.6.3"
+  }
+}

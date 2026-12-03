@@ -118,3 +118,7 @@ ios/App/Pods/
 ios/App/build/
 ios/App/App/public/
 play-store/*.zip
+
+# Content studio: dependencies and rendered reels stay local
+studio/node_modules/
+studio/out/

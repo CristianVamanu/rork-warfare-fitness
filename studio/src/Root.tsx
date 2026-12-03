@@ -1,0 +1,19 @@
+import React from 'react';
+import { Composition } from 'remotion';
+import { ProgrammeChallenge, PROGRAMME_FRAMES } from './templates/ProgrammeChallenge';
+import { Quiz, QUIZ_FRAMES } from './templates/Quiz';
+import { StudyVersus, VERSUS_FRAMES } from './templates/StudyVersus';
+import reels from '../data/reels.json';
+
+const size = { fps: 30, width: 1080, height: 1920 };
+const first = (t: string) => (reels as { template: string; props: Record<string, unknown> }[]).find((r) => r.template === t)?.props ?? {};
+
+// One composition per template. The props here are only the preview in the
+// studio; the render script passes each reel's own props from data/reels.json.
+export const Root: React.FC = () => (
+  <>
+    <Composition id="ProgrammeChallenge" component={ProgrammeChallenge as React.FC<Record<string, unknown>>} durationInFrames={PROGRAMME_FRAMES} {...size} defaultProps={first('ProgrammeChallenge')} />
+    <Composition id="Quiz" component={Quiz as React.FC<Record<string, unknown>>} durationInFrames={QUIZ_FRAMES} {...size} defaultProps={first('Quiz')} />
+    <Composition id="StudyVersus" component={StudyVersus as React.FC<Record<string, unknown>>} durationInFrames={VERSUS_FRAMES} {...size} defaultProps={first('StudyVersus')} />
+  </>
+);

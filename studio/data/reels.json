@@ -1,0 +1,463 @@
+[
+ {
+  "id": "programme-valkyrie",
+  "template": "ProgrammeChallenge",
+  "caption": "12 weeks. Stronger legs. Stronger glutes.\n\nBuilt for women: 12 weeks focused on strong legs and glutes, upper-body strength and core.\n\nThe challenge: 12 weeks, 4 days a week. Every session is planned and every set is logged in the app.\n\nComment IN and tag who's doing it with you. Link in bio.\n\n#fitnesschallenge #workoutplan #muscle #warfarefitness",
+  "props": {
+   "name": "Valkyrie",
+   "sub": "Built for women",
+   "hook": [
+    "12 weeks.",
+    "Stronger legs.",
+    "Stronger glutes."
+   ],
+   "level": "Intermediate",
+   "goal": "Muscle",
+   "weeks": 12,
+   "days": 4,
+   "day1": "Lower — Hinge",
+   "exercise": "Dumbbell Row",
+   "cover": "covers/p00.jpg",
+   "weekShot": "screens/week_p00.jpg",
+   "setShot": "screens/set_p00.jpg"
+  }
+ },
+ {
+  "id": "programme-kettlebell-warfare",
+  "template": "ProgrammeChallenge",
+  "caption": "One kettlebell. 90 days. Are you in?\n\nA 90-day kettlebell programme for fat loss, lean muscle and conditioning.\n\nThe challenge: 13 weeks, 6 days a week. Every session is planned and every set is logged in the app.\n\nComment IN and tag who's doing it with you. Link in bio.\n\n#fitnesschallenge #workoutplan #fatloss #warfarefitness",
+  "props": {
+   "name": "Kettlebell Warfare",
+   "sub": "Kettlebell programme",
+   "hook": [
+    "One kettlebell.",
+    "90 days.",
+    "Are you in?"
+   ],
+   "level": "Intermediate",
+   "goal": "Fat loss",
+   "weeks": 13,
+   "days": 6,
+   "day1": "Strength Day",
+   "exercise": "Kettlebell Deadlift",
+   "cover": "covers/p01.jpg",
+   "weekShot": "screens/week_p01.jpg",
+   "setShot": "screens/set_p01.jpg"
+  }
+ },
+ {
+  "id": "programme-drop-5",
+  "template": "ProgrammeChallenge",
+  "caption": "Never trained? Start here. At home.\n\nA beginner fat-loss programme you can do at home with minimal equipment.\n\nThe challenge: 12 weeks, 4 days a week. Every session is planned and every set is logged in the app.\n\nComment IN and tag who's doing it with you. Link in bio.\n\n#fitnesschallenge #workoutplan #fatloss #warfarefitness",
+  "props": {
+   "name": "Drop 5",
+   "sub": "Beginner fat loss",
+   "hook": [
+    "Never trained?",
+    "Start here.",
+    "At home."
+   ],
+   "level": "Beginner",
+   "goal": "Fat loss",
+   "weeks": 12,
+   "days": 4,
+   "day1": "Lower Body Foundation",
+   "exercise": "Push-Ups",
+   "cover": "covers/p02.jpg",
+   "weekShot": "screens/week_p02.jpg",
+   "setShot": "screens/set_p02.jpg"
+  }
+ },
+ {
+  "id": "programme-home-front",
+  "template": "ProgrammeChallenge",
+  "caption": "No gym? No problem. Train at home.\n\nA beginner programme done entirely at home with dumbbells, bands and bodyweight.\n\nThe challenge: 12 weeks, 4 days a week. Every session is planned and every set is logged in the app.\n\nComment IN and tag who's doing it with you. Link in bio.\n\n#fitnesschallenge #workoutplan #fitness #warfarefitness",
+  "props": {
+   "name": "Home Front",
+   "sub": "Train at home",
+   "hook": [
+    "No gym?",
+    "No problem.",
+    "Train at home."
+   ],
+   "level": "Beginner",
+   "goal": "Fitness",
+   "weeks": 12,
+   "days": 4,
+   "day1": "Push Day",
+   "exercise": "Dumbbell Floor Press",
+   "cover": "covers/p03.jpg",
+   "weekShot": "screens/week_p03.jpg",
+   "setShot": "screens/set_p03.jpg"
+  }
+ },
+ {
+  "id": "programme-the-warpath",
+  "template": "ProgrammeChallenge",
+  "caption": "Stronger body. Calmer mind. 12 weeks.\n\nStrength training, intervals and daily cold exposure. Built for a stronger body and a calmer mind.\n\nThe challenge: 12 weeks, 6 days a week. Every session is planned and every set is logged in the app.\n\nComment IN and tag who's doing it with you. Link in bio.\n\n#fitnesschallenge #workoutplan #fitness #warfarefitness",
+  "props": {
+   "name": "The Warpath",
+   "sub": "Strength + cold exposure",
+   "hook": [
+    "Stronger body.",
+    "Calmer mind.",
+    "12 weeks."
+   ],
+   "level": "Intermediate",
+   "goal": "Fitness",
+   "weeks": 12,
+   "days": 6,
+   "day1": "Tabata Assault & Flush",
+   "exercise": "Barbell Back Squat",
+   "cover": "covers/p04.jpg",
+   "weekShot": "screens/week_p04.jpg",
+   "setShot": "screens/set_p04.jpg"
+  }
+ },
+ {
+  "id": "programme-warfighter",
+  "template": "ProgrammeChallenge",
+  "caption": "Day 1 is a test. Ready?\n\nStrength plus aerobic work, starting with a self-assessment on day 1.\n\nThe challenge: 12 weeks, 5 days a week. Every session is planned and every set is logged in the app.\n\nComment IN and tag who's doing it with you. Link in bio.\n\n#fitnesschallenge #workoutplan #strength #warfarefitness",
+  "props": {
+   "name": "Warfighter",
+   "sub": "Strength + aerobic",
+   "hook": [
+    "Day 1",
+    "is a test.",
+    "Ready?"
+   ],
+   "level": "Beginner",
+   "goal": "Strength",
+   "weeks": 12,
+   "days": 5,
+   "day1": "Self-Assessment Day",
+   "exercise": "Pull-ups",
+   "cover": "covers/p05.jpg",
+   "weekShot": "screens/week_p05.jpg",
+   "setShot": "screens/set_p05.jpg"
+  }
+ },
+ {
+  "id": "programme-forge-of-sparta",
+  "template": "ProgrammeChallenge",
+  "caption": "Over 50? Get strong anyway.\n\nBuilt for the over 50s: strength, cardio and everyday function, with deload weeks built in.\n\nThe challenge: 12 weeks, 3 days a week. Every session is planned and every set is logged in the app.\n\nComment IN and tag who's doing it with you. Link in bio.\n\n#fitnesschallenge #workoutplan #strength #warfarefitness",
+  "props": {
+   "name": "Forge of Sparta",
+   "sub": "Built for over 50s",
+   "hook": [
+    "Over 50?",
+    "Get strong",
+    "anyway."
+   ],
+   "level": "Intermediate",
+   "goal": "Strength",
+   "weeks": 12,
+   "days": 3,
+   "day1": "Chest, Biceps, & Triceps",
+   "exercise": "Flat Dumbbell Bench Press",
+   "cover": "covers/p06.jpg",
+   "weekShot": "screens/week_p06.jpg",
+   "setShot": "screens/set_p06.jpg"
+  }
+ },
+ {
+  "id": "programme-sas-selection",
+  "template": "ProgrammeChallenge",
+  "caption": "Inspired by SAS selection. Could you last?\n\nInspired by SAS selection: endurance, functional strength and mental resilience. A fitness programme, not official selection prep.\n\nThe challenge: 12 weeks, 5 days a week. Every session is planned and every set is logged in the app.\n\nComment IN and tag who's doing it with you. Link in bio.\n\n#fitnesschallenge #workoutplan #endurance #warfarefitness",
+  "props": {
+   "name": "SAS Selection",
+   "sub": "SAS-inspired fitness",
+   "hook": [
+    "Inspired by",
+    "SAS selection.",
+    "Could you last?"
+   ],
+   "level": "Intermediate",
+   "goal": "Endurance",
+   "weeks": 12,
+   "days": 5,
+   "day1": "Push Day",
+   "exercise": "Pull-Ups",
+   "cover": "covers/p07.jpg",
+   "weekShot": "screens/week_p07.jpg",
+   "setShot": "screens/set_p07.jpg"
+  }
+ },
+ {
+  "id": "programme-pj-rescue-swimmer",
+  "template": "ProgrammeChallenge",
+  "caption": "Run. Row. Pull-ups. 6 days a week.\n\nInspired by Pararescue and Rescue Swimmer training: running, rowing and PT circuits. A fitness programme, not official pipeline prep.\n\nThe challenge: 12 weeks, 6 days a week. Every session is planned and every set is logged in the app.\n\nComment IN and tag who's doing it with you. Link in bio.\n\n#fitnesschallenge #workoutplan #endurance #warfarefitness",
+  "props": {
+   "name": "PJ / Rescue Swimmer",
+   "sub": "PJ-inspired fitness",
+   "hook": [
+    "Run. Row.",
+    "Pull-ups.",
+    "6 days a week."
+   ],
+   "level": "Intermediate",
+   "goal": "Endurance",
+   "weeks": 12,
+   "days": 6,
+   "day1": "Moderate Run Day",
+   "exercise": "Pull-Ups",
+   "cover": "covers/p08.jpg",
+   "weekShot": "screens/week_p08.jpg",
+   "setShot": "screens/set_p08.jpg"
+  }
+ },
+ {
+  "id": "programme-burn-ops",
+  "template": "ProgrammeChallenge",
+  "caption": "90 days. 3 phases. Burn it off.\n\nA 90-day, 3-phase fat-loss programme. Home-friendly: dumbbells and bodyweight.\n\nThe challenge: 13 weeks, 6 days a week. Every session is planned and every set is logged in the app.\n\nComment IN and tag who's doing it with you. Link in bio.\n\n#fitnesschallenge #workoutplan #fatloss #warfarefitness",
+  "props": {
+   "name": "Burn Ops",
+   "sub": "Fat loss protocol",
+   "hook": [
+    "90 days.",
+    "3 phases.",
+    "Burn it off."
+   ],
+   "level": "Intermediate",
+   "goal": "Fat loss",
+   "weeks": 13,
+   "days": 6,
+   "day1": "Full-Body Circuit A",
+   "exercise": "Plank",
+   "cover": "covers/p09.jpg",
+   "weekShot": "screens/week_p09.jpg",
+   "setShot": "screens/set_p09.jpg"
+  }
+ },
+ {
+  "id": "programme-alpha-bulk",
+  "template": "ProgrammeChallenge",
+  "caption": "3 sessions a week. Build size.\n\nA 90-day muscle programme on 3 sessions a week, so you can still train your sport.\n\nThe challenge: 13 weeks, 3 days a week. Every session is planned and every set is logged in the app.\n\nComment IN and tag who's doing it with you. Link in bio.\n\n#fitnesschallenge #workoutplan #muscle #warfarefitness",
+  "props": {
+   "name": "Alpha Bulk",
+   "sub": "Muscle protocol",
+   "hook": [
+    "3 sessions",
+    "a week.",
+    "Build size."
+   ],
+   "level": "Intermediate",
+   "goal": "Muscle",
+   "weeks": 13,
+   "days": 3,
+   "day1": "Chest, Shoulders, Triceps, Abs",
+   "exercise": "Barbell Incline Bench Press",
+   "cover": "covers/p10.jpg",
+   "weekShot": "screens/week_p10.jpg",
+   "setShot": "screens/set_p10.jpg"
+  }
+ },
+ {
+  "id": "programme-calisthenics",
+  "template": "ProgrammeChallenge",
+  "caption": "No gym. No weights. No excuses.\n\nSix levels, bodyweight only. All you need is a pull-up bar.\n\nThe challenge: 12 weeks, 6 days a week. Every session is planned and every set is logged in the app.\n\nComment IN and tag who's doing it with you. Link in bio.\n\n#fitnesschallenge #workoutplan #fitness #warfarefitness",
+  "props": {
+   "name": "Calisthenics",
+   "sub": "Bodyweight only",
+   "hook": [
+    "No gym.",
+    "No weights.",
+    "No excuses."
+   ],
+   "level": "Intermediate",
+   "goal": "Fitness",
+   "weeks": 12,
+   "days": 6,
+   "day1": "Push — Chest, Triceps, Abs",
+   "exercise": "Walking Lunges",
+   "cover": "covers/p11.jpg",
+   "weekShot": "screens/week_p11.jpg",
+   "setShot": "screens/set_p11.jpg"
+  }
+ },
+ {
+  "id": "programme-legion-endurance",
+  "template": "ProgrammeChallenge",
+  "caption": "Run. Ruck. Lift. 13 weeks.\n\nInspired by French Foreign Legion training: running, rucking, strength and circuits. A fitness programme, not enlistment prep.\n\nThe challenge: 13 weeks, 6 days a week. Every session is planned and every set is logged in the app.\n\nComment IN and tag who's doing it with you. Link in bio.\n\n#fitnesschallenge #workoutplan #endurance #warfarefitness",
+  "props": {
+   "name": "Legion Endurance",
+   "sub": "Foreign Legion-inspired",
+   "hook": [
+    "Run. Ruck.",
+    "Lift.",
+    "13 weeks."
+   ],
+   "level": "Advanced",
+   "goal": "Endurance",
+   "weeks": 13,
+   "days": 6,
+   "day1": "Full-Body Strength",
+   "exercise": "Easy Run",
+   "cover": "covers/p12.jpg",
+   "weekShot": "screens/week_p12.jpg",
+   "setShot": "screens/set_p12.jpg"
+  }
+ },
+ {
+  "id": "programme-rangers-s-u-r-t",
+  "template": "ProgrammeChallenge",
+  "caption": "Train like a Ranger. 12 weeks.\n\nA 12-week Ranger-style programme: strength, endurance and speed work.\n\nThe challenge: 12 weeks, 6 days a week. Every session is planned and every set is logged in the app.\n\nComment IN and tag who's doing it with you. Link in bio.\n\n#fitnesschallenge #workoutplan #endurance #warfarefitness",
+  "props": {
+   "name": "Rangers S.U.R.T",
+   "sub": "Ranger-style fitness",
+   "hook": [
+    "Train like",
+    "a Ranger.",
+    "12 weeks."
+   ],
+   "level": "Intermediate",
+   "goal": "Endurance",
+   "weeks": 12,
+   "days": 6,
+   "day1": "Strength & Endurance Day 1",
+   "exercise": "Bench Press",
+   "cover": "covers/p13.jpg",
+   "weekShot": "screens/week_p13.jpg",
+   "setShot": "screens/set_p13.jpg"
+  }
+ },
+ {
+  "id": "quiz-calf-raise",
+  "template": "Quiz",
+  "caption": "Which one grows the outer calf more? Comment your answer before the reveal.\n\nStanding calf raises grew the outer calf 12.4% in 12 weeks. Seated: 1.7%. (Kinoshita et al., 2023)\n\n#calves #legday #gymquiz #gymtips #warfarefitness",
+  "props": {
+   "hook": [
+    "Quick quiz.",
+    "Most people",
+    "get this wrong."
+   ],
+   "question": "Which grows the outer calf more?",
+   "options": [
+    "Seated calf raise",
+    "Standing calf raise",
+    "They're the same"
+   ],
+   "answer": 1,
+   "why": [
+    "Standing.",
+    "Outer calf +12.4% vs +1.7%",
+    "12 weeks · same sets and reps"
+   ],
+   "source": "Kinoshita et al. 2023 · Front Physiol"
+  }
+ },
+ {
+  "id": "quiz-rest-time",
+  "template": "Quiz",
+  "caption": "How long should you rest between heavy sets? Comment A, B or C.\n\nTrained men who rested 3 minutes gained more strength and more thigh muscle than those who rested 1 minute. (Schoenfeld et al., 2016)\n\n#resttime #strength #gymquiz #gymtips #warfarefitness",
+  "props": {
+   "hook": [
+    "Quick quiz.",
+    "Rest time.",
+    "Be honest."
+   ],
+   "question": "Best rest between heavy sets for strength and size?",
+   "options": [
+    "30 seconds",
+    "1 minute",
+    "3 minutes"
+   ],
+   "answer": 2,
+   "why": [
+    "3 minutes.",
+    "More strength on squat & bench",
+    "More thigh growth than 1 minute"
+   ],
+   "source": "Schoenfeld et al. 2016 · J Strength Cond Res"
+  }
+ },
+ {
+  "id": "quiz-walk-after-meal",
+  "template": "Quiz",
+  "caption": "What's the easiest way to lower your blood sugar after a meal? Comment your answer.\n\nShort, easy walks after eating lowered blood sugar compared with sitting, and did better than standing. (Buffey et al., 2022, 7 studies)\n\n#bloodsugar #walking #health #gymquiz #warfarefitness",
+  "props": {
+   "hook": [
+    "Quick quiz.",
+    "After you eat…",
+    "what helps most?"
+   ],
+   "question": "Easiest way to lower blood sugar after a meal?",
+   "options": [
+    "Sit and rest",
+    "A 2-5 minute walk",
+    "Drink cold water"
+   ],
+   "answer": 1,
+   "why": [
+    "A short walk.",
+    "Even 2-5 minutes at an easy pace",
+    "Walking beat standing · standing beat sitting"
+   ],
+   "source": "Buffey et al. 2022 · Sports Med · 7 studies"
+  }
+ },
+ {
+  "id": "versus-squeeze",
+  "template": "StudyVersus",
+  "caption": "Same curls, same sets, 8 weeks. Squeezing the biceps grew them 12.4%. Just moving the weight: 6.9%. No difference in the quads. (Schoenfeld et al., 2018)\n\n#mindmuscleconnection #biceps #armday #gymtips #warfarefitness",
+  "props": {
+   "hook": [
+    "Stop just",
+    "lifting it.",
+    "Squeeze it."
+   ],
+   "sub": "Same curls · 8 weeks",
+   "metric": "Biceps growth",
+   "a": {
+    "label": "Just lift it",
+    "note": "Focus on the weight",
+    "value": 6.9,
+    "display": "+6.9%"
+   },
+   "b": {
+    "label": "Squeeze it",
+    "note": "Focus on the muscle",
+    "value": 12.4,
+    "display": "+12.4%"
+   },
+   "verdict": [
+    "Think about",
+    "the muscle."
+   ],
+   "detail": "Almost twice the growth in the biceps. It made no difference for the quads.",
+   "source": "Schoenfeld et al. 2018 · Eur J Sport Sci · untrained men"
+  }
+ },
+ {
+  "id": "versus-squat-depth",
+  "template": "StudyVersus",
+  "caption": "Full squats grew the glutes about 3x more than half squats in 10 weeks. Quads grew the same. (Kubo et al., 2019)\n\n#squat #glutes #legday #gymtips #warfarefitness",
+  "props": {
+   "hook": [
+    "Half squats",
+    "are costing",
+    "your glutes."
+   ],
+   "sub": "Same lift · 10 weeks",
+   "metric": "Glute growth",
+   "a": {
+    "label": "Half squat",
+    "note": "Stops high",
+    "value": 2.2,
+    "display": "+2.2%"
+   },
+   "b": {
+    "label": "Full squat",
+    "note": "All the way down",
+    "value": 6.7,
+    "display": "+6.7%"
+   },
+   "verdict": [
+    "Go deep.",
+    "Grow more."
+   ],
+   "detail": "About 3x more glute growth. The quads grew the same either way.",
+   "source": "Kubo et al. 2019 · Eur J Appl Physiol · MRI scans"
+  }
+ }
+]
