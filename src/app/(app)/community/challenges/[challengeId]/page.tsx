@@ -463,7 +463,7 @@ function Composer({ challengeId, user }: { challengeId: string; user: { uid: str
         <div className="flex items-end gap-1 flex-shrink-0 [&_button]:!rounded-full [&_button]:!border-0 [&_button]:!bg-transparent [&_button]:!p-2.5">
           <MediaPicker value={media} onChange={setMedia} max={PROOF_MAX} compact />
         </div>
-        <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Message the squad…" rows={1} aria-label="Message the others in this challenge"
+        <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Message everyone in this challenge…" rows={1} aria-label="Message the others in this challenge"
           className="flex-1 min-w-0 bg-transparent px-1 py-2.5 text-sm text-white placeholder:text-text-tertiary resize-none focus:outline-none"
           style={{ maxHeight: 96, overflowY: 'auto' }}
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />

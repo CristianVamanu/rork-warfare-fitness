@@ -1000,15 +1000,11 @@ html .text-\[10px\] { font-size: 11px; }
 html main.wf-app-main { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px)); }
 /* Chat screens (channels, challenge rooms) have no nav; their own message
    bar reserves the space it needs. */
-/* Chat rooms keep the bottom bar; the message bar sits on top of it, and
-   the page leaves room for both. */
-html main.wf-app-main[data-chat] { padding-bottom: 0; }
-html main.wf-app-main[data-chat][data-dock-above] { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
-@media (max-width: 1023px) {
-  main.wf-app-main[data-chat][data-dock-above] .chat-dock { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); padding-bottom: 6px; background: none; }
-  main.wf-app-main[data-chat][data-dock-above] .chat-dock + .chat-dock { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
-}
-@media (min-width: 1024px) { html main.wf-app-main[data-chat][data-dock-above] { padding-bottom: 96px; } }
+/* Any screen with a message box at the bottom hides the bottom bar: the
+   box takes its place. A challenge room shows the bar until you have
+   entered (no box yet), then the box replaces it. */
+body:has(.chat-dock) .wf-bottomnav { display: none !important; }
+html main.wf-app-main[data-chat]:not(:has(.chat-dock)) { padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)); }
 /* A docked chat bar: lifted clear of the iPhone home indicator, so a tap on
    the box never lands on the swipe-home area. */
 .chat-dock {
