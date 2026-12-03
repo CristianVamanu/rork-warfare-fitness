@@ -159,9 +159,9 @@ export function HomeCommand({ name, kcal, kcalGoal, protein, proteinGoal, waterM
         <div className="absolute left-[184px] right-[14px] top-[44px]">
           <p className="text-[17px] font-bold text-white leading-[1.15]">{headline}</p>
           <p className="text-[11px] text-white/60 mt-[8px] leading-[1.3]">{sub}</p>
-          <Link href={startHref} className="mt-[13px] h-[37px] rounded-full flex items-center justify-center gap-[10px] whitespace-nowrap text-[9.5px] font-bold text-black active:scale-[.98] transition-transform"
+          <Link href={startHref} className="mt-[13px] h-[37px] rounded-full flex items-center justify-center gap-[10px] whitespace-nowrap text-[9.5px] font-bold text-white active:scale-[.98] transition-transform"
             style={{ background: 'linear-gradient(180deg, var(--accent-light), var(--accent))', boxShadow: '0 0 16px rgb(var(--accent-rgb) / 0.55), inset 0 1px 0 rgba(255,255,255,0.4)' }}>
-            <Play className="w-[13px] h-[13px] fill-black" /> START WORKOUT <ChevronRight className="w-[13px] h-[13px]" strokeWidth={2.6} />
+            <Play className="w-[13px] h-[13px] fill-white" /> START WORKOUT <ChevronRight className="w-[13px] h-[13px]" strokeWidth={2.6} />
           </Link>
         </div>
       </div>

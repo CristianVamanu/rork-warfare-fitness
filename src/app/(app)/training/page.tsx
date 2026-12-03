@@ -361,8 +361,9 @@ export default function TrainingPage() {
                         <p className="text-sm font-bold text-white leading-snug truncate">{stripWeekdayPrefix(todayDay.label)}</p>
                       </div>
                     </div>
-                    <Button size="sm" onClick={() => router.push(`/training/session?programId=${activeProgram.programId}&dow=${nextAbsIdx}`)}>
-                      <Play className="w-4 h-4" /> {workedOutToday ? 'Again' : 'Start'}
+                    <Button size="sm" className="!text-white" onClick={() => router.push(`/training/session?programId=${activeProgram.programId}&dow=${nextAbsIdx}`)}>
+                      {/* Always "Start": this is the next session, not a repeat of today's. */}
+                      <Play className="w-4 h-4" /> Start
                     </Button>
                   </div>
                   <SessionPreview exercises={todayDay.exercises} />
