@@ -7,6 +7,13 @@ did not write it. Every command is meant to be pasted as-is.
 **Downtime:** zero, if you follow the order below — the new box is built and
 serving before anything is pointed at it.
 
+> **Shortcut.** `scripts/rebuild-server.sh` runs steps 1, 2, 5, 6, 7 and 8 for
+> you on a blank Ubuntu 24.04 server: put the saved `.env` at `/root/.env`,
+> then `bash rebuild-server.sh yourdomain.com`. The TLS certificate, the DNS
+> change and the checks at the end (steps 8, 9 and 11) are still yours. It has
+> been syntax-checked but not yet run on a real server, so rehearse it once on
+> a spare VPS before you rely on it.
+
 ---
 
 ## What actually lives on the server
@@ -292,7 +299,7 @@ Only needed **if the domain changed**. If you kept the same domain, both of
 these already point at the right place and there is nothing to do.
 
 - **GitHub** → repo Settings → Webhooks → payload URL →
-  `https://YOUR_DOMAIN/deploy-hook`
+  `https://YOUR_DOMAIN/webhook`
 - **Stripe** → Developers → Webhooks → endpoint URL →
   `https://YOUR_DOMAIN/api/stripe/webhook`
 
@@ -306,7 +313,7 @@ these already point at the right place and there is nothing to do.
 ```bash
 curl -s https://YOUR_DOMAIN/api/health; echo
 pm2 list                     # warfare-fitness (2, online) + webhook-listener
-crontab -l | wc -l           # 4
+crontab -l | wc -l           # 5
 cat .deploy-status.json      # ok:true, recent
 ```
 
