@@ -36,6 +36,10 @@ export const SECRET_KEYS = [
   // Brevo (formerly Sendinblue), the alternative sender. Which one is used
   // is system/config.emailProvider; the from address is shared.
   'BREVO_API_KEY',
+  // Apple push for the iPhone app (lib/apns.ts).
+  'APNS_KEY',
+  'APNS_KEY_ID',
+  'APPLE_TEAM_ID',
 ] as const;
 
 export type SecretKey = typeof SECRET_KEYS[number];

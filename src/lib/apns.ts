@@ -3,38 +3,73 @@
  *
  * The iOS app registers with APNs itself and stores the raw device token,
  * so there is no Firebase SDK in the app. Needs three values from the Apple
- * developer account, set as server environment variables:
+ * developer account, set in Admin → Integrations → Apple Push (encrypted in
+ * Firestore like the other keys), or as server environment variables:
  *
- *   APNS_KEY_BASE64  the .p8 push key file, base64-encoded
- *   APNS_KEY_ID      the key's 10-character id
- *   APPLE_TEAM_ID    the team id
+ *   APNS_KEY        the .p8 push key: its text pasted as it is (line breaks
+ *                   may be lost in the form; they are rebuilt), or base64
+ *   APNS_KEY_ID     the key's 10-character id
+ *   APPLE_TEAM_ID   the team id
  *
+ * APNS_KEY_BASE64 (the older env var name) still works.
  * Without them every send reports "not configured" and nothing is deleted.
  */
 import crypto from 'crypto';
 import http2 from 'http2';
+import { getSecret } from '@/lib/secrets';
 
 const BUNDLE_ID = 'com.warfarefitness.app';
-let cached: { token: string; at: number } | null = null;
+let cached: { token: string; at: number; sig: string } | null = null;
 
-export function apnsConfigured(): boolean {
-  return !!(process.env.APNS_KEY_BASE64 && process.env.APNS_KEY_ID && process.env.APPLE_TEAM_ID);
+/** A PEM private key from whatever was pasted: full text, text without line breaks, or base64 of the file. */
+export function normalizeP8(raw: string): string | null {
+  let t = (raw || '').trim();
+  if (!t) return null;
+  if (!t.includes('BEGIN')) {
+    try { const d = Buffer.from(t, 'base64').toString('utf8'); if (d.includes('BEGIN')) t = d; } catch { /* not base64 */ }
+  }
+  const body = t.replace(/-----BEGIN [^-]+-----/, '').replace(/-----END [^-]+-----/, '').replace(/\s+/g, '');
+  if (!/^[A-Za-z0-9+/=]+$/.test(body) || body.length < 40) return null;
+  return `-----BEGIN PRIVATE KEY-----\n${body.match(/.{1,64}/g)!.join('\n')}\n-----END PRIVATE KEY-----\n`;
 }
 
-/** Provider token: valid for an hour at Apple, reused here for 40 minutes. */
-function providerToken(): string {
-  if (cached && Date.now() - cached.at < 40 * 60_000) return cached.token;
+async function config(): Promise<{ key: string; keyId: string; teamId: string } | null> {
+  const [k, envB64, keyId, teamId] = await Promise.all([
+    getSecret('APNS_KEY').catch(() => ''), Promise.resolve(process.env.APNS_KEY_BASE64 || ''),
+    getSecret('APNS_KEY_ID').catch(() => ''), getSecret('APPLE_TEAM_ID').catch(() => ''),
+  ]);
+  const key = normalizeP8(k || envB64);
+  if (!key || !keyId.trim() || !teamId.trim()) return null;
+  return { key, keyId: keyId.trim(), teamId: teamId.trim() };
+}
+
+export async function apnsConfigured(): Promise<boolean> { return !!(await config()); }
+
+/** Provider token: valid for an hour at Apple, reused here for 40 minutes. Throws on a bad key. */
+function providerToken(c: { key: string; keyId: string; teamId: string }): string {
+  const sig = `${c.keyId}|${c.teamId}|${c.key.length}`;
+  if (cached && cached.sig === sig && Date.now() - cached.at < 40 * 60_000) return cached.token;
   const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
-  const head = b64({ alg: 'ES256', kid: process.env.APNS_KEY_ID }), body = b64({ iss: process.env.APPLE_TEAM_ID, iat: Math.floor(Date.now() / 1000) });
-  const key = Buffer.from(process.env.APNS_KEY_BASE64 as string, 'base64').toString('utf8');
-  const sig = crypto.sign('sha256', Buffer.from(`${head}.${body}`), { key, dsaEncoding: 'ieee-p1363' }).toString('base64url');
-  cached = { token: `${head}.${body}.${sig}`, at: Date.now() };
+  const head = b64({ alg: 'ES256', kid: c.keyId }), body = b64({ iss: c.teamId, iat: Math.floor(Date.now() / 1000) });
+  const s = crypto.sign('sha256', Buffer.from(`${head}.${body}`), { key: c.key, dsaEncoding: 'ieee-p1363' }).toString('base64url');
+  cached = { token: `${head}.${body}.${s}`, at: Date.now(), sig };
   return cached.token;
 }
 
+/** For Admin → Integrations → Test: the key parses and signs. Does not contact Apple. */
+export async function testApnsKey(): Promise<string> {
+  const c = await config();
+  if (!c) throw new Error('Add the key (.p8 text), the Key ID and the Team ID first.');
+  providerToken(c);
+  return `Key ${c.keyId} for team ${c.teamId} is valid and signs. Send a test notification from Settings on an iPhone to confirm delivery.`;
+}
+
 /** Resolves 'ok', 'dead' (Apple no longer knows the token: delete it) or an error string. */
-export function sendApns(deviceToken: string, payload: { title: string; body: string; url?: string }): Promise<'ok' | 'dead' | string> {
-  if (!apnsConfigured()) return Promise.resolve('APNs not configured');
+export async function sendApns(deviceToken: string, payload: { title: string; body: string; url?: string }): Promise<'ok' | 'dead' | string> {
+  const c = await config();
+  if (!c) return 'APNs not configured';
+  let token: string;
+  try { token = providerToken(c); } catch (e) { return `APNs key invalid: ${(e as Error).message}`; }
   return new Promise((resolve) => {
     let done = false; const finish = (v: 'ok' | 'dead' | string) => { if (!done) { done = true; resolve(v); } };
     let client: http2.ClientHttp2Session;
@@ -42,7 +77,7 @@ export function sendApns(deviceToken: string, payload: { title: string; body: st
     client.on('error', (e) => finish(`APNs: ${e.message}`));
     const req = client.request({
       ':method': 'POST', ':path': `/3/device/${deviceToken}`,
-      authorization: `bearer ${providerToken()}`, 'apns-topic': BUNDLE_ID, 'apns-push-type': 'alert', 'apns-priority': '10',
+      authorization: `bearer ${token}`, 'apns-topic': BUNDLE_ID, 'apns-push-type': 'alert', 'apns-priority': '10',
     });
     let status = 0, data = '';
     req.on('response', (h) => { status = Number(h[':status']) || 0; });

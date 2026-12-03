@@ -155,6 +155,13 @@ const SECRET_GROUPS: { title: string; service: string; keys: { key: string; labe
     ],
   },
   {
+    title: 'Apple Push (iPhone app)', service: 'apns', keys: [
+      { key: 'APNS_KEY', label: 'Push key: paste the whole .p8 file text', placeholder: '-----BEGIN PRIVATE KEY----- …' },
+      { key: 'APNS_KEY_ID', label: 'Key ID (10 characters, shown next to the key in Apple Developer)', placeholder: 'ABC123DEFG' },
+      { key: 'APPLE_TEAM_ID', label: 'Team ID', placeholder: 'B6YL4XGD66' },
+    ],
+  },
+  {
     title: 'Brevo (Email)', service: 'brevo', keys: [
       { key: 'BREVO_API_KEY', label: 'API Key (v3)', placeholder: 'xkeysib-...' },
     ],

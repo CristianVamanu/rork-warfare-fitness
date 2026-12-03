@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
   const db = getAdminDb(app);
   const snap = await db.collection('pushSubscriptions').doc(check.uid).collection('devices').get();
   const kinds = snap.docs.map((d) => (d.data().fcmToken ? (d.data().platform === 'ios' ? 'iphone' : 'android') : 'browser'));
-  if (!snap.size) return NextResponse.json({ devices: 0, sent: 0, failed: 0, errors: [], kinds, apns: apnsConfigured() });
+  if (!snap.size) return NextResponse.json({ devices: 0, sent: 0, failed: 0, errors: [], kinds, apns: await apnsConfigured() });
   const r = await sendPushToUsers(db, [check.uid], { title: 'Warfare Fitness', body: 'Test notification. If you can read this, reminders will reach this device.', url: '/dashboard' });
-  return NextResponse.json({ ...r, kinds, apns: apnsConfigured() });
+  return NextResponse.json({ ...r, kinds, apns: await apnsConfigured() });
 }

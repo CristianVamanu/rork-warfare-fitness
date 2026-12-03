@@ -1,6 +1,7 @@
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+import { testApnsKey } from '@/lib/apns';
 import { NextRequest, NextResponse } from 'next/server';
 import { S3Client, HeadBucketCommand } from '@aws-sdk/client-s3';
 import { getStorage } from 'firebase-admin/storage';
@@ -8,7 +9,7 @@ import { verifyAdmin } from '@/lib/verifyAdmin';
 import { getSecret } from '@/lib/secrets';
 import { getAdminApp } from '@/lib/firebase-admin';
 
-type Service = 'openai' | 'stripe' | 'r2' | 'vapid' | 'firebase-storage' | 'cloudflare-analytics' | 'resend' | 'brevo';
+type Service = 'openai' | 'stripe' | 'r2' | 'vapid' | 'firebase-storage' | 'cloudflare-analytics' | 'resend' | 'brevo' | 'apns';
 
 async function testBrevo(): Promise<string> {
   const key = await getSecret('BREVO_API_KEY');
@@ -125,6 +126,7 @@ export async function POST(req: NextRequest) {
       case 'cloudflare-analytics': message = await testCloudflareAnalytics(); break;
       case 'resend': message = await testResend(); break;
       case 'brevo': message = await testBrevo(); break;
+      case 'apns': message = await testApnsKey(); break;
       default: return NextResponse.json({ error: 'Unknown service' }, { status: 400 });
     }
     return NextResponse.json({ ok: true, message });
