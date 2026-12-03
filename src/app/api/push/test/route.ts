@@ -26,6 +26,13 @@ export async function POST(req: NextRequest) {
   const snap = await db.collection('pushSubscriptions').doc(check.uid).collection('devices').get();
   const kinds = snap.docs.map((d) => (d.data().fcmToken ? (d.data().platform === 'ios' ? 'iphone' : 'android') : 'browser'));
   if (!snap.size) return NextResponse.json({ devices: 0, sent: 0, failed: 0, errors: [], kinds, apns: await apnsConfigured() });
-  const r = await sendPushToUsers(db, [check.uid], { title: 'Warfare Fitness', body: 'Test notification. If you can read this, reminders will reach this device.', url: '/dashboard' });
+  const payload = { title: 'Warfare Fitness', body: 'Test notification. If you can read this, reminders will reach this device.', url: '/dashboard' };
+  // ?delay=1: answer now and send in 10 s, so the member can close the app
+  // first. A phone shows no banner for the app that is open on screen.
+  if (req.nextUrl.searchParams.get('delay') === '1') {
+    setTimeout(() => { sendPushToUsers(db, [check.uid], payload).catch(() => {}); }, 10_000);
+    return NextResponse.json({ devices: snap.size, scheduled: true, kinds, apns: await apnsConfigured() });
+  }
+  const r = await sendPushToUsers(db, [check.uid], payload);
   return NextResponse.json({ ...r, kinds, apns: await apnsConfigured() });
 }

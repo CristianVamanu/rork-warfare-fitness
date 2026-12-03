@@ -122,10 +122,12 @@ export default function SettingsPage() {
     if (!user) return;
     setPushTesting(true); setPushTestNote('');
     try {
-      const res = await fetch('/api/push/test', { method: 'POST', headers: { Authorization: `Bearer ${await getIdToken(user)}` } });
+      const native = isNativeApp();
+      const res = await fetch(native ? '/api/push/test?delay=1' : '/api/push/test', { method: 'POST', headers: { Authorization: `Bearer ${await getIdToken(user)}` } });
       const j = await res.json().catch(() => ({})) as { error?: string; devices?: number; sent?: number; failed?: number; errors?: string[]; kinds?: string[] };
       if (!res.ok) setPushTestNote(j.error || 'Could not send the test.');
       else if (!j.devices) setPushTestNote('This account has no device registered. Turn the switch off and on again, then retry.');
+      else if ((j as { scheduled?: boolean }).scheduled) setPushTestNote('Sending in 10 seconds. Close the app now (go to the home screen) and the banner will appear.');
       else if (!j.failed) setPushTestNote(`Sent to ${j.sent} device${j.sent === 1 ? '' : 's'} (${(j.kinds || []).join(', ')}). It should arrive within a few seconds. Close the app to see it as a banner.`);
       else setPushTestNote(`Sent ${j.sent} of ${j.devices}. Problem: ${(j.errors || []).join(' · ')}`);
     } catch { setPushTestNote('Could not reach the server.'); }
