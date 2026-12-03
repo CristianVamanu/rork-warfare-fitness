@@ -79,12 +79,16 @@ export function PlayPaywall({ uid }: { uid: string }) {
         const plan = planFor(p);
         const buying = busy === 'buy' && pick === p.id;
         return (
-          <div key={p.id} className="rounded-2xl border border-white/10 bg-surface p-5">
+          <div key={p.id} className="relative overflow-hidden rounded-[22px] p-5" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: p.period === 'year' ? '0 0 34px -6px rgb(var(--accent-rgb) / .55), var(--hc-card-shadow)' : 'var(--hc-card-shadow)' }}>
+            {p.period === 'year' && (
+              <span className="absolute top-4 right-4 rounded-full px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.14em] text-black"
+                style={{ background: 'linear-gradient(180deg, var(--accent-light), var(--accent))' }}>Best value</span>
+            )}
             <p className="flex items-center gap-2 text-sm font-bold uppercase tracking-[0.12em] text-accent">
               <Crown className="w-4 h-4" /> {plan?.name ?? (p.period === 'year' ? 'Yearly' : p.period === 'month' ? 'Monthly' : p.title)}
             </p>
             <div className="flex items-baseline gap-2 mt-2 flex-wrap">
-              <span className="text-3xl font-black text-white">{p.price}</span>
+              <span className="text-4xl font-black text-white tracking-tight">{p.price}</span>
               <span className="text-sm text-text-secondary">{p.period === 'year' ? '/ 12mo' : p.period === 'month' ? '/month' : ''}</span>
             </div>
             {p.trial && <p className="text-xs text-accent mt-1">{p.trial} free trial included</p>}

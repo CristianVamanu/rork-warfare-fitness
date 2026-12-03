@@ -31,7 +31,7 @@ import { NativeMembershipNotice } from './NativeMembershipNotice';
 // a trial that ended early. The locked screen below literally tells them to
 // "contact support", so putting support behind the lock would have made that
 // instruction impossible to follow.
-const ALWAYS_FREE_PATHS = ['/settings', '/messages', '/support', '/notifications', '/profile', '/banned', '/onboarding', '/goals'];
+const ALWAYS_FREE_PATHS = ['/membership', '/settings', '/messages', '/support', '/notifications', '/profile', '/banned', '/onboarding', '/goals'];
 
 interface Props {
   pathname: string;

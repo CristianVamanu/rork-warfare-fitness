@@ -20,7 +20,7 @@
  * after clearing site data.
  */
 
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/contexts/AuthContext';
@@ -30,6 +30,7 @@ import type { MembershipConfig } from '@/types';
 import { getYouTubeEmbedUrl } from '@/lib/utils';
 import { Modal } from './Modal';
 import { Button } from './Button';
+import { DemoPlayer } from '@/components/landing/DemoPlayer';
 
 export function WelcomeVideo() {
   const { user, profile } = useAuth();
@@ -104,59 +105,14 @@ export function WelcomeVideo() {
               allowFullScreen
             />
           ) : (
-            <WelcomeClip url={url} />
+            // The same branded player as the landing page: no native browser
+            // controls, so it looks the same in the apps and on every phone.
+            <DemoPlayer src={url} />
           )}
         </div>
         <p className="text-sm text-text-secondary text-center">A personal welcome to get you started.</p>
         <Button fullWidth onClick={dismiss}>Let&apos;s Go! →</Button>
       </div>
     </Modal>
-  );
-}
-
-/**
- * Starts by itself, muted, so the modal opens on a moving picture instead of
- * a black box (phones only allow autoplay without sound). One tap turns the
- * sound on and restarts it from the top.
- */
-function WelcomeClip({ url }: { url: string }) {
-  const ref = useRef<HTMLVideoElement>(null);
-  const [muted, setMuted] = useState(true);
-  useEffect(() => {
-    const v = ref.current; if (!v) return;
-    v.muted = true;
-    v.play().catch(() => { /* blocked: the first frame and the controls still show */ });
-  }, []);
-  function unmute() {
-    const v = ref.current; if (!v) return;
-    v.muted = false; v.currentTime = 0; setMuted(false);
-    v.play().catch(() => {});
-  }
-  return (
-    <div className="relative w-full h-full">
-      <video
-        ref={ref}
-        // #t asks the browser to paint a frame even before play, which is
-        // what stops iPhone showing black.
-        src={`${url}#t=0.1`}
-        preload="auto"
-        autoPlay
-        muted
-        loop={muted}
-        controls={!muted}
-        playsInline
-        webkit-playsinline="true"
-        className="w-full h-full object-contain"
-      />
-      {muted && (
-        <button
-          type="button" onClick={unmute}
-          className="absolute inset-0 flex items-end justify-center pb-4 bg-gradient-to-t from-black/60 via-transparent to-transparent"
-          aria-label="Play with sound"
-        >
-          <span className="px-4 py-2 rounded-full bg-accent text-black text-sm font-black shadow-glow-sm">🔊 Tap for sound</span>
-        </button>
-      )}
-    </div>
   );
 }

@@ -38,7 +38,6 @@ function publish(p: Partial<typeof shared>) {
   Object.assign(shared, p);
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(SHARED_EVENT));
 }
-const AUTO_KEY = 'wf:verify-autosent';
 
 export function VerifyEmailNotice({ variant = 'banner' }: { variant?: 'banner' | 'screen' }) {
   // Under a PAID (Stripe-run) trial nothing is gated on the address any
@@ -147,31 +146,9 @@ export function VerifyEmailNotice({ variant = 'banner' }: { variant?: 'banner' |
     return () => clearInterval(t);
   }, [expiresAt]);
 
-  // The full-screen gate sends the first code by itself — nobody should have
-  // to ask for the email that unblocks the thing they just signed up for. The
-  // banner variant deliberately does NOT, since it's mounted app-wide and
-  // would fire on every route. Ref-guarded so a remount can't re-send, with
-  // the server's own per-account limit as the real backstop.
-  // Holds the latest sendCode so the effect below can call it without being
-  // declared after it — hooks have to run before this component's early
-  // return, and sendCode needs the non-null `user` that return guarantees.
-  const sendCodeRef = useRef<(() => Promise<void>) | null>(null);
-  const autoSent = useRef(false);
-  useEffect(() => {
-    if (variant !== 'screen' || autoSent.current) return;
-    if (!user || user.emailVerified) return;
-    // Never before the status answer. Issuing a code OVERWRITES the stored
-    // one, so auto-sending here used to invalidate the code change-email had
-    // just mailed — the member typed the code they were given and was told it
-    // was wrong. codeSent means one is already live; leave it alone.
-    if (!statusChecked || codeSent || shared.expiresAt) return;
-    // Once per account on this device, ever: reopening the app or another
-    // locked screen must not mail another code. After the first one, a new
-    // code is only sent when they tap "Send a new code".
-    try { const k = `${AUTO_KEY}:${user.uid}`; if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch { return; }
-    autoSent.current = true;
-    void sendCodeRef.current?.();
-  }, [variant, user, statusChecked, codeSent]);
+  // No code is ever sent on its own: only when the member taps the button.
+  // The gate used to mail one the moment a locked screen opened, so new
+  // accounts got a verification email they never asked for.
 
   // The full screen and the slim banner are the same control. While the
   // screen is up, the banner above it is hidden so the code box is not
@@ -221,8 +198,6 @@ export function VerifyEmailNotice({ variant = 'banner' }: { variant?: 'banner' |
     }
   };
 
-  // Published for the auto-send effect above, which runs after this render.
-  sendCodeRef.current = sendCode;
 
   const changeEmail = async () => {
     if (!newEmail.trim()) return;
