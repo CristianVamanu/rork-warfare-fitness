@@ -28,9 +28,12 @@ import { useEffect, useRef, useState } from 'react';
 export function BrandVideo({
   className,
   ariaHidden = true,
+  still = false,
 }: {
   className?: string;
   ariaHidden?: boolean;
+  /** Show the still logo only and never download the clip (the apps' loading screen). */
+  still?: boolean;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   // Safari can blank the poster once a src is attached (and never paints it
@@ -40,7 +43,7 @@ export function BrandVideo({
 
   useEffect(() => {
     const v = ref.current;
-    if (!v) return;
+    if (!v || still) return;
 
     let attached = false;
     const attach = () => {
@@ -86,7 +89,7 @@ export function BrandVideo({
     io.observe(v);
 
     return () => io.disconnect();
-  }, []);
+  }, [still]);
 
   return (
     // iPhone web views ignore overflow-hidden + border-radius on a <video>

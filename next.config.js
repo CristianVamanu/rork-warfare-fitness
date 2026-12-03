@@ -57,10 +57,11 @@ const withPWA = require('next-pwa')({
       handler: 'NetworkFirst',
       options: {
         cacheName: 'app-pages',
-        // Long enough that a slow connection still gets the fresh page (a
-        // cached copy from an older deploy can reference removed chunks);
-        // short enough that a dead basement connection falls back.
-        networkTimeoutSeconds: 12,
+        // A slow connection gets the copy saved on the phone after 4 s instead
+        // of waiting up to 12. A copy from an older deploy still works: old
+        // chunks stay on the server, and ChunkErrorReloader reloads once if
+        // one is missing.
+        networkTimeoutSeconds: 4,
         expiration: { maxEntries: 40, maxAgeSeconds: 14 * 24 * 60 * 60 },
         cacheableResponse: { statuses: [200] },
         plugins: [

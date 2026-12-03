@@ -38,6 +38,11 @@ const config: CapacitorConfig = {
     webContentsDebuggingEnabled: false,
   },
   ios: {
+    // Lets the iPhone web view run the site's service worker (WebKit only
+    // allows it for the app's declared domains, WKAppBoundDomains in
+    // Info.plist). Without it the app downloaded every screen's code on each
+    // start; with it, it keeps them on the phone like the PWA and Android do.
+    limitsNavigationsToAppBoundDomains: true,
     contentInset: 'automatic',
     backgroundColor: '#0A0A0A',
     appendUserAgent: 'WarfareFitnessNative',

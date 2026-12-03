@@ -13,6 +13,14 @@ import { apnsConfigured } from '@/lib/apns';
  * not send" without anyone reading server logs.
  */
 const last = new Map<string, number>();
+// Outcome of the last delayed test per admin, read back by GET after it runs.
+const results = new Map<string, unknown>();
+
+export async function GET(req: NextRequest) {
+  const check = await verifyAdmin(req);
+  if ('error' in check) return NextResponse.json({ error: check.error }, { status: check.status });
+  return NextResponse.json(results.get(check.uid) ?? { pending: true });
+}
 
 export async function POST(req: NextRequest) {
   const check = await verifyAdmin(req);
@@ -30,7 +38,12 @@ export async function POST(req: NextRequest) {
   // ?delay=1: answer now and send in 10 s, so the member can close the app
   // first. A phone shows no banner for the app that is open on screen.
   if (req.nextUrl.searchParams.get('delay') === '1') {
-    setTimeout(() => { sendPushToUsers(db, [check.uid], payload).catch(() => {}); }, 10_000);
+    results.delete(check.uid);
+    setTimeout(() => {
+      sendPushToUsers(db, [check.uid], payload)
+        .then((r) => results.set(check.uid, { ...r, kinds }))
+        .catch((e) => results.set(check.uid, { error: String(e?.message ?? e) }));
+    }, 10_000);
     return NextResponse.json({ devices: snap.size, scheduled: true, kinds, apns: await apnsConfigured() });
   }
   const r = await sendPushToUsers(db, [check.uid], payload);

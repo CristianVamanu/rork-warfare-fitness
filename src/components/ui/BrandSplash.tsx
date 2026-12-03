@@ -89,7 +89,10 @@ export function BrandSplash({ label = 'Loading', gated = false }: { label?: stri
       {/* The glow sits on the wrapper, which is rounded like the logo; on the
           video itself iPhone drew it around a square. */}
       <div className="relative w-32 h-32 rounded-2xl shadow-glow-accent">
-        <BrandVideo className="w-full h-full rounded-2xl object-cover" />
+        {/* In the apps: the still logo only. The clip is 940 KB, the largest
+            download on a cold start, and on a slow connection it competed
+            with the app itself for the same bandwidth. */}
+        <BrandVideo className="w-full h-full rounded-2xl object-cover" still={typeof navigator !== 'undefined' && navigator.userAgent.includes('WarfareFitnessNative')} />
       </div>
       {/* Same width as the logo, sitting just under it. The track is faint;
           the fill is the brand accent with a soft glow so it reads on the
