@@ -137,10 +137,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   if (profile.twoFactorPendingSince && pathname !== '/verify-2fa') return <BrandSplash />;
 
   const hideNav = pathname === '/banned' || pathname === '/verify-2fa';
-  // Only the workout session hides the app navigation (it has its own fixed
-  // action bar). Channel and challenge rooms keep the bottom bar; their
-  // message bar sits just above it (.chat-dock in globals.css).
-  const showNav = !hideNav && !pathname.startsWith('/training/session');
+  // The workout session and channel chats hide the app navigation (their own
+  // bar sits at the bottom). Challenge rooms keep it, with the message bar
+  // just above it (.chat-dock in globals.css).
+  const isChannelChat = /^\/community\/(?!challenges$|prs$|challenges\/)[^/]+$/.test(pathname);
+  const showNav = !hideNav && !pathname.startsWith('/training/session') && !isChannelChat;
 
   return (
     // No bg-background here — redundant with <body>'s own background-color
@@ -158,7 +159,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         {!hideNav && <VerifyEmailNotice variant="banner" />}
         <WorkoutOutboxFlusher />
         {!hideNav && <ChatDrawer />}
-        <main data-wide={pathname === '/dashboard' ? '' : undefined} data-chat={/^\/community\/(challenges\/[^/]+|(?!challenges$|prs$)[^/]+)$/.test(pathname) ? '' : undefined} className="wf-app-main pb-24 max-w-lg md:max-w-2xl lg:max-w-4xl mx-auto relative">
+        <main data-dock-above={showNav ? '' : undefined} data-wide={pathname === '/dashboard' ? '' : undefined} data-chat={/^\/community\/(challenges\/[^/]+|(?!challenges$|prs$)[^/]+)$/.test(pathname) ? '' : undefined} className="wf-app-main pb-24 max-w-lg md:max-w-2xl lg:max-w-4xl mx-auto relative">
           {/* The warm wash behind every screen's header. Painted once here
               rather than per page, so a page cannot forget it or double it. */}
           <div
