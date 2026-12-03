@@ -6,6 +6,7 @@ import { StudyVersus, VERSUS_FRAMES } from './templates/StudyVersus';
 import { LegPump, LEGPUMP_FRAMES } from './templates/LegPump';
 import { LegPumpPro, LEGPUMP_PRO_FRAMES } from './templates/LegPumpPro';
 import { ExplainerWalk, ExplainerSleep, ExplainerGrip, WALK_FRAMES, SLEEP_FRAMES, GRIP_FRAMES } from './templates/Explainers3';
+import { RigTest } from './templates/RigTest';
 import reels from '../data/reels.json';
 
 const size = { fps: 30, width: 1080, height: 1920 };
@@ -23,5 +24,6 @@ export const Root: React.FC = () => (
     <Composition id="ExplainerWalk" component={ExplainerWalk} durationInFrames={WALK_FRAMES} {...size} />
     <Composition id="ExplainerSleep" component={ExplainerSleep} durationInFrames={SLEEP_FRAMES} {...size} />
     <Composition id="ExplainerGrip" component={ExplainerGrip} durationInFrames={GRIP_FRAMES} {...size} />
+    <Composition id="RigTest" component={RigTest} durationInFrames={30} fps={30} width={2400} height={1500} />
   </>
 );
