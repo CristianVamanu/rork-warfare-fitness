@@ -3275,3 +3275,16 @@ html.wf-native-ios input, html.wf-native-ios textarea, html.wf-native-ios select
 .wf-trend-draw { stroke-dasharray: 1; animation: wf-trend-draw 0.4s ease-out both; }
 .wf-trend-fade { animation: wf-trend-fade 0.4s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .wf-trend-draw, .wf-trend-fade { animation: none; } }
+
+/* Card art that works on every theme: the colour image on dark themes; on
+   light themes only its bright parts, painted in the theme's accent. */
+.wf-holoart { position: relative; isolation: isolate; overflow: hidden; }
+.wf-holoart::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; }
+html:not(.light) .wf-holoart::after {
+  background: var(--art) right center / cover no-repeat;
+  -webkit-mask-image: linear-gradient(90deg, transparent 22%, #000 72%); mask-image: linear-gradient(90deg, transparent 22%, #000 72%);
+}
+html.light .wf-holoart::after {
+  left: 38%; background: linear-gradient(160deg, var(--accent-light, var(--accent)), var(--accent-deep, var(--accent)));
+  -webkit-mask: var(--art-mask) right center / cover no-repeat; mask: var(--art-mask) right center / cover no-repeat; opacity: .8;
+}

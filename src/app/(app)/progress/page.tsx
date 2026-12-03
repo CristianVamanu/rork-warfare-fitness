@@ -8,7 +8,7 @@ import { useState, useEffect, useRef } from 'react';
 import nextDynamic from 'next/dynamic';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
-import { TrendingUp, Award, Dumbbell, Scale, Zap, Plus, Target, Camera, Lock, Trash2, GitCompare, ChevronRight } from 'lucide-react';
+import { TrendingUp, Award, Flame, Dumbbell, Scale, Zap, Plus, Target, Camera, Lock, Trash2, GitCompare, ChevronRight } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getUserWorkouts, getWeightHistory, getSystemConfig, subscribeProgressPhotos, createProgressPhoto, deleteProgressPhoto, getWeeklySummary, type WeeklySummary } from '@/lib/firestore';
 import { recordWeight } from '@/lib/actions';
@@ -240,25 +240,22 @@ export default function ProgressPage() {
         {tab === 'analytics' && (<>
         {/* Fitness level */}
         <div className="wf-rise">
-          <div className="rounded-[20px] p-5" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' }}>
+          <div className="rounded-[20px] p-5 wf-holoart" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)', '--art': "url('/home/cards/level.webp')", '--art-mask': "url('/progress/art-level.webp')" } as React.CSSProperties}>
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-bold uppercase tracking-[0.14em] text-text-secondary">Fitness level</p>
                 <p className="text-6xl font-black italic text-white leading-none mt-2 tabular-nums">{powerLevel}</p>
                 <p className="text-sm font-bold text-accent mt-2 uppercase tracking-wider">{tier.title}</p>
               </div>
-              <span className="w-14 h-14 rounded-2xl flex items-center justify-center flex-shrink-0" style={{ background: 'rgb(var(--accent-rgb) / 0.12)', border: '1px solid rgb(var(--accent-rgb) / 0.4)', boxShadow: '0 0 16px rgb(var(--accent-rgb) / 0.3)' }}>
-                <Zap className="w-7 h-7 text-accent" strokeWidth={1.6} />
-              </span>
             </div>
-            <div className="mt-4">
-              <div className="flex justify-between text-xs text-text-secondary mb-1.5 tabular-nums">
+            <div className="mt-5">
+              <div className="flex justify-between text-xs font-semibold text-white mb-1.5 tabular-nums">
                 <span>{xpInLevel} / {xpPerLevel} XP</span>
-                <span>{Math.max(0, xpPerLevel - xpInLevel)} XP to next level</span>
+                <span>{Math.round((xpInLevel / Math.max(1, xpPerLevel)) * 100)}%</span>
               </div>
               <ProgressBar value={xpInLevel} max={xpPerLevel} color="accent" size="sm" />
             </div>
-            <p className="text-xs text-text-tertiary mt-2 tabular-nums">{totalXP.toLocaleString()} total XP earned</p>
+            <p className="text-xs text-text-tertiary mt-2 tabular-nums">{Math.max(0, xpPerLevel - xpInLevel)} XP to next level · {totalXP.toLocaleString()} total</p>
           </div>
         </div>
 
@@ -267,12 +264,12 @@ export default function ProgressPage() {
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-text-secondary mb-2.5">Key stats</p>
           <div className="grid grid-cols-2 gap-3">
             {[
-              { icon: Dumbbell, label: 'Total workouts', value: loading ? '…' : String(totalWorkouts) },
-              { icon: TrendingUp, label: 'Day streak', value: `${streak}d` },
-              { icon: Scale, label: 'Current weight', value: formatBodyWeight(profile?.currentWeightKg, weightUnit) },
-              { icon: Award, label: 'Achievements', value: `${earnedAchievements.size}/${ACHIEVEMENT_DEFS.length}` },
-            ].map(({ icon: Icon, label, value }) => (
-              <div key={label} className="rounded-[20px] p-4" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' }}>
+              { icon: Dumbbell, label: 'Total workouts', value: loading ? '…' : String(totalWorkouts), art: '/home/cards/prwall.webp', mask: 'prwall' },
+              { icon: Flame, label: 'Day streak', value: `${streak} day${streak === 1 ? '' : 's'}`, art: '/home/flame.webp', mask: 'flame' },
+              { icon: Scale, label: 'Current weight', value: formatBodyWeight(profile?.currentWeightKg, weightUnit), art: '/home/cards/pttest.webp', mask: 'pttest' },
+              { icon: Award, label: 'Achievements', value: `${earnedAchievements.size}/${ACHIEVEMENT_DEFS.length}`, art: '/home/cards/level.webp', mask: 'level' },
+            ].map(({ icon: Icon, label, value, art, mask }) => (
+              <div key={label} className="rounded-[20px] p-4 wf-holoart" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)', '--art': `url('${art}')`, '--art-mask': `url('/progress/art-${mask}.webp')` } as React.CSSProperties}>
                 <span className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'rgb(var(--accent-rgb) / 0.12)', border: '1px solid rgb(var(--accent-rgb) / 0.35)' }}>
                   <Icon className="w-[18px] h-[18px] text-accent" strokeWidth={1.8} />
                 </span>
@@ -520,41 +517,6 @@ export default function ProgressPage() {
           <TrainingCalendar />
         </div>
 
-        {/* Recent Workouts Summary */}
-        {!loading && workouts.length > 0 && (
-          <div className="wf-rise" style={{ animationDelay: `${0.2}s` }}>
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-text-secondary">Recent Sessions</h2>
-              <Link href="/progress/history" className="text-xs font-medium text-accent flex items-center gap-0.5 hover:underline">
-                Full history <ChevronRight className="w-3 h-3" />
-              </Link>
-            </div>
-            <div className="space-y-2">
-              {workouts.slice(0, 3).map((w) => {
-                const ts = w.completedAt as { toDate?: () => Date } | null;
-                const date = ts?.toDate?.();
-                const dateStr = date ? date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
-                return (
-                  <Card key={w.id} className="p-3 flex items-center gap-3">
-                    <div className="p-2 bg-accent-muted rounded-xl flex-shrink-0">
-                      <Dumbbell className="w-4 h-4 text-accent" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-white">
-                        {w.duration ? `${w.duration} min session` : 'Workout Session'}
-                      </p>
-                      <p className="text-xs text-text-secondary">
-                        {Array.isArray(w.exercises) ? `${w.exercises.length} exercises` : 'Completed'}
-                        {dateStr && ` · ${dateStr}`}
-                      </p>
-                    </div>
-                    <Target className="w-4 h-4 text-text-tertiary flex-shrink-0" />
-                  </Card>
-                );
-              })}
-            </div>
-          </div>
-        )}
         {/* Waist, chest, hips, arm, thigh over time */}
         <MeasurementsCard />
         </>)}
