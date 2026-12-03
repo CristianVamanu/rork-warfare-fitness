@@ -36,7 +36,7 @@ export default function TrendChart({ data, label, domain = [0, 100], show = (v) 
       {[0, 0.25, 0.5, 0.75, 1].map((k) => lo + k * span).map((g, gi) => (
         <g key={g}>
           <line x1={L} x2={W - R} y1={y(g)} y2={y(g)} style={{ stroke: 'rgb(var(--accent-rgb) / 0.16)' }} strokeWidth="1" />
-          {gi % 2 === 0 && <text x={L - 6} y={y(g) + 3} textAnchor="end" fontSize="9" style={{ fill: 'var(--text-tertiary)' }}>{Math.round(g)}</text>}
+          {gi % 2 === 0 && <text x={L - 6} y={y(g) + 3} textAnchor="end" fontSize="9" style={{ fill: 'var(--text-tertiary)' }}>{g >= 1000 ? `${Math.round(g / 100) / 10}k` : Math.round(g)}</text>}
         </g>
       ))}
       {data.map((_, i) => <line key={i} x1={x(i)} x2={x(i)} y1={T} y2={H - B} style={{ stroke: 'rgb(var(--accent-rgb) / 0.07)' }} strokeWidth="1" />)}

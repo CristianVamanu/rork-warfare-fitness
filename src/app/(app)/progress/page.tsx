@@ -5,6 +5,8 @@ import { saveWeightToHealth } from '@/lib/native/health';
 import { AnalyticsLab } from '@/components/progress/AnalyticsLab';
 import { TrainingCalendar } from '@/components/progress/TrainingCalendar';
 import { Hud } from '@/components/progress/Hud';
+import { ChartsBoard } from '@/components/progress/ChartsBoard';
+import { combatStats } from '@/lib/combatStats';
 import { useState, useEffect, useRef } from 'react';
 import nextDynamic from 'next/dynamic';
 import { motion } from 'framer-motion';
@@ -194,6 +196,7 @@ export default function ProgressPage() {
   }));
 
   const weightUnit = (profile?.weightUnit as 'kg' | 'lbs') ?? 'kg';
+  const boardStats = combatStats(workouts);
 
   // Details behind the stat tiles, from the same loaded workouts.
   const dayMs = 86_400_000;
@@ -274,82 +277,9 @@ export default function ProgressPage() {
           </Hud>
         </div>
 
-        {/* Key stats */}
+        {/* Charts dashboard */}
         <div className="wf-rise" style={{ animationDelay: `${0.05}s` }}>
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-text-secondary mb-2.5">Key stats</p>
-          <div className="grid grid-cols-2 gap-3">
-            {[
-              { icon: Dumbbell, label: 'Total workouts', value: loading ? '…' : String(totalWorkouts), art: '/home/cards/prwall.webp', mask: 'prwall', open: () => setDetail('workouts') },
-              { icon: Flame, label: 'Day streak', value: `${streak} day${streak === 1 ? '' : 's'}`, art: '/home/flame.webp', mask: 'flame', open: () => setDetail('streak') },
-              { icon: Scale, label: 'Current weight', value: formatBodyWeight(profile?.currentWeightKg, weightUnit), art: '/home/cards/pttest.webp', mask: 'pttest', open: () => setDetail('weight') },
-              { icon: Award, label: 'Achievements', value: `${earnedAchievements.size}/${ACHIEVEMENT_DEFS.length}`, art: '/home/cards/level.webp', mask: 'level', open: () => { setTab('milestones'); window.scrollTo({ top: 0 }); } },
-            ].map(({ icon: Icon, label, value, art, mask, open }) => (
-              <Hud onClick={open} key={label} label={`${label}: ${value}. Tap for details.`} className="p-4 wf-holoart" innerStyle={{ '--art': `url('${art}')`, '--art-mask': `url('/progress/art-${mask}.webp')` } as React.CSSProperties}>
-                <span className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'rgb(var(--accent-rgb) / 0.12)', border: '1px solid rgb(var(--accent-rgb) / 0.35)' }}>
-                  <Icon className="w-[18px] h-[18px] text-accent" strokeWidth={1.8} />
-                </span>
-                <p className="text-3xl font-black italic text-white leading-none mt-3 tabular-nums">{value}</p>
-                <p className="text-xs text-text-secondary mt-1">{label}</p>
-              </Hud>
-            ))}
-          </div>
-        </div>
-
-        {/* This week: totals and minutes per day in one card */}
-        <div className="wf-rise" style={{ animationDelay: `${0.07}s` }}>
-          <p className="text-xs font-bold uppercase tracking-[0.14em] text-text-secondary mb-2.5">This week</p>
-          <Hud className="p-4">
-            <div className="grid grid-cols-3 gap-2 mb-4">
-              {[
-                { v: String(weeklySummary?.workoutsCompleted ?? 0), l: 'workouts' },
-                { v: String(volumeData.reduce((a, d) => a + d.minutes, 0)), l: 'minutes' },
-                { v: (weeklySummary?.volumeKg ?? 0).toLocaleString(), l: `${weightUnit} lifted` },
-              ].map((x) => (
-                <div key={x.l}>
-                  <p className="text-2xl font-black italic text-white leading-none tabular-nums">{x.v}</p>
-                  <p className="text-[11px] text-text-tertiary mt-1">{x.l}</p>
-                </div>
-              ))}
-            </div>
-            {loading ? <Skeleton className="h-28 rounded-xl" /> : <WeeklyActivityChart data={volumeData} />}
-            <p className="text-[10px] text-text-tertiary mt-2">Minutes trained each day, Monday to Sunday.</p>
-          </Hud>
-        </div>
-
-        {/* Weight Tracker */}
-        <div className="wf-rise" style={{ animationDelay: `${0.08}s` }}>
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-text-secondary">Body Weight</h2>
-            <Button size="sm" variant="ghost" onClick={() => setWeightModal(true)}>
-              <Plus className="w-3.5 h-3.5" /> Log Weight
-            </Button>
-          </div>
-          <Hud className="p-4">
-            {profile?.currentWeightKg ? (
-              <>
-                <div className="flex items-center gap-3">
-                  <div className="p-2.5 bg-green-400/10 rounded-xl">
-                    <Scale className="w-5 h-5 text-green-400" />
-                  </div>
-                  <div>
-                    <p className="text-2xl font-black text-white">{weightUnit === 'lbs' ? kgToLbs(profile.currentWeightKg) : profile.currentWeightKg} <span className="text-sm text-text-secondary">{weightUnit}</span></p>
-                    <p className="text-xs text-text-tertiary">Last logged weight</p>
-                  </div>
-                </div>
-                {weightHistory.length >= 2 && (
-                  <div className="mt-3">
-                    <WeightHistoryChart data={weightHistory} unit={(profile?.weightUnit as 'kg' | 'lbs') ?? 'kg'} />
-                  </div>
-                )}
-              </>
-            ) : (
-              <div className="text-center py-4">
-                <Scale className="w-8 h-8 text-text-tertiary mx-auto mb-2" />
-                <p className="text-text-secondary text-sm">No weight logged yet</p>
-                <Button size="sm" className="mt-3" onClick={() => setWeightModal(true)}>Log First Weigh-In</Button>
-              </div>
-            )}
-          </Hud>
+          <ChartsBoard consistency={{ value: boardStats.discipline.value, change: boardStats.discipline.change }} onWeight={() => setWeightModal(true)} />
         </div>
 
         </>)}
