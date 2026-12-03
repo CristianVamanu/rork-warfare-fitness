@@ -137,10 +137,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   if (profile.twoFactorPendingSince && pathname !== '/verify-2fa') return <BrandSplash />;
 
   const hideNav = pathname === '/banned' || pathname === '/verify-2fa';
-  // The workout session has its own fixed action bar, and channel and
-  // challenge rooms are chat screens with a message bar: neither shows the
-  // app navigation (bottom bar on phones, side rail on desktop).
-  const showNav = !hideNav && !pathname.startsWith('/training/session') && !/^\/community\/(challenges\/[^/]+|(?!challenges$|prs$)[^/]+)$/.test(pathname);
+  // Only the workout session hides the app navigation (it has its own fixed
+  // action bar). Channel and challenge rooms keep the bottom bar; their
+  // message bar sits just above it (.chat-dock in globals.css).
+  const showNav = !hideNav && !pathname.startsWith('/training/session');
 
   return (
     // No bg-background here — redundant with <body>'s own background-color

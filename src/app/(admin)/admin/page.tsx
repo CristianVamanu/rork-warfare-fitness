@@ -3466,9 +3466,9 @@ function AdminPageInner() {
 
           {channels.some((c) => c.kind === 'ideas') && <IdeasPanel channels={channels} />}
 
-          <div className="flex items-center justify-between">
-            <p className="text-text-secondary text-sm">{channels.length} channel{channels.length !== 1 ? 's' : ''} · shown to members in this order</p>
-            <Button size="sm" onClick={() => { setEditingChannel(null); setChannelForm({ name: '', description: '', emoji: '', photoUploadEnabled: true, videoUploadEnabled: false, maxMediaPerPost: 1, slowModeDays: 0, allowUserPosts: true, kind: 'chat' }); setShowChannelForm(true); }}>
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-text-secondary text-sm min-w-0">{channels.length} channel{channels.length !== 1 ? 's' : ''} · shown in this order</p>
+            <Button size="sm" className="whitespace-nowrap flex-shrink-0" onClick={() => { setEditingChannel(null); setChannelForm({ name: '', description: '', emoji: '', photoUploadEnabled: true, videoUploadEnabled: false, maxMediaPerPost: 1, slowModeDays: 0, allowUserPosts: true, kind: 'chat' }); setShowChannelForm(true); }}>
               <Plus className="w-4 h-4" /> New Channel
             </Button>
           </div>
@@ -3495,39 +3495,38 @@ function AdminPageInner() {
                   </Card>
                 ) : (
                 <Card key={ch.id} className="p-4 lg:p-5 card-float">
+                  {/* Phone-friendly: name and edit/delete on top, settings as chips,
+                      ordering on its own row. */}
                   <div className="flex items-center gap-3">
                     <span className="w-10 h-10 rounded-2xl bg-accent-muted flex items-center justify-center text-lg flex-shrink-0">{ch.emoji || '#'}</span>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-bold text-white"># {ch.name}</p>
-                      <div className="flex gap-3 text-xs text-text-tertiary mt-0.5">
-                        <span>{ch.postCount} posts</span>
-                        {ch.slowModeDays > 0 && <span>Slow: {ch.slowModeDays}d</span>}
-                        {ch.photoUploadEnabled && <span>📷 photos on</span>}
-                        {ch.videoUploadEnabled && <span>🎬 clips on</span>}
-                        {(ch.maxMediaPerPost ?? 1) > 1 && <span>🖼 carousel ×{ch.maxMediaPerPost}</span>}
-                        {ch.allowUserPosts === false && <span className="text-yellow-400">📢 announcement-only</span>}
-                        {ch.kind === 'ideas' && <span className="text-accent">💡 ideas board</span>}
-                      </div>
-                    </div>
-                    <div className="flex gap-0.5 items-center">
-                      {/* Order as members see it. Top puts a channel first
-                          (Start Here, a live challenge, the ideas board). */}
-                      <button onClick={() => moveChannel(ch, 'top')} disabled={savingOrder || channels[0]?.id === ch.id} aria-label="Move to top" title="Move to top" className="p-2 rounded-lg hover:bg-white/5 text-text-tertiary hover:text-accent transition-colors disabled:opacity-25">
-                        <ArrowUpToLine className="w-4 h-4" />
-                      </button>
-                      <button onClick={() => moveChannel(ch, 'up')} disabled={savingOrder || channels[0]?.id === ch.id} aria-label="Move up" title="Move up" className="p-2 rounded-lg hover:bg-white/5 text-text-tertiary hover:text-white transition-colors disabled:opacity-25">
-                        <ArrowUp className="w-4 h-4" />
-                      </button>
-                      <button onClick={() => moveChannel(ch, 'down')} disabled={savingOrder || channels[channels.length - 1]?.id === ch.id} aria-label="Move down" title="Move down" className="p-2 rounded-lg hover:bg-white/5 text-text-tertiary hover:text-white transition-colors disabled:opacity-25">
-                        <ArrowDown className="w-4 h-4" />
-                      </button>
-                      <button onClick={() => startEditChannel(ch)} className="p-2 rounded-lg hover:bg-white/5 text-text-secondary hover:text-white transition-colors">
+                    <p className="flex-1 min-w-0 truncate text-sm font-bold text-white"># {ch.name}</p>
+                    <button onClick={() => startEditChannel(ch)} className="p-2 rounded-lg hover:bg-white/5 text-text-secondary hover:text-white transition-colors">
                         <Edit2 className="w-4 h-4" />
                       </button>
-                      <button onClick={() => handleDeleteChannel(ch)} className="p-2 rounded-lg hover:bg-danger/10 text-text-secondary hover:text-danger transition-colors">
+                    <button onClick={() => handleDeleteChannel(ch)} className="p-2 rounded-lg hover:bg-danger/10 text-text-secondary hover:text-danger transition-colors">
                         <Trash2 className="w-4 h-4" />
                       </button>
-                    </div>
+                  </div>
+                  <div className="mt-2.5 flex flex-wrap gap-1.5 text-[11px] text-text-tertiary">
+                    <span className="whitespace-nowrap rounded-full px-2 py-0.5 bg-white/5">{ch.postCount} posts</span>
+                    {ch.slowModeDays > 0 && <span className="whitespace-nowrap rounded-full px-2 py-0.5 bg-white/5">Slow: {ch.slowModeDays}d</span>}
+                    {ch.photoUploadEnabled && <span className="whitespace-nowrap rounded-full px-2 py-0.5 bg-white/5">📷 photos</span>}
+                    {ch.videoUploadEnabled && <span className="whitespace-nowrap rounded-full px-2 py-0.5 bg-white/5">🎬 clips</span>}
+                    {(ch.maxMediaPerPost ?? 1) > 1 && <span className="whitespace-nowrap rounded-full px-2 py-0.5 bg-white/5">🖼 carousel ×{ch.maxMediaPerPost}</span>}
+                    {ch.allowUserPosts === false && <span className="whitespace-nowrap rounded-full px-2 py-0.5 bg-white/5 text-yellow-400">📢 announcement-only</span>}
+                    {ch.kind === 'ideas' && <span className="whitespace-nowrap rounded-full px-2 py-0.5 bg-white/5 text-accent">💡 ideas board</span>}
+                  </div>
+                  <div className="mt-2 flex items-center justify-end gap-0.5 border-t border-white/5 pt-2">
+                    <span className="mr-auto text-[11px] text-text-tertiary">Order</span>
+                    <button onClick={() => moveChannel(ch, 'top')} disabled={savingOrder || channels[0]?.id === ch.id} aria-label="Move to top" title="Move to top" className="p-2 rounded-lg hover:bg-white/5 text-text-tertiary hover:text-accent transition-colors disabled:opacity-25">
+                        <ArrowUpToLine className="w-4 h-4" />
+                      </button>
+                    <button onClick={() => moveChannel(ch, 'up')} disabled={savingOrder || channels[0]?.id === ch.id} aria-label="Move up" title="Move up" className="p-2 rounded-lg hover:bg-white/5 text-text-tertiary hover:text-white transition-colors disabled:opacity-25">
+                        <ArrowUp className="w-4 h-4" />
+                      </button>
+                    <button onClick={() => moveChannel(ch, 'down')} disabled={savingOrder || channels[channels.length - 1]?.id === ch.id} aria-label="Move down" title="Move down" className="p-2 rounded-lg hover:bg-white/5 text-text-tertiary hover:text-white transition-colors disabled:opacity-25">
+                        <ArrowDown className="w-4 h-4" />
+                      </button>
                   </div>
                 </Card>
                 )

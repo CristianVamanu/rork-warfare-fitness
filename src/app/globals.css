@@ -480,8 +480,9 @@ html.light .chat-bg {
   .app-bg-orb { animation: none; }
 }
 
-/* Custom scrollbar */
-::-webkit-scrollbar { width: 4px; height: 4px; }
+/* No visible scrollbars: pages and panels still scroll by touch, wheel and keys. */
+html, body, * { scrollbar-width: none; }
+::-webkit-scrollbar { width: 0; height: 0; display: none; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 2px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-hover); }
@@ -999,7 +1000,14 @@ html .text-\[10px\] { font-size: 11px; }
 html main.wf-app-main { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px)); }
 /* Chat screens (channels, challenge rooms) have no nav; their own message
    bar reserves the space it needs. */
-html main.wf-app-main[data-chat] { padding-bottom: 0; }
+/* Chat rooms keep the bottom bar; the message bar sits on top of it, and
+   the page leaves room for both. */
+html main.wf-app-main[data-chat] { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 1023px) {
+  main.wf-app-main[data-chat] .chat-dock { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); padding-bottom: 6px; background: none; }
+  main.wf-app-main[data-chat] .chat-dock + .chat-dock { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (min-width: 1024px) { html main.wf-app-main[data-chat] { padding-bottom: 96px; } }
 /* A docked chat bar: lifted clear of the iPhone home indicator, so a tap on
    the box never lands on the swipe-home area. */
 .chat-dock {
