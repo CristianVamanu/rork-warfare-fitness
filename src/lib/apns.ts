@@ -70,10 +70,24 @@ export async function sendApns(deviceToken: string, payload: { title: string; bo
   if (!c) return 'APNs not configured';
   let token: string;
   try { token = providerToken(c); } catch (e) { return `APNs key invalid: ${(e as Error).message}`; }
+  // TestFlight and App Store builds use Apple's production service. A key
+  // created for the other environment, or a development build, gets
+  // BadEnvironmentKeyInToken there: try the sandbox once. A sandbox failure
+  // never deletes the token, since production is where it belongs.
+  const r = await sendVia('https://api.push.apple.com', deviceToken, payload, token);
+  if (typeof r === 'string' && r.includes('BadEnvironmentKeyInToken')) {
+    const s = await sendVia('https://api.sandbox.push.apple.com', deviceToken, payload, token);
+    if (s === 'ok') return 'ok';
+    return `${r} (the key's environment does not match: set it to Sandbox & Production at Apple)`;
+  }
+  return r;
+}
+
+function sendVia(host: string, deviceToken: string, payload: { title: string; body: string; url?: string }, token: string): Promise<'ok' | 'dead' | string> {
   return new Promise((resolve) => {
     let done = false; const finish = (v: 'ok' | 'dead' | string) => { if (!done) { done = true; resolve(v); } };
     let client: http2.ClientHttp2Session;
-    try { client = http2.connect('https://api.push.apple.com'); } catch (e) { return finish(`APNs connect: ${(e as Error).message}`); }
+    try { client = http2.connect(host); } catch (e) { return finish(`APNs connect: ${(e as Error).message}`); }
     client.on('error', (e) => finish(`APNs: ${e.message}`));
     const req = client.request({
       ':method': 'POST', ':path': `/3/device/${deviceToken}`,
