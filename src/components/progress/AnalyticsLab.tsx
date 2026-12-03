@@ -34,11 +34,11 @@ const METRICS: { k: Metric; label: string }[] = [{ k: 'strength', label: 'Streng
 function HoloScan({ art }: { art: string }) {
   const mask = (f: string): React.CSSProperties => ({ WebkitMaskImage: `url(${f})`, maskImage: `url(${f})`, WebkitMaskSize: 'contain', maskSize: 'contain', WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat', WebkitMaskPosition: 'center', maskPosition: 'center' });
   return (
-    <div className="relative w-full h-full" role="img" aria-label="Body scan hologram">
+    <div className="absolute inset-2" role="img" aria-label="Body scan hologram">
       <div className="absolute inset-0 wf-holo-breathe" style={{ ...mask(`/progress/${art}.webp`), background: 'linear-gradient(180deg, var(--accent-light, var(--accent)), var(--accent))' }} />
-      <div className="absolute inset-0" style={{ ...mask(`/progress/${art}-hot.webp`), background: '#fff', opacity: 0.85 }} />
+      <div className="absolute inset-0" style={{ ...mask(`/progress/${art}-hot.webp`), background: '#fff', opacity: 0.6 }} />
       <div className="absolute inset-0 overflow-hidden" style={mask(`/progress/${art}.webp`)}>
-        <div className="wf-holo-sweep absolute inset-x-0 h-[28%]" style={{ background: 'linear-gradient(180deg, transparent, rgb(255 255 255 / 0.75) 85%, #fff)' }} />
+        <div className="wf-holo-sweep absolute inset-x-0 h-[28%]" style={{ background: 'linear-gradient(180deg, transparent, rgb(255 255 255 / 0.55) 85%, rgb(255 255 255 / 0.9))' }} />
       </div>
     </div>
   );
@@ -135,7 +135,8 @@ export function AnalyticsLab() {
     <div className="space-y-5">
       {/* Body scan + composition */}
       <div className="grid grid-cols-[1.15fr_1fr] gap-3 wf-rise">
-        <div className="rounded-[20px] h-[330px] overflow-hidden" style={{ border: '1px solid rgb(var(--accent-rgb) / 0.45)', background: 'radial-gradient(circle at 50% 45%, rgb(var(--accent-rgb) / 0.16), #0A0A0A 72%)', boxShadow: 'var(--hc-card-shadow)' }}>
+        <div className="wf-dark relative rounded-[20px] h-[330px] overflow-hidden" style={{ border: '1px solid rgb(var(--accent-rgb) / 0.45)', backgroundColor: '#0B0B0D', boxShadow: 'var(--hc-card-shadow)' }}>
+          <div aria-hidden className="absolute left-1/2 top-[46%] w-[72%] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ backgroundColor: 'var(--accent)', opacity: 0.13, filter: 'blur(38px)' }} />
           {((profile as { sex?: string } | null)?.sex ?? profile?.onboarding?.sex) === 'female' ? <HoloScan art="scan-female" /> : <HoloScan art="scan-male" />}
         </div>
         <div className="rounded-[20px] p-3.5 flex flex-col" style={GLOW}>
