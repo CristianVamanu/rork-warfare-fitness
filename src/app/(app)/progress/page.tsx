@@ -237,42 +237,49 @@ export default function ProgressPage() {
         </div>
         {tab === 'analytics' && <AnalyticsLab />}
         {tab === 'analytics' && (<>
-        {/* Power Level Hero */}
+        {/* Fitness level */}
         <div className="wf-rise">
-          <Card className="p-5 wf-art" style={{ '--art': "url('/home/cards/level.webp')" } as React.CSSProperties}>
-            <div className="flex items-center justify-between mb-3">
+          <div className="rounded-[20px] p-5" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' }}>
+            <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-xs text-text-secondary uppercase tracking-wider mb-0.5">Fitness Level</p>
-                <p className="text-5xl font-black italic text-white leading-none mt-1">{powerLevel}</p>
-                <p className="text-sm font-bold text-accent mt-1.5">{tier.title}</p>
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-text-secondary">Fitness level</p>
+                <p className="text-6xl font-black italic text-white leading-none mt-2 tabular-nums">{powerLevel}</p>
+                <p className="text-sm font-bold text-accent mt-2 uppercase tracking-wider">{tier.title}</p>
               </div>
+              <span className="w-14 h-14 rounded-2xl flex items-center justify-center flex-shrink-0" style={{ background: 'rgb(var(--accent-rgb) / 0.12)', border: '1px solid rgb(var(--accent-rgb) / 0.4)', boxShadow: '0 0 16px rgb(var(--accent-rgb) / 0.3)' }}>
+                <Zap className="w-7 h-7 text-accent" strokeWidth={1.6} />
+              </span>
             </div>
-            <div className="mt-1">
-              <div className="flex justify-between text-xs text-text-secondary mb-1.5">
-                <span>{xpInLevel} XP</span>
-                <span>{xpPerLevel} XP to next level</span>
+            <div className="mt-4">
+              <div className="flex justify-between text-xs text-text-secondary mb-1.5 tabular-nums">
+                <span>{xpInLevel} / {xpPerLevel} XP</span>
+                <span>{Math.max(0, xpPerLevel - xpInLevel)} XP to next level</span>
               </div>
               <ProgressBar value={xpInLevel} max={xpPerLevel} color="accent" size="sm" />
             </div>
-            <p className="text-xs text-text-tertiary mt-2">{totalXP} total XP earned</p>
-          </Card>
+            <p className="text-xs text-text-tertiary mt-2 tabular-nums">{totalXP.toLocaleString()} total XP earned</p>
+          </div>
         </div>
 
-
-        {/* Stats Grid */}
-        <div className="grid grid-cols-2 gap-3 wf-rise" style={{ animationDelay: `${0.05}s` }}>
-          {[
-            { icon: Dumbbell, label: 'Total Workouts', value: totalWorkouts,                    color: 'text-white', bg: '', art: 'prwall' },
-            { icon: TrendingUp, label: 'Day Streak',   value: `${streak}d`,                    color: 'text-white', bg: '', art: 'flame' },
-            { icon: Scale,      label: 'Current Weight', value: formatBodyWeight(profile?.currentWeightKg, weightUnit), color: 'text-white', bg: '', art: 'pttest' },
-            { icon: Award,      label: 'Achievements', value: `${earnedAchievements.size}/${ACHIEVEMENT_DEFS.length}`, color: 'text-white', bg: '', art: 'level' },
-          ].map(({ icon: Icon, label, value, color, art }) => (
-            <Card key={label} className="p-4 h-[112px] flex flex-col justify-end wf-art" style={{ '--art': art === 'flame' ? "url('/home/flame.webp')" : `url('/home/cards/${art}.webp')` } as React.CSSProperties}>
-              <Icon className={`w-4 h-4 ${color} opacity-70 mb-auto`} strokeWidth={1.8} />
-              <p className="text-2xl font-black italic text-white leading-none">{loading && label === 'Total Workouts' ? '…' : value}</p>
-              <p className="text-xs text-text-secondary mt-0.5">{label}</p>
-            </Card>
-          ))}
+        {/* Key stats */}
+        <div className="wf-rise" style={{ animationDelay: `${0.05}s` }}>
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-text-secondary mb-2.5">Key stats</p>
+          <div className="grid grid-cols-2 gap-3">
+            {[
+              { icon: Dumbbell, label: 'Total workouts', value: loading ? '…' : String(totalWorkouts) },
+              { icon: TrendingUp, label: 'Day streak', value: `${streak}d` },
+              { icon: Scale, label: 'Current weight', value: formatBodyWeight(profile?.currentWeightKg, weightUnit) },
+              { icon: Award, label: 'Achievements', value: `${earnedAchievements.size}/${ACHIEVEMENT_DEFS.length}` },
+            ].map(({ icon: Icon, label, value }) => (
+              <div key={label} className="rounded-[20px] p-4" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' }}>
+                <span className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'rgb(var(--accent-rgb) / 0.12)', border: '1px solid rgb(var(--accent-rgb) / 0.35)' }}>
+                  <Icon className="w-[18px] h-[18px] text-accent" strokeWidth={1.8} />
+                </span>
+                <p className="text-3xl font-black italic text-white leading-none mt-3 tabular-nums">{value}</p>
+                <p className="text-xs text-text-secondary mt-1">{label}</p>
+              </div>
+            ))}
+          </div>
         </div>
 
         {/* Weekly volume — real numbers only, no invented daily breakdown */}
