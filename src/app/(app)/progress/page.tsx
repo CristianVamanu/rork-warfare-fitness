@@ -278,7 +278,7 @@ export default function ProgressPage() {
         {/* Weekly volume — real numbers only, no invented daily breakdown */}
         {weeklySummary && (weeklySummary.workoutsCompleted > 0 || weeklySummary.volumeKg > 0) && (
           <div className="wf-rise" style={{ animationDelay: `${0.07}s` }}>
-            <Card className="p-3.5 flex items-center justify-between relative overflow-hidden">
+            <Card className="p-3.5 flex items-center justify-between relative overflow-hidden" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' }}>
               <div className="flex items-center gap-2">
                 <TrendingUp className="w-4 h-4 text-accent" />
                 <span className="text-[10px] text-text-tertiary font-bold uppercase tracking-wide">This Week</span>
@@ -302,12 +302,12 @@ export default function ProgressPage() {
         {/* Weight Tracker */}
         <div className="wf-rise" style={{ animationDelay: `${0.08}s` }}>
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-base font-bold text-white">Body Weight</h2>
+            <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-text-secondary">Body Weight</h2>
             <Button size="sm" variant="ghost" onClick={() => setWeightModal(true)}>
               <Plus className="w-3.5 h-3.5" /> Log Weight
             </Button>
           </div>
-          <Card className="p-4">
+          <Card className="p-4" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' }}>
             {profile?.currentWeightKg ? (
               <>
                 <div className="flex items-center gap-3">
@@ -341,7 +341,7 @@ export default function ProgressPage() {
         <div className="wf-rise" style={{ animationDelay: `${0.09}s` }}>
           <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
             <div className="flex items-center gap-1.5">
-              <h2 className="text-base font-bold text-white">Body Photos</h2>
+              <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-text-secondary">Body Photos</h2>
               <Lock className="w-3 h-3 text-text-tertiary" />
             </div>
             <div className="flex items-center gap-2 flex-wrap">
@@ -360,7 +360,7 @@ export default function ProgressPage() {
             </div>
             <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoSelected} />
           </div>
-          <Card className="p-4">
+          <Card className="p-4" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' }}>
             <p className="text-xs text-text-tertiary mb-3 flex items-center gap-1.5">
               <Lock className="w-3 h-3" /> Private — only visible to you
             </p>
@@ -416,7 +416,7 @@ export default function ProgressPage() {
             )}
           </Card>
           {compareMode && comparePhotos.length === 2 && (
-            <Card className="p-4 mt-3">
+            <Card className="p-4 mt-3" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' }}>
               <BeforeAfterSlider
                 beforeUrl={comparePhotos[0].photoUrl}
                 afterUrl={comparePhotos[1].photoUrl}
@@ -445,9 +445,9 @@ export default function ProgressPage() {
         {tab === 'analytics' && (<>
         {/* Weekly Activity Chart */}
         <div className="wf-rise" style={{ animationDelay: `${0.1}s` }}>
-          <h2 className="text-base font-bold text-white mb-3">Weekly Activity</h2>
-          <Card className="p-4">
-            <p className="text-xs text-text-secondary mb-3">Minutes trained per day (last 7 workouts)</p>
+          <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-text-secondary mb-3">Weekly Activity</h2>
+          <Card className="p-4" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' }}>
+            <p className="text-xs text-text-secondary mb-3">Minutes trained per day this week</p>
             {loading ? (
               <Skeleton className="h-28 rounded-xl" />
             ) : (
@@ -458,10 +458,21 @@ export default function ProgressPage() {
 
         </>)}
         {tab === 'milestones' && (<>
+        <div className="rounded-[20px] p-5 wf-rise" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' }}>
+          <div className="flex items-end justify-between">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-text-secondary">Achievements</p>
+              <p className="text-xs text-text-tertiary mt-0.5">Collect. Progress. Excel.</p>
+            </div>
+            <p className="text-4xl font-black italic text-accent leading-none tabular-nums">{earnedAchievements.size}<span className="text-white"> / {ACHIEVEMENT_DEFS.length}</span></p>
+          </div>
+          <div className="mt-4"><ProgressBar value={earnedAchievements.size} max={ACHIEVEMENT_DEFS.length} color="accent" size="sm" /></div>
+          <p className="text-[10px] uppercase tracking-wider text-text-tertiary mt-2">Unlocked</p>
+        </div>
         {/* Achievements */}
         <div className="wf-rise" style={{ animationDelay: `${0.15}s` }}>
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-base font-bold text-white">Achievements</h2>
+            <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-text-secondary">Achievements</h2>
             <Badge variant="accent">{earnedAchievements.size}/{ACHIEVEMENT_DEFS.length}</Badge>
           </div>
 
@@ -499,7 +510,7 @@ export default function ProgressPage() {
         {!loading && workouts.length > 0 && (
           <div className="wf-rise" style={{ animationDelay: `${0.2}s` }}>
             <div className="flex items-center justify-between mb-3">
-              <h2 className="text-base font-bold text-white">Recent Sessions</h2>
+              <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-text-secondary">Recent Sessions</h2>
               <Link href="/progress/history" className="text-xs font-medium text-accent flex items-center gap-0.5 hover:underline">
                 Full history <ChevronRight className="w-3 h-3" />
               </Link>

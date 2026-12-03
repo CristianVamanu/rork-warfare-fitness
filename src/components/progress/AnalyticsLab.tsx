@@ -10,7 +10,6 @@
  * time from their logged workouts. Nothing is compared with other members.
  */
 import { useEffect, useMemo, useState } from 'react';
-import nextDynamic from 'next/dynamic';
 import toast from 'react-hot-toast';
 import { ArrowUp, ArrowDown, Minus, ChevronRight, BrainCircuit, Plus } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
@@ -20,7 +19,7 @@ import { kgToLbs } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 
-const TrendChart = nextDynamic(() => import('@/components/progress/TrendChart'), { ssr: false, loading: () => <div className="h-[190px]" /> });
+import TrendChart from '@/components/progress/TrendChart';
 
 const GLOW: React.CSSProperties = { border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' };
 const RANGES = [{ k: '30D', days: 30, points: 11 }, { k: '90D', days: 90, points: 13 }, { k: '1Y', days: 365, points: 14 }] as const;
@@ -201,7 +200,7 @@ export function AnalyticsLab() {
                 </button>
               ))}
             </div>
-            <div className="rounded-[20px] mt-3 pt-3 pr-1 pb-1" style={GLOW}>
+            <div className="rounded-[20px] mt-3 pt-3 px-2 pb-1" style={GLOW}>
               <p className="px-4 text-[10px] font-bold uppercase tracking-[0.14em] text-text-tertiary">{metricLabel} score · last {r.days} days</p>
               <TrendChart data={series.map((s) => ({ t: s.t, v: s[metric] }))} label={metricLabel} />
             </div>
