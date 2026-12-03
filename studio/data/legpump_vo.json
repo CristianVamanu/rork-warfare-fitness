@@ -1,0 +1,47 @@
+{
+ "lines": [
+  {
+   "key": "hook",
+   "text": "That bouncing leg under your desk? Don't stop it.",
+   "start": 0.25,
+   "dur": 2.987
+  },
+  {
+   "key": "uphill",
+   "text": "When you sit still, blood has to climb from your feet, back up to your heart. Uphill.",
+   "start": 3.557,
+   "dur": 4.907
+  },
+  {
+   "key": "pump",
+   "text": "Your calf muscles are the pump. Every squeeze pushes blood up.",
+   "start": 8.783,
+   "dur": 4.011
+  },
+  {
+   "key": "valves",
+   "text": "And one-way valves stop it sliding back down.",
+   "start": 13.114,
+   "dur": 2.944
+  },
+  {
+   "key": "study",
+   "text": "Scientists sat people down for three hours. One leg stayed still. The other fidgeted, one minute in every five.",
+   "start": 16.378,
+   "dur": 7.104
+  },
+  {
+   "key": "result",
+   "text": "Afterwards, the still leg's main artery worked worse. The fidgeting leg's did not.",
+   "start": 23.802,
+   "dur": 4.907
+  },
+  {
+   "key": "cta",
+   "text": "So bounce that leg. Or better, stand up and walk.",
+   "start": 29.029,
+   "dur": 3.2
+  }
+ ],
+ "total": 35.149
+}
