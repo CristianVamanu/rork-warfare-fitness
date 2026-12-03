@@ -2592,7 +2592,9 @@ html.light .text-accent { color: var(--accent-deep) !important; }
 
 /* Fasting screens: one set of colours per theme. Dark by default, the warm
    cream set in light mode. */
-.fast { --fb:var(--surface); --ft:var(--accent-soft, var(--surface-elevated)); --fm:#B3A99D; --fm2:#7F766C; --fc:#171513; --fc2:#211E1A; --fl:#2E2A25; --ftrack:#262320; --fblob:#2A2219; --fsh:0 6px 30px rgba(0,0,0,.35); --fgold:var(--accent); --fpick:color-mix(in srgb, var(--accent-deep) 45%, #000); --fpickb:var(--accent); }
+/* Main text is the theme's own text colour. It was the soft accent tint, which on dark themes is
+   nearly black, so the timer, title and times could not be read. */
+.fast { --fb:var(--surface); --ft:var(--foreground); --fm:var(--text-secondary); --fm2:var(--text-tertiary); --fc:var(--surface-elevated); --fc2:color-mix(in srgb, var(--surface-elevated) 92%, var(--foreground)); --fl:color-mix(in srgb, var(--foreground) 12%, transparent); --ftrack:color-mix(in srgb, var(--foreground) 10%, transparent); --fblob:#2A2219; --fsh:0 6px 30px rgba(0,0,0,.35); --fgold:var(--accent); --fpick:color-mix(in srgb, var(--accent-deep) 45%, #000); --fpickb:var(--accent); }
 html.light .fast { --fb:var(--background); --ft:var(--foreground); --fm:var(--text-secondary); --fm2:#A39486; --fc:#FFFFFF; --fc2:var(--accent-soft, var(--surface-elevated)); --fl:var(--border-subtle); --ftrack:var(--accent-soft, var(--surface-elevated)); --fblob:var(--surface-elevated); --fsh:0 6px 30px color-mix(in srgb, color-mix(in srgb, var(--accent-deep) 45%, #000) 8%, transparent); --fgold:var(--accent-deep); --fpick:rgb(var(--accent-rgb) / 0.14); --fpickb:var(--accent); }
 
 /* Wordmark: silver lettering on dark, dark lettering on light. */
