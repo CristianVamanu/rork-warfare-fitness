@@ -4,6 +4,7 @@ export const dynamic = 'force-dynamic';
 import { saveWeightToHealth } from '@/lib/native/health';
 import { AnalyticsLab } from '@/components/progress/AnalyticsLab';
 import { TrainingCalendar } from '@/components/progress/TrainingCalendar';
+import { Hud } from '@/components/progress/Hud';
 import { useState, useEffect, useRef } from 'react';
 import nextDynamic from 'next/dynamic';
 import { motion } from 'framer-motion';
@@ -19,7 +20,6 @@ import { getLevelTier, xpToNextLevel } from '@/lib/xp';
 import { ACHIEVEMENT_DEFS } from '@/lib/achievements';
 import type { ProgressPhoto } from '@/types';
 import { Header } from '@/components/layout/Header';
-import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Button } from '@/components/ui/Button';
@@ -255,7 +255,7 @@ export default function ProgressPage() {
         {tab === 'analytics' && (<>
         {/* Fitness level */}
         <div className="wf-rise">
-          <button type="button" onClick={() => setDetail('level')} aria-label="Fitness level details" className="block w-full text-left rounded-[20px] p-5 wf-holoart active:scale-[0.99] transition-transform" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)', '--art': "url('/home/cards/level.webp')", '--art-mask': "url('/progress/art-level.webp')" } as React.CSSProperties}>
+          <Hud onClick={() => setDetail('level')} label="Fitness level details" className="p-5 wf-holoart" innerStyle={{ '--art': "url('/home/cards/level.webp')", '--art-mask': "url('/progress/art-level.webp')" } as React.CSSProperties}>
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-bold uppercase tracking-[0.14em] text-text-secondary">Fitness level</p>
@@ -271,7 +271,7 @@ export default function ProgressPage() {
               <ProgressBar value={xpInLevel} max={xpPerLevel} color="accent" size="sm" />
             </div>
             <p className="text-xs text-text-tertiary mt-2 tabular-nums">{Math.max(0, xpPerLevel - xpInLevel)} XP to next level · {totalXP.toLocaleString()} total</p>
-          </button>
+          </Hud>
         </div>
 
         {/* Key stats */}
@@ -284,13 +284,13 @@ export default function ProgressPage() {
               { icon: Scale, label: 'Current weight', value: formatBodyWeight(profile?.currentWeightKg, weightUnit), art: '/home/cards/pttest.webp', mask: 'pttest', open: () => setDetail('weight') },
               { icon: Award, label: 'Achievements', value: `${earnedAchievements.size}/${ACHIEVEMENT_DEFS.length}`, art: '/home/cards/level.webp', mask: 'level', open: () => { setTab('milestones'); window.scrollTo({ top: 0 }); } },
             ].map(({ icon: Icon, label, value, art, mask, open }) => (
-              <button type="button" onClick={open} key={label} aria-label={`${label}: ${value}. Tap for details.`} className="text-left rounded-[20px] p-4 wf-holoart active:scale-[0.98] transition-transform" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)', '--art': `url('${art}')`, '--art-mask': `url('/progress/art-${mask}.webp')` } as React.CSSProperties}>
+              <Hud onClick={open} key={label} label={`${label}: ${value}. Tap for details.`} className="p-4 wf-holoart" innerStyle={{ '--art': `url('${art}')`, '--art-mask': `url('/progress/art-${mask}.webp')` } as React.CSSProperties}>
                 <span className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'rgb(var(--accent-rgb) / 0.12)', border: '1px solid rgb(var(--accent-rgb) / 0.35)' }}>
                   <Icon className="w-[18px] h-[18px] text-accent" strokeWidth={1.8} />
                 </span>
                 <p className="text-3xl font-black italic text-white leading-none mt-3 tabular-nums">{value}</p>
                 <p className="text-xs text-text-secondary mt-1">{label}</p>
-              </button>
+              </Hud>
             ))}
           </div>
         </div>
@@ -298,7 +298,7 @@ export default function ProgressPage() {
         {/* This week: totals and minutes per day in one card */}
         <div className="wf-rise" style={{ animationDelay: `${0.07}s` }}>
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-text-secondary mb-2.5">This week</p>
-          <div className="rounded-[20px] p-4" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' }}>
+          <Hud className="p-4">
             <div className="grid grid-cols-3 gap-2 mb-4">
               {[
                 { v: String(weeklySummary?.workoutsCompleted ?? 0), l: 'workouts' },
@@ -313,7 +313,7 @@ export default function ProgressPage() {
             </div>
             {loading ? <Skeleton className="h-28 rounded-xl" /> : <WeeklyActivityChart data={volumeData} />}
             <p className="text-[10px] text-text-tertiary mt-2">Minutes trained each day, Monday to Sunday.</p>
-          </div>
+          </Hud>
         </div>
 
         {/* Weight Tracker */}
@@ -324,7 +324,7 @@ export default function ProgressPage() {
               <Plus className="w-3.5 h-3.5" /> Log Weight
             </Button>
           </div>
-          <Card className="p-4" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' }}>
+          <Hud className="p-4">
             {profile?.currentWeightKg ? (
               <>
                 <div className="flex items-center gap-3">
@@ -349,7 +349,7 @@ export default function ProgressPage() {
                 <Button size="sm" className="mt-3" onClick={() => setWeightModal(true)}>Log First Weigh-In</Button>
               </div>
             )}
-          </Card>
+          </Hud>
         </div>
 
         </>)}
@@ -377,7 +377,7 @@ export default function ProgressPage() {
             </div>
             <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={handlePhotoSelected} />
           </div>
-          <Card className="p-4" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' }}>
+          <Hud className="p-4">
             <p className="text-xs text-text-tertiary mb-3 flex items-center gap-1.5">
               <Lock className="w-3 h-3" /> Private — only visible to you
             </p>
@@ -431,9 +431,9 @@ export default function ProgressPage() {
                 })}
               </div>
             )}
-          </Card>
+          </Hud>
           {compareMode && comparePhotos.length === 2 && (
-            <Card className="p-4 mt-3" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' }}>
+            <Hud outerClassName="mt-3" className="p-4">
               <BeforeAfterSlider
                 beforeUrl={comparePhotos[0].photoUrl}
                 afterUrl={comparePhotos[1].photoUrl}
@@ -454,7 +454,7 @@ export default function ProgressPage() {
                   </p>
                 );
               })()}
-            </Card>
+            </Hud>
           )}
         </div>
 
@@ -462,7 +462,7 @@ export default function ProgressPage() {
         {tab === 'analytics' && (<>
         </>)}
         {tab === 'milestones' && (<>
-        <div className="rounded-[20px] p-5 wf-rise" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' }}>
+        <Hud outerClassName="wf-rise" className="p-5">
           <div className="flex items-end justify-between">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.14em] text-text-secondary">Achievements</p>
@@ -472,7 +472,7 @@ export default function ProgressPage() {
           </div>
           <div className="mt-4"><ProgressBar value={earnedAchievements.size} max={ACHIEVEMENT_DEFS.length} color="accent" size="sm" /></div>
           <p className="text-[10px] uppercase tracking-wider text-text-tertiary mt-2">Unlocked</p>
-        </div>
+        </Hud>
         {/* Achievements */}
         <div className="wf-rise" style={{ animationDelay: `${0.15}s` }}>
           <div className="flex items-center justify-between mb-3">
@@ -494,12 +494,12 @@ export default function ProgressPage() {
                   {catDefs.map((a) => {
                     const earned = earnedAchievements.has(a.id);
                     return (
-                      <Card key={a.id} className={`p-3.5 transition-all ${earned ? 'border-yellow-400/30' : 'opacity-35'}`}>
+                      <Hud key={a.id} dim={!earned} outerClassName={earned ? '' : 'opacity-40'} className="p-3.5 h-full">
                         <div className="text-2xl mb-1.5">{a.icon}</div>
                         <p className="text-sm font-bold text-white leading-tight">{a.title}</p>
                         <p className="text-xs text-text-secondary mt-0.5">{a.desc}</p>
                         {earned && <Badge variant="success" className="mt-2 text-[10px]">Earned ✓</Badge>}
-                      </Card>
+                      </Hud>
                     );
                   })}
                 </div>

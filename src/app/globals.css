@@ -3303,3 +3303,7 @@ html.light .wf-holoart::after {
   background: repeating-linear-gradient(115deg, var(--accent) 0 2px, transparent 2px 5px); }
 .wf-hud-grid { background-image: linear-gradient(rgb(var(--accent-rgb) / 0.07) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--accent-rgb) / 0.07) 1px, transparent 1px); background-size: 22px 22px; }
 .wf-ring-fill { transition: stroke-dasharray .8s ease; }
+
+/* Art cards inside a scanner frame: the art fills the card, not the corner hatch slot. */
+.wf-hud-in.wf-holoart::after { top: 0; right: 0; bottom: 0; width: auto; height: auto; }
+html:not(.light) .wf-hud-in.wf-holoart::after { left: 0; opacity: 1; }

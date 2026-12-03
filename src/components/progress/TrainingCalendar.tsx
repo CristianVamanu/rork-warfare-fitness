@@ -10,8 +10,8 @@ import { ChevronLeft, ChevronRight, Dumbbell } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getUserWorkouts } from '@/lib/firestore';
 import { toMillis } from '@/lib/combatStats';
+import { Hud } from '@/components/progress/Hud';
 
-const GLOW: React.CSSProperties = { border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' };
 type W = { id: string; completedAt: unknown; duration?: number; exercises?: unknown[] };
 const key = (d: Date) => d.toLocaleDateString('sv-SE');
 const FIRST = 80, ALL = 400;
@@ -55,7 +55,7 @@ export function TrainingCalendar() {
   const loading = rows === null;
 
   return (
-    <div className="rounded-[20px] p-4" style={GLOW}>
+    <Hud className="p-4">
       <div className="flex items-center justify-between">
         <button type="button" onClick={() => step(-1)} disabled={!canBack} aria-label="Previous month" className="w-9 h-9 rounded-full flex items-center justify-center disabled:opacity-30" style={{ background: 'var(--hc-tile-bg)', border: '1px solid var(--hc-tile-border)' }}><ChevronLeft className="w-4 h-4 text-white" /></button>
         <div className="text-center">
@@ -123,6 +123,6 @@ export function TrainingCalendar() {
           })}
         </div>
       )}
-    </div>
+    </Hud>
   );
 }

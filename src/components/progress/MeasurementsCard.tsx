@@ -10,12 +10,12 @@ import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Ruler } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { getRecentEvents } from '@/lib/firestore';
 import { recordMeasurements } from '@/lib/actions';
 import TrendChart from '@/components/progress/TrendChart';
+import { Hud } from '@/components/progress/Hud';
 
 const PARTS = [
   { k: 'waist', label: 'Waist' }, { k: 'chest', label: 'Chest' }, { k: 'hips', label: 'Hips' },
@@ -65,7 +65,7 @@ export function MeasurementsCard() {
 
   const any = PARTS.some((p) => latest(p.k) != null);
   return (
-    <Card className="p-4 space-y-3" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' }}>
+    <Hud className="p-4 space-y-3">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1.5"><Ruler className="w-3.5 h-3.5 text-accent" /><span className="text-[10px] font-bold text-text-tertiary uppercase tracking-wide">Body measurements</span></div>
         <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>Log</Button>
@@ -113,6 +113,6 @@ export function MeasurementsCard() {
           <Button className="w-full" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
         </div>
       </Modal>
-    </Card>
+    </Hud>
   );
 }

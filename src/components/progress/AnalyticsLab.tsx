@@ -11,7 +11,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { ArrowUp, ArrowDown, Minus, ChevronRight, BrainCircuit, Plus, Dumbbell, HeartPulse, CalendarCheck, BicepsFlexed, Droplets, TrendingUp } from 'lucide-react';
+import { ArrowUp, ArrowDown, Minus, ChevronRight, Plus, Dumbbell, HeartPulse, CalendarCheck, TrendingUp } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getUserWorkouts, getRecentEvents } from '@/lib/firestore';
 import { recordBodyFat } from '@/lib/actions';
@@ -21,6 +21,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 
 import TrendChart from '@/components/progress/TrendChart';
+import { Hud } from '@/components/progress/Hud';
 
 const GLOW: React.CSSProperties = { border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' };
 // `load`: how many recent workouts each view needs. Only the month is loaded until a longer view is opened.
@@ -46,16 +47,15 @@ function HoloScan({ art }: { art: string }) {
   );
 }
 
-/**
- * A scanner-style frame: cut corners, a thin accent edge and a soft glow, all
- * from the theme's accent. `dark` keeps a black screen behind the hologram.
- */
-function Hud({ children, className = '', dark, dim, as, onClick, ariaPressed, ariaBusy }: { children: React.ReactNode; className?: string; dark?: boolean; dim?: boolean; as?: 'button'; onClick?: () => void; ariaPressed?: boolean; ariaBusy?: boolean }) {
-  const inner = <span className={`wf-hud-in block relative ${dark ? 'wf-hud-dark wf-dark' : ''} ${className}`}>{children}</span>;
-  const cls = `wf-hud-glow block ${dim ? 'wf-hud-dim' : ''}`;
-  return as === 'button'
-    ? <button type="button" onClick={onClick} aria-pressed={ariaPressed} className={`${cls} text-left active:scale-[0.98] transition-transform`}><span className="wf-hud block h-full">{inner}</span></button>
-    : <div className={cls} aria-busy={ariaBusy}><div className="wf-hud h-full">{inner}</div></div>;
+/** Generated artwork kept as a brightness mask, painted in the theme accent. */
+function HoloIcon({ name, size }: { name: 'lean' | 'fat' | 'brain'; size: number }) {
+  const m = (f: string): React.CSSProperties => ({ WebkitMaskImage: `url(/progress/icon-${f}.webp)`, maskImage: `url(/progress/icon-${f}.webp)`, WebkitMaskSize: 'contain', maskSize: 'contain', WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat', WebkitMaskPosition: 'center', maskPosition: 'center' });
+  return (
+    <span aria-hidden className="relative flex-shrink-0 block" style={{ width: size, height: size, filter: 'drop-shadow(0 0 6px rgb(var(--accent-rgb) / 0.55))' }}>
+      <span className="absolute inset-0" style={{ ...m(name), background: 'linear-gradient(180deg, var(--accent-light, var(--accent)), var(--accent))' }} />
+      <span className="absolute inset-0" style={{ ...m(`${name}-hot`), background: '#fff', opacity: 0.55 }} />
+    </span>
+  );
 }
 
 function Delta({ v, suffix = '' }: { v: number | null; suffix?: string }) {
@@ -198,9 +198,9 @@ export function AnalyticsLab() {
                 </span>
               </button>
               <div className="mt-auto rounded-xl px-2.5" style={{ background: 'var(--hc-tile-bg)', border: '1px solid var(--hc-tile-border)' }}>
-                {[{ Icon: BicepsFlexed, label: 'Lean mass', v: leanKg }, { Icon: Droplets, label: 'Fat mass', v: fatKg }].map(({ Icon, label, v }, i) => (
+                {([{ icon: 'lean', label: 'Lean mass', v: leanKg }, { icon: 'fat', label: 'Fat mass', v: fatKg }] as const).map(({ icon, label, v }, i) => (
                   <div key={label} className="flex items-center gap-2.5 py-2.5" style={i ? { borderTop: '1px solid var(--hc-divider)' } : undefined}>
-                    <span className="w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0" style={{ background: 'rgb(var(--accent-rgb) / 0.12)', border: '1px solid rgb(var(--accent-rgb) / 0.4)', boxShadow: '0 0 10px rgb(var(--accent-rgb) / 0.3)' }}><Icon className="w-[18px] h-[18px] text-accent" strokeWidth={1.7} /></span>
+                    <HoloIcon name={icon} size={40} />
                     <span className="min-w-0">
                       <span className="block text-[10px] uppercase tracking-wider text-text-secondary">{label}</span>
                       <span className="block text-xl font-black text-white leading-tight tabular-nums">{v ? mass(v) : '—'} <span className="text-xs font-semibold text-text-secondary">{unit}</span></span>
@@ -222,8 +222,8 @@ export function AnalyticsLab() {
 
       {/* Insight */}
       {insight && (
-        <Hud as="button" onClick={() => insight.lines.length > 0 && setInsightOpen(true)} className="w-full px-3.5 py-3 flex items-center gap-3 text-left wf-rise">
-          <BrainCircuit className="w-9 h-9 text-accent flex-shrink-0" strokeWidth={1.3} style={{ filter: 'drop-shadow(0 0 6px rgb(var(--accent-rgb) / 0.7))' }} />
+        <Hud onClick={() => insight.lines.length > 0 && setInsightOpen(true)} label="Training insight details" className="w-full px-3.5 py-3 flex items-center gap-3 text-left wf-rise">
+          <HoloIcon name="brain" size={48} />
           <span className="w-px self-stretch" style={{ background: 'var(--hc-divider)' }} />
           <span className="min-w-0 flex-1">
             <span className="block text-xs font-bold uppercase tracking-[0.16em] text-accent">Training insight</span>
@@ -272,7 +272,7 @@ export function AnalyticsLab() {
           <>
             <div className="grid grid-cols-3 gap-2">
               {METRICS.map(({ k, label, Icon }) => (
-                <Hud as="button" key={k} onClick={() => setMetric(k)} ariaPressed={metric === k} dim={metric !== k} className="px-2.5 pt-2.5 pb-2 text-left w-full h-full">
+                <Hud key={k} onClick={() => setMetric(k)} pressed={metric === k} outerClassName="h-full" dim={metric !== k} className="px-2.5 pt-2.5 pb-2 text-left w-full h-full">
                   <Icon className="w-6 h-6 text-accent" strokeWidth={1.7} style={{ filter: 'drop-shadow(0 0 4px rgb(var(--accent-rgb) / 0.6))' }} />
                   <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-text-secondary mt-1.5 truncate">{label}</p>
                   <Delta v={change(k)} />
@@ -281,7 +281,7 @@ export function AnalyticsLab() {
                 </Hud>
               ))}
             </div>
-            <Hud className="mt-3 pt-3 px-2 pb-1" ariaBusy={!live}>
+            <Hud outerClassName="mt-3" className="pt-3 px-2 pb-1" busy={!live}>
               <p className="px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-text-tertiary">{metricLabel} score · last {r.days} days</p>
               <TrendChart data={series.map((s) => ({ t: s.t, v: s[metric] }))} label={metricLabel} />
             </Hud>
