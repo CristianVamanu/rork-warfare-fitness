@@ -64,6 +64,7 @@ export default function ProgressPage() {
   const [weeklySummary, setWeeklySummary] = useState<WeeklySummary | null>(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoViewer, setPhotoViewer] = useState<ProgressPhoto | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<ProgressPhoto | null>(null);
   const [compareMode, setCompareMode] = useState(false);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const photoInputRef = useRef<HTMLInputElement>(null);
@@ -365,6 +366,12 @@ export default function ProgressPage() {
                           {p.weightKg && <p className="text-[9px] text-white/70 leading-none mt-0.5">{formatBodyWeight(p.weightKg, weightUnit)}</p>}
                         </div>
                       )}
+                      {!compareMode && (
+                        <button type="button" aria-label="Delete this photo" onClick={(e) => { e.stopPropagation(); setConfirmDelete(p); }}
+                          className="absolute top-1 right-1 w-7 h-7 rounded-full flex items-center justify-center bg-black/60 border border-white/20 active:scale-90 transition-transform">
+                          <Trash2 className="w-3.5 h-3.5 text-red-400" />
+                        </button>
+                      )}
                       {compareMode && (
                         <div className={`absolute top-1 right-1 w-4 h-4 rounded-full border flex items-center justify-center ${selected ? 'bg-accent border-accent' : 'border-white/50 bg-black/30'}`}>
                           {selected && <span className="text-[9px] font-bold text-black">{compareIds.indexOf(p.id) + 1}</span>}
@@ -520,6 +527,17 @@ export default function ProgressPage() {
             <Button className="w-full mt-3 !text-white" onClick={() => { setDetail(null); setWeightModal(true); }}>Log weight</Button>
           </div>
         )}
+      </Modal>
+
+      {/* Delete a photo from the grid */}
+      <Modal open={!!confirmDelete} onClose={() => setConfirmDelete(null)} title="Delete this photo?">
+        <p className="text-sm text-text-secondary">It is removed for good. This cannot be undone.</p>
+        <div className="grid grid-cols-2 gap-2 mt-4">
+          <Button variant="ghost" onClick={() => setConfirmDelete(null)}>Cancel</Button>
+          <Button className="!bg-red-500 !text-white" onClick={async () => { const p = confirmDelete; setConfirmDelete(null); if (p) { await handleDeletePhoto(p); setCompareIds((ids) => ids.filter((i) => i !== p.id)); } }}>
+            <Trash2 className="w-4 h-4" /> Delete
+          </Button>
+        </div>
       </Modal>
 
       {/* New progress photo: today's weight */}
