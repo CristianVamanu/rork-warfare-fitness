@@ -1,4 +1,5 @@
 import 'server-only';
+import { packPrint, type PackPrint } from '@/lib/challengePack';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 
 /** The teaser of one challenge for the public share page. Live and closed
@@ -11,6 +12,8 @@ export interface PublicChallenge {
   difficulty: string;
   status: 'live' | 'closed';
   cover: { url: string; type: 'image' | 'video'; posterURL: string | null } | null;
+  /** The challenge's printed pack, as the app shows it. The picture when there is no cover. */
+  print: PackPrint;
   entryCount: number;
   verifiedCount: number;
   endsAt: string | null;
@@ -25,6 +28,7 @@ function toPublic(id: string, c: FirebaseFirestore.DocumentData): PublicChalleng
     category: c.category ? String(c.category).slice(0, 40) : null,
     difficulty: String(c.difficulty ?? 'standard'),
     status: c.status,
+    print: packPrint({ id, title: String(c.title ?? ''), brief: c.brief, category: c.category, pack: c.pack, kind: c.kind, days: c.days }),
     cover: first ? { url: String(first.url), type: first.type === 'video' ? 'video' : 'image', posterURL: first.posterURL ? String(first.posterURL) : null } : null,
     entryCount: Number(c.entryCount) || 0,
     verifiedCount: Number(c.verifiedCount) || 0,

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { PrintedPack } from '@/components/challenges/PrintedPack';
 import Link from 'next/link';
 import { Users, CheckCircle2, ChevronRight } from 'lucide-react';
 import { getPublicPrograms } from '@/lib/publicPrograms';
@@ -85,7 +86,11 @@ function Card({ c, muted }: { c: PublicChallenge; muted?: boolean }) {
           // eslint-disable-next-line @next/next/no-img-element
           <img src={cover} alt="" className="absolute inset-0 w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500" />
         ) : (
-          <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 70% 60% at 50% 40%, rgba(245,166,35,0.3), rgba(0,0,0,0.7) 100%)' }} />
+          <>
+            <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 70% 60% at 50% 40%, rgba(245,166,35,0.3), rgba(0,0,0,0.7) 100%)' }} />
+            {/* No cover uploaded: the challenge's own pack, as in the app. */}
+            <div className="absolute inset-x-0 top-[9%] flex justify-center"><PrintedPack print={c.print} w={190} className="drop-shadow-[0_18px_40px_rgba(0,0,0,0.7)]" /></div>
+          </>
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
         <span className={`absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-black tracking-wider uppercase ${c.status === 'live' ? 'bg-accent text-black' : 'bg-white/15 text-white'}`}>

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { PrintedPack } from '@/components/challenges/PrintedPack';
 import { notFound } from 'next/navigation';
 import { Users, CheckCircle2, Flame } from 'lucide-react';
 import { getPublicPrograms } from '@/lib/publicPrograms';
@@ -73,7 +74,11 @@ export default async function PublicChallengePage({ params, searchParams }: {
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={coverImg} alt="" className="absolute inset-0 w-full h-full object-cover" />
                 ) : (
-                  <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 70% 60% at 50% 40%, rgba(245,166,35,0.3), rgba(0,0,0,0.7) 100%)' }} />
+                  <>
+            <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 70% 60% at 50% 40%, rgba(245,166,35,0.3), rgba(0,0,0,0.7) 100%)' }} />
+            {/* No cover uploaded: the challenge's own pack, as in the app. */}
+            <div className="absolute inset-x-0 top-[9%] flex justify-center"><PrintedPack print={c.print} w={250} className="drop-shadow-[0_18px_40px_rgba(0,0,0,0.7)]" /></div>
+          </>
                 )}
                 <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
                 <div className="absolute top-4 left-4 flex items-center gap-2">
