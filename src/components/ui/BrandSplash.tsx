@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { BrandVideo } from './BrandVideo';
 
 /**
  * Full-screen brand hold — the same burning-logo clip the landing page and
@@ -86,19 +85,17 @@ export function BrandSplash({ label = 'Loading', gated = false }: { label?: stri
         />
         <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[440px] h-[440px] rounded-full bg-accent/[0.10] blur-3xl" />
       </div>
-      {/* The glow sits on the wrapper, which is rounded like the logo; on the
-          video itself iPhone drew it around a square. */}
-      <div className="relative w-32 h-32 rounded-2xl shadow-glow-accent">
-        {/* In the apps: the still logo only. The clip is 940 KB, the largest
-            download on a cold start, and on a slow connection it competed
-            with the app itself for the same bandwidth. */}
-        <BrandVideo className="w-full h-full rounded-2xl object-cover" still={typeof navigator !== 'undefined' && navigator.userAgent.includes('WarfareFitnessNative')} />
+      {/* The wordmark in the brand type (Barlow Condensed, as on the landing).
+          Text, not an image or a clip: nothing to download before it shows. */}
+      <div className="relative text-center select-none" style={{ fontFamily: "'Barlow Condensed', 'DM Sans', system-ui, sans-serif" }}>
+        <div className="text-white uppercase italic font-extrabold leading-[.85] tracking-[-0.01em] text-[64px]" style={{ textShadow: '0 0 34px rgb(var(--accent-rgb) / .35)' }}>Warfare</div>
+        <div className="mt-1 uppercase font-bold text-accent text-[17px] tracking-[0.62em] pl-[0.62em]">Fitness</div>
       </div>
-      {/* Same width as the logo, sitting just under it. The track is faint;
+      {/* Sitting just under the wordmark. The track is faint;
           the fill is the brand accent with a soft glow so it reads on the
           dark ground without shouting. */}
       <div
-        className="relative mt-5 w-32 h-[3px] rounded-full bg-white/10 overflow-hidden"
+        className="relative mt-7 w-48 h-[3px] rounded-full bg-white/10 overflow-hidden"
         role="progressbar"
         aria-label={label}
         aria-valuemin={0}
@@ -109,6 +106,8 @@ export function BrandSplash({ label = 'Loading', gated = false }: { label?: stri
           className="h-full rounded-full bg-accent shadow-[0_0_10px] shadow-accent/70 transition-[width] duration-300 ease-out motion-reduce:transition-none"
           style={{ width: `${progress}%` }}
         />
+        {/* A light sweeping along the bar, so it always looks alive. */}
+        <div aria-hidden className="wf-splash-sweep absolute inset-y-0 w-10 motion-reduce:hidden" style={{ background: 'linear-gradient(90deg, transparent, rgba(255,255,255,.75), transparent)' }} />
       </div>
       <span className="sr-only" role="status">{label}</span>
     </div>

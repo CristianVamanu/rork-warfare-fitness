@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import toast from 'react-hot-toast';
-import { Plus } from 'lucide-react';
+import { Plus, Minus } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/contexts/AuthContext';
@@ -13,7 +13,38 @@ import type { WorkoutScore } from '@/lib/strength/server';
 import type { ExerciseModel } from '@/lib/strength/engine';
 import { StrengthResults } from './StrengthResults';
 
-const field = 'mt-1 w-full rounded-xl bg-surface-elevated border border-white/10 px-3 py-2.5 text-base text-white';
+// Home's card language: dark gradient fill, amber edge glowing at the bottom.
+const GLOW: React.CSSProperties = { border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' };
+const ROUND = 'w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 active:scale-90 transition-transform disabled:opacity-35';
+const ROUND_STYLE: React.CSSProperties = { background: 'rgb(var(--accent-rgb) / .12)', border: '1px solid rgb(var(--accent-rgb) / .45)' };
+const Label = ({ children }: { children: React.ReactNode }) => <p className="text-[10px] font-bold tracking-[0.22em] uppercase text-accent">{children}</p>;
+
+/** A number with − and + either side; tap the number to type it. */
+function Stepper({ label, value, set, step, min = 0, decimals = false, big = false, suffix }: {
+  label: string; value: string; set: (v: string) => void; step: number; min?: number; decimals?: boolean; big?: boolean; suffix?: string;
+}) {
+  const n = Number(value) || 0;
+  const bump = (d: number) => { const v = Math.max(min, Math.round((n + d) * 100) / 100); set(String(v)); };
+  return (
+    <div className={`rounded-[20px] ${big ? 'px-4 py-4' : 'px-3 py-3'}`} style={GLOW}>
+      <div className="text-center"><Label>{label}</Label></div>
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <button type="button" aria-label={`Less ${label}`} onClick={() => bump(-step)} disabled={n <= min} className={ROUND} style={ROUND_STYLE}><Minus className="w-4 h-4 text-white" strokeWidth={2.6} /></button>
+        <div className="flex items-baseline justify-center min-w-0">
+          <input
+            inputMode={decimals ? 'decimal' : 'numeric'} aria-label={label} value={value} placeholder="0"
+            onChange={(e) => set(e.target.value.replace(decimals ? /[^0-9.]/g : /\D/g, ''))}
+            onFocus={(e) => e.currentTarget.select()}
+            className={`bg-transparent text-center font-black text-white outline-none tabular-nums w-full min-w-0 placeholder:text-white/25 ${big ? 'text-[54px] leading-none' : 'text-[30px] leading-none'}`}
+            style={{ textShadow: big ? '0 0 28px rgb(var(--accent-rgb) / .45)' : undefined }}
+          />
+          {suffix && <span className="ml-1 text-sm font-bold text-text-secondary">{suffix}</span>}
+        </div>
+        <button type="button" aria-label={`More ${label}`} onClick={() => bump(step)} className={ROUND} style={ROUND_STYLE}><Plus className="w-4 h-4 text-white" strokeWidth={2.6} /></button>
+      </div>
+    </div>
+  );
+}
 
 /**
  * Log one lift straight from the Ranks pages. It is saved as a short workout
@@ -62,28 +93,43 @@ export function LogLift({ lifts, fixed, onLogged, label = 'Log a lift' }: { lift
         ) : (
           <div className="space-y-3">
             {!fixed && (
-              <label className="block text-xs text-text-secondary">Lift
-                <select className={field} value={id} onChange={(e) => setId(e.target.value)}>{lifts.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
-              </label>
-            )}
-            <div className="grid grid-cols-3 gap-2">
-              {model?.metric !== 'reps' && (
-                <label className="text-xs text-text-secondary">{model?.metric === 'system' ? `Added (${unit})` : `Weight (${unit})`}
-                  <input inputMode="decimal" className={field} value={weight} placeholder={model?.metric === 'system' ? '0' : ''} onChange={(e) => setWeight(e.target.value.replace(/[^0-9.]/g, ''))} />
-                </label>
-              )}
-              <label className="text-xs text-text-secondary">Reps<input inputMode="numeric" className={field} value={reps} onChange={(e) => setReps(e.target.value.replace(/\D/g, ''))} /></label>
-              <label className="text-xs text-text-secondary">Sets<input inputMode="numeric" className={field} value={sets} onChange={(e) => setSets(e.target.value.replace(/\D/g, ''))} /></label>
-            </div>
-            {model?.metric !== 'reps' && (
-              <div role="group" aria-label="Reps left in reserve (optional)" className="flex items-center gap-1.5">
-                <span className="text-xs text-text-secondary mr-1">Reps left (optional)</span>
-                {[0, 1, 2, 3, 4].map((n) => (
-                  <button key={n} type="button" aria-pressed={rir === n} onClick={() => setRir(rir === n ? undefined : n)} className={`min-w-[36px] h-9 rounded-full text-xs font-bold border ${rir === n ? 'bg-accent text-black border-accent' : 'border-white/12 text-text-secondary'}`}>{n === 4 ? '4+' : n}</button>
-                ))}
+              <div>
+                <Label>Lift</Label>
+                {/* Chips instead of the phone's own drop-down. */}
+                <div role="radiogroup" aria-label="Lift" className="mt-2 -mx-1 px-1 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+                  {lifts.map((m) => {
+                    const on = m.id === id;
+                    return (
+                      <button key={m.id} type="button" role="radio" aria-checked={on} onClick={() => setId(m.id)}
+                        className={`flex-shrink-0 px-4 h-10 rounded-full text-sm font-bold whitespace-nowrap transition-all ${on ? 'text-black' : 'text-white'}`}
+                        style={on ? { background: 'linear-gradient(180deg, var(--accent-light), var(--accent))', boxShadow: '0 0 22px rgb(var(--accent-rgb) / .5)' } : { background: 'rgb(255 255 255 / .05)', border: '1px solid rgb(var(--accent-rgb) / .3)' }}>
+                        {m.name}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
-            <p className="text-[11px] text-text-tertiary">Log working sets only, not warm-ups. This is saved as a short workout and rated straight away.</p>
+            {model?.metric !== 'reps' && (
+              <Stepper big decimals label={model?.metric === 'system' ? 'Added weight' : 'Weight'} suffix={unit} value={weight} set={setWeight} step={unit === 'kg' ? 2.5 : 5} />
+            )}
+            <div className="grid grid-cols-2 gap-2">
+              <Stepper label="Reps" value={reps} set={setReps} step={1} min={1} />
+              <Stepper label="Sets" value={sets} set={setSets} step={1} min={1} />
+            </div>
+            {model?.metric !== 'reps' && (
+              <div className="rounded-[20px] px-3 py-3" style={GLOW}>
+                <div className="text-center"><Label>Reps left in the tank · optional</Label></div>
+                <div role="group" aria-label="Reps left in reserve (optional)" className="mt-2 flex justify-center gap-2">
+                  {[0, 1, 2, 3, 4].map((n) => (
+                    <button key={n} type="button" aria-pressed={rir === n} onClick={() => setRir(rir === n ? undefined : n)}
+                      className={`w-11 h-11 rounded-full text-sm font-black transition-all ${rir === n ? 'text-black' : 'text-white'}`}
+                      style={rir === n ? { background: 'linear-gradient(180deg, var(--accent-light), var(--accent))', boxShadow: '0 0 18px rgb(var(--accent-rgb) / .55)' } : ROUND_STYLE}>{n === 4 ? '4+' : n}</button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <p className="text-[11px] text-text-tertiary text-center">Log working sets only, not warm-ups. Saved as a short workout and rated straight away.</p>
             <Button fullWidth loading={busy} onClick={save}>Save and rate</Button>
           </div>
         )}

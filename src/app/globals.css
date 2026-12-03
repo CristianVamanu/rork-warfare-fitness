@@ -3248,3 +3248,7 @@ html.wf-native-ios input, html.wf-native-ios textarea, html.wf-native-ios select
 /* Home: the native apps' notification offer sits straight under the hero block. */
 .wf-home-stack > .wf-home-top { order: -1; }
 @media (min-width: 1024px) { .wf-home-stack > .wf-home-ask { display: none; } }
+
+/* Loading screen: a light sweeping along the progress bar. */
+@keyframes wf-splash-sweep { from { left: -40px; } to { left: 100%; } }
+.wf-splash-sweep { animation: wf-splash-sweep 1.15s cubic-bezier(.4,0,.2,1) infinite; }
