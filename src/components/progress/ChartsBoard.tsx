@@ -7,10 +7,10 @@
  * Every value comes from the member's own logged workouts and weigh-ins.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { BarChart3, Dumbbell, HeartPulse, Scale, CalendarDays, ChevronDown, ChevronRight, ArrowUp, ArrowDown, Minus } from 'lucide-react';
+import { BarChart3, Dumbbell, Timer, Target, Scale, CalendarDays, ChevronDown, ChevronRight, ArrowUp, ArrowDown, Minus } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { getUserWorkouts, getWeightHistory } from '@/lib/firestore';
-import { splitWorkout, toMillis, type StatWorkout } from '@/lib/combatStats';
+import { toMillis, type StatWorkout } from '@/lib/combatStats';
 import { isCardioName } from '@/lib/timedHold';
 import { kgToLbs } from '@/lib/utils';
 import TrendChart from '@/components/progress/TrendChart';
@@ -23,9 +23,9 @@ const RANGES = [
   { k: '1Y', days: 365, step: 30, load: 400 },
 ] as const;
 type Range = typeof RANGES[number]['k'];
-type View = 'volume' | 'strength' | 'cardio' | 'weight';
+type View = 'volume' | 'strength' | 'time' | 'weight';
 type Set = { weight?: number; reps?: number; completed?: boolean };
-type Ex = { name?: string; sets?: Set[] };
+type Ex = { name?: string; sets?: Set[]; muscleGroup?: string };
 type W = StatWorkout & { totalWeightLifted?: number };
 
 const sets = (e: Ex) => (Array.isArray(e.sets) ? e.sets : []).filter((s) => s && s.completed !== false);
@@ -33,6 +33,26 @@ const volumeOf = (w: W) => {
   if (w.totalWeightLifted && w.totalWeightLifted > 0) return w.totalWeightLifted;
   return ((w.exercises ?? []) as Ex[]).reduce((a, e) => a + sets(e).reduce((b, s) => b + (Number(s.weight) || 0) * (Number(s.reps) || 0), 0), 0);
 };
+// The muscle group an exercise works: its own tag when it has one, else read from its name.
+const GROUPS = ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core'] as const;
+function groupOf(e: Ex): typeof GROUPS[number] | null {
+  const tag = (e.muscleGroup || '').toLowerCase(), n = (e.name || '').toLowerCase();
+  const has = (s: string, ...k: string[]) => k.some((x) => s.includes(x));
+  const t = `${tag} ${n}`;
+  if (has(tag, 'chest', 'pec')) return 'Chest';
+  if (has(tag, 'back', 'lat')) return 'Back';
+  if (has(tag, 'leg', 'quad', 'hamstring', 'glute', 'calf', 'calves')) return 'Legs';
+  if (has(tag, 'shoulder', 'delt')) return 'Shoulders';
+  if (has(tag, 'arm', 'bicep', 'tricep', 'forearm')) return 'Arms';
+  if (has(tag, 'core', 'ab')) return 'Core';
+  if (has(t, 'squat', 'lunge', 'leg ', 'leg-', 'calf', 'deadlift', 'hip thrust', 'glute', 'step-up', 'step up')) return 'Legs';
+  if (has(t, 'bench', 'chest', 'fly', 'flye', 'push-up', 'push up', 'pushup', 'dip')) return 'Chest';
+  if (has(t, 'row', 'pull', 'lat ', 'chin', 'pulldown')) return 'Back';
+  if (has(t, 'shoulder', 'overhead', 'military', 'lateral raise', 'front raise', 'delt', 'face pull', 'arnold')) return 'Shoulders';
+  if (has(t, 'curl', 'tricep', 'skull', 'extension', 'kickback')) return 'Arms';
+  if (has(t, 'plank', 'crunch', 'sit-up', 'sit up', 'ab ', 'abs', 'hollow', 'leg raise', 'russian twist', 'mountain climber')) return 'Core';
+  return null;
+}
 const fmtK = (v: number) => (v >= 10_000 ? `${Math.round(v / 100) / 10}k` : v >= 1000 ? `${Math.round(v / 100) / 10}k` : String(Math.round(v)));
 
 function Change({ v, unit = '', good = 'up' }: { v: number | null; unit?: string; good?: 'up' | 'down' }) {
@@ -112,9 +132,17 @@ export function ChartsBoard({ consistency, onWeight }: { consistency: { value: n
   }, [R.days, R.step, from, now]);
 
   const volume = buckets.map((b) => ({ t: b.t, v: Math.round(conv(inRange.filter((x) => x.t >= b.a && x.t < b.b).reduce((a, x) => a + volumeOf(x.w), 0))) }));
-  const cardioBuckets = buckets.map((b) => ({ t: b.t, v: Math.round(inRange.filter((x) => x.t >= b.a && x.t < b.b).reduce((a, x) => a + splitWorkout(x.w).cardioMinutes, 0)) }));
-  const cardioTotal = Math.round(inRange.reduce((a, x) => a + splitWorkout(x.w).cardioMinutes, 0));
-  const cardioPrev = Math.round(prev.reduce((a, x) => a + splitWorkout(x.w).cardioMinutes, 0));
+  const mins = (w: W) => Math.max(0, Number(w.duration) || 0);
+  const timeBuckets = buckets.map((b) => ({ t: b.t, v: Math.round(inRange.filter((x) => x.t >= b.a && x.t < b.b).reduce((a, x) => a + mins(x.w), 0)) }));
+  const timeTotal = Math.round(inRange.reduce((a, x) => a + mins(x.w), 0));
+  const timePrev = Math.round(prev.reduce((a, x) => a + mins(x.w), 0));
+  const groupSets = useMemo(() => {
+    const m = new Map<string, number>(GROUPS.map((g) => [g, 0]));
+    for (const { w } of inRange) for (const e of (w.exercises ?? []) as Ex[]) { const g = groupOf(e); if (g) m.set(g, (m.get(g) ?? 0) + sets(e).length); }
+    return GROUPS.map((g) => ({ g, n: m.get(g) ?? 0 }));
+  }, [inRange]);
+  const groupMax = Math.max(1, ...groupSets.map((x) => x.n));
+  const sessions = inRange.length;
 
   // Lifts with a weight in this range, most logged first.
   const lifts = useMemo(() => {
@@ -140,10 +168,10 @@ export function ChartsBoard({ consistency, onWeight }: { consistency: { value: n
   const cells = Array.from({ length: 30 }, (_, i) => { const a = now - (30 - i) * cellDays * DAY; const n = (rows ?? []).filter((w) => { const t = toMillis(w.completedAt); return t !== null && t >= a && t < a + cellDays * DAY; }).length; return n; });
   const cellMax = Math.max(1, ...cells);
 
-  const big = view === 'volume' ? { title: 'Workout volume', Icon: BarChart3, data: volume, show: (v: number) => `${fmtK(v)} ${unit}`, unitAxis: unit }
-    : view === 'strength' ? { title: liftName ? `${liftName}` : 'Strength', Icon: Dumbbell, data: liftPts, show: (v: number) => `${v} ${unit}`, unitAxis: unit }
-    : view === 'cardio' ? { title: 'Cardio minutes', Icon: HeartPulse, data: cardioBuckets, show: (v: number) => `${v} min`, unitAxis: 'min' }
-    : { title: 'Body weight', Icon: Scale, data: wPts, show: (v: number) => `${v} ${unit}`, unitAxis: unit };
+  const big = view === 'volume' ? { title: 'Volume', Icon: BarChart3, data: volume, show: (v: number) => `${fmtK(v)} ${unit}`, unitAxis: unit }
+    : view === 'strength' ? { title: 'Strength', Icon: Dumbbell, data: liftPts, show: (v: number) => `${v} ${unit}`, unitAxis: unit }
+    : view === 'time' ? { title: 'Time', Icon: Timer, data: timeBuckets, show: (v: number) => `${v} min`, unitAxis: 'min' }
+    : { title: 'Weight', Icon: Scale, data: wPts, show: (v: number) => `${v} ${unit}`, unitAxis: unit };
   const vals = big.data.map((d) => d.v);
   const domain: [number, number] = view === 'weight' || view === 'strength'
     ? [Math.floor((Math.min(...vals, Infinity) || 0) - 2), Math.ceil((Math.max(...vals, -Infinity) || 10) + 2)]
@@ -172,7 +200,7 @@ export function ChartsBoard({ consistency, onWeight }: { consistency: { value: n
 
       <div className="grid grid-cols-2 gap-3">
         <Hud onClick={() => pick('strength')} pressed={view === 'strength'} label="Strength progression" className="p-3.5 h-full" outerClassName="h-full">
-          <CardHead Icon={Dumbbell} title="Strength progression" action={
+          <CardHead Icon={Dumbbell} title="Strength" action={
             lifts.length > 1 ? <span role="button" tabIndex={0} aria-label="Choose a lift" onClick={(e) => { e.stopPropagation(); setPickOpen((o) => !o); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); setPickOpen((o) => !o); } }} className="p-1 -m-1"><ChevronDown className={`w-4 h-4 text-text-secondary transition-transform ${pickOpen ? 'rotate-180' : ''}`} /></span> : undefined} />
           {pickOpen && (
             <span className="block mt-2 rounded-xl overflow-hidden max-h-40 overflow-y-auto" style={{ background: 'var(--surface)', border: '1px solid rgb(var(--accent-rgb) / 0.4)' }}>
@@ -190,18 +218,18 @@ export function ChartsBoard({ consistency, onWeight }: { consistency: { value: n
           <Mini pts={liftPts.map((p) => p.v)} />
         </Hud>
 
-        <Hud onClick={() => pick('cardio')} pressed={view === 'cardio'} label="Cardio" className="p-3.5 h-full" outerClassName="h-full">
-          <CardHead Icon={HeartPulse} title="Cardio" />
-          <p className="text-sm text-text-secondary mt-2">Last {R.days} days</p>
+        <Hud onClick={() => pick('time')} pressed={view === 'time'} label="Training time" className="p-3.5 h-full" outerClassName="h-full">
+          <CardHead Icon={Timer} title="Training time" />
+          <p className="text-sm text-text-secondary mt-2">{sessions} session{sessions === 1 ? '' : 's'}</p>
           <div className="flex items-baseline gap-2 flex-wrap">
-            <p className="text-[32px] font-black italic text-white leading-none tabular-nums">{cardioTotal}<span className="text-sm font-semibold not-italic text-text-secondary ml-1">min</span></p>
-            <Change v={cardioPrev > 0 ? Math.round(((cardioTotal - cardioPrev) / cardioPrev) * 100) : null} unit="%" />
+            <p className="text-[32px] font-black italic text-white leading-none tabular-nums">{timeTotal >= 60 ? Math.round(timeTotal / 6) / 10 : timeTotal}<span className="text-sm font-semibold not-italic text-text-secondary ml-1">{timeTotal >= 60 ? 'h' : 'min'}</span></p>
+            <Change v={timePrev > 0 ? Math.round(((timeTotal - timePrev) / timePrev) * 100) : null} unit="%" />
           </div>
-          <Mini pts={cardioBuckets.map((b) => b.v)} />
+          <Mini pts={timeBuckets.map((b) => b.v)} />
         </Hud>
 
         <Hud onClick={() => pick('weight')} pressed={view === 'weight'} label="Body weight" className="p-3.5 h-full" outerClassName="h-full">
-          <CardHead Icon={Scale} title="Body weight" action={<span role="button" tabIndex={0} aria-label="Log weight" onClick={(e) => { e.stopPropagation(); onWeight(); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onWeight(); } }} className="text-[11px] font-bold text-accent px-1">+ Log</span>} />
+          <CardHead Icon={Scale} title="Weight" action={<span role="button" tabIndex={0} aria-label="Log weight" onClick={(e) => { e.stopPropagation(); onWeight(); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.stopPropagation(); onWeight(); } }} className="text-[11px] font-bold text-accent px-1">+ Log</span>} />
           <div className="flex items-baseline gap-2 flex-wrap mt-2">
             <p className="text-[32px] font-black italic text-white leading-none tabular-nums">{wNow ?? '—'}<span className="text-sm font-semibold not-italic text-text-secondary ml-1">{unit}</span></p>
             <Change v={wChange} unit={unit} good="down" />
@@ -222,7 +250,23 @@ export function ChartsBoard({ consistency, onWeight }: { consistency: { value: n
           </div>
         </Hud>
       </div>
-      <p className="text-[10px] text-text-tertiary px-1">From your logged workouts and weigh-ins. Volume is weight × reps. Consistency is your training-days score for the last four weeks. Tap a card to chart it above.</p>
+      <Hud className="p-4">
+        <CardHead Icon={Target} title="Muscle groups" action={<span className="text-[11px] text-text-tertiary">sets · {R.days} days</span>} />
+        {groupSets.some((x) => x.n > 0) ? (
+          <div className="mt-3 space-y-2.5">
+            {groupSets.map(({ g, n }) => (
+              <div key={g} className="flex items-center gap-3">
+                <span className="w-[74px] text-xs font-semibold text-text-secondary flex-shrink-0">{g}</span>
+                <span className="flex-1 h-2.5 rounded-full overflow-hidden" style={{ background: 'var(--progress-track)' }}>
+                  <span className="block h-full rounded-full transition-[width] duration-700" style={{ width: `${(n / groupMax) * 100}%`, background: 'linear-gradient(90deg, rgb(var(--accent-rgb) / 0.55), var(--accent))', boxShadow: n ? '0 0 8px rgb(var(--accent-rgb) / 0.6)' : undefined }} />
+                </span>
+                <span className="w-7 text-right text-sm font-black text-white tabular-nums">{n}</span>
+              </div>
+            ))}
+          </div>
+        ) : <p className="text-xs text-text-tertiary mt-3">Log a strength workout to see which muscles you train most.</p>}
+      </Hud>
+      <p className="text-[10px] text-text-tertiary px-1">From your logged workouts and weigh-ins. Volume is weight × reps. Consistency is your training-days score for the last four weeks. Muscle groups count completed sets, grouped by each exercise&apos;s main muscle. Tap a card to chart it above.</p>
     </div>
   );
 }

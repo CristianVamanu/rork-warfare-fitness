@@ -18,7 +18,7 @@ import { recordWeight } from '@/lib/actions';
 import { MeasurementsCard } from '@/components/progress/MeasurementsCard';
 import { lbsToKg, kgToLbs, formatBodyWeight } from '@/lib/utils';
 import { uploadUserContent, resolveStorageProvider } from '@/lib/uploadVideo';
-import { getLevelTier, xpToNextLevel } from '@/lib/xp';
+import { getLevelTier, xpToNextLevel, LEVEL_TIERS } from '@/lib/xp';
 import { ACHIEVEMENT_DEFS } from '@/lib/achievements';
 import type { ProgressPhoto } from '@/types';
 import { Header } from '@/components/layout/Header';
@@ -71,6 +71,7 @@ export default function ProgressPage() {
   const powerLevel = profile?.powerLevel ?? 0;
   const totalXP = profile?.xp ?? 0;
   const tier = getLevelTier(powerLevel);
+  const nextTier = LEVEL_TIERS.find((t) => t.min > powerLevel);
   const { current: xpInLevel, needed: xpPerLevel } = xpToNextLevel(totalXP);
   const earnedAchievements = new Set(profile?.achievements ?? []);
   const totalWorkouts = profile?.statsCache?.totalWorkouts ?? profile?.stats?.totalWorkouts ?? workouts.length;
@@ -258,22 +259,35 @@ export default function ProgressPage() {
         {tab === 'analytics' && (<>
         {/* Fitness level */}
         <div className="wf-rise">
-          <Hud onClick={() => setDetail('level')} label="Fitness level details" className="p-5 wf-holoart" innerStyle={{ '--art': "url('/home/cards/level.webp')", '--art-mask': "url('/progress/art-level.webp')" } as React.CSSProperties}>
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[0.14em] text-text-secondary">Fitness level</p>
-                <p className="text-6xl font-black italic text-white leading-none mt-2 tabular-nums">{powerLevel}</p>
-                <p className="text-sm font-bold text-accent mt-2 uppercase tracking-wider">{tier.title}</p>
+          <Hud onClick={() => setDetail('level')} label="Fitness level details" className="p-4">
+            <div className="flex items-center gap-4">
+              <div className="relative w-[118px] h-[118px] flex-shrink-0">
+                <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
+                  <circle cx="50" cy="50" r="44" fill="none" stroke="var(--progress-track)" strokeWidth="6" />
+                  <circle cx="50" cy="50" r="36" fill="none" style={{ stroke: 'rgb(var(--accent-rgb) / 0.25)' }} strokeWidth="1" strokeDasharray="2 3" />
+                  <circle className="wf-ring-fill" cx="50" cy="50" r="44" fill="none" stroke="var(--accent)" strokeWidth="6" strokeLinecap="round" strokeDasharray={`${(xpInLevel / Math.max(1, xpPerLevel)) * 276.5} 276.5`} style={{ filter: 'drop-shadow(0 0 5px rgb(var(--accent-rgb) / 0.85))' }} />
+                </svg>
+                <span className="absolute inset-0 flex flex-col items-center justify-center">
+                  <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-text-tertiary">Level</span>
+                  <span className="text-[42px] font-black italic text-white leading-none tabular-nums">{powerLevel}</span>
+                </span>
               </div>
-            </div>
-            <div className="mt-5">
-              <div className="flex justify-between text-xs font-semibold text-white mb-1.5 tabular-nums">
-                <span>{xpInLevel} / {xpPerLevel} XP</span>
-                <span>{Math.round((xpInLevel / Math.max(1, xpPerLevel)) * 100)}%</span>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-text-secondary">Fitness level</p>
+                <p className="text-2xl font-black uppercase italic text-accent leading-tight mt-1">{tier.title}</p>
+                <p className="text-xs text-text-secondary mt-1 tabular-nums"><span className="font-bold text-white">{Math.max(0, xpPerLevel - xpInLevel)} XP</span> to level {powerLevel + 1}</p>
+                {nextTier && <p className="text-[11px] text-text-tertiary mt-0.5">{nextTier.title} at level {nextTier.min}</p>}
               </div>
-              <ProgressBar value={xpInLevel} max={xpPerLevel} color="accent" size="sm" />
+              <ChevronRight className="w-5 h-5 text-accent flex-shrink-0" />
             </div>
-            <p className="text-xs text-text-tertiary mt-2 tabular-nums">{Math.max(0, xpPerLevel - xpInLevel)} XP to next level · {totalXP.toLocaleString()} total</p>
+            <div className="grid grid-cols-3 gap-2 mt-4">
+              {[{ v: `${Math.round((xpInLevel / Math.max(1, xpPerLevel)) * 100)}%`, l: 'This level' }, { v: totalXP.toLocaleString(), l: 'Total XP' }, { v: String(streak), l: `Day streak` }].map((x) => (
+                <div key={x.l} className="rounded-xl py-2 text-center" style={{ background: 'var(--hc-tile-bg)', border: '1px solid var(--hc-tile-border)' }}>
+                  <p className="text-lg font-black text-white tabular-nums leading-tight">{x.v}</p>
+                  <p className="text-[10px] uppercase tracking-wider text-text-tertiary">{x.l}</p>
+                </div>
+              ))}
+            </div>
           </Hud>
         </div>
 

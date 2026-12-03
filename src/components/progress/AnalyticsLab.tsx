@@ -247,49 +247,6 @@ export function AnalyticsLab() {
         </Hud>
       )}
 
-      {/* Performance trends */}
-      <div className="wf-rise pt-1" style={{ animationDelay: '0.04s' }}>
-        <div className="flex items-center gap-2.5 mb-3">
-          <TrendingUp className="w-5 h-5 text-accent" style={{ filter: 'drop-shadow(0 0 5px rgb(var(--accent-rgb) / 0.7))' }} />
-          <p className="text-sm font-semibold uppercase tracking-[0.22em] text-text-secondary">Performance trends</p>
-          <span className="flex-1 h-px" style={{ background: 'linear-gradient(90deg, rgb(var(--accent-rgb) / 0.35), transparent)' }} />
-        </div>
-        <div className="grid grid-cols-3 gap-0.5 p-[3px] rounded-full mb-3 mx-auto max-w-[260px]" role="tablist" aria-label="Time range" style={{ background: 'var(--hc-tile-bg)', border: '1px solid rgb(var(--accent-rgb) / 0.3)' }}>
-          {RANGES.map((x) => (
-            <button key={x.k} type="button" role="tab" aria-selected={range === x.k} onClick={() => setRange(x.k)}
-              className={`py-1.5 rounded-full text-sm font-bold transition-all ${range === x.k ? '' : 'text-text-secondary'}`}
-              style={range === x.k ? { background: 'linear-gradient(180deg, var(--accent-light, var(--accent)), var(--accent))', color: '#fff', boxShadow: '0 0 14px rgb(var(--accent-rgb) / 0.6)' } : undefined}>{x.k}</button>
-          ))}
-        </div>
-        {!view ? (
-          <div className="h-[170px] rounded-[20px] animate-pulse" style={GLOW} />
-        ) : !view.any ? (
-          <Hud className="px-4 py-8 text-center">
-            <p className="text-sm font-bold text-white">No training data yet</p>
-            <p className="text-xs text-text-tertiary mt-1">Finish a workout and your strength, cardio and consistency scores appear here.</p>
-          </Hud>
-        ) : (
-          <>
-            <div className="grid grid-cols-3 gap-2">
-              {METRICS.map(({ k, label, Icon }) => (
-                <Hud key={k} onClick={() => setMetric(k)} pressed={metric === k} outerClassName="h-full" dim={metric !== k} className="px-2.5 pt-2.5 pb-2 text-left w-full h-full">
-                  <Icon className="w-6 h-6 text-accent" strokeWidth={1.7} style={{ filter: 'drop-shadow(0 0 4px rgb(var(--accent-rgb) / 0.6))' }} />
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-text-secondary mt-1.5 truncate">{label}</p>
-                  <Delta v={change(k)} />
-                  <p className="text-[28px] font-black italic text-white leading-none mt-0.5 tabular-nums">{now?.[k] ?? 0}</p>
-                  {series.length >= 2 ? <Spark pts={series.map((s) => s[k])} /> : <p className="text-[10px] text-text-tertiary mt-2">Not enough history</p>}
-                </Hud>
-              ))}
-            </div>
-            <Hud outerClassName="mt-3" className="pt-3 px-2 pb-1" busy={!live}>
-              <p className="px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-text-tertiary">{metricLabel} score · last {r.days} days</p>
-              <TrendChart data={series.map((s) => ({ t: s.t, v: s[metric] }))} label={metricLabel} />
-            </Hud>
-            <p className="text-[10px] text-text-tertiary mt-2 px-1">Scores run 0 to 100 and come from your own logged workouts over the four weeks before each point. Changes are in points.</p>
-          </>
-        )}
-      </div>
-
       <Modal open={insightOpen} onClose={() => setInsightOpen(false)} title={`Last ${r.days} days`}>
         <ul className="space-y-2.5">
           {insight?.lines.map((l) => <li key={l} className="text-sm text-text-secondary flex gap-2"><span className="text-accent">•</span><span>{l}</span></li>)}
