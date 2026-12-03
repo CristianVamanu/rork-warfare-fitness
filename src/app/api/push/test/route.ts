@@ -13,13 +13,16 @@ import { apnsConfigured } from '@/lib/apns';
  * not send" without anyone reading server logs.
  */
 const last = new Map<string, number>();
-// Outcome of the last delayed test per admin, read back by GET after it runs.
-const results = new Map<string, unknown>();
 
 export async function GET(req: NextRequest) {
   const check = await verifyAdmin(req);
   if ('error' in check) return NextResponse.json({ error: check.error }, { status: check.status });
-  return NextResponse.json(results.get(check.uid) ?? { pending: true });
+  // Kept in Firestore, not memory: the site runs as two processes and the
+  // one answering this may not be the one that sent the test.
+  const app = getAdminApp();
+  if (!app) return NextResponse.json({ pending: true });
+  const d = await getAdminDb(app).collection('pushTests').doc(check.uid).get();
+  return NextResponse.json(d.exists ? d.data() : { pending: true });
 }
 
 export async function POST(req: NextRequest) {
@@ -38,11 +41,12 @@ export async function POST(req: NextRequest) {
   // ?delay=1: answer now and send in 10 s, so the member can close the app
   // first. A phone shows no banner for the app that is open on screen.
   if (req.nextUrl.searchParams.get('delay') === '1') {
-    results.delete(check.uid);
+    const ref = db.collection('pushTests').doc(check.uid);
+    await ref.set({ pending: true, at: Date.now() });
     setTimeout(() => {
       sendPushToUsers(db, [check.uid], payload)
-        .then((r) => results.set(check.uid, { ...r, kinds }))
-        .catch((e) => results.set(check.uid, { error: String(e?.message ?? e) }));
+        .then((r) => ref.set({ ...r, kinds, at: Date.now() }))
+        .catch((e) => ref.set({ error: String(e?.message ?? e), at: Date.now() }));
     }, 10_000);
     return NextResponse.json({ devices: snap.size, scheduled: true, kinds, apns: await apnsConfigured() });
   }

@@ -92,6 +92,8 @@ function sendVia(host: string, deviceToken: string, payload: { title: string; bo
     const req = client.request({
       ':method': 'POST', ':path': `/3/device/${deviceToken}`,
       authorization: `bearer ${token}`, 'apns-topic': BUNDLE_ID, 'apns-push-type': 'alert', 'apns-priority': '10',
+      // Keep trying for an hour if the phone is briefly offline or asleep.
+      'apns-expiration': String(Math.floor(Date.now() / 1000) + 3600),
     });
     let status = 0, data = '';
     req.on('response', (h) => { status = Number(h[':status']) || 0; });
@@ -104,6 +106,6 @@ function sendVia(host: string, deviceToken: string, payload: { title: string; bo
     });
     req.on('error', (e) => { client.close(); finish(`APNs: ${e.message}`); });
     req.setTimeout(10_000, () => { req.close(); client.close(); finish('APNs timeout'); });
-    req.end(JSON.stringify({ aps: { alert: { title: payload.title, body: payload.body }, sound: 'default' }, ...(payload.url ? { url: payload.url } : {}) }));
+    req.end(JSON.stringify({ aps: { alert: { title: payload.title, body: payload.body }, sound: 'default', 'interruption-level': 'active' }, ...(payload.url ? { url: payload.url } : {}) }));
   });
 }
