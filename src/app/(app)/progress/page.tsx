@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 
 import { saveWeightToHealth } from '@/lib/native/health';
 import { AnalyticsLab } from '@/components/progress/AnalyticsLab';
+import { TrainingCalendar } from '@/components/progress/TrainingCalendar';
 import { useState, useEffect, useRef } from 'react';
 import nextDynamic from 'next/dynamic';
 import { motion } from 'framer-motion';
@@ -513,6 +514,12 @@ export default function ProgressPage() {
 
         </>)}
         {tab === 'analytics' && (<>
+        {/* Month calendar: tap a day for its sessions, step back for older months */}
+        <div className="wf-rise" style={{ animationDelay: `${0.18}s` }}>
+          <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-text-secondary mb-3">Training calendar</h2>
+          <TrainingCalendar />
+        </div>
+
         {/* Recent Workouts Summary */}
         {!loading && workouts.length > 0 && (
           <div className="wf-rise" style={{ animationDelay: `${0.2}s` }}>
@@ -523,7 +530,7 @@ export default function ProgressPage() {
               </Link>
             </div>
             <div className="space-y-2">
-              {workouts.slice(0, 5).map((w) => {
+              {workouts.slice(0, 3).map((w) => {
                 const ts = w.completedAt as { toDate?: () => Date } | null;
                 const date = ts?.toDate?.();
                 const dateStr = date ? date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';

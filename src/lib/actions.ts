@@ -444,6 +444,15 @@ export async function recordMeasurements(userId: string, cm: Partial<Record<'wai
   await emit('MEASUREMENTS_RECORDED', userId, trainerId, clean);
 }
 
+/** A body fat reading: kept as a dated event for the trend, and on the profile as the current value. */
+export async function recordBodyFat(userId: string, percent: number): Promise<void> {
+  if (!Number.isFinite(percent) || percent < 3 || percent > 60) throw new Error('Enter a body fat between 3 and 60%');
+  const bodyFat = Math.round(percent * 10) / 10;
+  const trainerId = await getTrainerId(userId);
+  await emit('MEASUREMENTS_RECORDED', userId, trainerId, { bodyFat });
+  await setDoc(doc(db, 'users', userId), { bodyFatPercent: bodyFat }, { merge: true });
+}
+
 export async function recordWeight(userId: string, weightKg: number): Promise<void> {
   const trainerId = await getTrainerId(userId);
   await emit('WEIGHT_RECORDED', userId, trainerId, { weightKg });

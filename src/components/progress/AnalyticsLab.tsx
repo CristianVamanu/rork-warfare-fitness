@@ -13,7 +13,8 @@ import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { ArrowUp, ArrowDown, Minus, ChevronRight, BrainCircuit, Plus } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { getUserWorkouts, updateUserDoc } from '@/lib/firestore';
+import { getUserWorkouts, getRecentEvents } from '@/lib/firestore';
+import { recordBodyFat } from '@/lib/actions';
 import { statSeries, toMillis, type StatWorkout } from '@/lib/combatStats';
 import { kgToLbs } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
@@ -22,7 +23,8 @@ import { Button } from '@/components/ui/Button';
 import TrendChart from '@/components/progress/TrendChart';
 
 const GLOW: React.CSSProperties = { border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' };
-const RANGES = [{ k: '30D', days: 30, points: 11 }, { k: '90D', days: 90, points: 13 }, { k: '1Y', days: 365, points: 14 }] as const;
+// `load`: how many recent workouts each view needs. Only the month is loaded until a longer view is opened.
+const RANGES = [{ k: '30D', days: 30, points: 11, load: 80 }, { k: '90D', days: 90, points: 13, load: 170 }, { k: '1Y', days: 365, points: 14, load: 400 }] as const;
 type Metric = 'strength' | 'cardio' | 'discipline';
 const METRICS: { k: Metric; label: string }[] = [{ k: 'strength', label: 'Strength' }, { k: 'cardio', label: 'Cardio' }, { k: 'discipline', label: 'Consistency' }];
 
@@ -75,13 +77,21 @@ export function AnalyticsLab() {
   const [saving, setSaving] = useState(false);
   const [insightOpen, setInsightOpen] = useState(false);
 
+  const [loaded, setLoaded] = useState(0);
+  const [fatLog, setFatLog] = useState<{ t: number; v: number }[]>([]);
+  const need = RANGES.find((x) => x.k === range)!.load;
   useEffect(() => {
-    if (!user) return;
+    if (!user || loaded >= need) return;
     let on = true;
-    // A year of sessions for the 1Y view.
-    getUserWorkouts(user.uid, 400).then((w) => { if (on) setWorkouts(w as unknown as StatWorkout[]); }).catch(() => { if (on) setWorkouts([]); });
+    getUserWorkouts(user.uid, need).then((w) => { if (on) { setWorkouts(w as unknown as StatWorkout[]); setLoaded(need); } }).catch(() => { if (on) { setWorkouts((x) => x ?? []); setLoaded(need); } });
     return () => { on = false; };
-  }, [user]);
+  }, [user, need, loaded]);
+  const loadFat = useMemo(() => async (uid: string) => {
+    const rows = await getRecentEvents(uid, 'MEASUREMENTS_RECORDED', 365, 200).catch(() => []);
+    setFatLog(rows.filter((r) => typeof r.payload.bodyFat === 'number').map((r) => ({ t: r.at, v: r.payload.bodyFat as number })).sort((a, b) => a.t - b.t));
+  }, []);
+  useEffect(() => { if (user) loadFat(user.uid); }, [user, loadFat]);
+  const busy = workouts !== null && loaded < need;
 
   const lbs = profile?.weightUnit === 'lbs';
   const p = profile as (typeof profile & { bodyFatPercent?: number }) | null;
@@ -123,8 +133,8 @@ export function AnalyticsLab() {
     if (!Number.isFinite(v) || v < 3 || v > 60) { toast.error('Enter a body fat between 3 and 60%'); return; }
     setSaving(true);
     try {
-      await updateUserDoc(user.uid, { bodyFatPercent: Math.round(v * 10) / 10 });
-      await refreshProfile();
+      await recordBodyFat(user.uid, v);
+      await Promise.all([refreshProfile(), loadFat(user.uid)]);
       setFatOpen(false); toast.success('Body fat saved');
     } catch { toast.error('Could not save'); } finally { setSaving(false); }
   };
@@ -157,6 +167,9 @@ export function AnalyticsLab() {
                 <div><p className="text-[10px] uppercase tracking-wider text-text-tertiary">Lean mass</p><p className="text-xl font-black italic text-white leading-tight tabular-nums">{leanKg ? mass(leanKg) : '—'} <span className="text-xs font-semibold text-text-secondary not-italic">{unit}</span></p></div>
                 <div><p className="text-[10px] uppercase tracking-wider text-text-tertiary">Fat mass</p><p className="text-xl font-black italic text-white leading-tight tabular-nums">{fatKg ? mass(fatKg) : '—'} <span className="text-xs font-semibold text-text-secondary not-italic">{unit}</span></p></div>
                 {!weightKg && <p className="text-[10px] text-text-tertiary">Log your weight below to see these.</p>}
+                {fatLog.length >= 2 && (() => { const d = Math.round((fatLog[fatLog.length - 1].v - fatLog[0].v) * 10) / 10; return (
+                  <p className={`text-[11px] font-semibold tabular-nums ${d < 0 ? 'text-success' : 'text-text-secondary'}`}>{d > 0 ? '+' : ''}{d} pts since {new Date(fatLog[0].t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</p>
+                ); })()}
               </div>
             </>
           ) : (
@@ -169,6 +182,14 @@ export function AnalyticsLab() {
           )}
         </div>
       </div>
+
+      {fatLog.length >= 2 && (
+        <div className="rounded-[20px] pt-3 px-2 pb-1 wf-rise" style={GLOW}>
+          <p className="px-2 text-[10px] font-bold uppercase tracking-[0.14em] text-text-tertiary">Body fat · last 12 months</p>
+          <TrendChart data={fatLog} label="Body fat" domain={[Math.max(0, Math.floor(Math.min(...fatLog.map((f) => f.v)) - 2)), Math.ceil(Math.max(...fatLog.map((f) => f.v)) + 2)]} show={(v) => `${v}%`} />
+        </div>
+      )}
+      {fat !== null && fatLog.length < 2 && <p className="text-[11px] text-text-tertiary px-1 -mt-2">Tap the body fat ring to add a new reading. Two readings start your fat loss trend.</p>}
 
       {/* Performance trends */}
       <div className="wf-rise" style={{ animationDelay: '0.04s' }}>
@@ -201,7 +222,7 @@ export function AnalyticsLab() {
                 </button>
               ))}
             </div>
-            <div className="rounded-[20px] mt-3 pt-3 px-2 pb-1" style={GLOW}>
+            <div className={`rounded-[20px] mt-3 pt-3 px-2 pb-1 transition-opacity ${busy ? 'opacity-50' : ''}`} style={GLOW} aria-busy={busy}>
               <p className="px-4 text-[10px] font-bold uppercase tracking-[0.14em] text-text-tertiary">{metricLabel} score · last {r.days} days</p>
               <TrendChart data={series.map((s) => ({ t: s.t, v: s[metric] }))} label={metricLabel} />
             </div>
