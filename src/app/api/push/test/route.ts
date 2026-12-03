@@ -2,7 +2,7 @@ export const runtime = 'nodejs';
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
-import { verifyAuthedNotTfaPending } from '@/lib/verifyAdmin';
+import { verifyAdmin } from '@/lib/verifyAdmin';
 import { sendPushToUsers } from '@/lib/pushSend';
 import { apnsConfigured } from '@/lib/apns';
 
@@ -15,7 +15,7 @@ import { apnsConfigured } from '@/lib/apns';
 const last = new Map<string, number>();
 
 export async function POST(req: NextRequest) {
-  const check = await verifyAuthedNotTfaPending(req);
+  const check = await verifyAdmin(req);
   if ('error' in check) return NextResponse.json({ error: check.error }, { status: check.status });
   // One test every 20 seconds per account is plenty.
   if (Date.now() - (last.get(check.uid) ?? 0) < 20_000) return NextResponse.json({ error: 'Wait a few seconds and try again.' }, { status: 429 });

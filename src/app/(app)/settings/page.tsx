@@ -467,7 +467,8 @@ export default function SettingsPage() {
                 <span className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-all ${pushSubscribed ? 'left-6' : 'left-1'}`} />
               </button>
             </Card>
-            {pushSubscribed && (
+            {/* A support tool: admins only. Members never see it. */}
+            {pushSubscribed && profile?.role === 'admin' && (
               <button onClick={handlePushTest} disabled={pushTesting} className="mt-2 w-full rounded-xl border border-white/10 px-4 py-2.5 text-xs font-semibold text-text-secondary disabled:opacity-60">
                 {pushTesting ? 'Sending…' : 'Send a test notification'}
               </button>
