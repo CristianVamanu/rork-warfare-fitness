@@ -51,6 +51,7 @@ interface WorkoutEntry {
 export default function ProgressPage() {
   const { user, profile, refreshProfile } = useAuth();
   const [loading, setLoading] = useState(true);
+  const [detail, setDetail] = useState<'level' | 'workouts' | 'streak' | 'weight' | null>(null);
   const [tab, setTab] = useState<'analytics' | 'milestones' | 'photos'>('analytics');
   const [workouts, setWorkouts] = useState<WorkoutEntry[]>([]);
   const [weightHistory, setWeightHistory] = useState<{ date: string; weightKg: number }[]>([]);
@@ -75,7 +76,7 @@ export default function ProgressPage() {
 
   useEffect(() => {
     if (!user) return;
-    getUserWorkouts(user.uid, 30)
+    getUserWorkouts(user.uid, 80)
       .then((w) => setWorkouts(w as WorkoutEntry[]))
       .finally(() => setLoading(false));
     getWeightHistory(user.uid, 30).then(setWeightHistory).catch(() => {});
@@ -194,6 +195,20 @@ export default function ProgressPage() {
 
   const weightUnit = (profile?.weightUnit as 'kg' | 'lbs') ?? 'kg';
 
+  // Details behind the stat tiles, from the same loaded workouts.
+  const dayMs = 86_400_000;
+  const stamps = workouts.map((w) => (w.completedAt as { toDate?: () => Date } | null)?.toDate?.()?.getTime()).filter((t): t is number => typeof t === 'number');
+  const weekBars = Array.from({ length: 8 }, (_, i) => {
+    const from = startOfWeek.getTime() - (7 - i) * 7 * dayMs, to = from + 7 * dayMs;
+    return { date: new Date(from).toLocaleDateString(undefined, { day: 'numeric', month: 'numeric' }), minutes: stamps.filter((t) => t >= from && t < to).length };
+  });
+  const last14 = Array.from({ length: 14 }, (_, i) => {
+    const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (13 - i));
+    return { d, on: stamps.some((t) => t >= d.getTime() && t < d.getTime() + dayMs) };
+  });
+  const firstW = weightHistory[0]?.weightKg, lastW = weightHistory[weightHistory.length - 1]?.weightKg;
+  const wDelta = firstW && lastW ? (weightUnit === 'lbs' ? kgToLbs(lastW) - kgToLbs(firstW) : lastW - firstW) : null;
+
   const handleLogWeight = async () => {
     if (!user || !weightInput) return;
     const entered = parseFloat(weightInput);
@@ -240,7 +255,7 @@ export default function ProgressPage() {
         {tab === 'analytics' && (<>
         {/* Fitness level */}
         <div className="wf-rise">
-          <div className="rounded-[20px] p-5 wf-holoart" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)', '--art': "url('/home/cards/level.webp')", '--art-mask': "url('/progress/art-level.webp')" } as React.CSSProperties}>
+          <button type="button" onClick={() => setDetail('level')} aria-label="Fitness level details" className="block w-full text-left rounded-[20px] p-5 wf-holoart active:scale-[0.99] transition-transform" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)', '--art': "url('/home/cards/level.webp')", '--art-mask': "url('/progress/art-level.webp')" } as React.CSSProperties}>
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-bold uppercase tracking-[0.14em] text-text-secondary">Fitness level</p>
@@ -256,7 +271,7 @@ export default function ProgressPage() {
               <ProgressBar value={xpInLevel} max={xpPerLevel} color="accent" size="sm" />
             </div>
             <p className="text-xs text-text-tertiary mt-2 tabular-nums">{Math.max(0, xpPerLevel - xpInLevel)} XP to next level · {totalXP.toLocaleString()} total</p>
-          </div>
+          </button>
         </div>
 
         {/* Key stats */}
@@ -264,45 +279,42 @@ export default function ProgressPage() {
           <p className="text-xs font-bold uppercase tracking-[0.14em] text-text-secondary mb-2.5">Key stats</p>
           <div className="grid grid-cols-2 gap-3">
             {[
-              { icon: Dumbbell, label: 'Total workouts', value: loading ? '…' : String(totalWorkouts), art: '/home/cards/prwall.webp', mask: 'prwall' },
-              { icon: Flame, label: 'Day streak', value: `${streak} day${streak === 1 ? '' : 's'}`, art: '/home/flame.webp', mask: 'flame' },
-              { icon: Scale, label: 'Current weight', value: formatBodyWeight(profile?.currentWeightKg, weightUnit), art: '/home/cards/pttest.webp', mask: 'pttest' },
-              { icon: Award, label: 'Achievements', value: `${earnedAchievements.size}/${ACHIEVEMENT_DEFS.length}`, art: '/home/cards/level.webp', mask: 'level' },
-            ].map(({ icon: Icon, label, value, art, mask }) => (
-              <div key={label} className="rounded-[20px] p-4 wf-holoart" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)', '--art': `url('${art}')`, '--art-mask': `url('/progress/art-${mask}.webp')` } as React.CSSProperties}>
+              { icon: Dumbbell, label: 'Total workouts', value: loading ? '…' : String(totalWorkouts), art: '/home/cards/prwall.webp', mask: 'prwall', open: () => setDetail('workouts') },
+              { icon: Flame, label: 'Day streak', value: `${streak} day${streak === 1 ? '' : 's'}`, art: '/home/flame.webp', mask: 'flame', open: () => setDetail('streak') },
+              { icon: Scale, label: 'Current weight', value: formatBodyWeight(profile?.currentWeightKg, weightUnit), art: '/home/cards/pttest.webp', mask: 'pttest', open: () => setDetail('weight') },
+              { icon: Award, label: 'Achievements', value: `${earnedAchievements.size}/${ACHIEVEMENT_DEFS.length}`, art: '/home/cards/level.webp', mask: 'level', open: () => { setTab('milestones'); window.scrollTo({ top: 0 }); } },
+            ].map(({ icon: Icon, label, value, art, mask, open }) => (
+              <button type="button" onClick={open} key={label} aria-label={`${label}: ${value}. Tap for details.`} className="text-left rounded-[20px] p-4 wf-holoart active:scale-[0.98] transition-transform" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)', '--art': `url('${art}')`, '--art-mask': `url('/progress/art-${mask}.webp')` } as React.CSSProperties}>
                 <span className="w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: 'rgb(var(--accent-rgb) / 0.12)', border: '1px solid rgb(var(--accent-rgb) / 0.35)' }}>
                   <Icon className="w-[18px] h-[18px] text-accent" strokeWidth={1.8} />
                 </span>
                 <p className="text-3xl font-black italic text-white leading-none mt-3 tabular-nums">{value}</p>
                 <p className="text-xs text-text-secondary mt-1">{label}</p>
-              </div>
+              </button>
             ))}
           </div>
         </div>
 
-        {/* Weekly volume — real numbers only, no invented daily breakdown */}
-        {weeklySummary && (weeklySummary.workoutsCompleted > 0 || weeklySummary.volumeKg > 0) && (
-          <div className="wf-rise" style={{ animationDelay: `${0.07}s` }}>
-            <Card className="p-3.5 flex items-center justify-between relative overflow-hidden" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' }}>
-              <div className="flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-accent" />
-                <span className="text-[10px] text-text-tertiary font-bold uppercase tracking-wide">This Week</span>
-              </div>
-              <div className="flex items-center gap-5">
-                <div className="text-right">
-                  <p className="text-base font-black text-white leading-none">
-                    {weeklySummary.volumeKg.toLocaleString()}<span className="text-xs font-medium text-text-secondary ml-1">{weightUnit}</span>
-                  </p>
-                  <p className="text-[10px] text-text-tertiary mt-0.5">volume</p>
+        {/* This week: totals and minutes per day in one card */}
+        <div className="wf-rise" style={{ animationDelay: `${0.07}s` }}>
+          <p className="text-xs font-bold uppercase tracking-[0.14em] text-text-secondary mb-2.5">This week</p>
+          <div className="rounded-[20px] p-4" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' }}>
+            <div className="grid grid-cols-3 gap-2 mb-4">
+              {[
+                { v: String(weeklySummary?.workoutsCompleted ?? 0), l: 'workouts' },
+                { v: String(volumeData.reduce((a, d) => a + d.minutes, 0)), l: 'minutes' },
+                { v: (weeklySummary?.volumeKg ?? 0).toLocaleString(), l: `${weightUnit} lifted` },
+              ].map((x) => (
+                <div key={x.l}>
+                  <p className="text-2xl font-black italic text-white leading-none tabular-nums">{x.v}</p>
+                  <p className="text-[11px] text-text-tertiary mt-1">{x.l}</p>
                 </div>
-                <div className="text-right">
-                  <p className="text-base font-black text-white leading-none">{weeklySummary.workoutsCompleted}</p>
-                  <p className="text-[10px] text-text-tertiary mt-0.5">workouts</p>
-                </div>
-              </div>
-            </Card>
+              ))}
+            </div>
+            {loading ? <Skeleton className="h-28 rounded-xl" /> : <WeeklyActivityChart data={volumeData} />}
+            <p className="text-[10px] text-text-tertiary mt-2">Minutes trained each day, Monday to Sunday.</p>
           </div>
-        )}
+        </div>
 
         {/* Weight Tracker */}
         <div className="wf-rise" style={{ animationDelay: `${0.08}s` }}>
@@ -448,19 +460,6 @@ export default function ProgressPage() {
 
         </>)}
         {tab === 'analytics' && (<>
-        {/* Weekly Activity Chart */}
-        <div className="wf-rise" style={{ animationDelay: `${0.1}s` }}>
-          <h2 className="text-xs font-bold uppercase tracking-[0.14em] text-text-secondary mb-3">Weekly Activity</h2>
-          <Card className="p-4" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' }}>
-            <p className="text-xs text-text-secondary mb-3">Minutes trained per day this week</p>
-            {loading ? (
-              <Skeleton className="h-28 rounded-xl" />
-            ) : (
-              <WeeklyActivityChart data={volumeData} />
-            )}
-          </Card>
-        </div>
-
         </>)}
         {tab === 'milestones' && (<>
         <div className="rounded-[20px] p-5 wf-rise" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' }}>
@@ -521,6 +520,63 @@ export default function ProgressPage() {
         <MeasurementsCard />
         </>)}
       </div>
+
+      {/* Details behind the level card and the stat tiles */}
+      <Modal open={detail !== null} onClose={() => setDetail(null)} title={detail === 'level' ? 'Fitness level' : detail === 'workouts' ? 'Workouts per week' : detail === 'streak' ? 'Your streak' : 'Body weight'}>
+        {detail === 'level' && (
+          <div>
+            <div className="relative mx-auto w-40 h-40">
+              <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
+                <circle cx="50" cy="50" r="43" fill="none" stroke="var(--progress-track)" strokeWidth="6" />
+                <circle cx="50" cy="50" r="43" fill="none" stroke="var(--accent)" strokeWidth="6" strokeLinecap="round" strokeDasharray={`${(xpInLevel / Math.max(1, xpPerLevel)) * 270} 270`} style={{ filter: 'drop-shadow(0 0 5px rgb(var(--accent-rgb) / 0.8))' }} />
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-5xl font-black italic text-white leading-none tabular-nums">{powerLevel}</span>
+                <span className="text-xs font-bold text-accent uppercase tracking-wider mt-1">{tier.title}</span>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2 mt-4 text-center">
+              {[{ v: `${xpInLevel}/${xpPerLevel}`, l: 'XP this level' }, { v: String(Math.max(0, xpPerLevel - xpInLevel)), l: 'XP to next' }, { v: totalXP.toLocaleString(), l: 'Total XP' }].map((x) => (
+                <div key={x.l} className="rounded-xl py-2.5" style={{ background: 'var(--hc-tile-bg)', border: '1px solid var(--hc-tile-border)' }}>
+                  <p className="text-base font-black text-white tabular-nums">{x.v}</p><p className="text-[10px] text-text-tertiary">{x.l}</p>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-text-tertiary mt-3">You earn XP by finishing workouts, logging meals and hitting your streak. Each level takes {xpPerLevel} XP.</p>
+          </div>
+        )}
+        {detail === 'workouts' && (
+          <div>
+            <p className="text-xs text-text-secondary mb-3">Sessions finished in each of the last 8 weeks. Dates are each week&apos;s Monday.</p>
+            <WeeklyActivityChart data={weekBars} />
+            <p className="text-sm text-white mt-3"><span className="font-black">{totalWorkouts}</span> workouts in total · <span className="font-black">{weekBars[7].minutes}</span> this week</p>
+          </div>
+        )}
+        {detail === 'streak' && (
+          <div>
+            <p className="text-4xl font-black italic text-white leading-none">{streak} <span className="text-base not-italic font-semibold text-text-secondary">day{streak === 1 ? '' : 's'} in a row</span></p>
+            <p className="text-xs text-text-secondary mt-4 mb-2">Last 14 days</p>
+            <div className="grid grid-cols-7 gap-1.5">
+              {last14.map(({ d, on }) => (
+                <div key={d.getTime()} className="aspect-square rounded-xl flex flex-col items-center justify-center" aria-label={`${d.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}: ${on ? 'trained' : 'rest'}`}
+                  style={on ? { background: 'var(--accent)', boxShadow: '0 0 10px rgb(var(--accent-rgb) / 0.5)', color: '#fff' } : { background: 'var(--hc-tile-bg)', border: '1px solid var(--hc-tile-border)', color: 'var(--text-tertiary)' }}>
+                  <span className="text-[9px] leading-none">{d.toLocaleDateString(undefined, { weekday: 'narrow' })}</span>
+                  <span className="text-xs font-bold leading-tight tabular-nums">{d.getDate()}</span>
+                </div>
+              ))}
+            </div>
+            <p className="text-xs text-text-tertiary mt-3">{last14.filter((x) => x.on).length} of the last 14 days trained. Train today to keep the streak going.</p>
+          </div>
+        )}
+        {detail === 'weight' && (
+          <div>
+            <p className="text-4xl font-black italic text-white leading-none">{formatBodyWeight(profile?.currentWeightKg, weightUnit)}</p>
+            {wDelta !== null && weightHistory.length >= 2 && <p className={`text-sm font-semibold mt-1 ${wDelta < 0 ? 'text-success' : 'text-text-secondary'}`}>{wDelta > 0 ? '+' : ''}{wDelta.toFixed(1)} {weightUnit} since {weightHistory[0].date}</p>}
+            {weightHistory.length >= 2 ? <div className="mt-3"><WeightHistoryChart data={weightHistory} unit={weightUnit} /></div> : <p className="text-xs text-text-tertiary mt-3">Log your weight twice to see a trend line.</p>}
+            <Button className="w-full mt-3 !text-white" onClick={() => { setDetail(null); setWeightModal(true); }}>Log weight</Button>
+          </div>
+        )}
+      </Modal>
 
       {/* New progress photo: today's weight */}
       <Modal open={!!pendingPhoto} onClose={() => { if (!uploadingPhoto) setPendingPhoto(null); }} title="Your weight today?">

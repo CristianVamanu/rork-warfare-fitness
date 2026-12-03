@@ -22,6 +22,7 @@ export function TrainingCalendar() {
   const [limit, setLimit] = useState(FIRST);
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const [sel, setSel] = useState<string | null>(() => key(new Date()));
+  const [open, setOpen] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -86,12 +87,40 @@ export function TrainingCalendar() {
       {sel && (
         <div className="mt-3 pt-3 space-y-2" style={{ borderTop: '1px solid var(--hc-divider)' }}>
           <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-text-tertiary">{new Date(`${sel}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-          {picked.length === 0 ? <p className="text-xs text-text-secondary">No training logged this day.</p> : picked.map((w) => (
-            <div key={w.id} className="flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: 'rgb(var(--accent-rgb) / 0.12)', border: '1px solid rgb(var(--accent-rgb) / 0.35)' }}><Dumbbell className="w-4 h-4 text-accent" /></span>
-              <p className="text-sm text-white font-semibold">{w.duration ? `${w.duration} min session` : 'Workout'}<span className="text-text-secondary font-normal">{Array.isArray(w.exercises) ? ` · ${w.exercises.length} exercise${w.exercises.length === 1 ? '' : 's'}` : ''}</span></p>
-            </div>
-          ))}
+          {picked.length === 0 ? <p className="text-xs text-text-secondary">No training logged this day.</p> : picked.map((w) => {
+            const exs = (Array.isArray(w.exercises) ? w.exercises : []) as { name?: string; sets?: { reps?: number; weight?: number; completed?: boolean }[] }[];
+            const rows = exs.map((e) => {
+              const sets = (Array.isArray(e.sets) ? e.sets : []).filter((x) => x && x.completed !== false);
+              const vol = sets.reduce((a, x) => a + (Number(x.weight) || 0) * (Number(x.reps) || 0), 0);
+              const best = sets.reduce((b, x) => ((Number(x.weight) || 0) > (Number(b?.weight) || 0) ? x : b), sets[0]);
+              return { name: e.name || 'Exercise', n: sets.length, vol, best };
+            }).filter((r) => r.n > 0);
+            const maxVol = Math.max(1, ...rows.map((r) => r.vol));
+            const t = toMillis(w.completedAt);
+            return (
+              <div key={w.id}>
+                <button type="button" onClick={() => setOpen(open === w.id ? null : w.id)} aria-expanded={open === w.id} className="w-full flex items-center gap-2.5 text-left">
+                  <span className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: 'rgb(var(--accent-rgb) / 0.12)', border: '1px solid rgb(var(--accent-rgb) / 0.35)' }}><Dumbbell className="w-4 h-4 text-accent" /></span>
+                  <span className="flex-1 min-w-0 text-sm text-white font-semibold">{w.duration ? `${w.duration} min session` : 'Workout'}<span className="text-text-secondary font-normal">{` · ${exs.length} exercise${exs.length === 1 ? '' : 's'}`}{t ? ` · ${new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : ''}</span></span>
+                  <ChevronRight className={`w-4 h-4 text-accent flex-shrink-0 transition-transform ${open === w.id ? 'rotate-90' : ''}`} />
+                </button>
+                {open === w.id && (
+                  <div className="mt-2.5 ml-[42px] space-y-2.5">
+                    {rows.length === 0 ? <p className="text-xs text-text-tertiary">No sets were recorded for this session.</p> : rows.map((r, i) => (
+                      <div key={i}>
+                        <div className="flex items-baseline justify-between gap-2">
+                          <p className="text-xs font-semibold text-white truncate">{r.name}</p>
+                          <p className="text-[11px] text-text-secondary tabular-nums flex-shrink-0">{r.n} set{r.n === 1 ? '' : 's'}{r.best && Number(r.best.weight) > 0 ? ` · best ${r.best.weight} × ${r.best.reps ?? 0}` : r.best?.reps ? ` · ${r.best.reps} reps` : ''}</p>
+                        </div>
+                        {r.vol > 0 && <div className="h-1.5 rounded-full mt-1 overflow-hidden" style={{ background: 'var(--progress-track)' }}><div className="h-full rounded-full" style={{ width: `${Math.max(4, (r.vol / maxVol) * 100)}%`, background: 'var(--accent)', boxShadow: '0 0 8px rgb(var(--accent-rgb) / 0.5)' }} /></div>}
+                      </div>
+                    ))}
+                    {rows.some((r) => r.vol > 0) && <p className="text-[10px] text-text-tertiary">Bars compare the weight moved in each exercise (weight × reps). Weights are as you logged them.</p>}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
