@@ -3264,3 +3264,9 @@ html.wf-native-ios input, html.wf-native-ios textarea, html.wf-native-ios select
 .wf-scan-sweep { animation: wf-scan-sweep 4.5s linear infinite; }
 .wf-scan-ring { animation: wf-scan-ring 2.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .wf-scan-sweep { animation: none; opacity: 0; } .wf-scan-ring { animation: none; } }
+
+@keyframes wf-holo-sweep { from { top: -30%; } to { top: 104%; } }
+@keyframes wf-holo-breathe { 0%, 100% { opacity: 0.86; filter: drop-shadow(0 0 4px rgb(var(--accent-rgb) / 0.5)); } 50% { opacity: 1; filter: drop-shadow(0 0 12px rgb(var(--accent-rgb) / 0.9)); } }
+.wf-holo-sweep { animation: wf-holo-sweep 3.8s cubic-bezier(.45,0,.55,1) infinite; }
+.wf-holo-breathe { animation: wf-holo-breathe 3.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .wf-holo-sweep { display: none; } .wf-holo-breathe { animation: none; } }

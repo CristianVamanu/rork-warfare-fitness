@@ -27,7 +27,25 @@ const RANGES = [{ k: '30D', days: 30, points: 11 }, { k: '90D', days: 90, points
 type Metric = 'strength' | 'cardio' | 'discipline';
 const METRICS: { k: Metric; label: string }[] = [{ k: 'strength', label: 'Strength' }, { k: 'cardio', label: 'Cardio' }, { k: 'discipline', label: 'Consistency' }];
 
-/** Wireframe figure with scan rings. Drawn in the theme's accent colour. */
+/**
+ * The hologram artwork, stored as a brightness mask so it can be painted in
+ * the theme's accent colour on a dark screen. A band of light sweeps down it
+ * and the whole figure breathes.
+ */
+function HoloScan({ art }: { art: string }) {
+  const mask = (f: string): React.CSSProperties => ({ WebkitMaskImage: `url(${f})`, maskImage: `url(${f})`, WebkitMaskSize: 'contain', maskSize: 'contain', WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat', WebkitMaskPosition: 'center', maskPosition: 'center' });
+  return (
+    <div className="relative w-full h-full" role="img" aria-label="Body scan hologram">
+      <div className="absolute inset-0 wf-holo-breathe" style={{ ...mask(`/progress/${art}.webp`), background: 'linear-gradient(180deg, var(--accent-light, var(--accent)), var(--accent))' }} />
+      <div className="absolute inset-0" style={{ ...mask(`/progress/${art}-hot.webp`), background: '#fff', opacity: 0.85 }} />
+      <div className="absolute inset-0 overflow-hidden" style={mask(`/progress/${art}.webp`)}>
+        <div className="wf-holo-sweep absolute inset-x-0 h-[28%]" style={{ background: 'linear-gradient(180deg, transparent, rgb(255 255 255 / 0.75) 85%, #fff)' }} />
+      </div>
+    </div>
+  );
+}
+
+/** Wireframe figure with scan rings, for members with no artwork yet. */
 function BodyScan() {
   // Left half of the body outline; the right half is the same path mirrored.
   const half = 'M100 62 L91 62 C88 74 70 76 58 82 C44 88 40 104 41 120 C40 150 34 170 31 196 C28 215 26 232 25 246 C22 262 26 274 32 272 C37 270 38 258 39 248 C43 225 48 200 51 176 C53 160 56 140 58 124 C60 150 64 170 66 188 C62 205 60 222 61 240 C60 280 64 310 66 330 C64 350 64 380 70 402 C66 412 62 418 72 420 L88 420 C92 414 88 404 88 396 C90 370 90 350 89 332 C92 300 96 270 100 250';
@@ -162,7 +180,9 @@ export function AnalyticsLab() {
     <div className="space-y-5">
       {/* Body scan + composition */}
       <div className="grid grid-cols-[1.15fr_1fr] gap-3 wf-rise">
-        <div className="rounded-[20px] h-[330px] p-2 overflow-hidden" style={GLOW}><BodyScan /></div>
+        <div className="rounded-[20px] h-[330px] overflow-hidden" style={{ border: '1px solid rgb(var(--accent-rgb) / 0.45)', background: 'radial-gradient(circle at 50% 45%, rgb(var(--accent-rgb) / 0.16), #0A0A0A 72%)', boxShadow: 'var(--hc-card-shadow)' }}>
+          {((profile as { sex?: string } | null)?.sex ?? profile?.onboarding?.sex) === 'female' ? <HoloScan art="scan-female" /> : <div className="p-2 h-full"><BodyScan /></div>}
+        </div>
         <div className="rounded-[20px] p-3.5 flex flex-col" style={GLOW}>
           <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-text-secondary">Body composition</p>
           {fat !== null ? (
