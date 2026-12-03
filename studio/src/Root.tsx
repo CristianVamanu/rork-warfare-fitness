@@ -4,6 +4,7 @@ import { ProgrammeChallenge, PROGRAMME_FRAMES } from './templates/ProgrammeChall
 import { Quiz, QUIZ_FRAMES } from './templates/Quiz';
 import { StudyVersus, VERSUS_FRAMES } from './templates/StudyVersus';
 import { LegPump, LEGPUMP_FRAMES } from './templates/LegPump';
+import { LegPumpPro, LEGPUMP_PRO_FRAMES } from './templates/LegPumpPro';
 import reels from '../data/reels.json';
 
 const size = { fps: 30, width: 1080, height: 1920 };
@@ -17,5 +18,6 @@ export const Root: React.FC = () => (
     <Composition id="Quiz" component={Quiz as React.FC<Record<string, unknown>>} durationInFrames={QUIZ_FRAMES} {...size} defaultProps={first('Quiz')} />
     <Composition id="StudyVersus" component={StudyVersus as React.FC<Record<string, unknown>>} durationInFrames={VERSUS_FRAMES} {...size} defaultProps={first('StudyVersus')} />
     <Composition id="LegPump" component={LegPump} durationInFrames={LEGPUMP_FRAMES} {...size} />
+    <Composition id="LegPumpPro" component={LegPumpPro} durationInFrames={LEGPUMP_PRO_FRAMES} {...size} />
   </>
 );
