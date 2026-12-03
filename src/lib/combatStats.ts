@@ -89,3 +89,18 @@ export function combatStats(workouts: StatWorkout[], now: Date | number = Date.n
   const s = { strength: stat('strength'), cardio: stat('cardio'), discipline: stat('discipline') };
   return { ...s, daysSinceLast: last === null ? null : Math.floor((t - last) / DAY), fading: s.strength.change < 0 || s.cardio.change < 0 || s.discipline.change < 0 };
 }
+
+export interface StatPoint { t: number; strength: number; cardio: number; discipline: number; }
+/**
+ * The three stats as they stood on evenly spaced days across the last `days`
+ * days, oldest first. Each point is the same four-week score the card shows,
+ * worked out as of that day, so the line is the member's real history.
+ */
+export function statSeries(workouts: StatWorkout[], days: number, points: number, now: number = Date.now(), daysPerWeek = 4): StatPoint[] {
+  const out: StatPoint[] = [];
+  for (let i = 0; i < points; i++) {
+    const t = now - Math.round(((points - 1 - i) / (points - 1)) * days) * DAY;
+    out.push({ t, ...scoreAt(workouts.filter((w) => { const m = toMillis(w.completedAt); return m !== null && m <= t; }), t, daysPerWeek) });
+  }
+  return out;
+}

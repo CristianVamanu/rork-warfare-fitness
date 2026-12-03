@@ -3257,3 +3257,10 @@ html.wf-native-ios input, html.wf-native-ios textarea, html.wf-native-ios select
 /* Loading screen: a light sweeping along the progress bar. */
 @keyframes wf-splash-sweep { from { left: -40px; } to { left: 100%; } }
 .wf-splash-sweep { animation: wf-splash-sweep 1.15s cubic-bezier(.4,0,.2,1) infinite; }
+
+/* Progress → Analytics body scan: a light sweep down the figure and rings that breathe. */
+@keyframes wf-scan-sweep { from { transform: translateY(0); } to { transform: translateY(540px); } }
+@keyframes wf-scan-ring { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+.wf-scan-sweep { animation: wf-scan-sweep 4.5s linear infinite; }
+.wf-scan-ring { animation: wf-scan-ring 2.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .wf-scan-sweep { animation: none; opacity: 0; } .wf-scan-ring { animation: none; } }

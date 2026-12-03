@@ -2,7 +2,7 @@
 export const dynamic = 'force-dynamic';
 
 import { saveWeightToHealth } from '@/lib/native/health';
-import { CombatStatsCard } from '@/components/progress/CombatStats';
+import { AnalyticsLab } from '@/components/progress/AnalyticsLab';
 import { useState, useEffect, useRef } from 'react';
 import nextDynamic from 'next/dynamic';
 import { motion } from 'framer-motion';
@@ -50,6 +50,7 @@ interface WorkoutEntry {
 export default function ProgressPage() {
   const { user, profile, refreshProfile } = useAuth();
   const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState<'analytics' | 'milestones' | 'photos'>('analytics');
   const [workouts, setWorkouts] = useState<WorkoutEntry[]>([]);
   const [weightHistory, setWeightHistory] = useState<{ date: string; weightKg: number }[]>([]);
   const [weightModal, setWeightModal] = useState(false);
@@ -224,6 +225,18 @@ export default function ProgressPage() {
       <Header title="Progress" showBack />
       <div className="px-4 py-4 space-y-5">
 
+        {/* Analytics, Milestones, Photos */}
+        <div className="grid grid-cols-3 gap-1.5" role="tablist" aria-label="Progress sections">
+          {(['analytics', 'milestones', 'photos'] as const).map((k) => (
+            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+              className={`py-2 rounded-full text-sm font-bold capitalize transition-all border ${tab === k ? 'text-accent border-accent' : 'text-text-secondary border-transparent'}`}
+              style={tab === k ? { background: 'rgb(var(--accent-rgb) / 0.14)', boxShadow: '0 0 14px rgb(var(--accent-rgb) / 0.35)' } : { background: 'var(--hc-tile-bg)', borderColor: 'var(--hc-tile-border)' }}>
+              {k}
+            </button>
+          ))}
+        </div>
+        {tab === 'analytics' && <AnalyticsLab />}
+        {tab === 'analytics' && (<>
         {/* Power Level Hero */}
         <div className="wf-rise">
           <Card className="p-5 wf-art" style={{ '--art': "url('/home/cards/level.webp')" } as React.CSSProperties}>
@@ -245,10 +258,6 @@ export default function ProgressPage() {
           </Card>
         </div>
 
-        {/* Strength, Cardio, Discipline: built from the last four weeks, fading when training stops */}
-        <div className="wf-rise" style={{ animationDelay: `${0.03}s` }}>
-          <CombatStatsCard workouts={workouts} />
-        </div>
 
         {/* Stats Grid */}
         <div className="grid grid-cols-2 gap-3 wf-rise" style={{ animationDelay: `${0.05}s` }}>
@@ -326,6 +335,8 @@ export default function ProgressPage() {
           </Card>
         </div>
 
+        </>)}
+        {tab === 'photos' && (<>
         {/* Body Progress Photos — private, only visible to this user and admin/trainer */}
         <div className="wf-rise" style={{ animationDelay: `${0.09}s` }}>
           <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
@@ -430,6 +441,8 @@ export default function ProgressPage() {
           )}
         </div>
 
+        </>)}
+        {tab === 'analytics' && (<>
         {/* Weekly Activity Chart */}
         <div className="wf-rise" style={{ animationDelay: `${0.1}s` }}>
           <h2 className="text-base font-bold text-white mb-3">Weekly Activity</h2>
@@ -443,6 +456,8 @@ export default function ProgressPage() {
           </Card>
         </div>
 
+        </>)}
+        {tab === 'milestones' && (<>
         {/* Achievements */}
         <div className="wf-rise" style={{ animationDelay: `${0.15}s` }}>
           <div className="flex items-center justify-between mb-3">
@@ -478,6 +493,8 @@ export default function ProgressPage() {
           })}
         </div>
 
+        </>)}
+        {tab === 'analytics' && (<>
         {/* Recent Workouts Summary */}
         {!loading && workouts.length > 0 && (
           <div className="wf-rise" style={{ animationDelay: `${0.2}s` }}>
@@ -515,6 +532,7 @@ export default function ProgressPage() {
         )}
         {/* Waist, chest, hips, arm, thigh over time */}
         <MeasurementsCard />
+        </>)}
       </div>
 
       {/* New progress photo: today's weight */}
