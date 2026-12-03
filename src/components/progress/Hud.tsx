@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * The scanner frame used across Progress: cut corners, a thin edge and a soft
- * glow, all in the theme's accent (see .wf-hud in globals.css). With onClick
+ * The card used across Progress: rounded like the homepage, a thin edge and a
+ * soft glow, all in the theme's accent (see .wf-hud in globals.css). With onClick
  * it is a button. `dark` keeps a black screen inside, for the holograms.
  */
 export function Hud({ children, className = '', outerClassName = '', innerStyle, dark, dim, onClick, label, pressed, busy }: {
