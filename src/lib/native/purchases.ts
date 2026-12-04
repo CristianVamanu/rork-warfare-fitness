@@ -90,6 +90,18 @@ export function loadPackages(uid: string): Promise<StorePackage[]> {
   });
 }
 
+// The store's plans for the offer screen, asked for while the quiz is still
+// being answered so the offer opens with prices already there. One request,
+// shared by every caller; a failure is forgotten so the next ask tries again.
+let early: Promise<StorePackage[]> | null = null;
+/** Starts loading the store's plans now (no account needed). Safe to call repeatedly. */
+export function preloadPackages(): void { void preloadedPackages(); }
+/** The plans asked for by preloadPackages, or asked for now if nobody has yet. Never rejects: no plans is []. */
+export function preloadedPackages(): Promise<StorePackage[]> {
+  if (!early) early = loadPackages('').catch(() => { early = null; return [] as StorePackage[]; });
+  return early;
+}
+
 async function loadPackagesInner(uid: string): Promise<StorePackage[]> {
   const { P } = await rc(uid);
   step = 'offerings';
@@ -165,19 +177,10 @@ export async function buyPackage(uid: string, pkg: StorePackage): Promise<boolea
     ].filter(Boolean).join('\n'));
   };
 
-  type Raw = Parameters<typeof P.purchasePackage>[0]['aPackage'];
-  /** The same plan, as the store offers it to the account that is signed in now. */
-  const fresh = async (): Promise<Raw | null> => {
-    try {
-      const o = await within(P.getOfferings(), 10000, 'offerings');
-      return (o.current?.availablePackages.find((x) => x.identifier === pkg.id) as Raw | undefined) ?? null;
-    } catch { return null; }
-  };
-  // A plan priced before the account existed (sign-up) was fetched for an
-  // anonymous customer. RevenueCat has since been signed in as the account,
-  // so buy the plan as it is offered to that account, not the earlier copy.
-  let raw = pkg.raw as Raw;
-  if (before !== uid) raw = (await fresh()) ?? raw;
+  // The app passes the plan's identifier; RevenueCat's native side looks the
+  // plan up again itself for the signed-in account, so the copy priced before
+  // the account existed is fine to buy with.
+  const raw = pkg.raw as Parameters<typeof P.purchasePackage>[0]['aPackage'];
 
   for (let attempt = 0; ; attempt++) {
     const started = Date.now();
@@ -187,12 +190,11 @@ export async function buyPackage(uid: string, pkg: StorePackage): Promise<boolea
     } catch (e) {
       if (!(e as { userCancelled?: boolean })?.userCancelled) { report('failed', e); throw e; }
       // "Cancelled" at once means the sheet never appeared. Try once more
-      // with a freshly fetched plan before taking it as the member's answer.
+      // before taking it as the member's answer.
       if (attempt === 0 && Date.now() - started < NO_SHEET_MS) {
         rcLog.push(`WF: purchase cancelled after ${Date.now() - started}ms with no sheet; retrying`);
         report('cancelled at once, no sheet shown (retrying)', e);
         await new Promise((ok) => setTimeout(ok, 700));
-        raw = (await fresh()) ?? raw;
         continue;
       }
       if (Date.now() - started < NO_SHEET_MS) report('cancelled at once again after the retry', e);

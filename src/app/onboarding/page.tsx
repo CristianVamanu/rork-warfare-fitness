@@ -14,7 +14,7 @@ import { getIdToken, type User as FirebaseUser } from 'firebase/auth';
 import { useAuth } from '@/contexts/AuthContext';
 import { signUp } from '@/lib/auth';
 import { startPlanCheckout, startCoachingCheckout } from '@/lib/checkout';
-import { saveOnboardingData, enrollInProgram, updateUserGoals, updateUserDoc, resolveProgram } from '@/lib/firestore';
+import { saveOnboardingData, enrollInProgram, updateUserGoals, updateUserDoc, resolveProgram, getMembershipConfig, getMembershipPlans } from '@/lib/firestore';
 import { sessionCampaign } from '@/lib/funnel';
 import { toggleEquipment, equipmentTier, isEquipmentItem, type EquipmentItem } from '@/lib/equipment';
 import { EquipmentGrid } from '@/components/ui/EquipmentGrid';
@@ -35,9 +35,8 @@ import {
   type TrainingFor, type Blocker, type Priority, type BodyType, type ProblemArea, type OfferWords,
 } from '@/lib/onboardingIntake';
 import { RevealOffer } from './RevealOffer';
-import { buyPackage, type StorePackage } from '@/lib/native/purchases';
-import { storeSignupMarker } from '@/lib/native/billing';
-import { SecondChanceOffer } from './SecondChanceOffer';
+import { buyPackage, preloadPackages, type StorePackage } from '@/lib/native/purchases';
+import { storeSignupMarker, storeOnboardingEnabled } from '@/lib/native/billing';
 
 // ─── Step data ────────────────────────────────────────────────────────────────
 
@@ -84,6 +83,12 @@ const STEPS_AUTHED: StepId[] = ['goal', 'you', 'experience', 'days', 'equipment'
 // matcher could never actually meet exactly. 3 stays: real programs exist
 // for it (Beginner Full Body, Alpha Bulk).
 const DAYS = [3, 4, 5, 6];
+
+/** What to tell someone whose store purchase failed, with the store's own reason so a screenshot says what went wrong. */
+function purchaseErrorText(e: unknown): string {
+  const why = String((e as { code?: string | number; message?: string })?.code ?? (e as { message?: string })?.message ?? '').slice(0, 60);
+  return `The purchase did not go through and you have not been charged. Tap the button to try again.${why ? ` (Code: ${why})` : ''}`;
+}
 
 /** The goal-weight timeline; none for an under-18 aiming to lose weight, who is given no calorie deficit (lib/tdee isMinor). */
 function goalTimelineFor(age: number, weightKg: number, targetKg: number): WeightGoalTimeline | null {
@@ -253,8 +258,10 @@ function OnboardingPageInner() {
   // The same thing inside the phone apps: the store package chosen on the
   // reveal, bought through the App Store / Google Play once the account exists.
   const pendingStoreRef = useRef<StorePackage | null>(null);
-  // Set when the store's sheet was closed without buying: one more look at the offer.
-  const [secondChance, setSecondChance] = useState<{ uid: string; first: StorePackage } | null>(null);
+  // True once the account and its program exist but nothing has been paid yet
+  // (store sheet closed, or a payment that failed): the offer stays up and its
+  // button retries the payment alone.
+  const [accountReady, setAccountReady] = useState(false);
   // One account creation at a time: a second press while signUp is in
   // flight would call signUp again and fail with email-already-in-use for
   // the account the first press is still creating.
@@ -410,6 +417,18 @@ function OnboardingPageInner() {
   );
   const TOTAL_STEPS = STEPS.length;
   const stepId: StepId = STEPS[Math.min(step, TOTAL_STEPS - 1)];
+
+  // Prices for the offer screen are fetched while the last questions are
+  // still being answered, so the offer opens with its plans already there
+  // instead of a "Loading plans…" button. From the body-measurements step on:
+  // far enough in that most people who reach it see the offer.
+  const nearOffer = stepId === 'biometrics' || stepId === 'analysing' || stepId === 'email';
+  useEffect(() => {
+    if (!nearOffer || needsAccount !== true) return;
+    void getMembershipConfig().catch(() => {});
+    void getMembershipPlans().catch(() => {});
+    if (storeOnboardingEnabled()) preloadPackages();
+  }, [nearOffer, needsAccount]);
   // From the live STEPS, not STEPS_ANON: the 'you' step is dropped when sex
   // and age arrived prefilled, which shifts every later index down by one.
   const EMAIL_STEP = Math.max(0, STEPS.indexOf('email'));
@@ -925,7 +944,26 @@ function OnboardingPageInner() {
         body: '{}',
       }).catch(() => {});
 
-      const [, , onboardingSaved] = await Promise.all([programTask, nutritionTask, saveTask, weightTask, referralTask, partnerTask]);
+      const setup = Promise.all([programTask, nutritionTask, saveTask, weightTask, referralTask, partnerTask]);
+
+      // The reveal's button was an offer with a price, sold by the App Store
+      // or Google Play. The account exists now, so the store's sheet is asked
+      // for straight away; the program, targets and answers finish saving
+      // behind it instead of holding it up.
+      const storePkg = pendingStoreRef.current;
+      pendingStoreRef.current = null;
+      let bought = false;
+      let buyError: string | null = null;
+      if (storePkg) {
+        if (!completeTrackedRef.current) {
+          completeTrackedRef.current = true;
+          trackEvent('OnboardingComplete', { steps: TOTAL_STEPS, checkout: true });
+        }
+        try { bought = await buyPackage(activeUser.uid, storePkg); }
+        catch (e) { console.error('[Onboarding] store purchase failed:', e); buyError = purchaseErrorText(e); }
+      }
+
+      const [, , onboardingSaved] = await setup;
 
       // ONLY clear the draft once onboardingComplete actually landed. Both
       // the primary write and its fallback swallow their errors so one
@@ -936,44 +974,21 @@ function OnboardingPageInner() {
       // account step gave auth/email-already-in-use: a total dead end.
       // Keeping the draft lets them resume with their answers intact.
       if (onboardingSaved) clearOnboardingDraft();
-
-      // Refresh profile so layout no longer redirects here, then show the
-      // plan reveal — proceedToApp() (triggered by its "Let's Go" button)
-      // handles the video-greeting check and final navigation.
-      // With a store purchase to make, the completion screen waits for the
-      // store's answer: it used to appear first, so a sheet that was slow to
-      // open (or never did) left the person on "Let's Go" having paid nothing.
-      const buyingInStore = !!pendingStoreRef.current;
-      if (!buyingInStore) setStatus('done');
+      // Refresh profile so the app's layout no longer redirects back here.
       await refreshProfile();
-      // The reveal's button was an offer with a price. Honour it now that
-      // the account exists: straight to that checkout, program already
-      // enrolled. A failure here falls through to the completion screen
-      // below with the error shown, never a dead end.
-      // A plan or coaching card clicked on the landing page wins over the
-      // reveal's default choice: that is the price the person was shown.
-      const storePkg = pendingStoreRef.current;
+
       if (storePkg) {
-        pendingStoreRef.current = null;
-        if (!completeTrackedRef.current) {
-          completeTrackedRef.current = true;
-          trackEvent('OnboardingComplete', { steps: TOTAL_STEPS, checkout: true });
-        }
-        // The store's own sheet ("7 days free, then …") opens here. Closing
-        // it is not an error: the account and program are ready either way,
-        // and Membership offers it again.
-        try {
-          // Closed without buying: the offer is shown once more before the app.
-          if (!(await buyPackage(activeUser.uid, storePkg))) setSecondChance({ uid: activeUser.uid, first: storePkg });
-        } catch (e) {
-          // The store's own reason, so a screenshot says what went wrong.
-          const why = String((e as { code?: string | number; message?: string })?.code ?? (e as { message?: string })?.message ?? '').slice(0, 60);
-          console.error('[Onboarding] store purchase failed:', e);
-          setError(`The purchase did not go through and you have not been charged. You can start it any time from Profile → Membership.${why ? ` (Code: ${why})` : ''}`);
-        }
-        setStatus('done');
+        // Paid (or trial started): straight into the app, nothing in between.
+        if (bought) { enterApp(); return; }
+        // Sheet closed, or the purchase failed: stay on the offer, account
+        // made, ready to tap again. Never a different screen.
+        if (buyError) setError(buyError);
+        setAccountReady(true);
+        setStatus('idle');
         return;
       }
+      // A plan or coaching card clicked on the landing page wins over the
+      // reveal's default choice: that is the price the person was shown.
       const pending = pendingCheckoutRef.current;
       if (pending || preselectedCoachingPlanId) {
         if (!completeTrackedRef.current) {
@@ -983,10 +998,17 @@ function OnboardingPageInner() {
         const err = preselectedCoachingPlanId
           ? await startCoachingCheckout(activeUser, preselectedCoachingPlanId)
           : await startPlanCheckout(activeUser, pending!.planId, pending!.months);
-        if (!err) return;
+        if (!err) return; // on its way to the card checkout
         pendingCheckoutRef.current = null;
         setError(err);
+        if (needsAccount) { setAccountReady(true); setStatus('idle'); return; }
+        setStatus('done');
+        return;
       }
+      // Came through the offer screen with nothing to pay: into the app.
+      if (needsAccount) { enterApp(); return; }
+      // Already signed in and finishing the quiz: the summary screen, as before.
+      setStatus('done');
     } catch (err: unknown) {
       console.error('[Onboarding] failed:', err);
       const code = (err as { code?: string })?.code;
@@ -1003,6 +1025,38 @@ function OnboardingPageInner() {
       if (code?.startsWith('auth/')) { setPhase('quiz'); setStep(EMAIL_STEP); }
       setStatus('idle');
     }
+  }
+
+  /** Into the app once sign-up is finished: the page a shared link asked for, or Home. */
+  function enterApp() {
+    if (!completeTrackedRef.current) {
+      completeTrackedRef.current = true;
+      trackEvent('OnboardingComplete', { steps: TOTAL_STEPS });
+    }
+    const next = searchParams.get('next');
+    // Relative paths only; a backslash is read as a slash by browsers.
+    router.replace(next && next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') ? next : '/dashboard');
+  }
+
+  /** The offer's button pressed again after the account exists (sheet closed, or a payment that failed): only the payment is retried. */
+  async function retryPayment(plan: { id: string; months: 1 | 3 | 6 | 12 } | null, offer: OfferWords, storePackage?: StorePackage | null) {
+    const account = createdUserRef.current;
+    if (!account || status !== 'idle') return;
+    setError(null);
+    setStatus('saving');
+    try {
+      if (offer.kind === 'store' && storePackage) {
+        if (await buyPackage(account.uid, storePackage)) { enterApp(); return; }
+      } else if (offer.checkout && plan) {
+        const err = await startPlanCheckout(account, plan.id, plan.months);
+        if (!err) return;
+        setError(err);
+      } else { enterApp(); return; }
+    } catch (e) {
+      console.error('[Onboarding] payment retry failed:', e);
+      setError(purchaseErrorText(e));
+    }
+    setStatus('idle');
   }
 
   // Guards against a fast double-tap on "Let's Go" firing this twice — on
@@ -1062,9 +1116,6 @@ function OnboardingPageInner() {
   // short of hand-editing the URL, on an account that had already been
   // created. The program-specific blocks below are conditional instead, so
   // the completion screen (nutrition targets, "Let's Go") always renders.
-  if (status === 'done' && secondChance) {
-    return <SecondChanceOffer uid={secondChance.uid} first={secondChance.first} programName={revealProgram?.name ?? null} onDone={() => setSecondChance(null)} />;
-  }
   if (status === 'done') {
     const stats = revealProgram?.marketing?.stats ?? [];
     return (
@@ -1279,7 +1330,10 @@ function OnboardingPageInner() {
           busy={isGenerating}
           error={error}
           preferredPlanId={preselectedPlanId}
+          accountCreated={accountReady}
+          onSkip={enterApp}
           onStart={(pw: string, plan: { id: string; months: 1 | 3 | 6 | 12 } | null, offer: OfferWords, storePackage?: StorePackage | null) => {
+            if (accountReady) { void retryPayment(plan, offer, storePackage); return; }
             setPassword(pw);
             pendingStoreRef.current = offer.kind === 'store' ? storePackage ?? null : null;
             pendingCheckoutRef.current = offer.kind !== 'store' && offer.checkout && plan ? { planId: plan.id, months: plan.months } : null;

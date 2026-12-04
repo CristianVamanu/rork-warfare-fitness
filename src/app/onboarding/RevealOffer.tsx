@@ -1,7 +1,7 @@
 'use client';
 
 import { nativeBillingBlocked, storeOnboardingEnabled } from '@/lib/native/billing';
-import { loadPackages, storeName, type StorePackage } from '@/lib/native/purchases';
+import { preloadedPackages, storeName, type StorePackage } from '@/lib/native/purchases';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Check, ChevronRight, Loader2, Sparkles, Lock, Eye, EyeOff } from 'lucide-react';
@@ -49,6 +49,10 @@ export interface RevealOfferProps {
   error: string | null;
   /** The plan clicked on the landing page, if any. Wins over the default pick. */
   preferredPlanId?: string | null;
+  /** True when the account already exists and only the payment is left (store sheet closed, or a payment that failed): no password is asked again. */
+  accountCreated?: boolean;
+  /** "Not now", offered once the account exists: into the app without paying. */
+  onSkip?: () => void;
   /** Called with the password; the parent creates the account and, when the offer says so, goes to checkout. */
   onStart: (password: string, plan: { id: string; months: 1 | 3 | 6 | 12 } | null, offer: OfferWords, storePackage?: StorePackage | null) => void;
 }
@@ -119,7 +123,7 @@ export function RevealOffer(p: RevealOfferProps) {
       // Capped at six seconds: a store that will not answer must not hold the
       // screen; it then behaves as it did before the apps sold anything.
       sellsInStore
-        ? Promise.race([loadPackages('').catch(() => [] as StorePackage[]), new Promise<StorePackage[]>((ok) => setTimeout(() => ok([]), 6000))])
+        ? Promise.race([preloadedPackages(), new Promise<StorePackage[]>((ok) => setTimeout(() => ok([]), 6000))])
         : Promise.resolve([] as StorePackage[]),
     ]).then(([c, plans, sys, pkgs]) => {
       if (!alive) return;
@@ -176,7 +180,7 @@ export function RevealOffer(p: RevealOfferProps) {
   // offer's checkout or store sheet opens straight after.
   function start() {
     if (p.busy || waitingForStore) return;
-    const problem = passwordProblem(password);
+    const problem = p.accountCreated ? null : passwordProblem(password);
     if (problem) {
       setPwNote(`Set a password first. ${problem}`);
       const el = document.getElementById('reveal-password') as HTMLInputElement | null;
@@ -253,6 +257,7 @@ export function RevealOffer(p: RevealOfferProps) {
   const cta = (
     <div className="space-y-3" id="reveal-cta">
       {planPicker}
+      {!p.accountCreated && (
       <div>
         <label htmlFor="reveal-password" className="block text-sm font-bold text-white mb-2">Set a password to keep your program</label>
         <div className="relative">
@@ -274,6 +279,7 @@ export function RevealOffer(p: RevealOfferProps) {
         </div>
         {pwNote && <p id="reveal-password-note" className="text-xs text-red-400 mt-1.5" role="alert">{pwNote}</p>}
       </div>
+      )}
       <button
         type="button"
         onClick={start}
@@ -291,6 +297,10 @@ export function RevealOffer(p: RevealOfferProps) {
         <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-accent underline">Privacy Policy</a>.
       </p>
       {offer.line && <p className="wf-readout text-[10px] font-bold text-text-tertiary text-center">{offer.line}</p>}
+      {/* Only once the account exists and the payment was not completed: a plain way into the app. */}
+      {p.accountCreated && p.onSkip && (
+        <button type="button" onClick={p.onSkip} disabled={p.busy} className="w-full min-h-[44px] text-sm font-semibold text-text-secondary">Not now</button>
+      )}
       {/* No second option here on purpose: the offer screen has one action.
           (It used to link to the free week-one plan by email; the owner removed
           it so nothing pulls attention away from starting.) */}
