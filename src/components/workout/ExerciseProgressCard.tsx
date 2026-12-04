@@ -6,7 +6,7 @@
  * labels and dates. Hidden until there are at least two sessions to compare.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { TrendingUp } from 'lucide-react';
+import { TrendingUp, ChevronDown } from 'lucide-react';
 import { getUserWorkouts } from '@/lib/firestore';
 import { exerciseProgress, type ProgressPoint } from '@/lib/exerciseProgress';
 
@@ -25,7 +25,8 @@ function smoothPath(pts: [number, number][]) {
   return d;
 }
 
-export function ExerciseProgressCard({ userId, exerciseName, unit }: { userId?: string; exerciseName: string; unit: string }) {
+export function ExerciseProgressCard({ userId, exerciseName, unit, compact = false }: { userId?: string; exerciseName: string; unit: string; /** Start as a one-line summary that opens on tap (the workout screen). */ compact?: boolean }) {
+  const [open, setOpen] = useState(false);
   const [workouts, setWorkouts] = useState<Parameters<typeof exerciseProgress>[0] | null>(null);
   useEffect(() => {
     if (!userId) return;
@@ -54,8 +55,31 @@ export function ExerciseProgressCard({ userId, exerciseName, unit }: { userId?: 
   const fmtDay = (d: Date) => d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   const labelIdx = pts.length <= 4 ? pts.map((_, i) => i) : [0, Math.floor((pts.length - 1) / 2), pts.length - 1];
 
+  // In the workout screen the card starts as one line, so the whole set
+  // fits on the phone without scrolling; a tap opens the chart.
+  if (compact && !open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-expanded={false}
+        className="ws-c-progress mt-2 w-full flex items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-left"
+        style={{ backgroundColor: 'var(--card-glass-bg)', border: '1px solid var(--card-glass-border)' }}
+      >
+        <span className="text-[10px] font-bold text-text-tertiary uppercase tracking-wide">My progress</span>
+        <span className="flex items-center gap-2 text-xs font-semibold tabular-nums">
+          <span className="text-accent font-black">{last.weight}{unit} × {last.reps}</span>
+          <span className={change > 0 ? 'text-success flex items-center gap-0.5' : 'text-text-tertiary'}>
+            {change > 0 && <TrendingUp className="w-3 h-3" />}{change > 0 ? `+${change}` : change}{unit}
+          </span>
+          <ChevronDown className="w-3.5 h-3.5 text-text-tertiary" />
+        </span>
+      </button>
+    );
+  }
+
   return (
-    <div className="mt-3 rounded-2xl p-3.5" style={{ backgroundColor: 'var(--card-glass-bg)', border: '1px solid var(--card-glass-border)' }}>
+    <div onClick={compact ? () => setOpen(false) : undefined} className="mt-3 rounded-2xl p-3.5" style={{ backgroundColor: 'var(--card-glass-bg)', border: '1px solid var(--card-glass-border)' }}>
       <div className="flex items-end justify-between gap-3">
         <div>
           <span className="text-[10px] font-bold text-text-tertiary uppercase tracking-wide">My progress</span>

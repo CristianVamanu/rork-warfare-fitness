@@ -3307,3 +3307,62 @@ html.light .wf-holoart::after {
 /* Art cards inside a scanner frame: the art fills the card, not the corner hatch slot. */
 .wf-hud-in.wf-holoart::after { top: 0; right: 0; bottom: 0; width: auto; height: auto; }
 html:not(.light) .wf-hud-in.wf-holoart::after { left: 0; opacity: 1; }
+
+/* ── Workout session: fit one phone screen ─────────────────────────────────
+   Same screen, compressed vertically. Every size is tied to the height of
+   the viewport (dvh), between a floor that keeps controls tappable and the
+   original size as the ceiling, so a tall phone or a tablet looks as it did
+   and a short phone tightens instead of scrolling. If it still does not fit
+   (very short screens, or the suggestion line and progress row together)
+   the body scrolls as before; nothing is hidden. */
+html main.wf-app-main:has(.ws-page) { padding-bottom: 0; }
+.ws-page {
+  min-height: 100dvh; height: 100dvh;
+  --ws-btn: clamp(34px, 4.6dvh, 44px);
+  --ws-step: clamp(38px, 5.4dvh, 56px);
+  --ws-gap: clamp(4px, 1dvh, 16px);
+  --ws-navpad: clamp(3px, .6dvh, 8px);
+  --ws-nav: calc(var(--ws-btn) + var(--ws-navpad) * 2 + 6px + max(env(safe-area-inset-bottom, 0px), 8px) + 4px);
+}
+.ws-page .ws-c-headwrap { padding-top: clamp(2px, .6dvh, 8px); padding-bottom: clamp(2px, .5dvh, 8px); }
+.ws-page .ws-c-head { padding-top: clamp(5px, .9dvh, 12px); padding-bottom: clamp(5px, .9dvh, 12px); }
+.ws-page .ws-c-head .ws-icon-btn { width: var(--ws-btn); height: var(--ws-btn); }
+.ws-page .ws-c-prog { margin-top: clamp(4px, .8dvh, 12px); height: clamp(4px, .6dvh, 6px); }
+.ws-page .ws-c-body { min-height: 0; padding-bottom: calc(var(--ws-nav) + 4px); }
+.ws-page .ws-c-inner { padding-top: clamp(2px, .7dvh, 16px); padding-bottom: clamp(2px, .5dvh, 16px); }
+.ws-page .ws-c-target { margin-bottom: 0; align-items: center; }
+.ws-page .ws-c-target > div:first-child { padding-top: 0; }
+.ws-page .ws-c-target > div:first-child > p { margin-top: 0; margin-bottom: 0; line-height: 1.25; }
+.ws-page .ws-c-target > div:first-child > p:nth-child(2) { font-size: clamp(15px, 2.05dvh, 17px); }
+.ws-page .ws-c-target .ws-demo { width: clamp(52px, 7.4dvh, 76px); height: clamp(52px, 7.4dvh, 76px); }
+.ws-page .ws-c-target > div:last-child { gap: clamp(2px, .5dvh, 6px); }
+.ws-page .ws-c-progress { margin-top: clamp(4px, .7dvh, 8px); }
+.ws-page .ws-c-sets { margin-top: clamp(4px, .8dvh, 12px); }
+.ws-page .ws-c-sets > * + * { margin-top: clamp(4px, .7dvh, 8px); }
+.ws-page .ws-c-row { min-height: clamp(38px, 5.1dvh, 56px); padding-top: clamp(3px, .5dvh, 10px); padding-bottom: clamp(3px, .5dvh, 10px); }
+.ws-page .ws-c-row > div:first-child { width: clamp(26px, 3.5dvh, 32px); height: clamp(26px, 3.5dvh, 32px); }
+.ws-page .ws-c-sethead { padding-top: clamp(5px, .85dvh, 14px); padding-bottom: clamp(5px, .85dvh, 14px); }
+.ws-page .ws-c-sethead .ws-num-active { width: clamp(28px, 3.9dvh, 36px); height: clamp(28px, 3.9dvh, 36px); }
+.ws-page .ws-c-sethead .ws-chip, .ws-page .ws-c-sethead button { height: clamp(28px, 3.9dvh, 36px); }
+.ws-page .ws-c-sug { margin-top: clamp(4px, .7dvh, 12px); padding-top: clamp(3px, .5dvh, 8px); padding-bottom: clamp(3px, .5dvh, 8px); }
+.ws-page .ws-c-sug p + p { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.ws-page .ws-c-weight { padding-top: clamp(4px, .9dvh, 16px); padding-bottom: clamp(2px, .4dvh, 8px); }
+.ws-page .ws-c-weight .select-none > button:first-child,
+.ws-page .ws-c-weight .select-none > input:first-child { font-size: clamp(38px, 6.3dvh, 64px); margin-bottom: clamp(0px, .3dvh, 8px); }
+.ws-page .ws-c-weight .select-none > p { margin-bottom: clamp(2px, .6dvh, 12px); line-height: 1.2; }
+.ws-page .ws-c-weight .ws-step, .ws-page .ws-c-reps .ws-step { width: var(--ws-step); height: var(--ws-step); }
+.ws-page .ws-c-reps { padding-bottom: clamp(3px, .7dvh, 16px); }
+.ws-page .ws-c-reps > p:first-child { margin-bottom: clamp(1px, .3dvh, 8px); }
+.ws-page .ws-c-reps > p:last-child { margin-top: clamp(1px, .3dvh, 8px); line-height: 1.2; }
+.ws-page .ws-c-repnum { font-size: clamp(34px, 5.4dvh, 56px); }
+.ws-page .ws-c-repnum + p, .ws-page .ws-c-reps button + p { margin-top: 0; line-height: 1.15; }
+.ws-page .ws-c-rir { padding-bottom: clamp(4px, .8dvh, 16px); }
+.ws-page .ws-c-rir > div { gap: clamp(3px, .5dvh, 8px); }
+.ws-page .ws-c-rir button { width: clamp(34px, 4.6dvh, 44px); height: clamp(34px, 4.6dvh, 44px); }
+.ws-page .ws-c-done { padding-bottom: clamp(6px, 1dvh, 16px); }
+.ws-page .ws-c-done button { height: clamp(42px, 5.6dvh, 56px); }
+.ws-page .chat-dock:has(.ws-c-nav) { padding-top: 6px; }
+.ws-page .ws-c-nav { padding-top: var(--ws-navpad); padding-bottom: var(--ws-navpad); }
+.ws-page .ws-c-nav .ws-icon-btn { width: var(--ws-btn); height: var(--ws-btn); }
+/* Tablets and desktop keep the roomy layout: there is height to spare. */
+@media (min-width: 768px) { .ws-page { height: auto; } }

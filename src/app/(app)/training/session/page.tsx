@@ -422,7 +422,7 @@ function CardioTimerRow({
         layout
         initial={{ opacity: 0, x: -16 }}
         animate={{ opacity: 1, x: 0 }}
-        className={`flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ${
+        className={`flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ws-c-row ${
           isCompleted ? 'ws-row-done' : 'ws-row opacity-50'
         }`}
       >
@@ -445,7 +445,7 @@ function CardioTimerRow({
       <motion.button
         layout
         onClick={onActivate}
-        className="w-full flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ws-row text-left active:scale-[0.99] transition-transform"
+        className="w-full flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ws-c-row ws-row text-left active:scale-[0.99] transition-transform"
       >
         <div className="w-8 h-8 rounded-full ws-num flex items-center justify-center flex-shrink-0">
           <span className="text-sm text-white font-black">{setNum}</span>
@@ -695,7 +695,7 @@ function DistanceLogRow({
         layout
         initial={{ opacity: 0, x: -16 }}
         animate={{ opacity: 1, x: 0 }}
-        className={`flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ${
+        className={`flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ws-c-row ${
           isCompleted ? 'ws-row-done' : 'ws-row opacity-50'
         }`}
       >
@@ -722,7 +722,7 @@ function DistanceLogRow({
       <motion.button
         layout
         onClick={onActivate}
-        className="w-full flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ws-row text-left active:scale-[0.99] transition-transform"
+        className="w-full flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ws-c-row ws-row text-left active:scale-[0.99] transition-transform"
       >
         <div className="w-8 h-8 rounded-full ws-num flex items-center justify-center flex-shrink-0">
           <span className="text-sm text-white font-black">{setNum}</span>
@@ -933,7 +933,7 @@ function HiitTimerRow({
         layout
         initial={{ opacity: 0, x: -16 }}
         animate={{ opacity: 1, x: 0 }}
-        className={`flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ${
+        className={`flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ws-c-row ${
           isCompleted ? 'ws-row-done' : 'ws-row opacity-50'
         }`}
       >
@@ -956,7 +956,7 @@ function HiitTimerRow({
       <motion.button
         layout
         onClick={onActivate}
-        className="w-full flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ws-row text-left active:scale-[0.99] transition-transform"
+        className="w-full flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ws-c-row ws-row text-left active:scale-[0.99] transition-transform"
       >
         <div className="w-8 h-8 rounded-full ws-num flex items-center justify-center flex-shrink-0">
           <Zap className="w-3.5 h-3.5 text-text-tertiary" />
@@ -1106,7 +1106,7 @@ function SetRow({
         initial={{ opacity: 0, x: -16 }}
         animate={{ opacity: 1, x: 0 }}
         onClick={isSkipped ? onActivate : undefined}
-        className={`flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ${
+        className={`flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ws-c-row ${
           isCompleted
             ? 'ws-row-done'
             : 'ws-row opacity-50 cursor-pointer hover:opacity-75 transition-opacity'
@@ -1145,7 +1145,7 @@ function SetRow({
       <motion.button
         layout
         onClick={onActivate}
-        className="w-full flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ws-row text-left active:scale-[0.99] transition-transform"
+        className="w-full flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ws-c-row ws-row text-left active:scale-[0.99] transition-transform"
       >
         <div className="w-8 h-8 rounded-full ws-num flex items-center justify-center flex-shrink-0">
           <span className="text-sm text-white font-black">{setNum}</span>
@@ -1165,7 +1165,7 @@ function SetRow({
       className="rounded-[28px] ws-active overflow-hidden"
     >
       {/* Set header */}
-      <div className="flex items-center justify-between px-4 py-3.5 ws-divider">
+      <div className="flex items-center justify-between px-4 py-3.5 ws-divider ws-c-sethead">
         <div className="flex items-center gap-2.5">
           <div className="w-9 h-9 rounded-full ws-num-active flex items-center justify-center">
             <span className="text-base font-black">{setNum}</span>
@@ -1197,7 +1197,7 @@ function SetRow({
       {/* Progressive-overload suggestion — only shown while the weight is
           still untouched; tapping it fills the slider, it never fills itself. */}
       {state.suggestion && state.weight === 0 && (
-        <div className="mx-4 mt-3 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-accent/10 border border-accent/20">
+        <div className="ws-c-sug mx-4 mt-3 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-accent/10 border border-accent/20">
           <div className="min-w-0">
             <p className="text-xs text-text-secondary">
               Last time: <span className="text-white font-semibold">{state.suggestion.lastWeight}{weightUnit} × {state.suggestion.lastReps}</span>
@@ -1218,7 +1218,7 @@ function SetRow({
       )}
 
       {/* Weight slider */}
-      <div className="px-4 pt-4 pb-2">
+      <div className="px-4 pt-4 pb-2 ws-c-weight">
         <WeightSlider
           value={state.weight}
           onChange={onWeightChange}
@@ -1229,7 +1229,7 @@ function SetRow({
       </div>
 
       {/* Reps */}
-      <div className="px-4 pb-4">
+      <div className="px-4 pb-4 ws-c-reps">
         <p className="text-[10px] font-bold text-text-secondary uppercase tracking-[0.18em] text-center mb-2">
           Reps completed
         </p>
@@ -1258,7 +1258,7 @@ function SetRow({
                 onBlur={commitReps}
                 onKeyDown={(e) => { if (e.key === 'Enter') commitReps(); }}
                 aria-label="Reps completed"
-                className="w-full text-center text-[56px] leading-none font-black text-white bg-transparent focus:outline-none tabular-nums"
+                className="ws-c-repnum w-full text-center text-[56px] leading-none font-black text-white bg-transparent focus:outline-none tabular-nums"
               />
             ) : (
               <button
@@ -1272,7 +1272,7 @@ function SetRow({
                   initial={{ scale: 0.85, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   transition={{ type: 'spring', stiffness: 500, damping: 25 }}
-                  className="text-[56px] leading-none font-black text-white tabular-nums"
+                  className="ws-c-repnum text-[56px] leading-none font-black text-white tabular-nums"
                 >
                   {state.reps}
                 </motion.p>
@@ -1294,7 +1294,7 @@ function SetRow({
       </div>
 
       {/* Reps in reserve: optional, one tap */}
-      <div className="px-4 pb-4">
+      <div className="px-4 pb-4 ws-c-rir">
         {!state.warmup && (
           <div className="flex flex-col items-center gap-2" role="group" aria-label="Reps left in reserve (optional)">
             <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-text-secondary">Reps left in the tank</span>
@@ -1317,7 +1317,7 @@ function SetRow({
       </div>
 
       {/* Complete button */}
-      <div className="px-4 pb-4">
+      <div className="px-4 pb-4 ws-c-done">
         <motion.button
           whileTap={{ scale: 0.97 }}
           onClick={onComplete}
@@ -2267,8 +2267,8 @@ function WorkoutSessionPageInner() {
     // stay legible over changing content scrolling behind it.
     <div className="min-h-screen flex flex-col ws-page">
       {/* ── Sticky header ─────────────────────────────────────────────── */}
-      <div className="sticky top-0 z-30 pt-2 pb-2 ws-header-fade">
-        <div className="mx-3 px-3.5 py-3 max-w-lg md:max-w-2xl lg:max-w-4xl md:mx-auto rounded-[26px] ws-glass ws-header-glass">
+      <div className="sticky top-0 z-30 pt-2 pb-2 ws-header-fade ws-c-headwrap">
+        <div className="mx-3 px-3.5 py-3 max-w-lg md:max-w-2xl lg:max-w-4xl md:mx-auto rounded-[26px] ws-glass ws-header-glass ws-c-head">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setQuitModal(true)}
@@ -2304,15 +2304,15 @@ function WorkoutSessionPageInner() {
               <p className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary mt-1">sets</p>
             </div>
           </div>
-          <div className="mt-3 h-1.5 rounded-full ws-track overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={totalSets} aria-valuenow={completedSets} aria-label="Workout progress">
+          <div className="mt-3 h-1.5 rounded-full ws-track overflow-hidden ws-c-prog" role="progressbar" aria-valuemin={0} aria-valuemax={totalSets} aria-valuenow={completedSets} aria-label="Workout progress">
             <motion.div className="h-full rounded-full ws-fill" animate={{ width: `${totalSets ? (completedSets / totalSets) * 100 : 0}%` }} transition={{ type: 'spring', stiffness: 120, damping: 20 }} />
           </div>
         </div>
       </div>
 
       {/* ── Body ──────────────────────────────────────────────────────── */}
-      <div className="flex-1 overflow-y-auto pb-40">
-        <div className="px-4 py-4 max-w-lg md:max-w-2xl lg:max-w-4xl mx-auto space-y-3">
+      <div className="flex-1 overflow-y-auto pb-40 ws-c-body">
+        <div className="px-4 py-4 max-w-lg md:max-w-2xl lg:max-w-4xl mx-auto space-y-3 ws-c-inner">
           {/* Exercise title card */}
           <AnimatePresence mode="wait">
             <motion.div
@@ -2322,7 +2322,7 @@ function WorkoutSessionPageInner() {
               exit={{ opacity: 0, x: -40 }}
               transition={{ type: 'spring', stiffness: 380, damping: 30 }}
             >
-              <div className="flex items-start gap-3 px-1 mb-1">
+              <div className="flex items-start gap-3 px-1 mb-1 ws-c-target">
                 <div className="flex-1 min-w-0 pt-1">
                   <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-accent mb-1">Target</p>
                   <p className="text-[17px] font-bold text-white leading-snug">
@@ -2367,11 +2367,11 @@ function WorkoutSessionPageInner() {
                   recent session. Hidden for cardio/HIIT and until there are
                   two sessions to compare. */}
               {!currentEx.isCardio && !currentEx.isHiit && (
-                <ExerciseProgressCard userId={user?.uid} exerciseName={currentEx.name} unit={weightUnit === 'lbs' ? 'lb' : 'kg'} />
+                <ExerciseProgressCard compact userId={user?.uid} exerciseName={currentEx.name} unit={weightUnit === 'lbs' ? 'lb' : 'kg'} />
               )}
 
               {/* Set rows */}
-              <div className="space-y-2 mt-3">
+              <div className="space-y-2 mt-3 ws-c-sets">
                 {currentEx.sets.map((setState, si) => (
                   currentEx.isHiit ? (
                     <HiitTimerRow
@@ -2463,7 +2463,7 @@ function WorkoutSessionPageInner() {
 
       {/* ── Exercise nav ──────────────────────────────────────────────── */}
       <div className="fixed bottom-0 left-0 right-0 z-40 px-3 chat-dock pointer-events-none">
-        <div className="pointer-events-auto px-2 py-2 max-w-lg md:max-w-2xl lg:max-w-4xl mx-auto flex items-center gap-2 rounded-full ws-glass">
+        <div className="ws-c-nav pointer-events-auto px-2 py-2 max-w-lg md:max-w-2xl lg:max-w-4xl mx-auto flex items-center gap-2 rounded-full ws-glass">
           <button
             disabled={currentExIdx === 0}
             onClick={() => setCurrentExIdx((i) => i - 1)}
