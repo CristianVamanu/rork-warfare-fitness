@@ -4,8 +4,8 @@ import { nativeBillingBlocked, storeOnboardingEnabled } from '@/lib/native/billi
 import { loadPackages, storeName, type StorePackage } from '@/lib/native/purchases';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Check, ChevronRight, Loader2, Sparkles, Lock } from 'lucide-react';
-import { randomPassword } from '@/lib/passwordSetup';
+import { Check, ChevronRight, Loader2, Sparkles, Lock, Eye, EyeOff } from 'lucide-react';
+import { passwordProblem } from '@/lib/passwordSetup';
 import { getMembershipConfig, getMembershipPlans, getSystemConfig } from '@/lib/firestore';
 import { freePlanConfig } from '@/lib/freePlan';
 import { getPlanBillingPeriods, planHasAnyPrice, getActiveDiscountPercent, applyDiscount } from '@/lib/utils';
@@ -20,8 +20,8 @@ import type { WeightGoalTimeline } from '@/lib/tdee';
  *
  * This is the page the quiz was for. It names the person, names the
  * program their answers earned, says why in their own terms, shows the
- * offer in plain figures, and has one button. No password is asked
- * here (lib/passwordSetup). The
+ * offer in plain figures, and asks for one thing: a password, on the
+ * same screen as the button. The
  * account is created only when they press the button, by the same
  * handleFinish the quiz has always used, and the program enrolled is the
  * one on this screen — never a second match.
@@ -49,7 +49,7 @@ export interface RevealOfferProps {
   error: string | null;
   /** The plan clicked on the landing page, if any. Wins over the default pick. */
   preferredPlanId?: string | null;
-  /** Called with the account's starting password (random; the member sets their own once inside); the parent creates the account and, when the offer says so, goes to checkout. */
+  /** Called with the password; the parent creates the account and, when the offer says so, goes to checkout. */
   onStart: (password: string, plan: { id: string; months: 1 | 3 | 6 | 12 } | null, offer: OfferWords, storePackage?: StorePackage | null) => void;
 }
 
@@ -94,6 +94,11 @@ export function RevealOffer(p: RevealOfferProps) {
   const [copy, setCopy] = useState(() => revealCopy(null));
   const [loaded, setLoaded] = useState(false);
   const [freePlanOn, setFreePlanOn] = useState(false);
+  // The account's password, chosen here before any payment (the owner's rule:
+  // nobody pays into an account they cannot sign back in to).
+  const [password, setPassword] = useState('');
+  const [showPw, setShowPw] = useState(false);
+  const [pwNote, setPwNote] = useState<string | null>(null);
   // Inside the phone apps the same plan cards are sold through the App
   // Store / Google Play, at the store's own price (see storeOffer below).
   const sellsInStore = storeOnboardingEnabled();
@@ -167,13 +172,19 @@ export function RevealOffer(p: RevealOfferProps) {
   // would create the account without ever showing the offer.
   const waitingForStore = sellsInStore && !loaded;
 
-  // One tap: the account is made from the email already given (with a
-  // password nobody knows), and the offer's checkout or store sheet opens
-  // straight after. The member chooses their own password once inside
-  // (components/ui/SetPasswordPrompt).
+  // The account is made with the password typed on this screen, then the
+  // offer's checkout or store sheet opens straight after.
   function start() {
     if (p.busy || waitingForStore) return;
-    p.onStart(randomPassword(), plan && period ? { id: plan.id, months: period.months } : null, offer, pkg);
+    const problem = passwordProblem(password);
+    if (problem) {
+      setPwNote(`Set a password first. ${problem}`);
+      const el = document.getElementById('reveal-password') as HTMLInputElement | null;
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el?.focus({ preventScroll: true });
+      return;
+    }
+    p.onStart(password, plan && period ? { id: plan.id, months: period.months } : null, offer, pkg);
   }
 
   // The price sits directly above the Start button: nobody is asked to
@@ -239,6 +250,27 @@ export function RevealOffer(p: RevealOfferProps) {
   const cta = (
     <div className="space-y-3" id="reveal-cta">
       {planPicker}
+      <div>
+        <label htmlFor="reveal-password" className="block text-sm font-bold text-white mb-2">Set a password to keep your program</label>
+        <div className="relative">
+          <input
+            id="reveal-password"
+            type={showPw ? 'text' : 'password'}
+            value={password}
+            onChange={(e) => { setPassword(e.target.value); setPwNote(null); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') start(); }}
+            placeholder="8+ characters"
+            autoComplete="new-password"
+            aria-invalid={!!pwNote}
+            aria-describedby={pwNote ? 'reveal-password-note' : undefined}
+            className={`w-full bg-background border rounded-xl pl-3 pr-12 py-3 text-white text-base placeholder:text-text-tertiary focus:outline-none focus:border-accent/50 ${pwNote ? 'border-red-400/60' : 'border-white/10'}`}
+          />
+          <button type="button" onClick={() => setShowPw((v) => !v)} aria-label={showPw ? 'Hide password' : 'Show password'} className="absolute inset-y-0 right-0 px-3 flex items-center text-text-tertiary hover:text-white">
+            {showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+          </button>
+        </div>
+        {pwNote && <p id="reveal-password-note" className="text-xs text-red-400 mt-1.5" role="alert">{pwNote}</p>}
+      </div>
       <button
         type="button"
         onClick={start}
@@ -380,7 +412,7 @@ export function RevealOffer(p: RevealOfferProps) {
           <div className="mt-6 space-y-2">
             <button
               type="button"
-              onClick={() => { start(); requestAnimationFrame(() => document.getElementById('reveal-cta')?.scrollIntoView({ behavior: 'smooth', block: 'center' })); }}
+              onClick={start}
               disabled={p.busy || waitingForStore}
               className="w-full min-h-[56px] rounded-2xl bg-gradient-accent text-black text-base font-black flex items-center justify-center gap-2 shadow-glow-sm hover:brightness-110 active:scale-[0.99] transition disabled:opacity-60"
             >

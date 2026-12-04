@@ -1,8 +1,8 @@
 /**
- * Sign-up no longer asks for a password before the offer. The account is made
- * with a random one nobody ever sees, the profile carries `passwordPending`,
- * and the member chooses their own once inside (SetPasswordPrompt). Until
- * they do, "Forgot password" on the login screen gets them in by email.
+ * Passwords at sign-up. The reveal screen asks for one before any payment.
+ * For a short time on 4 Dec 2026 it did not: accounts made then started with
+ * a random password and carry `passwordPending`, and SetPasswordPrompt asks
+ * them for their own once inside. That prompt stays for those accounts.
  */
 
 /** A password no one will type: 32 random characters, more than Firebase's minimum. */

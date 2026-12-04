@@ -689,7 +689,7 @@ function OnboardingPageInner() {
       if (createdUserRef.current) {
         activeUser = createdUserRef.current;
       } else if (needsAccount) {
-        activeUser = await signUp(email.trim(), pw, name.trim(), weightUnit, true);
+        activeUser = await signUp(email.trim(), pw, name.trim(), weightUnit);
         createdUserRef.current = activeUser;
         trackEvent('CompleteRegistration');
       } else {
@@ -861,14 +861,13 @@ function OnboardingPageInner() {
         try {
           // An account made in the app with store billing gets the store's trial, not the no-card one (lib/membership).
           // signUp() already wrote it; repeated for an account made in this run in case that write lost a race.
-          // passwordPending: the account was made without asking for a password (lib/passwordSetup).
-          const storeSignup = needsAccount ? { ...storeSignupMarker(), passwordPending: true } : {};
+          const storeSignup = needsAccount ? storeSignupMarker() : {};
           await saveOnboardingData(activeUser.uid, { ...onboardingData, ...storeSignup, onboardingComplete: true });
           return true;
         } catch (err) {
           console.error('[Onboarding] Saving full onboarding data failed — writing onboardingComplete only:', err);
           try {
-            await updateUserDoc(activeUser.uid, { onboardingComplete: true, ...(needsAccount ? { ...storeSignupMarker(), passwordPending: true } : {}) });
+            await updateUserDoc(activeUser.uid, { onboardingComplete: true, ...(needsAccount ? storeSignupMarker() : {}) });
             return true;
           } catch (fallbackErr) {
             console.error('[Onboarding] onboardingComplete fallback write also failed:', fallbackErr);
@@ -1604,7 +1603,7 @@ function StepAnalysing() {
   );
 }
 
-/** Name and email. No password here or on the reveal: the member sets one once inside (lib/passwordSetup). */
+/** Name and email. The password is asked on the reveal, beside the button. */
 function StepEmail({ name, onName, email, onEmail, matchState, optIn, onOptIn }: {
   name: string; onName: (v: string) => void; email: string; onEmail: (v: string) => void;
   matchState: 'idle' | 'loading' | 'ready' | 'failed';
