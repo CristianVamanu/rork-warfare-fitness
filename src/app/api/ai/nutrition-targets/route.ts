@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic';
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { estimateNutritionTargets, type Biometrics } from '@/lib/tdee';
+import { estimateNutritionTargets, isMinor, type Biometrics } from '@/lib/tdee';
 import type { FitnessGoal, ExperienceLevel } from '@/types';
 
 const GOAL_LABEL: Record<FitnessGoal, string> = {
@@ -28,8 +28,11 @@ const GOAL_LABEL: Record<FitnessGoal, string> = {
   strength: 'Strength',
 };
 
-function templateRationale(goal: FitnessGoal, adjustment: number, usedRealBiometrics: string) {
+function templateRationale(goal: FitnessGoal, adjustment: number, usedRealBiometrics: string, minor = false) {
   const magnitude = Math.abs(adjustment);
+  if (minor && adjustment === 0 && goal === 'lose-fat') {
+    return `Based on ${usedRealBiometrics}, you're set at maintenance, not a deficit: under 18 we never set a calorie cut. Train consistently and eat well; speak to a doctor before trying to lose weight.`;
+  }
   if (adjustment < 0) {
     return `Based on ${usedRealBiometrics}, you're set at a ${magnitude}-calorie daily deficit from maintenance — enough to lose fat steadily without sacrificing strength or energy in the gym.`;
   }
@@ -59,7 +62,7 @@ export async function POST(req: NextRequest) {
       ? `your stats (${biometrics.sex}, ${biometrics.age}yo, ${biometrics.heightCm}cm, ${biometrics.weightKg}kg) and training ${trainingDays}x/week`
       : `your training frequency (${trainingDays}x/week) and experience level`;
 
-    const rationale = templateRationale(goal, targets.calorieAdjustment, biometricsDescription);
+    const rationale = templateRationale(goal, targets.calorieAdjustment, biometricsDescription, isMinor(biometrics?.age));
 
     return NextResponse.json({
       ...targets,

@@ -104,6 +104,11 @@ export function nutritionInputsFromProfile(
   return { goal, experience, trainingDays, biometrics };
 }
 
+/** Under 18 by the age given (13 is the youngest the app accepts). No age given is not treated as a minor. */
+export function isMinor(age: number | undefined | null): boolean {
+  return typeof age === 'number' && Number.isFinite(age) && age > 0 && age < 18;
+}
+
 export interface NutritionTargets extends UserGoals {
   /** Estimated Basal Metabolic Rate — calories burned at total rest. */
   bmr: number;
@@ -149,7 +154,9 @@ export function estimateNutritionTargets(
   bmr = Math.round(bmr);
 
   const maintenanceCalories = Math.round(bmr * activityMult);
-  const calorieAdjustment = GOAL_ADJUSTMENT[goal] ?? 0;
+  // Under 18: never a calorie deficit. A growing body is not put on a cut by
+  // an app; a fat-loss goal trains as normal and eats at maintenance.
+  const calorieAdjustment = isMinor(biometrics?.age) ? Math.max(0, GOAL_ADJUSTMENT[goal] ?? 0) : (GOAL_ADJUSTMENT[goal] ?? 0);
   const calories = Math.max(1400, maintenanceCalories + calorieAdjustment);
 
   // Protein: g/kg bodyweight by goal (see PROTEIN_G_PER_KG above) — fixed

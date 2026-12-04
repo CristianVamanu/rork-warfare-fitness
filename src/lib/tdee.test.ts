@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { estimateNutritionTargets, calculateBmi, estimateBmiTimeline, estimateWeightGoalTimeline, nutritionInputsFromProfile } from './tdee';
+import { isMinor, estimateNutritionTargets, calculateBmi, estimateBmiTimeline, estimateWeightGoalTimeline, nutritionInputsFromProfile } from './tdee';
 
 describe('estimateNutritionTargets', () => {
   it('computes a plausible maintenance for a real profile (regression test for the overestimate bug)', () => {
@@ -147,5 +147,30 @@ describe('nutritionInputsFromProfile', () => {
   it('returns null when the quiz answers are not there', () => {
     expect(nutritionInputsFromProfile({ experience: 'beginner' }, 70)).toBeNull();
     expect(nutritionInputsFromProfile(undefined, 70)).toBeNull();
+  });
+});
+
+describe('under 18: no calorie deficit', () => {
+  const teen = { sex: 'male' as const, age: 15, heightCm: 172, weightKg: 70 };
+  it('a fat-loss goal is set at maintenance, never below it', () => {
+    const t = estimateNutritionTargets('lose-fat', 'beginner', 3, teen);
+    expect(t.calorieAdjustment).toBe(0);
+    expect(t.calories).toBe(Math.max(1400, t.maintenanceCalories));
+  });
+  it('an adult with the same goal still gets the deficit', () => {
+    const a = estimateNutritionTargets('lose-fat', 'beginner', 3, { ...teen, age: 18 });
+    expect(a.calorieAdjustment).toBeLessThan(0);
+  });
+  it('a surplus for building muscle is unchanged, and so is maintenance', () => {
+    const adult = { ...teen, age: 25 };
+    expect(estimateNutritionTargets('build-muscle', 'beginner', 3, teen).calorieAdjustment)
+      .toBe(estimateNutritionTargets('build-muscle', 'beginner', 3, adult).calorieAdjustment);
+    expect(estimateNutritionTargets('recomposition', 'beginner', 3, teen).calorieAdjustment).toBe(0);
+  });
+  it('no age given is not treated as a minor', () => {
+    expect(isMinor(undefined)).toBe(false);
+    expect(isMinor(17)).toBe(true);
+    expect(isMinor(18)).toBe(false);
+    expect(estimateNutritionTargets('lose-fat', 'beginner', 3).calorieAdjustment).toBeLessThan(0);
   });
 });

@@ -19,7 +19,7 @@ import { sessionCampaign } from '@/lib/funnel';
 import { toggleEquipment, equipmentTier, isEquipmentItem, type EquipmentItem } from '@/lib/equipment';
 import { EquipmentGrid } from '@/components/ui/EquipmentGrid';
 import { trackEvent } from '@/lib/analytics';
-import { estimateNutritionTargets, calculateBmi, estimateWeightGoalTimeline, type NutritionTargets, type WeightGoalTimeline } from '@/lib/tdee';
+import { estimateNutritionTargets, calculateBmi, estimateWeightGoalTimeline, isMinor, type NutritionTargets, type WeightGoalTimeline } from '@/lib/tdee';
 import { lbsToKg, kgToLbs, cmToFtIn, ftInToCm } from '@/lib/utils';
 import { MOCK_PROGRAMS, pickBestProgram } from '@/lib/programs';
 import { buildProgramMarketing, type ProgramMarketing } from '@/lib/programMarketing';
@@ -84,6 +84,12 @@ const STEPS_AUTHED: StepId[] = ['goal', 'you', 'experience', 'days', 'equipment'
 // matcher could never actually meet exactly. 3 stays: real programs exist
 // for it (Beginner Full Body, Alpha Bulk).
 const DAYS = [3, 4, 5, 6];
+
+/** The goal-weight timeline; none for an under-18 aiming to lose weight, who is given no calorie deficit (lib/tdee isMinor). */
+function goalTimelineFor(age: number, weightKg: number, targetKg: number): WeightGoalTimeline | null {
+  const t = estimateWeightGoalTimeline(weightKg, targetKg);
+  return isMinor(age) && t.direction === 'lose' ? null : t;
+}
 
 // The Terms, the sign-up wording and the Play listing all say 13+ (under 18
 // with a parent or guardian's permission). Keep them in step.
@@ -518,7 +524,7 @@ function OnboardingPageInner() {
     // the opposite of reassuring.
     if (preselectedProgramId) return;
 
-    const timeline = biometricsValid ? estimateWeightGoalTimeline(weightNum, targetWeightNum) : null;
+    const timeline = biometricsValid ? goalTimelineFor(ageNum, weightNum, targetWeightNum) : null;
     const payload = {
       goal, experience, trainingDays,
       sex: sex ?? undefined,
@@ -696,7 +702,7 @@ function OnboardingPageInner() {
       // Weight-goal timeline — drives both the program-duration match below
       // and the "you'll reach your goal in X months" reveal message. Only
       // computable when biometrics passed validation (both weights present).
-      const timeline = biometricsValid ? estimateWeightGoalTimeline(weightNum, targetWeightNum) : null;
+      const timeline = biometricsValid ? goalTimelineFor(ageNum, weightNum, targetWeightNum) : null;
       if (timeline) setRevealTimeline(timeline);
 
       // Everything below is independent — none of these depend on each
@@ -1259,7 +1265,7 @@ function OnboardingPageInner() {
           goal={goal} equipment={equipment} experience={experience} trainingDays={trainingDays}
           blocker={blocker} trainingFor={trainingFor}
           match={previewProgram} matchState={previewState} options={previewOptions} onPick={setPreviewProgram}
-          timeline={biometricsValid ? estimateWeightGoalTimeline(weightNum, targetWeightNum) : null}
+          timeline={biometricsValid ? goalTimelineFor(ageNum, weightNum, targetWeightNum) : null}
           weightUnit={weightUnit}
           busy={isGenerating}
           error={error}
