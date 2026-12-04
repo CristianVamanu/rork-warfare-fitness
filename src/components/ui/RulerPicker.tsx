@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
 
 const TICK = 10; // px between marks
@@ -35,7 +35,23 @@ export function RulerPicker({ value, min, max, step = 1, onChange, format, unit,
   const clampIdx = (i: number) => Math.max(0, Math.min(count - 1, i));
   const idxOf = (v: number) => clampIdx(Math.round((v - min) / step));
   const valueAt = (i: number) => Math.round((min + i * step) * 100) / 100;
-  const idx = value === null ? 0 : idxOf(value);
+  // The figure on screen follows the ruler mark by mark from state held
+  // HERE. The page that owns the answer is told once the ruler comes to rest:
+  // telling it on every mark re-rendered the whole quiz, and rewrote the saved
+  // draft, dozens of times a second, which is what made sliding feel heavy.
+  const [live, setLive] = useState<number | null>(value);
+  useEffect(() => { setLive(value); }, [value]);
+  const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const report = useRef(onChange);
+  report.current = onChange;
+  const flush = () => {
+    if (pending.current === null) return;
+    clearTimeout(pending.current); pending.current = null;
+    if (last.current !== null) report.current(last.current);
+  };
+  // Leaving the screen with the ruler still moving must not lose the value.
+  useEffect(() => () => flush(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const idx = live === null ? 0 : idxOf(live);
   // The value this component last reported, so a scroll it caused itself is not reported twice.
   const last = useRef<number | null>(value);
   const settling = useRef(false);
@@ -60,16 +76,21 @@ export function RulerPicker({ value, min, max, step = 1, onChange, format, unit,
     const onScroll = () => {
       if (settling.current) return;
       const v = valueAt(clampIdx(Math.round(el.scrollLeft / TICK)));
-      if (v !== last.current) { last.current = v; onChange(v); }
+      if (v !== last.current) {
+        last.current = v; setLive(v);
+        if (pending.current !== null) clearTimeout(pending.current);
+        pending.current = setTimeout(() => { pending.current = null; report.current(v); }, 140);
+      }
     };
     el.addEventListener('scroll', onScroll, { passive: true });
     return () => el.removeEventListener('scroll', onScroll);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [min, max, step, onChange]);
+  }, [min, max, step]);
 
   const nudge = (d: number) => {
     const next = valueAt(clampIdx(idx + d));
-    last.current = next;
+    if (pending.current !== null) { clearTimeout(pending.current); pending.current = null; }
+    last.current = next; setLive(next);
     onChange(next);
   };
   // Tall marks fall on round values (20, 30, 40…), whatever the ruler starts
@@ -77,7 +98,7 @@ export function RulerPicker({ value, min, max, step = 1, onChange, format, unit,
   const unitsIn = (i: number) => Math.round(valueAt(i) / step);
   const tall = (i: number) => unitsIn(i) % major === 0;
   const mid = (i: number) => unitsIn(i) % (major / 2) === 0;
-  const shown = value === null ? '–' : (format ? format(value) : String(value));
+  const shown = live === null ? '–' : (format ? format(live) : String(live));
 
   return (
     <div>
@@ -96,7 +117,7 @@ export function RulerPicker({ value, min, max, step = 1, onChange, format, unit,
           ref={ref}
           data-testid={testId}
           role="slider" tabIndex={0} aria-label={label}
-          aria-valuemin={min} aria-valuemax={max} aria-valuenow={value ?? undefined} aria-valuetext={value === null ? undefined : `${shown}${unit ? ` ${unit}` : ''}`}
+          aria-valuemin={min} aria-valuemax={max} aria-valuenow={live ?? undefined} aria-valuetext={live === null ? undefined : `${shown}${unit ? ` ${unit}` : ''}`}
           onKeyDown={(e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); nudge(-1); } if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); nudge(1); } }}
           className="no-scrollbar absolute inset-0 overflow-x-auto overflow-y-hidden overscroll-x-contain focus:outline-none"
           style={{ scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch', maskImage: 'linear-gradient(to right, transparent, #000 12%, #000 88%, transparent)', WebkitMaskImage: 'linear-gradient(to right, transparent, #000 12%, #000 88%, transparent)' }}

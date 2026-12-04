@@ -1612,7 +1612,6 @@ function OnbBackdrop({ fixed }: { fixed?: boolean }) {
           <stop offset="0.45" stopColor="rgb(var(--accent-rgb))" stopOpacity="0.95" />
           <stop offset="1" stopColor="rgb(var(--accent-rgb))" stopOpacity="0.15" />
         </linearGradient>
-        <filter id="onb-glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="7" /></filter>
         <radialGradient id="onb-warm" cx="0.95" cy="0.7" r="0.6">
           <stop offset="0" stopColor="rgb(var(--accent-rgb))" stopOpacity="0.16" /><stop offset="1" stopColor="rgb(var(--accent-rgb))" stopOpacity="0" />
         </radialGradient>
@@ -1624,7 +1623,10 @@ function OnbBackdrop({ fixed }: { fixed?: boolean }) {
       <path d="M390 60 C 300 130, 250 250, 330 360 C 360 400, 380 420, 390 430" fill="none" stroke="url(#onb-line)" strokeWidth="1" opacity="0.5" />
       {/* Lower fold, sweeping up from the bottom left */}
       <path d="M-10 800 C 90 700, 250 690, 330 560 C 360 510, 380 470, 400 440 L 400 860 L -10 860 Z" fill="url(#onb-fold)" opacity="0.95" />
-      <path d="M-10 800 C 90 700, 250 690, 330 560 C 360 510, 380 470, 400 440" fill="none" stroke="rgb(var(--accent-rgb))" strokeWidth="5" opacity="0.5" filter="url(#onb-glow)" />
+      {/* The glow is two wide, faint strokes, not a blur filter: a blur over a
+          full-screen drawing is repainted by the phone on every frame it moves. */}
+      <path d="M-10 800 C 90 700, 250 690, 330 560 C 360 510, 380 470, 400 440" fill="none" stroke="rgb(var(--accent-rgb))" strokeWidth="16" opacity="0.05" />
+      <path d="M-10 800 C 90 700, 250 690, 330 560 C 360 510, 380 470, 400 440" fill="none" stroke="rgb(var(--accent-rgb))" strokeWidth="6" opacity="0.12" />
       <path d="M-10 800 C 90 700, 250 690, 330 560 C 360 510, 380 470, 400 440" fill="none" stroke="url(#onb-line)" strokeWidth="1.4" />
       <path d="M120 860 C 220 800, 320 760, 400 640" fill="none" stroke="url(#onb-line)" strokeWidth="1" opacity="0.45" />
     </svg>
@@ -1666,8 +1668,8 @@ const STEP_TITLE: Record<StepId, string> = {
 function StepName({ name, onName, onEnter }: { name: string; onName: (v: string) => void; onEnter: () => void }) {
   return (
     <div>
-      <h1 className="onb-h1">What&apos;s your first name?</h1>
-      <p className="onb-sub">Let&apos;s get started.</p>
+      <h1 className="onb-h1">What&apos;s Your <span className="text-accent">Name?</span></h1>
+      <p className="onb-sub">Let&apos;s personalise your experience.</p>
       <div className="relative">
         <User aria-hidden className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/70" />
         <input

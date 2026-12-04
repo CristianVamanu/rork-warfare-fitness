@@ -122,8 +122,7 @@ const EQUIPMENT_RULES: { match: RegExp; label: string }[] = [
  * The one line under a program's name. It used to be the goal's stock line,
  * so every general-fitness program opened with the same sentence. It is now
  * the program's own opening sentence, written by whoever wrote the program;
- * the stock line is only the fallback when there is no description or its
- * opening is too long to stand as a single line.
+ * the stock line is only the fallback when the program has no description.
  */
 export function programHook(description: string | undefined, fallback: string): string {
   const first = (description ?? '').split('\n')[0].trim();
@@ -141,7 +140,14 @@ export function programHook(description: string | undefined, fallback: string): 
     const line = clause.charAt(0).toUpperCase() + clause.slice(1);
     return /[.!?]$/.test(line) ? line : `${line}.`;
   }
-  return fallback;
+  // No clean place to cut. The program's own words still beat a line written
+  // for the whole goal: four live programs with long opening sentences were
+  // all showing the same stock sentence. A long sentence is shown whole; a
+  // very long one is cut at a word, never mid-word.
+  const LONG = 240;
+  if (sentence.length <= LONG) return sentence;
+  const cut = sentence.slice(0, LONG);
+  return `${cut.slice(0, cut.lastIndexOf(' ')).replace(/[\s,;:—–-]+$/, '')}…`;
 }
 
 export interface ProgramFaq { q: string; a: string }

@@ -99,6 +99,9 @@ function storeOffer(pkg: StorePackage | null, trialDays: number): OfferWords {
   };
 }
 
+/** The program's short name as it reads after "you're a": "The Warpath" becomes "Warpath". */
+const athleteOf = (programName: string) => shortProgramName(programName).replace(/^the\s+/i, '');
+
 export function RevealOffer(p: RevealOfferProps) {
   const [cfg, setCfg] = useState<MembershipConfig | null>(null);
   const [plan, setPlan] = useState<MembershipPlan | null>(null);
@@ -351,7 +354,7 @@ export function RevealOffer(p: RevealOfferProps) {
       </p>
       <h1 className="text-[28px] sm:text-4xl font-black text-white tracking-tight leading-[1.08] text-center mt-3 text-balance">
         {showing && p.match
-          ? <>{first ? `${first}, you're ` : "You're "}{/^[aeiou]/i.test(shortProgramName(p.match.name)) ? 'an' : 'a'} <span className="wf-lit">{shortProgramName(p.match.name)}</span> athlete.</>
+          ? <>{first ? `${first}, you're ` : "You're "}{/^[aeiou]/i.test(athleteOf(p.match.name)) ? 'an' : 'a'} <span className="wf-lit">{athleteOf(p.match.name)}</span> athlete.</>
           : <>{first ? `${first}, you're a ` : "You're a "}<span className="wf-lit">{label}</span> athlete.</>}
       </h1>
 
