@@ -30,6 +30,7 @@ import { getStripe } from '@/lib/stripe';
 import { FieldValue } from 'firebase-admin/firestore';
 import type Stripe from 'stripe';
 import { mapWithConcurrency } from '@/lib/concurrency';
+import { syncStoreMembership, storeRecordNeedsCheck, type MembershipRecord } from '@/lib/revenuecatSync';
 
 type Field = 'membership' | 'coaching';
 const FIELDS: Field[] = ['membership', 'coaching'];
@@ -43,6 +44,8 @@ const FIELDS: Field[] = ['membership', 'coaching'];
 // cutting the run to a couple of minutes.
 const PAGE_SIZE = 200;
 const STRIPE_CONCURRENCY = 8;
+// RevenueCat lookups for store memberships near their end date: few, and kept gentle.
+const STORE_CONCURRENCY = 4;
 
 function periodEnd(sub: Stripe.Subscription): Date | undefined {
   const end = sub.current_period_end
@@ -206,12 +209,49 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // App Store / Google Play memberships. Everything above is Stripe and is
+    // unchanged; this is a separate pass with its own failure handling, so a
+    // RevenueCat problem can never fail or alter the Stripe reconciliation.
+    // Each record goes through the same sync the apps call (lib/revenuecatSync),
+    // which writes nothing when RevenueCat cannot be reached.
+    const store = { checked: 0, unconfirmed: 0 };
+    if (process.env.REVENUECAT_SECRET_KEY) {
+      try {
+        let cursor: FirebaseFirestore.QueryDocumentSnapshot | undefined;
+        for (;;) {
+          let q = db.collection('users').where('membership.source', '==', 'google_play').orderBy('__name__').limit(PAGE_SIZE);
+          if (cursor) q = q.startAfter(cursor);
+          const snap = await q.get();
+          if (snap.empty) break;
+          cursor = snap.docs[snap.docs.length - 1];
+          const due = snap.docs.filter((d) => storeRecordNeedsCheck(d.data().membership as MembershipRecord | undefined, Date.now()));
+          await mapWithConcurrency(due, STORE_CONCURRENCY, async (doc) => {
+            store.checked++;
+            try {
+              const before = (doc.data().membership as MembershipRecord | undefined)?.status ?? 'none';
+              const r = await syncStoreMembership(db, doc.id, { dryRun });
+              if (r.status === 'unconfirmed') { store.unconfirmed++; console.error(`[reconcile] ${doc.id}/membership: RevenueCat not confirmed (${r.reason}); left as it is`); return; }
+              if (r.action === 'grant' || r.action === 'revoke') {
+                corrections.push({ userId: doc.id, field: 'membership', from: before, to: r.action === 'grant' ? 'active' : 'none', reason: `RevenueCat: ${r.action === 'grant' ? 'subscription is active' : 'subscription has ended'}` });
+              }
+            } catch (err) {
+              store.unconfirmed++;
+              console.error(`[reconcile] ${doc.id}/membership: store check failed; left as it is`, err);
+            }
+          });
+          if (snap.size < PAGE_SIZE) break;
+        }
+      } catch (err) {
+        console.error('[reconcile] Store membership pass failed; Stripe results above are unaffected:', err);
+      }
+    }
+
     if (corrections.length > 0) {
       console.warn(`[reconcile] ${corrections.length} correction(s) across ${checked} record(s)`, corrections);
     } else {
       console.log(`[reconcile] ${checked} record(s) checked, all consistent`);
     }
-    return NextResponse.json({ ok: true, dryRun, checked, corrections });
+    return NextResponse.json({ ok: true, dryRun, checked, corrections, store });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Reconciliation failed';
     console.error('[reconcile] Failed:', msg);
