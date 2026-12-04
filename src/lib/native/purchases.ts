@@ -10,6 +10,7 @@
  */
 import { nativePlatform } from '@/lib/native/health';
 import { syncMembershipFromServer } from '@/lib/native/storeSync';
+import { reportIssue } from '@/lib/reportIssue';
 
 // RevenueCat's public Google Play SDK key. Public by design (it ships inside
 // every app build); an env value overrides it.
@@ -150,7 +151,19 @@ export async function buyPackage(uid: string, pkg: StorePackage): Promise<boolea
   const { P } = await rc(uid);
   // The keyboard (a password was just typed) must be down before the store's
   // sheet is presented, or iOS can drop the sheet as the keyboard closes.
-  try { (document.activeElement as HTMLElement | null)?.blur?.(); } catch { /* no document */ }
+  try {
+    const el = document.activeElement as HTMLElement | null;
+    if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) { el.blur(); await new Promise((ok) => setTimeout(ok, 450)); }
+  } catch { /* no document */ }
+  /** What RevenueCat's own log said, sent to the admin Errors list so a failed purchase can be diagnosed without the phone. */
+  const report = (what: string, e?: unknown) => {
+    const err = e as { code?: string | number; message?: string; underlyingErrorMessage?: string } | undefined;
+    reportIssue(`Store purchase: ${what}`, [
+      `platform ${nativePlatform()} · plan ${pkg.id} · signed in for this purchase: ${before !== uid}`,
+      err ? `error code ${String(err.code ?? '')} · ${String(err.message ?? '')} · ${String(err.underlyingErrorMessage ?? '')}` : '',
+      ...rcLog.slice(-10),
+    ].filter(Boolean).join('\n'));
+  };
 
   type Raw = Parameters<typeof P.purchasePackage>[0]['aPackage'];
   /** The same plan, as the store offers it to the account that is signed in now. */
@@ -172,15 +185,17 @@ export async function buyPackage(uid: string, pkg: StorePackage): Promise<boolea
       await P.purchasePackage({ aPackage: raw });
       break;
     } catch (e) {
-      if (!(e as { userCancelled?: boolean })?.userCancelled) throw e;
+      if (!(e as { userCancelled?: boolean })?.userCancelled) { report('failed', e); throw e; }
       // "Cancelled" at once means the sheet never appeared. Try once more
       // with a freshly fetched plan before taking it as the member's answer.
       if (attempt === 0 && Date.now() - started < NO_SHEET_MS) {
         rcLog.push(`WF: purchase cancelled after ${Date.now() - started}ms with no sheet; retrying`);
+        report('cancelled at once, no sheet shown (retrying)', e);
         await new Promise((ok) => setTimeout(ok, 700));
         raw = (await fresh()) ?? raw;
         continue;
       }
+      if (Date.now() - started < NO_SHEET_MS) report('cancelled at once again after the retry', e);
       return false;
     }
   }

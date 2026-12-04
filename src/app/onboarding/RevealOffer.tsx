@@ -184,6 +184,9 @@ export function RevealOffer(p: RevealOfferProps) {
       el?.focus({ preventScroll: true });
       return;
     }
+    // Keyboard down now, seconds before the store's sheet: iOS can dismiss a
+    // purchase sheet that is presented while the keyboard is still closing.
+    (document.activeElement as HTMLElement | null)?.blur?.();
     p.onStart(password, plan && period ? { id: plan.id, months: period.months } : null, offer, pkg);
   }
 
