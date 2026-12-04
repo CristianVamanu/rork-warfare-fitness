@@ -32,12 +32,12 @@ export function AuthBrandMark({
   eager?: boolean;
 }) {
   return (
-    <Link href="/" className="flex flex-col items-center mb-8">
-      <div className="relative w-32 h-32 mb-4">
-        <BrandVideo small eager={eager} className="relative w-full h-full rounded-2xl object-cover shadow-glow-accent" />
+    <Link href="/" className="flex flex-col items-center mb-7">
+      <div className="relative w-40 h-40 mb-5">
+        <BrandVideo small eager={eager} className="relative w-full h-full rounded-[28px] object-cover shadow-[0_18px_50px_-12px_rgba(0,0,0,0.9)]" />
       </div>
-      <h1 className="text-2xl font-black text-white tracking-tight text-center">{title}</h1>
-      {subtitle && <p className="text-text-secondary text-sm mt-1 text-center">{subtitle}</p>}
+      <h1 className="text-[28px] font-black text-white tracking-tight text-center [text-shadow:0_2px_14px_rgba(0,0,0,0.8)]">{title}</h1>
+      {subtitle && <p className="text-white/75 text-[15px] mt-1 text-center [text-shadow:0_1px_10px_rgba(0,0,0,0.8)]">{subtitle}</p>}
     </Link>
   );
 }

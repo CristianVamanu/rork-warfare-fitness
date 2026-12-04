@@ -4,7 +4,6 @@ export const dynamic = 'force-dynamic';
 import { useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
-import { AppBackground } from '@/components/ui/AppBackground';
 
 /**
  * Firebase's email-action handler must run for SIGNED-IN users too — email
@@ -36,14 +35,16 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
   if (user && !allowSignedIn) return null;
 
   return (
-    <div className="relative isolate min-h-[100dvh] bg-background flex items-center justify-center px-4 overflow-hidden">
-      {/* The same ground as Home: the app's own grid and glow, with the warm
-          wash the app paints behind every screen's header. The sign-in
-          screen used to have a look of its own, so signing in felt like
-          moving between two products. */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-        <AppBackground />
-        <div className="absolute inset-x-0 top-0 h-[340px]" style={{ background: 'radial-gradient(90% 55% at 50% -8%, rgba(var(--accent-rgb) / 0.26), rgba(var(--accent-rgb) / 0) 70%)' }} />
+    <div className="relative isolate min-h-[100dvh] flex items-center justify-center px-4 py-6 overflow-hidden">
+      {/* A dark gym behind the form, the photograph dimmed so the logo and
+          the card stay the brightest things on the screen. The picture has
+          its own gold streaks along the bottom edge; the fade keeps them and
+          darkens the middle, where the card sits. One 100 KB image, painted
+          once: no script, no animation. */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-[#080808]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/auth-gym.webp" alt="" className="absolute inset-0 w-full h-full object-cover object-bottom" fetchPriority="high" />
+        <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(8,8,8,0.35) 0%, rgba(8,8,8,0.15) 22%, rgba(8,8,8,0.62) 52%, rgba(8,8,8,0.55) 82%, rgba(8,8,8,0.15) 100%)' }} />
       </div>
       <div className="relative w-full max-w-sm">{children}</div>
     </div>

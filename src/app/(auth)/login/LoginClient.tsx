@@ -213,8 +213,8 @@ export default function LoginClient({
     <div className="wf-rise">
       <AuthBrandMark title={appName} subtitle="Welcome back" eager />
 
-      {/* The same glowing card the Home screen is built from. */}
-      <div className="rounded-[22px] p-6" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: '0 0 34px -10px rgb(var(--accent-rgb) / .45), var(--hc-card-shadow)' }}>
+      {/* Smoked glass over the photograph: dark enough to read on, clear enough to see the room through. */}
+      <div className="auth-glass rounded-[26px] p-6">
         {totpChallenge ? (
           <form onSubmit={(e) => { e.preventDefault(); finishTotp(); }} className="space-y-4">
             <div>
@@ -279,7 +279,7 @@ export default function LoginClient({
         )}
       </div>
 
-      <p className="text-center text-sm text-text-secondary mt-6">
+      <p className="text-center text-sm text-white/75 mt-6 [text-shadow:0_1px_10px_rgba(0,0,0,0.9)]">
         New here?{' '}
         {/* Underline only for a real pointer: on a phone the first touch
             "sticks" as a hover, which drew the underline and nothing else,
