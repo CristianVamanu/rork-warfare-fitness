@@ -16,8 +16,7 @@ import { signUp } from '@/lib/auth';
 import { startPlanCheckout, startCoachingCheckout } from '@/lib/checkout';
 import { saveOnboardingData, enrollInProgram, updateUserGoals, updateUserDoc, resolveProgram, getMembershipConfig, getMembershipPlans } from '@/lib/firestore';
 import { sessionCampaign } from '@/lib/funnel';
-import { toggleEquipment, equipmentTier, isEquipmentItem, type EquipmentItem } from '@/lib/equipment';
-import { EquipmentGrid } from '@/components/ui/EquipmentGrid';
+import { itemsFromTier, isEquipmentItem, type EquipmentItem } from '@/lib/equipment';
 import { trackEvent } from '@/lib/analytics';
 import { estimateNutritionTargets, calculateBmi, estimateWeightGoalTimeline, isMinor, type NutritionTargets, type WeightGoalTimeline } from '@/lib/tdee';
 import { lbsToKg, kgToLbs, cmToFtIn, ftInToCm } from '@/lib/utils';
@@ -63,7 +62,7 @@ const EXPERIENCE: { value: ExperienceLevel; label: string; sub: string }[] = EXP
  * equipment, biometrics) are unchanged; the added screens are saved to the
  * profile and used for the reveal copy only.
  */
-type StepId = 'name' | 'body' | 'you' | 'goal' | 'areas' | 'experience' | 'days' | 'equipment' | 'break' | 'blocker' | 'priority' | 'biometrics' | 'analysing' | 'email';
+type StepId = 'name' | 'body' | 'you' | 'goal' | 'areas' | 'experience' | 'days' | 'equipment' | 'break' | 'blocker' | 'priority' | 'height' | 'weight' | 'goalweight' | 'analysing' | 'email';
 // Goal first: it is the thing the visitor came for, and answering it is
 // the first small commitment. Everything the matcher needs is still asked.
 //
@@ -79,10 +78,10 @@ type StepId = 'name' | 'body' | 'you' | 'goal' | 'areas' | 'experience' | 'days'
 // then the offer, which is where the email and password are asked. The email
 // used to be its own screen before the offer; it was the biggest drop-off in
 // the quiz and is now asked once, beside the password.
-const STEPS_ANON: StepId[] = ['name', 'goal', 'experience', 'you', 'biometrics', 'days', 'equipment', 'break', 'analysing'];
+const STEPS_ANON: StepId[] = ['name', 'goal', 'experience', 'you', 'height', 'weight', 'goalweight', 'days', 'equipment', 'break', 'analysing'];
 // Already signed in (resuming an unfinished quiz): no email step, and the
 // program is generated from the last screen exactly as before.
-const STEPS_AUTHED: StepId[] = ['goal', 'you', 'experience', 'days', 'equipment', 'break', 'biometrics'];
+const STEPS_AUTHED: StepId[] = ['goal', 'you', 'experience', 'days', 'equipment', 'break', 'height', 'weight', 'goalweight'];
 
 // 2 (and 1) deliberately excluded — zero programs in the catalog are built
 // for that few days/week, so offering it just set an expectation the
@@ -132,7 +131,7 @@ const AGE_BRACKETS = [
 ];
 
 /** Steps that advance on a tap (see selectAndAdvance). */
-const TAP_STEPS = new Set<StepId>(['body', 'goal', 'experience', 'days', 'blocker', 'priority']);
+const TAP_STEPS = new Set<StepId>(['body', 'goal', 'experience', 'days', 'equipment', 'blocker', 'priority']);
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -219,16 +218,10 @@ function OnboardingPageInner() {
   const [experience, setExperience] = useState<ExperienceLevel | null>(draft.experience ?? null);
   const [trainingDays, setTrainingDays] = useState<number | null>(draft.trainingDays ?? null);
   const [equipment, setEquipment] = useState<EquipmentType | null>(draft.equipment ?? null);
-  // The ten-item picker. `equipment` (the tier) is derived from it and is
-  // what the matcher and every existing consumer keep reading.
+  // The detailed kit list saved on the profile. Onboarding asks only where
+  // they train (`equipment`, the tier the matcher reads) and fills this from
+  // it; Settings lets a member refine it item by item later.
   const [equipmentItems, setEquipmentItems] = useState<EquipmentItem[]>(Array.isArray(draft.equipmentItems) ? draft.equipmentItems.filter(isEquipmentItem) : []);
-  const pickEquipment = (item: EquipmentItem) => {
-    setEquipmentItems((cur) => {
-      const next = toggleEquipment(cur, item);
-      setEquipment(equipmentTier(next));
-      return next;
-    });
-  };
   // Read-only now that the "Any limitations?" step is gone — nothing in this
   // flow sets it any more. Kept (rather than deleted) so a draft saved before
   // that step was removed still carries its answer through to the profile
@@ -491,7 +484,9 @@ function OnboardingPageInner() {
     break: true,
     blocker: !!blocker,
     priority: !!priority,
-    biometrics: biometricsValid,
+    height: sexAgeAnswered && heightNum >= 100 && heightNum <= 250,
+    weight: weightNum >= 30 && weightNum <= 300,
+    goalweight: biometricsValid,
     analysing: true,
     email: emailValid,
   };
@@ -1488,7 +1483,11 @@ function OnboardingPageInner() {
               <StepDays selected={trainingDays} onSelect={(v) => selectAndAdvance(step, () => setTrainingDays(v))} />
             )}
             {stepId === 'equipment' && (
-              <StepEquipment selected={equipmentItems} onToggle={pickEquipment} />
+              <StepEquipment selected={equipment} onSelect={(tier) => selectAndAdvance(step, () => {
+                // The detailed kit list is kept in step with the simple answer:
+                // the workout screens read it to choose which movements to offer.
+                setEquipment(tier); setEquipmentItems(itemsFromTier(tier));
+              })} />
             )}
             {stepId === 'break' && <StepShowcase />}
             {stepId === 'blocker' && (
@@ -1510,8 +1509,9 @@ function OnboardingPageInner() {
               />
             )}
             {stepId === 'analysing' && <StepAnalysing />}
-            {stepId === 'biometrics' && (
+            {(stepId === 'height' || stepId === 'weight' || stepId === 'goalweight') && (
               <StepBiometrics
+                part={stepId}
                 sex={sex} onSex={setSex}
                 age={age} onAge={setAge}
                 heightCm={heightCm} onHeight={setHeightCm}
@@ -1647,7 +1647,7 @@ function StepChoice<T extends string>({ title, sub, choices, selected, onSelect 
  * Real numbers from the same table the standards test scores against.
  */
 const STEP_TITLE: Record<StepId, string> = {
-  name: 'First name', goal: 'Fitness goal', experience: 'Experience', you: 'About you', biometrics: 'Body stats',
+  name: 'First name', goal: 'Fitness goal', experience: 'Experience', you: 'About you', height: 'Height', weight: 'Weight', goalweight: 'Goal weight',
   days: 'Training days', equipment: 'Equipment', break: 'Your progress', analysing: 'Building your plan',
   email: 'Your details', body: 'Your body', areas: 'Focus areas', blocker: 'What stops you', priority: 'Priority',
 };
@@ -1980,13 +1980,23 @@ function StepAreas({ selected, onToggle }: { selected: ProblemArea[]; onToggle: 
   );
 }
 
-function StepEquipment({ selected, onToggle }: { selected: EquipmentItem[]; onToggle: (v: EquipmentItem) => void }) {
+const TRAIN_PLACES: { value: EquipmentType; label: string; sub: string }[] = [
+  { value: 'full-gym', label: 'Full gym', sub: 'Barbells, racks, cables and machines' },
+  { value: 'home', label: 'Home gym', sub: 'Dumbbells or kettlebells, maybe a bench' },
+  { value: 'minimal', label: 'No equipment', sub: 'Bodyweight only, anywhere' },
+];
+
+/** Where they train. Three answers, one tap; it decides which programs they can be given. */
+function StepEquipment({ selected, onSelect }: { selected: EquipmentType | null; onSelect: (v: EquipmentType) => void }) {
   return (
     <div>
-      <h1 className="text-2xl font-black text-white mb-1 text-center">What equipment do you have?</h1>
-      <p className="text-text-secondary text-sm mb-5 text-center">Choose all that apply. Your program only uses what you have.</p>
-      <EquipmentGrid selected={selected} onToggle={onToggle} />
-      <p className="text-[11px] text-text-tertiary mt-4 text-center">Bodyweight only clears the rest.</p>
+      <h1 className="text-2xl font-black text-white mb-1">Where do you train?</h1>
+      <p className="text-text-secondary text-sm mb-5">Your program only uses what you have. You can change this later in Settings.</p>
+      <div className="space-y-3">
+        {TRAIN_PLACES.map((o) => (
+          <OptionTile key={o.value} selected={selected === o.value} onClick={() => onSelect(o.value)} label={o.label} sub={o.sub} />
+        ))}
+      </div>
     </div>
   );
 }
@@ -2019,8 +2029,10 @@ const HEALTHY_HIGH = 25;
 
 function StepBiometrics({
   sex, onSex, age, onAge, heightCm, onHeight, weightKg, onWeight, targetWeightKg, onTargetWeight,
-  weightUnit, onWeightUnit, heightUnit, onHeightUnit, sexAgeAnswered, onEditSexAge, goal,
+  weightUnit, onWeightUnit, heightUnit, onHeightUnit, sexAgeAnswered, onEditSexAge, goal, part,
 }: {
+  /** One ruler per screen: which of the three this screen asks. */
+  part: 'height' | 'weight' | 'goalweight';
   goal: FitnessGoal | null;
   sex: BiologicalSex | null; onSex: (v: BiologicalSex) => void;
   age: string; onAge: (v: string) => void;
@@ -2036,18 +2048,20 @@ function StepBiometrics({
   // The rulers show them in whichever unit is chosen and write back metric.
   const num = (v: string): number | null => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
   const hCm = num(heightCm), wKg = num(weightKg), tKg = num(targetWeightKg);
-  // A ruler always sits on some figure, so each starts on a sensible one and
-  // that figure is the answer unless it is moved. The goal starts a little
-  // below or above the weight, in the direction the chosen goal points.
+  // A ruler always sits on some figure, so each starts on a sensible one as
+  // its screen opens, and that figure is the answer unless it is moved. The
+  // goal starts a little below or above the weight just given, in the
+  // direction the chosen goal points.
   useEffect(() => {
-    if (heightCm === '') onHeight(sex === 'female' ? '165' : '178');
-    if (weightKg === '') onWeight(sex === 'female' ? '68' : '82');
-    if (targetWeightKg === '') {
+    if (part === 'height' && heightCm === '') onHeight(sex === 'female' ? '165' : '178');
+    if (part === 'weight' && weightKg === '') onWeight(sex === 'female' ? '68' : '82');
+    if (part === 'goalweight' && targetWeightKg === '') {
       const w = parseFloat(weightKg) || (sex === 'female' ? 68 : 82);
-      onTargetWeight(String(goal === 'lose-fat' ? w - 5 : goal === 'build-muscle' || goal === 'strength' ? w + 3 : w));
+      const t = goal === 'lose-fat' ? w - 5 : goal === 'build-muscle' || goal === 'strength' ? w + 3 : w;
+      onTargetWeight(String(Math.max(35, Math.round(t * 2) / 2)));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [part]);
 
   // The reference line at the bottom of this step. Computed here rather than
   // passed in, because it is derived entirely from two fields this component
@@ -2094,11 +2108,16 @@ function StepBiometrics({
 
   return (
     <div>
-      <h1 className="text-2xl font-black text-white mb-1">Your height and weight</h1>
-      <p className="text-text-secondary text-sm mb-5">
-        Slide each ruler. Used for your calorie targets and your program; not shared with anyone.
+      <h1 className="text-2xl font-black text-white mb-1">
+        {part === 'height' ? 'How tall are you?' : part === 'weight' ? 'What do you weigh?' : 'What weight are you aiming for?'}
+      </h1>
+      <p className="text-text-secondary text-sm mb-6">
+        {part === 'height' ? 'Slide the ruler. Used for your calorie targets; not shared with anyone.'
+          : part === 'weight' ? 'Slide the ruler. Your starting point; not shared with anyone.'
+          : 'Slide the ruler. We use it to estimate your timeline and pick a program that fits it.'}
       </p>
 
+      {part === 'height' && (<>
       {sexAgeAnswered ? (
         // Already answered on the landing page seconds ago — re-asking the
         // exact same question here read as the app not listening. Shown as
@@ -2141,8 +2160,10 @@ function StepBiometrics({
         </div>
       )}
 
+      </>)}
+
       {/* Height: slide the ruler. Stored in cm whatever is shown. */}
-      <div className="mb-7">
+      {part === 'height' && <div className="mt-8">
         <div className="flex items-center justify-between mb-3">
           <p className="text-sm font-bold text-white">Height</p>
           <UnitSwitch value={heightUnit} options={[['cm', 'cm'], ['ftin', 'ft / in']]} onChange={onHeightUnit} label="Height unit" />
@@ -2153,10 +2174,10 @@ function StepBiometrics({
           <RulerPicker label="Height" testId="ruler-height" min={48} max={87} major={12} value={hCm === null ? null : Math.round(hCm / 2.54)}
             format={(v) => `${Math.floor(v / 12)}'${v % 12}"`} onChange={(v) => onHeight(String(Math.round(v * 2.54 * 10) / 10))} />
         )}
-      </div>
+      </div>}
 
-      {/* Weight, and the weight they are aiming for. Stored in kg whatever is shown. */}
-      <div className="mb-7">
+      {/* Weight. Stored in kg whatever is shown. */}
+      {part === 'weight' && <div className="mt-8">
         <div className="flex items-center justify-between mb-3">
           <p className="text-sm font-bold text-white">Weight</p>
           <UnitSwitch value={weightUnit} options={[['kg', 'kg'], ['lbs', 'lb']]} onChange={onWeightUnit} label="Weight unit" />
@@ -2164,19 +2185,19 @@ function StepBiometrics({
         {weightUnit === 'kg'
           ? <RulerPicker label="Weight" testId="ruler-weight" unit="kg" min={35} max={200} step={0.5} major={10} value={wKg === null ? null : Math.round(wKg * 2) / 2} format={(v) => v.toFixed(1)} onChange={(v) => onWeight(String(v))} />
           : <RulerPicker label="Weight" testId="ruler-weight" unit="lb" min={80} max={440} value={wKg === null ? null : Math.round(kgToLbs(wKg))} onChange={(v) => onWeight(String(lbsToKg(v)))} />}
-      </div>
+      </div>}
 
       {/* Goal weight — mandatory alongside current weight. Without it there's
           no timeline to estimate ("reach your goal in X months") and no way
           to match program duration to how long that goal actually takes. */}
-      <div>
-        <p className="text-sm font-bold text-white mb-3">Goal weight</p>
+      {part === 'goalweight' && <div className="mt-8">
+        <div className="flex items-center justify-between mb-3">
+          <p className="text-sm font-bold text-white">Goal weight</p>
+          <UnitSwitch value={weightUnit} options={[['kg', 'kg'], ['lbs', 'lb']]} onChange={onWeightUnit} label="Weight unit" />
+        </div>
         {weightUnit === 'kg'
           ? <RulerPicker label="Goal weight" testId="ruler-goal" unit="kg" min={35} max={200} step={0.5} major={10} value={tKg === null ? null : Math.round(tKg * 2) / 2} format={(v) => v.toFixed(1)} onChange={(v) => onTargetWeight(String(v))} />
           : <RulerPicker label="Goal weight" testId="ruler-goal" unit="lb" min={80} max={440} value={tKg === null ? null : Math.round(kgToLbs(tKg))} onChange={(v) => onTargetWeight(String(lbsToKg(v)))} />}
-        <p className="text-[11px] text-text-tertiary mt-3 text-center">
-          We&apos;ll use this to estimate your timeline and pick a program matched to it — not just your current weight.
-        </p>
         {/* The goal and the goal weight can contradict each other: "Lose
             fat" with a heavier target, or "Build muscle" with a lighter one.
             Calories follow the goal and the timeline follows the weight, so
@@ -2188,7 +2209,7 @@ function StepBiometrics({
             <p className="text-xs text-amber-100/90 leading-snug">{goalWeightNudge}</p>
           </div>
         )}
-      </div>
+      </div>}
 
       {/* What is left of the BMI step. It used to be a screen of its own,
           opening with a large coloured category label — which for a lot of
@@ -2197,7 +2218,7 @@ function StepBiometrics({
           return yet. As a reference figure it is worth a line; the category
           judgement is not worth a screen, and BMI cannot tell muscle from
           fat anyway. Appears only once both numbers are actually valid. */}
-      {bmiReading && (
+      {part === 'goalweight' && bmiReading && (
         <div className="relative overflow-hidden rounded-2xl border border-accent/20 bg-surface/60 px-4 py-4 mt-7">
           {/* The same faint grid the landing page uses, so a readout inside
               the product looks like it came from the same instrument. Static
