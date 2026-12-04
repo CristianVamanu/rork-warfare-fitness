@@ -4,6 +4,7 @@
  */
 
 import type { FitnessGoal, Program, ProgramDay } from '@/types';
+import { programSessionMinutes, sessionLengthPenalty } from './sessionFit';
 import { ageBracketFor } from '@/lib/ageBracket';
 
 // ---------------------------------------------------------------------------
@@ -1490,7 +1491,10 @@ export function rankPrograms(
   // Collected by onboarding since the biometrics step existed, and never
   // passed here until the catalogue's over-fifty program turned out to be
   // reachable by anyone of any age.
-  age?: number
+  age?: number,
+  // How long the member said they can train (minutes). A soft factor: see
+  // sessionLengthPenalty in lib/sessionFit.
+  sessionMinutes?: number
 ): Program[] {
   if (pool.length === 0) return [];
   const bracket = ageBracketFor(age);
@@ -1648,6 +1652,7 @@ export function rankPrograms(
     if (estimatedWeeksToGoal && estimatedWeeksToGoal > 0) {
       score -= Math.min(10, Math.abs(p.weeks - estimatedWeeksToGoal) * 0.3);
     }
+    score -= sessionLengthPenalty(programSessionMinutes(p), sessionMinutes);
 
     return { p, score };
   });
@@ -1665,9 +1670,10 @@ export function pickBestProgram(
   sex?: string,
   equipment?: string,
   estimatedWeeksToGoal?: number,
-  age?: number
+  age?: number,
+  sessionMinutes?: number
 ): Program | null {
-  return rankPrograms(pool, goal, experience, trainingDays, sex, equipment, estimatedWeeksToGoal, age)[0] ?? null;
+  return rankPrograms(pool, goal, experience, trainingDays, sex, equipment, estimatedWeeksToGoal, age, sessionMinutes)[0] ?? null;
 }
 
 /**

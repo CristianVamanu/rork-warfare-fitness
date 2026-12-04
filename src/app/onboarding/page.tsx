@@ -8,7 +8,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Flame, Dumbbell, RefreshCw, Zap, Shield,
   ChevronRight, ChevronLeft, Loader2, CheckCircle,
-  User, X, Home, Ban, TrendingDown, TrendingUp, PartyPopper, Check, AlertTriangle,
+  User, X, Home, Ban, Timer, TrendingDown, TrendingUp, PartyPopper, Check, AlertTriangle,
 } from 'lucide-react';
 import { getIdToken, type User as FirebaseUser } from 'firebase/auth';
 import { useAuth } from '@/contexts/AuthContext';
@@ -34,6 +34,8 @@ import {
   isTrainingFor, isBlocker, isPriority, isBodyType, cleanProblemAreas, intelBreakFor, intakePercent,
   type TrainingFor, type Blocker, type Priority, type BodyType, type ProblemArea, type OfferWords,
 } from '@/lib/onboardingIntake';
+import { AREAS, type AreaId } from '@/lib/aiProgram';
+import { SESSION_MINUTES, isSessionMinutes, cleanAreas, areaLabel, SESSION_SLACK_MINUTES, type SessionMinutes } from '@/lib/sessionFit';
 import { whyThisFits, shortProgramName } from '@/lib/onboardingIntake';
 import { RevealOffer } from './RevealOffer';
 import { buyPackage, preloadPackages, type StorePackage } from '@/lib/native/purchases';
@@ -63,7 +65,7 @@ const EXPERIENCE: { value: ExperienceLevel; label: string; sub: string }[] = EXP
  * equipment, biometrics) are unchanged; the added screens are saved to the
  * profile and used for the reveal copy only.
  */
-type StepId = 'name' | 'body' | 'you' | 'goal' | 'areas' | 'experience' | 'days' | 'equipment' | 'break' | 'blocker' | 'priority' | 'height' | 'weight' | 'goalweight' | 'analysing' | 'email';
+type StepId = 'name' | 'body' | 'you' | 'goal' | 'areas' | 'experience' | 'days' | 'equipment' | 'break' | 'blocker' | 'priority' | 'height' | 'weight' | 'goalweight' | 'protect' | 'minutes' | 'analysing' | 'email';
 // Goal first: it is the thing the visitor came for, and answering it is
 // the first small commitment. Everything the matcher needs is still asked.
 //
@@ -79,10 +81,10 @@ type StepId = 'name' | 'body' | 'you' | 'goal' | 'areas' | 'experience' | 'days'
 // then the offer, which is where the email and password are asked. The email
 // used to be its own screen before the offer; it was the biggest drop-off in
 // the quiz and is now asked once, beside the password.
-const STEPS_ANON: StepId[] = ['name', 'goal', 'experience', 'you', 'height', 'weight', 'goalweight', 'days', 'equipment', 'analysing'];
+const STEPS_ANON: StepId[] = ['name', 'goal', 'experience', 'you', 'height', 'weight', 'goalweight', 'days', 'equipment', 'protect', 'minutes', 'analysing'];
 // Already signed in (resuming an unfinished quiz): no email step, and the
 // program is generated from the last screen exactly as before.
-const STEPS_AUTHED: StepId[] = ['goal', 'you', 'experience', 'days', 'equipment', 'break', 'height', 'weight', 'goalweight'];
+const STEPS_AUTHED: StepId[] = ['goal', 'you', 'experience', 'days', 'equipment', 'protect', 'minutes', 'break', 'height', 'weight', 'goalweight'];
 
 // 2 (and 1) deliberately excluded — zero programs in the catalog are built
 // for that few days/week, so offering it just set an expectation the
@@ -176,6 +178,9 @@ interface OnboardingDraft {
   bodyType: BodyType | null;
   problemAreas: ProblemArea[];
   blocker: Blocker | null;
+  /** Body areas to protect; null until the screen has been answered (an empty list means "nothing"). */
+  avoidAreas: AreaId[] | null;
+  sessionMinutes: SessionMinutes | null;
   priority: Priority | null;
 }
 
@@ -246,6 +251,8 @@ function OnboardingPageInner() {
   const [bodyType, setBodyType] = useState<BodyType | null>(isBodyType(draft.bodyType) ? draft.bodyType : null);
   const [problemAreas, setProblemAreas] = useState<ProblemArea[]>(cleanProblemAreas(draft.problemAreas));
   const [blocker, setBlocker] = useState<Blocker | null>(isBlocker(draft.blocker) ? draft.blocker : null);
+  const [avoidAreas, setAvoidAreas] = useState<AreaId[] | null>(Array.isArray(draft.avoidAreas) ? cleanAreas(draft.avoidAreas) : null);
+  const [sessionMinutes, setSessionMinutes] = useState<SessionMinutes | null>(isSessionMinutes(draft.sessionMinutes) ? draft.sessionMinutes : null);
   const [priority, setPriority] = useState<Priority | null>(isPriority(draft.priority) ? draft.priority : null);
   // 'quiz' is the steps; 'reveal' is the match-and-offer page shown after
   // the email step and before any account exists. A reload lands back on
@@ -305,11 +312,11 @@ function OnboardingPageInner() {
       const draftToSave: OnboardingDraft = {
         step, goal, experience, trainingDays, equipment, equipmentItems, limitations,
         sex, age, heightCm, weightKg, targetWeightKg, weightUnit, heightUnit, medicalHistory,
-        name, email, trainingFor, bodyType, problemAreas, blocker, priority,
+        name, email, trainingFor, bodyType, problemAreas, blocker, priority, avoidAreas, sessionMinutes,
       };
       localStorage.setItem(ONBOARDING_DRAFT_KEY, JSON.stringify(draftToSave));
     } catch { /* ignore — e.g. private browsing storage quota */ }
-  }, [step, goal, experience, trainingDays, equipment, equipmentItems, limitations, sex, age, heightCm, weightKg, targetWeightKg, weightUnit, heightUnit, medicalHistory, name, email, trainingFor, bodyType, problemAreas, blocker, priority]);
+  }, [step, goal, experience, trainingDays, equipment, equipmentItems, limitations, sex, age, heightCm, weightKg, targetWeightKg, weightUnit, heightUnit, medicalHistory, name, email, trainingFor, bodyType, problemAreas, blocker, priority, avoidAreas, sessionMinutes]);
 
   // Pre-fills sex/age from the landing page's quick-start selector (now
   // mandatory there — see LandingClient.tsx). Visitors who didn't come
@@ -484,6 +491,8 @@ function OnboardingPageInner() {
     experience: !!experience,
     days: !!trainingDays,
     equipment: !!equipment,
+    protect: avoidAreas !== null,
+    minutes: !!sessionMinutes,
     break: true,
     blocker: !!blocker,
     priority: !!priority,
@@ -554,6 +563,7 @@ function OnboardingPageInner() {
       equipment: equipment ?? undefined,
       estimatedWeeksToGoal: timeline?.weeksToGoal ?? undefined,
       age: Number.isFinite(ageNum) ? ageNum : undefined,
+      sessionMinutes: sessionMinutes ?? undefined,
     };
     const key = JSON.stringify(payload);
     if (previewKeyRef.current === key) return;
@@ -596,7 +606,7 @@ function OnboardingPageInner() {
         if (current()) { setPreviewState('failed'); setPreviewProgram(null); setPreviewOptions([]); previewKeyRef.current = null; }
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stepId, phase, needsAccount, goal, experience, trainingDays, equipment, sex, biometricsValid, weightNum, targetWeightNum]);
+  }, [stepId, phase, needsAccount, goal, experience, trainingDays, equipment, sex, biometricsValid, weightNum, targetWeightNum, sessionMinutes]);
 
   // The analysing screen holds for a few seconds while the match request
   // above runs, then moves on by itself. It shows what is being done with
@@ -680,6 +690,7 @@ function OnboardingPageInner() {
       equipment ?? undefined,
       estimatedWeeksToGoal,
       Number.isFinite(ageNum) ? ageNum : undefined,
+      sessionMinutes ?? undefined,
     ) ?? MOCK_PROGRAMS[0];
   }
 
@@ -794,6 +805,7 @@ function OnboardingPageInner() {
                 equipment: equipment ?? undefined,
                 estimatedWeeksToGoal: timeline?.weeksToGoal ?? undefined,
                 age: Number.isFinite(ageNum) ? ageNum : undefined,
+                sessionMinutes: sessionMinutes ?? undefined,
               }),
             });
             if (!res.ok) throw new Error('Program assignment unavailable');
@@ -881,6 +893,9 @@ function OnboardingPageInner() {
         ...(problemAreas.length ? { problemAreas } : {}),
         ...(blocker ? { blocker } : {}),
         ...(priority ? { priority } : {}),
+        // An empty list is a real answer ("nothing to protect") and is saved as one.
+        ...(avoidAreas ? { avoidAreas } : {}),
+        ...(sessionMinutes ? { sessionMinutes } : {}),
         // Sex is kept even when the measurements are incomplete: the dashboard picture and the
         // strength standards use it on its own.
         ...(sex ? { sex } : {}),
@@ -1341,6 +1356,16 @@ function OnboardingPageInner() {
         reasons={previewProgram ? whyThisFits({ goal, equipment, experience, trainingDays, blocker, programName: shortProgramName(previewProgram.name), commitment: previewProgram.marketing?.commitment }) : []}
         timeline={biometricsValid ? goalTimelineFor(ageNum, weightNum, targetWeightNum) : null}
         targetText={weightUnit === 'lbs' ? `${Math.round(kgToLbs(targetWeightNum))} lb` : `${Math.round(targetWeightNum * 10) / 10} kg`}
+        notes={[
+          ...(sessionMinutes && previewProgram?.sessionMinutes
+            ? [previewProgram.sessionMinutes <= sessionMinutes + SESSION_SLACK_MINUTES
+              ? `Sessions run about ${previewProgram.sessionMinutes} minutes, inside the ${sessionMinutes} you have.`
+              : `Sessions run about ${previewProgram.sessionMinutes} minutes. On a day you only have ${sessionMinutes}, the workout offers a shorter version.`]
+            : []),
+          ...(avoidAreas?.length
+            ? [`You flagged your ${avoidAreas.map((a) => areaLabel(a).toLowerCase()).join(', ')}. Exercises that load ${avoidAreas.length > 1 ? 'them' : 'it'} are marked in the workout, with a swap offered.`]
+            : []),
+        ]}
         vv={vv}
         onBack={backToQuiz}
         onContinue={() => setBriefSeen(true)}
@@ -1491,6 +1516,12 @@ function OnboardingPageInner() {
                 setEquipment(tier); setEquipmentItems(itemsFromTier(tier));
               })} />
             )}
+            {stepId === 'protect' && (
+              <StepProtect selected={avoidAreas} onChange={setAvoidAreas} />
+            )}
+            {stepId === 'minutes' && (
+              <StepMinutes selected={sessionMinutes} onSelect={setSessionMinutes} />
+            )}
             {stepId === 'break' && <StepShowcase />}
             {stepId === 'blocker' && (
               <StepChoice
@@ -1628,9 +1659,11 @@ function OnboardingPageInner() {
  * Everything on it comes from the program itself (length, frequency, phases)
  * or from the answers just given (why it fits, the goal-weight estimate).
  */
-function ProgramBrief({ program, reasons, timeline, targetText, vv, onBack, onContinue }: {
+function ProgramBrief({ program, reasons, notes, timeline, targetText, vv, onBack, onContinue }: {
   program: MatchedProgram | null;
   reasons: string[];
+  /** What the session-length and protected-area answers mean for this program. */
+  notes: string[];
   timeline: WeightGoalTimeline | null;
   targetText: string;
   vv: { h: number; top: number } | null;
@@ -1682,11 +1715,11 @@ function ProgramBrief({ program, reasons, timeline, targetText, vv, onBack, onCo
               </div>
             )}
 
-            {reasons.length > 0 && (
+            {reasons.length + notes.length > 0 && (
               <div className="mt-4">
                 <p className="text-[13px] font-bold text-white mb-2">Why it fits you</p>
                 <ul className="space-y-1.5">
-                  {reasons.map((r) => (
+                  {[...reasons, ...notes].map((r) => (
                     <li key={r} className="flex items-start gap-2.5">
                       <span className="mt-0.5 w-[18px] h-[18px] rounded-full bg-accent flex items-center justify-center flex-shrink-0"><Check className="w-3 h-3 text-black" strokeWidth={3.5} /></span>
                       <span className="text-[13.5px] leading-snug text-[#c4c4c4]">{r}</span>
@@ -1796,7 +1829,7 @@ function StepChoice<T extends string>({ title, sub, choices, selected, onSelect 
  */
 const STEP_TITLE: Record<StepId, string> = {
   name: 'First name', goal: 'Fitness goal', experience: 'Experience', you: 'About you', height: 'Height', weight: 'Weight', goalweight: 'Goal weight',
-  days: 'Training days', equipment: 'Equipment', break: 'Your progress', analysing: 'Building your plan',
+  days: 'Training days', equipment: 'Equipment', protect: 'Areas to protect', minutes: 'Session length', break: 'Your progress', analysing: 'Building your plan',
   email: 'Your details', body: 'Your body', areas: 'Focus areas', blocker: 'What stops you', priority: 'Priority',
 };
 
@@ -2152,6 +2185,57 @@ function StepEquipment({ selected, onSelect }: { selected: EquipmentType | null;
       <div className="space-y-2.5">
         {TRAIN_PLACES.map((o) => (
           <OptionTile key={o.value} icon={o.icon} selected={selected === o.value} onClick={() => onSelect(o.value)} label={o.label} sub={o.sub} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Body areas to protect. Any number, or none; it is an answer either way. */
+function StepProtect({ selected, onChange }: { selected: AreaId[] | null; onChange: (v: AreaId[]) => void }) {
+  const on = selected ?? [];
+  const toggle = (id: AreaId) => onChange(on.includes(id) ? on.filter((x) => x !== id) : [...on, id]);
+  return (
+    <div>
+      <h1 className="onb-h1">Anything we should <span className="text-accent">protect?</span></h1>
+      <p className="onb-sub">An old injury or a sore joint. Exercises that load it get marked, with a swap offered.</p>
+      <div className="grid grid-cols-2 gap-2.5">
+        {AREAS.map((a) => {
+          const picked = on.includes(a.id);
+          return (
+            <button key={a.id} type="button" aria-pressed={picked} onClick={() => toggle(a.id)}
+              className={`onb-card ${picked ? 'is-on' : ''} min-h-[52px] px-3.5 flex items-center justify-between gap-2 text-left active:scale-[.99] transition-transform`}>
+              <span className="text-[14.5px] font-bold text-white leading-tight">{a.label}</span>
+              {picked
+                ? <span className="w-5 h-5 rounded-full bg-accent flex items-center justify-center flex-shrink-0"><Check className="w-3.5 h-3.5 text-black" strokeWidth={3} /></span>
+                : <span className="w-5 h-5 rounded-full border-2 border-white/25 flex-shrink-0" />}
+            </button>
+          );
+        })}
+      </div>
+      <button type="button" aria-pressed={selected !== null && on.length === 0} onClick={() => onChange([])}
+        className={`onb-card ${selected !== null && on.length === 0 ? 'is-on' : ''} w-full mt-2.5 min-h-[52px] px-3.5 flex items-center justify-between gap-2 text-left active:scale-[.99] transition-transform`}>
+        <span className="text-[14.5px] font-bold text-white">Nothing to protect</span>
+        {selected !== null && on.length === 0
+          ? <span className="w-5 h-5 rounded-full bg-accent flex items-center justify-center flex-shrink-0"><Check className="w-3.5 h-3.5 text-black" strokeWidth={3} /></span>
+          : <span className="w-5 h-5 rounded-full border-2 border-white/25 flex-shrink-0" />}
+      </button>
+      <p className="text-[11.5px] leading-snug text-[#7d7d7d] mt-3">This is not medical advice. If something hurts, see a doctor or physiotherapist before you train it.</p>
+    </div>
+  );
+}
+
+const MINUTES_SUB: Record<SessionMinutes, string> = { 30: 'Short and focused', 45: 'A solid session', 60: 'The full session', 90: 'Time for everything' };
+
+/** How long they can train. Prefers programs that fit, and lets the workout offer a shorter day. */
+function StepMinutes({ selected, onSelect }: { selected: SessionMinutes | null; onSelect: (v: SessionMinutes) => void }) {
+  return (
+    <div>
+      <h1 className="onb-h1">How long can you train?</h1>
+      <p className="onb-sub">Per session, warm-up included.</p>
+      <div className="space-y-2.5">
+        {SESSION_MINUTES.map((m) => (
+          <OptionTile key={m} icon={Timer} selected={selected === m} onClick={() => onSelect(m)} label={`${m} minutes`} sub={MINUTES_SUB[m]} />
         ))}
       </div>
     </div>

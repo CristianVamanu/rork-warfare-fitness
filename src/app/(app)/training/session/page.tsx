@@ -27,6 +27,7 @@ import { useHealthHistory } from '@/lib/useHealthHistory';
 import { exerciseKey } from '@/lib/exerciseName';
 import { trainingContext } from '@/lib/trainingContext';
 import { swapOptions } from '@/lib/exerciseSwap';
+import { cleanAreas, flaggedAreas, areaLabel, isSessionMinutes, estimateSessionMinutes, shortSessionKeep, SESSION_SLACK_MINUTES } from '@/lib/sessionFit';
 import { getProgramDayForDow } from '@/lib/programs';
 import { getProgramDayLimit } from '@/lib/membership';
 import { completeWorkout } from '@/lib/actions';
@@ -1941,6 +1942,44 @@ function WorkoutSessionPageInner() {
     })));
   };
 
+  // ── Answers from onboarding ─────────────────────────────────────────────
+  // Areas the member asked us to protect: an exercise that loads one is
+  // marked and a swap is offered. Never swapped for them (lib/sessionFit).
+  const avoid = cleanAreas(profile?.avoidAreas);
+  const flagged = exStates[currentExIdx] ? flaggedAreas(exStates[currentExIdx], avoid) : [];
+  const flaggedText = flagged.map((a) => areaLabel(a).toLowerCase()).join(' and ');
+  // Like-for-like swaps for the current exercise; when it is flagged, only
+  // the ones that do not load the same area.
+  const swapList = exStates[currentExIdx]
+    ? swapOptions({ name: exStates[currentExIdx].name, muscleGroup: exStates[currentExIdx].muscleGroup }, library, flagged.length ? 16 : 8, profile?.equipment)
+        .filter((o) => !flagged.length || flaggedAreas({ name: o.name }, flagged).length === 0)
+        .slice(0, 8)
+    : [];
+
+  // How long they said they can train. When today's session runs well past
+  // it, a shorter version is offered once: the main lifts stay, the last
+  // accessories go. Exercises already started always stay.
+  const minutesLimit = isSessionMinutes(profile?.sessionMinutes) ? profile.sessionMinutes : null;
+  // The live exercises in the shape the estimate reads (a distance target is written as "5 miles").
+  const timed = exStates.map((e) => ({
+    targetSets: e.targetSets, restSeconds: e.restSeconds,
+    reps: e.isDistance ? `${e.targetDistanceValue} ${e.targetDistanceUnit}` : e.targetReps,
+    isCardio: e.isCardio, cardioDurationSeconds: e.cardioDurationSeconds,
+    isHiit: e.isHiit, hiitWorkSeconds: e.hiitWorkSeconds, hiitRestSeconds: e.hiitRestSeconds, hiitRounds: e.hiitRounds,
+  }));
+  const sessionEstimate = estimateSessionMinutes(timed);
+  const startedThrough = exStates.reduce((n, e, i) => (e.sets.some((st) => st.status === 'completed' || st.status === 'skipped') ? i + 1 : n), 0);
+  const shortKeep = minutesLimit ? shortSessionKeep(timed, minutesLimit, Math.max(startedThrough, currentExIdx + 1)) : exStates.length;
+  const [shortDismissed, setShortDismissed] = useState(false);
+  const offerShort = !!minutesLimit && !shortDismissed && startedThrough === 0 && currentExIdx === 0
+    && sessionEstimate > minutesLimit + SESSION_SLACK_MINUTES && shortKeep < exStates.length;
+  const takeShortSession = () => {
+    const dropped = exStates.slice(shortKeep).map((e) => e.name);
+    setExStates((prev) => prev.slice(0, shortKeep));
+    setShortDismissed(true);
+    toast.success(`Short session: ${shortKeep} exercises. Left out today: ${dropped.join(', ')}`);
+  };
+
   const totalSets = exStates.reduce((s, e) => s + e.targetSets, 0);
   const completedSets = exStates.reduce(
     (s, e) => s + e.sets.filter((st) => st.status === 'completed').length,
@@ -2334,6 +2373,18 @@ function WorkoutSessionPageInner() {
               building the new exercise the screen sat empty for a second or
               two. Now nothing is ever hidden, and the short slide is a CSS
               animation, which keeps running when the script is busy. */}
+            {offerShort && minutesLimit && (
+              <div data-testid="short-offer" className="rounded-2xl border border-white/10 px-3.5 py-3 flex items-center gap-3" style={{ backgroundColor: 'var(--surface-elevated)' }}>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-bold text-white">About {sessionEstimate} minutes today</p>
+                  <p className="text-[11px] text-text-secondary mt-0.5">Only have {minutesLimit}? Keep the first {shortKeep} exercises and leave the last {exStates.length - shortKeep} for another day.</p>
+                </div>
+                <div className="flex flex-col gap-1.5 flex-shrink-0">
+                  <Button size="sm" onClick={takeShortSession}>Short session</Button>
+                  <button type="button" onClick={() => setShortDismissed(true)} className="text-[11px] font-semibold text-text-tertiary hover:text-white">Full session</button>
+                </div>
+              </div>
+            )}
             <div key={currentEx.id} className="ws-swap">
               <div className="flex items-start gap-3 px-1 mb-1 ws-c-target">
                 <div className="flex-1 min-w-0 pt-1">
@@ -2374,6 +2425,19 @@ function WorkoutSessionPageInner() {
               </div>
               {currentEx.swappedFrom && (
                 <p className="text-[11px] text-text-tertiary mt-1">Swapped from {currentEx.swappedFrom} for today</p>
+              )}
+              {/* An area they asked us to protect. Marked, with a swap offered;
+                  the choice stays theirs. */}
+              {flagged.length > 0 && (
+                <div data-testid="area-flag" className="mt-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2.5 flex items-center gap-2.5">
+                  <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0" />
+                  <p className="flex-1 min-w-0 text-xs text-white leading-snug">
+                    This loads your {flaggedText}, which you asked us to protect.
+                  </p>
+                  {!currentEx.sets.some((st) => st.status === 'completed') && (
+                    <button type="button" onClick={() => setSwapOpen(true)} className="flex-shrink-0 rounded-lg bg-amber-400 text-[11px] font-bold px-2.5 py-1.5" style={{ color: '#000' }}>See swaps</button>
+                  )}
+                </div>
               )}
 
               {/* The member's own line for this lift: heaviest set from each
@@ -2543,7 +2607,15 @@ function WorkoutSessionPageInner() {
           <div className="space-y-3">
             <p className="text-sm text-text-secondary">Replace <span className="text-white font-semibold">{currentEx.name}</span> for today. Same sets, reps and rest. Your program stays as it is.</p>
             <div className="space-y-2 max-h-[50vh] overflow-y-auto">
-              {swapOptions({ name: currentEx.name, muscleGroup: currentEx.muscleGroup }, library, 8, profile?.equipment).map((o) => (
+              {flagged.length > 0 && swapList.length > 0 && (
+                <p className="text-[11px] font-semibold text-text-secondary px-1">These do not load your {flaggedText}.</p>
+              )}
+              {flagged.length > 0 && swapList.length === 0 && (
+                <p data-testid="no-safe-swap" className="text-xs text-white leading-snug rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-2.5">
+                  Every like-for-like swap for this movement also loads your {flaggedText}. Skip it today, or check with a doctor or physiotherapist before you train it.
+                </p>
+              )}
+              {swapList.map((o) => (
                 <button key={o.name} onClick={() => swapTo(o.name, o.videoUrl)} className="w-full text-left rounded-xl px-3.5 py-3 flex items-center justify-between gap-3 hover:bg-white/5" style={{ backgroundColor: 'var(--card-glass-bg)', border: '1px solid var(--card-glass-border)' }}>
                   <span className="min-w-0">
                     <span className="block text-sm font-bold text-white truncate">{o.name}</span>

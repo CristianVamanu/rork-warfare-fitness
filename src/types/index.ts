@@ -108,6 +108,8 @@ export interface OnboardingData {
    *  (members who answered before the picker existed). See lib/equipment. */
   equipmentItems?: string[];
   limitations?: string;
+  /** Body areas flagged in onboarding (ids from lib/aiProgram AREAS). The workout marks exercises that load one and offers a swap. */
+  avoidAreas?: string[];
   sex?: BiologicalSex;
   age?: number;
   heightCm?: number;
@@ -241,6 +243,8 @@ export interface UserProfile {
   /** Individual equipment items ticked in onboarding or on the profile. See lib/equipment. */
   equipmentItems?: string[];
   limitations?: string;
+  avoidAreas?: string[];
+  sessionMinutes?: OnboardingData['sessionMinutes'];
   trainingFor?: OnboardingData['trainingFor'];
   occupation?: OnboardingData['occupation'];
   blocker?: OnboardingData['blocker'];

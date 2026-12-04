@@ -199,6 +199,11 @@ const LOADS: Record<AreaId, (name: string, e: LibraryExercise) => boolean> = {
     || /calf|jump|run|sprint|skip|rope|box|burpee|lunge|squat|step|skater|sled|stair|climb|carry|deadlift|clean|snatch|thruster|wall ball|swing|pistol|walk|hop|bound/i.test(n),
 };
 
+/** Whether a lift loads a body area, by its name and (when known) its muscle group. */
+export function loadsArea(area: AreaId, name: string, muscleGroup?: string): boolean {
+  return LOADS[area](name, { name, muscleGroups: muscleGroup ? [muscleGroup] : [] } as LibraryExercise);
+}
+
 /** The library exercises this member may be given: kit they have, nothing through an area they flagged. */
 export function candidateExercises<T extends LibraryExercise>(library: T[], a: BuildAnswers): T[] {
   const seen = new Set<string>();

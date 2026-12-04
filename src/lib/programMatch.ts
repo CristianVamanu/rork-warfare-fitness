@@ -2,6 +2,7 @@ import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { MOCK_PROGRAMS, rankPrograms } from '@/lib/programs';
 import { isCoachingProgram } from '@/lib/coachingPrograms';
 import { buildProgramMarketing, type ProgramMarketing } from '@/lib/programMarketing';
+import { isSessionMinutes, programSessionMinutes } from '@/lib/sessionFit';
 import type { Program } from '@/types';
 
 /**
@@ -33,6 +34,8 @@ export interface MatchAnswers {
   estimatedWeeksToGoal?: number;
   /** Years. Anything outside 13–100 is treated as not given. */
   age?: number;
+  /** Minutes the member can train per session: 30, 45, 60 or 90. Anything else is treated as not given. */
+  sessionMinutes?: number;
 }
 
 /** What a caller shows. Deliberately not the whole program — a phased
@@ -44,6 +47,8 @@ export interface MatchedProgram {
   weeks: number;
   daysPerWeek: number;
   marketing: ProgramMarketing;
+  /** About how long one of its sessions takes, in minutes. Absent when it cannot be estimated. */
+  sessionMinutes?: number;
   /**
    * The next-best fits, best first — up to two. Only on the top match.
    *
@@ -92,13 +97,14 @@ export async function programPool(): Promise<Program[]> {
 /** Null only when there is genuinely nothing to match against. */
 export async function matchProgram(answers: MatchAnswers): Promise<MatchedProgram | null> {
   const { goal, experience, trainingDays, sex, equipment, estimatedWeeksToGoal, age } = answers;
+  const limit = isSessionMinutes(answers.sessionMinutes) ? answers.sessionMinutes : undefined;
   // Sanitised here, once, because the public preview route accepts this
   // from an unauthenticated body. A nonsense age becomes "not given",
   // which excludes nothing.
   const safeAge = typeof age === 'number' && Number.isFinite(age) && age >= 13 && age <= 100 ? age : undefined;
   const ranked = rankPrograms(
     await programPool(),
-    goal, experience, trainingDays, sex, equipment, estimatedWeeksToGoal, safeAge,
+    goal, experience, trainingDays, sex, equipment, estimatedWeeksToGoal, safeAge, limit,
   );
   const program = ranked[0];
   if (!program) return null;
@@ -115,6 +121,7 @@ export async function matchProgram(answers: MatchAnswers): Promise<MatchedProgra
     weeks: p.weeks,
     daysPerWeek: p.daysPerWeek,
     marketing: buildProgramMarketing(p, undefined, trainingDays),
+    ...(programSessionMinutes(p) ? { sessionMinutes: programSessionMinutes(p)! } : {}),
   });
 
   return { ...summarise(program), alternatives: pickAlternatives(ranked).map(summarise) };
