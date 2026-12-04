@@ -344,7 +344,7 @@ export function RevealOffer(p: RevealOfferProps) {
   );
 
   return (
-    <div className="mx-auto w-full max-w-lg px-4 pt-8 pb-32 wf-rise">
+    <div className="mx-auto w-full max-w-lg px-4 pt-1 pb-32 wf-rise">
       {/* Headline: the person, then the verdict. */}
       <p className="wf-readout text-[10px] font-bold text-accent text-center flex items-center justify-center gap-1.5">
         <Sparkles className="w-3 h-3" /> Matched to how you train

@@ -556,7 +556,12 @@ function OnboardingPageInner() {
     if (previewKeyRef.current === key) return;
     previewKeyRef.current = key;
 
-    let alive = true;
+    // An answer is used if it is still the answer to the current question.
+    // This used to be a flag cleared whenever the effect re-ran, and moving
+    // from the building screen to the offer re-runs it: a match that came
+    // back a moment after that was thrown away, and the offer sat on
+    // "Matching you to a program…" for good.
+    const current = () => previewKeyRef.current === key;
     setPreviewState('loading');
     // New answers, new match. Clear the old one now rather than on success:
     // if this request fails, or the visitor finishes before it returns, the
@@ -571,7 +576,7 @@ function OnboardingPageInner() {
     })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((d: { program?: MatchedProgram }) => {
-        if (!alive) return;
+        if (!current()) return;
         if (d.program) {
           // alternatives is split off here so it never travels with the
           // selected program into enrolment.
@@ -585,9 +590,8 @@ function OnboardingPageInner() {
       .catch(() => {
         // Never fatal. The account form stands on its own; it just loses the
         // headline above it, which is exactly how this screen worked before.
-        if (alive) { setPreviewState('failed'); setPreviewProgram(null); setPreviewOptions([]); previewKeyRef.current = null; }
+        if (current()) { setPreviewState('failed'); setPreviewProgram(null); setPreviewOptions([]); previewKeyRef.current = null; }
       });
-    return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stepId, phase, needsAccount, goal, experience, trainingDays, equipment, sex, biometricsValid, weightNum, targetWeightNum]);
 
@@ -1322,9 +1326,9 @@ function OnboardingPageInner() {
 
   if (phase === 'reveal' && needsAccount) {
     return (
-      <div className="relative isolate min-h-screen bg-background overflow-x-hidden">
+      <div data-onb-focus className="relative isolate min-h-screen bg-background overflow-x-hidden">
         <div aria-hidden className="wf-field" />
-        <div className="relative mx-auto w-full max-w-lg px-4 pt-4">
+        <div className="relative mx-auto w-full max-w-lg px-4 pt-2">
           <button
             onClick={() => {
               // Back to the last screen that asks something; the "building"
@@ -1385,7 +1389,7 @@ function OnboardingPageInner() {
   const counted = asking.includes(stepId) ? { at: asking.indexOf(stepId) + 1, of: asking.length } : null;
 
   return (
-    <div className="relative isolate min-h-screen bg-background flex flex-col overflow-hidden">
+    <div data-onb-focus={step > 0 ? '' : undefined} className="relative isolate min-h-[100dvh] bg-background flex flex-col overflow-hidden">
       {/* Same treatment as the login screen — full-bleed and dimmed rather
           than a masked patch, which showed its own edge on a black page.
           `isolate` on the parent plus -z-10 here puts this behind every
@@ -1407,7 +1411,7 @@ function OnboardingPageInner() {
       </div>
       {/* Header */}
       <div className="px-4 pt-4 pb-4 max-w-lg mx-auto w-full">
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center justify-between mb-4">
           {step === 0 ? (
             <Link
               href="/"
@@ -1439,7 +1443,7 @@ function OnboardingPageInner() {
       </div>
 
       {/* Content */}
-      <div className="flex-1 px-4 max-w-lg mx-auto w-full overflow-hidden">
+      <div className="flex-1 flex flex-col px-4 pt-2 max-w-lg mx-auto w-full overflow-hidden">
         {/* key={step} remounts on every step change, which is what replays
             the CSS animation. See .wf-step for why this is no longer
             framer-motion. */}
@@ -1448,7 +1452,7 @@ function OnboardingPageInner() {
             A friend invited you. Subscribe after your trial and you both get a month free.
           </p>
         )}
-        <div key={step} className="wf-step space-y-4">
+        <div key={step} className={`wf-step space-y-4 ${stepId === 'height' || stepId === 'weight' || stepId === 'goalweight' || stepId === 'you' || stepId === 'equipment' || stepId === 'name' ? 'my-auto pb-6' : ''}`}>
             {stepId === 'name' && <StepName name={name} onName={setName} onEnter={() => { if (name.trim().length >= 2) go(1); }} />}
             {stepId === 'body' && (
               <StepChoice
@@ -1511,7 +1515,7 @@ function OnboardingPageInner() {
             {stepId === 'analysing' && <StepAnalysing />}
             {(stepId === 'height' || stepId === 'weight' || stepId === 'goalweight') && (
               <StepBiometrics
-                part={stepId}
+                part={stepId} showSexAge={skipYou}
                 sex={sex} onSex={setSex}
                 age={age} onAge={setAge}
                 heightCm={heightCm} onHeight={setHeightCm}
@@ -1549,7 +1553,7 @@ function OnboardingPageInner() {
       )}
 
       {/* CTA */}
-      <div className="px-4 py-6 max-w-lg mx-auto w-full">
+      <div className="px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] max-w-lg mx-auto w-full">
         {stepId === 'analysing' ? null : stepId === 'email' ? (
           <Button
             fullWidth
@@ -1869,8 +1873,8 @@ function StepYou({ sex, onSex, age, onAge, showSexPicker, showAgeInput, onDone }
   // the calorie targets, so they are asked before anything else that does.
   return (
     <div>
-      <h1 className="text-2xl font-black text-white mb-1">{showSexPicker ? 'Who is training?' : 'How old are you?'}</h1>
-      <p className="text-text-secondary text-sm mb-5">
+      <h1 className="text-[26px] font-black text-white mb-1.5 text-center">{showSexPicker ? 'Who is training?' : 'How old are you?'}</h1>
+      <p className="text-text-secondary text-sm mb-5 text-center">
         {showSexPicker ? 'Programs and calorie targets differ. Two seconds.' : 'Age sets the recovery and the standard you are measured against.'}
       </p>
       {showSexPicker && (
@@ -1990,8 +1994,8 @@ const TRAIN_PLACES: { value: EquipmentType; label: string; sub: string }[] = [
 function StepEquipment({ selected, onSelect }: { selected: EquipmentType | null; onSelect: (v: EquipmentType) => void }) {
   return (
     <div>
-      <h1 className="text-2xl font-black text-white mb-1">Where do you train?</h1>
-      <p className="text-text-secondary text-sm mb-5">Your program only uses what you have. You can change this later in Settings.</p>
+      <h1 className="text-[26px] font-black text-white mb-1.5 text-center">Where do you train?</h1>
+      <p className="text-text-secondary text-sm mb-5 text-center text-balance">Your program only uses what you have. You can change this later in Settings.</p>
       <div className="space-y-3">
         {TRAIN_PLACES.map((o) => (
           <OptionTile key={o.value} selected={selected === o.value} onClick={() => onSelect(o.value)} label={o.label} sub={o.sub} />
@@ -2007,7 +2011,7 @@ function UnitSwitch<T extends string>({ value, options, onChange, label }: { val
     <div className="flex rounded-full border border-white/10 overflow-hidden p-0.5" role="group" aria-label={label}>
       {options.map(([u, text]) => (
         <button key={u} type="button" aria-pressed={value === u} onClick={() => { if (u !== value) onChange(u); }}
-          className={`px-3 h-7 rounded-full text-[11px] font-bold transition-colors ${value === u ? 'bg-accent text-black' : 'text-text-tertiary'}`}>{text}</button>
+          className={`px-5 h-9 rounded-full text-sm font-bold transition-colors ${value === u ? 'bg-accent text-black' : 'text-text-tertiary'}`}>{text}</button>
       ))}
     </div>
   );
@@ -2029,8 +2033,10 @@ const HEALTHY_HIGH = 25;
 
 function StepBiometrics({
   sex, onSex, age, onAge, heightCm, onHeight, weightKg, onWeight, targetWeightKg, onTargetWeight,
-  weightUnit, onWeightUnit, heightUnit, onHeightUnit, sexAgeAnswered, onEditSexAge, goal, part,
+  weightUnit, onWeightUnit, heightUnit, onHeightUnit, sexAgeAnswered, onEditSexAge, goal, part, showSexAge,
 }: {
+  /** Sex and age came from the landing page, not the screen before: show them with a way to correct. */
+  showSexAge: boolean;
   /** One ruler per screen: which of the three this screen asks. */
   part: 'height' | 'weight' | 'goalweight';
   goal: FitnessGoal | null;
@@ -2108,16 +2114,16 @@ function StepBiometrics({
 
   return (
     <div>
-      <h1 className="text-2xl font-black text-white mb-1">
+      <h1 className="text-[26px] font-black text-white mb-1.5 text-center">
         {part === 'height' ? 'How tall are you?' : part === 'weight' ? 'What do you weigh?' : 'What weight are you aiming for?'}
       </h1>
-      <p className="text-text-secondary text-sm mb-6">
-        {part === 'height' ? 'Slide the ruler. Used for your calorie targets; not shared with anyone.'
-          : part === 'weight' ? 'Slide the ruler. Your starting point; not shared with anyone.'
-          : 'Slide the ruler. We use it to estimate your timeline and pick a program that fits it.'}
+      <p className="text-text-secondary text-sm mb-5 text-center text-balance">
+        {part === 'height' ? 'Slide the ruler. You can change it later.'
+          : part === 'weight' ? 'Your starting point. Only you see it.'
+          : 'We use it to estimate your timeline.'}
       </p>
 
-      {part === 'height' && (<>
+      {part === 'height' && (!sexAgeAnswered || showSexAge) && (<>
       {sexAgeAnswered ? (
         // Already answered on the landing page seconds ago — re-asking the
         // exact same question here read as the app not listening. Shown as
@@ -2163,40 +2169,37 @@ function StepBiometrics({
       </>)}
 
       {/* Height: slide the ruler. Stored in cm whatever is shown. */}
-      {part === 'height' && <div className="mt-8">
-        <div className="flex items-center justify-between mb-3">
-          <p className="text-sm font-bold text-white">Height</p>
-          <UnitSwitch value={heightUnit} options={[['cm', 'cm'], ['ftin', 'ft / in']]} onChange={onHeightUnit} label="Height unit" />
+      {part === 'height' && <div>
+        <div className="flex justify-center mb-4">
+          <UnitSwitch value={heightUnit} options={[['ftin', 'ft / in'], ['cm', 'cm']]} onChange={onHeightUnit} label="Height unit" />
         </div>
         {heightUnit === 'cm' ? (
-          <RulerPicker label="Height" testId="ruler-height" unit="cm" min={120} max={220} value={hCm} onChange={(v) => onHeight(String(v))} />
+          <RulerPicker label="Height" testId="ruler-height" unit="cm" min={120} max={220} value={hCm === null ? null : Math.round(hCm)} onChange={(v) => onHeight(String(v))} />
         ) : (
-          <RulerPicker label="Height" testId="ruler-height" min={48} max={87} major={12} value={hCm === null ? null : Math.round(hCm / 2.54)}
-            format={(v) => `${Math.floor(v / 12)}'${v % 12}"`} onChange={(v) => onHeight(String(Math.round(v * 2.54 * 10) / 10))} />
+          <RulerPicker label="Height" testId="ruler-height" unit="ft / in" min={48} max={87} major={12} value={hCm === null ? null : Math.round(hCm / 2.54)}
+            format={(v) => `${Math.floor(v / 12)}'${v % 12}"`} tickLabel={(v) => `${v / 12}'`} onChange={(v) => onHeight(String(Math.round(v * 2.54 * 10) / 10))} />
         )}
       </div>}
 
       {/* Weight. Stored in kg whatever is shown. */}
-      {part === 'weight' && <div className="mt-8">
-        <div className="flex items-center justify-between mb-3">
-          <p className="text-sm font-bold text-white">Weight</p>
-          <UnitSwitch value={weightUnit} options={[['kg', 'kg'], ['lbs', 'lb']]} onChange={onWeightUnit} label="Weight unit" />
+      {part === 'weight' && <div>
+        <div className="flex justify-center mb-4">
+          <UnitSwitch value={weightUnit} options={[['lbs', 'lb'], ['kg', 'kg']]} onChange={onWeightUnit} label="Weight unit" />
         </div>
         {weightUnit === 'kg'
-          ? <RulerPicker label="Weight" testId="ruler-weight" unit="kg" min={35} max={200} step={0.5} major={10} value={wKg === null ? null : Math.round(wKg * 2) / 2} format={(v) => v.toFixed(1)} onChange={(v) => onWeight(String(v))} />
+          ? <RulerPicker label="Weight" testId="ruler-weight" unit="kg" min={35} max={200} step={0.5} major={20} value={wKg === null ? null : Math.round(wKg * 2) / 2} format={(v) => v.toFixed(1)} onChange={(v) => onWeight(String(v))} />
           : <RulerPicker label="Weight" testId="ruler-weight" unit="lb" min={80} max={440} value={wKg === null ? null : Math.round(kgToLbs(wKg))} onChange={(v) => onWeight(String(lbsToKg(v)))} />}
       </div>}
 
       {/* Goal weight — mandatory alongside current weight. Without it there's
           no timeline to estimate ("reach your goal in X months") and no way
           to match program duration to how long that goal actually takes. */}
-      {part === 'goalweight' && <div className="mt-8">
-        <div className="flex items-center justify-between mb-3">
-          <p className="text-sm font-bold text-white">Goal weight</p>
-          <UnitSwitch value={weightUnit} options={[['kg', 'kg'], ['lbs', 'lb']]} onChange={onWeightUnit} label="Weight unit" />
+      {part === 'goalweight' && <div>
+        <div className="flex justify-center mb-4">
+          <UnitSwitch value={weightUnit} options={[['lbs', 'lb'], ['kg', 'kg']]} onChange={onWeightUnit} label="Weight unit" />
         </div>
         {weightUnit === 'kg'
-          ? <RulerPicker label="Goal weight" testId="ruler-goal" unit="kg" min={35} max={200} step={0.5} major={10} value={tKg === null ? null : Math.round(tKg * 2) / 2} format={(v) => v.toFixed(1)} onChange={(v) => onTargetWeight(String(v))} />
+          ? <RulerPicker label="Goal weight" testId="ruler-goal" unit="kg" min={35} max={200} step={0.5} major={20} value={tKg === null ? null : Math.round(tKg * 2) / 2} format={(v) => v.toFixed(1)} onChange={(v) => onTargetWeight(String(v))} />
           : <RulerPicker label="Goal weight" testId="ruler-goal" unit="lb" min={80} max={440} value={tKg === null ? null : Math.round(kgToLbs(tKg))} onChange={(v) => onTargetWeight(String(lbsToKg(v)))} />}
         {/* The goal and the goal weight can contradict each other: "Lose
             fat" with a heavier target, or "Build muscle" with a lighter one.
@@ -2219,7 +2222,7 @@ function StepBiometrics({
           judgement is not worth a screen, and BMI cannot tell muscle from
           fat anyway. Appears only once both numbers are actually valid. */}
       {part === 'goalweight' && bmiReading && (
-        <div className="relative overflow-hidden rounded-2xl border border-accent/20 bg-surface/60 px-4 py-4 mt-7">
+        <div className="relative overflow-hidden rounded-2xl border border-accent/20 bg-surface/60 px-4 py-4 mt-4">
           {/* The same faint grid the landing page uses, so a readout inside
               the product looks like it came from the same instrument. Static
               background-image on an element that already exists — no extra

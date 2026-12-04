@@ -20,12 +20,16 @@ export default async function OnboardingLayout({ children }: { children: React.R
   ]);
   return (
     <>
+      {/* Hidden by globals.css once the quiz is under way (data-onb-focus): the
+          site menu there is dead space above a one-question screen. */}
+      <div className="wf-onb-nav">
       <PublicNav
         programs={programs.map((p) => ({ name: p.name, slug: p.slug }))}
         logoUrl={brand.logoUrl}
         appName={brand.appName}
        
       />
+      </div>
       {children}
     </>
   );
