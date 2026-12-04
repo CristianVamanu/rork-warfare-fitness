@@ -67,6 +67,8 @@ describe('progression: effort, trend, time off, per-set plan', () => {
     const near = sets(90, 7, 7, 6);
     expect(suggest('Bench Press', 8, [near, near, near, near], 'kg')).toMatchObject({ kind: 'deload', weight: 80 });
     expect(suggest('Bench Press', 8, [near, near, near], 'kg')!.kind).toBe('repeat');
+    // Reps climbing session to session is progress, not a plateau.
+    expect(suggest('Bench Press', 8, [sets(90, 7, 7, 7), sets(90, 7, 6, 6), sets(90, 6, 6, 5), sets(90, 5, 5, 5)], 'kg')!.kind).toBe('repeat');
     expect(suggest('Bench Press', 8, [near, near, near, sets(87.5, 8, 8, 8)], 'kg')!.kind).toBe('repeat');
   });
 
@@ -84,6 +86,8 @@ describe('progression: effort, trend, time off, per-set plan', () => {
     const up = suggest('Bench Press', 5, [sets(60, 12, 12, 12)], 'kg')!;
     expect(up.kind).toBe('increase');
     expect(up.weight).toBe(67.5);
+    // "8-12" programs carry a target of 8: reaching 12 is a normal step up.
+    expect(suggest('Bench Press', 8, [sets(100, 12, 12, 12)], 'kg')).toMatchObject({ kind: 'increase', weight: 102.5 });
     const down = suggest('Bench Press', 12, [sets(100, 5, 5, 5)], 'kg')!;
     expect(down.kind).toBe('deload');
     expect(down.weight).toBe(82.5);
@@ -105,6 +109,10 @@ describe('progression: effort, trend, time off, per-set plan', () => {
     expect(planFor(s, 1)).toMatchObject({ weight: 145, reps: 5, lastWeight: 140 });
     expect(planFor(s, 3)).toMatchObject({ weight: 115, reps: 8, lastWeight: 112 });
     expect(planFor(s, 9)).toEqual(planFor(s, 3));
+    // Coming back lighter never leaves a ramp-up set above the new top weight.
+    const back = suggest('Deadlift', 5, [[{ weight: 130, reps: 5 }, { weight: 140, reps: 5 }]], 'kg', { daysSinceLast: 40 })!;
+    expect(back.weight).toBe(120);
+    expect(planFor(back, 0).weight).toBe(120);
     // Straight sets: every line is the same as the headline.
     const flat = suggest('Bench Press', 5, [sets(80, 5, 5, 6)], 'kg')!;
     expect(planFor(flat, 0)).toMatchObject({ weight: 82.5, reps: 5, lastWeight: 80, lastReps: 5 });

@@ -10,7 +10,7 @@
  *    it                                        → drop about 10% and build back.
  *  - Recovery (lighter) session                → never add weight.
  *  - Two weeks or more since the lift          → come back 10% lighter (15% after four weeks).
- *  - Rep range changed (did 12s, now 5s)       → convert through estimated 1RM.
+ *  - Rep range clearly changed (did 12s, now 5s) → convert through estimated 1RM.
  *
  * Each set gets its own line: sets below last time's top weight (ramp-up
  * or back-off sets) keep their place in the pattern.
@@ -124,7 +124,7 @@ export function suggest(
       if (s.weight === top) return { weight, reps, ...lastLine };
       // Ramp-up sets before the top weight stay as they were; back-off sets
       // after it keep their share of the top weight.
-      if (i < firstTop) return { weight: s.weight, reps: s.reps, ...lastLine };
+      if (i < firstTop) return { weight: Math.min(s.weight, weight), reps: s.reps, ...lastLine };
       return { weight: Math.min(weight, round(s.weight * (weight / top))), reps: s.reps, ...lastLine };
     }),
   });
@@ -144,8 +144,10 @@ export function suggest(
   }
 
   // The rep range changed since last time: convert through estimated 1RM
-  // instead of pretending the old weight still fits.
-  if (minReps >= targetReps + 4) {
+  // instead of pretending the old weight still fits. The bar is high on
+  // purpose: a program written as "8-12" arrives here with a target of 8,
+  // and reaching 12 in that range is ordinary progress, not a new range.
+  if (minReps > targetReps * 2 && minReps >= targetReps + 5) {
     const w = Math.min(round(weightFor(e1rm(top, minReps), targetReps, 2)), round(top * 1.25));
     if (w > top + increment(name, unit, opts.step)) {
       return build(w, targetReps, 'increase', `You did ${minReps} reps at ${fmt(top)} ${u}. For ${targetReps} reps that is about ${fmt(w)} ${u}.`);
@@ -176,7 +178,9 @@ export function suggest(
   }
   // Plateau: four sessions in a row at this weight without hitting the target.
   const stuck = past.slice(0, 4);
-  if (stuck.length === 4 && !easy && stuck.every((s) => topOf(s) === top && minAt(s, top) < targetReps)) {
+  // Reps still climbing at that weight is progress, not a plateau.
+  const repsAt = (s: DoneSet[]) => s.filter((x) => x.weight === top).reduce((a, x) => a + x.reps, 0) / Math.max(1, s.filter((x) => x.weight === top).length);
+  if (stuck.length === 4 && !easy && stuck.every((s) => topOf(s) === top && minAt(s, top) < targetReps) && avgReps <= repsAt(stuck[3])) {
     const w = round(top * 0.9);
     if (w < top) return build(w, targetReps, 'deload', `Four sessions at ${fmt(top)} ${u} without hitting ${targetReps} reps. Drop to ${fmt(w)} ${u} and build back up.`);
   }

@@ -1060,6 +1060,8 @@ interface SetRowProps {
   state: SetState;
   isActive: boolean;
   weightUnit: string;
+  /** The member's own smallest jump, when they set one. */
+  weightStep?: number;
   onActivate: () => void;
   onWeightChange: (v: number) => void;
   onRepsChange: (delta: number) => void;
@@ -1074,7 +1076,7 @@ interface SetRowProps {
 }
 
 function SetRow({
-  setNum, state, isActive, weightUnit,
+  setNum, state, isActive, weightUnit, weightStep,
   onActivate, onWeightChange, onRepsChange, onRepsSet, onApplySuggestion, onComplete, onSkip, onDuplicate, onMeta,
 }: SetRowProps) {
   // Typed reps entry. Same gesture as the weight: double-tap the number,
@@ -1218,7 +1220,7 @@ function SetRow({
         <WeightSlider
           value={state.weight}
           onChange={onWeightChange}
-          step={weightUnit === 'lbs' ? 5 : 2.5}
+          step={weightStep ?? (weightUnit === 'lbs' ? 5 : 2.5)}
           max={weightUnit === 'lbs' ? 660 : 300}
           unit={weightUnit}
         />
@@ -1685,7 +1687,9 @@ function WorkoutSessionPageInner() {
   // never touches weight/reps a user (or a restored session) has already set.
   const suggestionsFetched = useRef(false);
   useEffect(() => {
-    if (!user || exStates.length === 0 || suggestionsFetched.current) return;
+    // Wait for the profile: without it the unit falls back to kg and a
+    // member on lbs would get suggestions rounded to kg plates.
+    if (!user || !profile || exStates.length === 0 || suggestionsFetched.current) return;
     suggestionsFetched.current = true;
 
     const unit = weightUnit === 'lbs' ? 'lbs' : 'kg';
@@ -1714,7 +1718,7 @@ function WorkoutSessionPageInner() {
         };
       }));
     })();
-  }, [user, exStates, weightUnit, eased, profile?.weightStep]);
+  }, [user, profile, exStates, weightUnit, eased]);
 
   const startedTrackedRef = useRef(false);
   useEffect(() => {
@@ -2410,6 +2414,7 @@ function WorkoutSessionPageInner() {
                       state={setState}
                       isActive={setState.status === 'active'}
                       weightUnit={weightUnit}
+                      weightStep={memberStep(profile?.weightStep, weightUnit === 'lbs' ? 'lbs' : 'kg')}
                       onActivate={() => activateSet(currentExIdx, si)}
                       onWeightChange={(v) => updateSet(currentExIdx, si, { weight: v })}
                       onRepsChange={(delta) =>
