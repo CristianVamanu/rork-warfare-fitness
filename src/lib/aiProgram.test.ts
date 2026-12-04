@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { AREAS, FOCUS, cleanAnswers, candidateExercises, equipmentTier, limitsFor, buildPrompt, sanitizeAiProgram, type BuildAnswers, type LibraryExercise } from './aiProgram';
+import { AREAS, FOCUS, WEEKLY_BUILDS, weekKey, cleanAnswers, candidateExercises, equipmentTier, limitsFor, buildPrompt, sanitizeAiProgram, type BuildAnswers, type LibraryExercise } from './aiProgram';
 
 const LIB: LibraryExercise[] = [
   { name: 'Barbell Bench Press', muscleGroups: ['chest'], equipment: ['barbell'] },
@@ -46,6 +46,19 @@ describe('the menu', () => {
     expect(candidateExercises(LIB, A())).toHaveLength(LIB.length);
   });
 
+  it('does not trust a bodyweight tag: anything needing a bench, a bar or weights is not bodyweight', () => {
+    const tagged = (name: string) => equipmentTier({ name, equipment: ['bodyweight'] });
+    for (const n of ['Bulgarian Split Squat', 'Step-Up', 'Hip Thrust', 'Bench Dip', 'Incline Push-Up on Bench', 'Seated Calf Raise']) expect(tagged(n)).toBeGreaterThanOrEqual(1);
+    for (const n of ['Pull-Up', 'Chin-Up', 'Hanging Leg Raise', 'Dips', 'Inverted Row']) expect(tagged(n)).toBeGreaterThanOrEqual(2);
+    for (const n of ['Lateral Raise', 'Hammer Curl', 'Goblet Squat', 'Weighted Sit-Up', 'Romanian Deadlift']) expect(equipmentTier({ name: n })).toBeGreaterThanOrEqual(1);
+    for (const n of ['Push-Up', 'Bodyweight Squat', 'Walking Lunge', 'Reverse Lunge', 'Glute Bridge', 'Plank', 'Mountain Climbers', 'Burpee', 'Dead Bug', 'Wall Sit']) expect(tagged(n)).toBe(0);
+    // Nothing says what it needs: gym only, never assumed to be equipment-free.
+    expect(equipmentTier({ name: 'Zercher Something' })).toBe(3);
+    expect(equipmentTier({ name: 'Abs: Exercise of Choice' })).toBe(3);
+    const lib = [...LIB, { name: 'Bulgarian Split Squat', muscleGroups: ['legs'], equipment: ['bodyweight'] }, { name: 'Step-Up', muscleGroups: ['legs'], equipment: [] }, { name: 'Pull-Up', muscleGroups: ['back'], equipment: ['bodyweight'] }];
+    expect(names(candidateExercises(lib, A({ equipment: 'bodyweight' })))).toEqual(['Push-Up', 'Glute Bridge', 'Dead Bug']);
+  });
+
   it('leaves out everything that loads a flagged area', () => {
     const knee = names(candidateExercises(LIB, A({ avoidAreas: ['knee'] })));
     for (const n of ['Leg Press', 'Leg Extension', 'Back Squat', 'Goblet Squat', 'Romanian Deadlift', 'Glute Bridge']) expect(knee).not.toContain(n);
@@ -69,6 +82,17 @@ describe('the menu', () => {
 
   it('never offers the same lift twice', () => {
     expect(candidateExercises([...LIB, { name: 'barbell bench presses' }], A()).filter((e) => /bench press/i.test(e.name) && !/dumbbell/i.test(e.name))).toHaveLength(1);
+  });
+});
+
+describe('weekly allowance', () => {
+  it('buckets by the Monday of the member\'s week', () => {
+    expect(weekKey('2026-12-04')).toBe('week-2026-11-30'); // a Friday
+    expect(weekKey('2026-11-30')).toBe('week-2026-11-30'); // the Monday itself
+    expect(weekKey('2026-12-06')).toBe('week-2026-11-30'); // Sunday, same week
+    expect(weekKey('2026-12-07')).toBe('week-2026-12-07'); // next Monday
+    expect(weekKey('nonsense')).toBe('week-unknown');
+    expect(WEEKLY_BUILDS).toBe(2);
   });
 });
 

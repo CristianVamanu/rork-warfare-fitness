@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Reorder, useDragControls } from 'framer-motion';
 import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
-import Link from 'next/link';
+import { Header } from '@/components/layout/Header';
 import { ChevronLeft, ChevronRight, Dumbbell, X, CalendarDays, RefreshCw, Pencil, Plus, CheckCircle2, Loader2, Play, GripVertical } from 'lucide-react';
 import { ExercisePicker } from '@/components/workout/ExercisePicker';
 import { AiProgramWizard, MEDICAL_NOTE } from '@/components/workout/AiProgramWizard';
@@ -157,28 +157,19 @@ export default function BuildProgramPage() {
 
   return (
     <div className="min-h-screen pb-28">
-      <div className="px-4 pt-[calc(env(safe-area-inset-top)+12px)] max-w-2xl mx-auto flex items-center gap-3">
-        <Link href="/training" aria-label="Back" className="w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 text-white" style={ROW}><ChevronLeft className="w-5 h-5" /></Link>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-[22px] font-black text-white leading-tight">{editId ? 'Edit Workout' : 'Workout Builder'}</h1>
-          <p className="text-[13px] text-text-secondary truncate">{phase === 'ask' ? 'A few questions, then AI builds it' : 'Check it, change anything, save'}</p>
-        </div>
-        {phase === 'review' && <button type="button" onClick={() => setPreview(true)} className="ml-auto flex items-center gap-1.5 px-3.5 h-10 rounded-full text-sm font-bold text-accent flex-shrink-0" style={{ border: '1px solid rgb(var(--accent-rgb) / .55)' }}>
-          <Play className="w-3.5 h-3.5" fill="currentColor" /> Preview
-        </button>}
-      </div>
+      {/* The app's own header, as on every other screen. */}
+      <Header title={editId ? 'Edit Workout' : 'Workout Builder'} showBack />
       <div className="px-4 py-3 space-y-2 max-w-2xl mx-auto">
         {loading ? <div className="h-40 rounded-[22px] bg-surface-elevated animate-pulse" /> : phase === 'ask' ? (
           <AiProgramWizard defaults={defaults} onBuilt={onBuilt} />
         ) : (
           <>
-            {built && (
-              <div className="rounded-[18px] p-3 text-[12px] leading-relaxed text-text-secondary" style={{ border: '1px solid rgb(var(--accent-rgb) / .4)', background: 'rgb(var(--accent-rgb) / .08)' }}>
-                <p><b className="text-white">Built by AI from your answers, using only exercises in our library.</b> Look it over before you save: swap or remove anything that does not suit you.{built.avoidAreas.length > 0 && <> Nothing that loads the {built.avoidAreas.length === 1 ? 'area' : 'areas'} you flagged is included.</>}</p>
-                <p className="mt-1.5">{MEDICAL_NOTE}</p>
-                <button type="button" onClick={() => { setPhase('ask'); setBuilt(null); }} className="mt-2 font-bold text-accent underline underline-offset-2">Change my answers and build again</button>
-              </div>
-            )}
+            <div className="flex items-center gap-2">
+              <p className="flex-1 min-w-0 text-[13px] text-text-secondary">{built ? 'Built from your answers. Check it, change anything, then save.' : 'Change anything, then save.'}</p>
+              <button type="button" onClick={() => setPreview(true)} className="flex items-center gap-1.5 px-3.5 h-9 rounded-full text-[13px] font-bold text-accent flex-shrink-0" style={{ border: '1px solid rgb(var(--accent-rgb) / .55)' }}>
+                <Play className="w-3.5 h-3.5" fill="currentColor" /> Preview
+              </button>
+            </div>
             {/* Program settings */}
             <div className="rounded-[22px] p-3.5 space-y-3" style={GLOW}>
               <div className="flex items-center gap-3">
@@ -287,6 +278,12 @@ export default function BuildProgramPage() {
               <button type="button" onClick={remove} disabled={!!busy} className="w-full h-11 text-sm font-semibold text-text-tertiary hover:text-danger disabled:opacity-60">
                 {busy === 'delete' ? 'Deleting…' : 'Delete program'}
               </button>
+            )}
+            {built && (
+              <p className="text-[11px] leading-relaxed text-text-tertiary text-center">
+                Built by AI from our exercise library{built.avoidAreas.length > 0 ? ', leaving out the areas you flagged' : ''}. {MEDICAL_NOTE}{' '}
+                <button type="button" onClick={() => { setPhase('ask'); setBuilt(null); }} className="font-bold text-accent underline underline-offset-2">Change my answers</button>
+              </p>
             )}
             <p className="text-[11px] text-text-tertiary text-center">One week, repeated for {weeks} weeks · {trainingDays} training {trainingDays === 1 ? 'day' : 'days'}, {7 - trainingDays} rest · only you can see it</p>
           </>

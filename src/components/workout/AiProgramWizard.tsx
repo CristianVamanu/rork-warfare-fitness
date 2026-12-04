@@ -121,7 +121,10 @@ export function AiProgramWizard({ defaults, onBuilt }: {
 
   const [title, sub] = TITLES[step];
   return (
-    <div className="space-y-3">
+    // Fills the screen between the header and the bottom bar: the question
+    // at the top, the buttons at the bottom where the thumb is, no dead space
+    // under a short question.
+    <div className="flex flex-col gap-3 min-h-[calc(100dvh-13.5rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]">
       <div className="flex items-center gap-1.5" aria-label={`Question ${i + 1} of ${STEPS.length}`}>
         {STEPS.map((s, k) => <span key={s} className={`h-1.5 flex-1 rounded-full ${k <= i ? 'bg-accent' : 'bg-white/10'}`} />)}
       </div>
@@ -174,7 +177,7 @@ export function AiProgramWizard({ defaults, onBuilt }: {
 
       {error && <div role="alert" className="text-sm text-red-400 text-center bg-red-400/10 border border-red-400/20 rounded-2xl p-3">{error}</div>}
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 mt-auto pt-1">
         {i > 0 && (
           <button type="button" onClick={() => { setI(i - 1); setError(null); }} aria-label="Previous question" className="w-14 h-14 rounded-full flex items-center justify-center text-white flex-shrink-0" style={OFF}><ChevronLeft className="w-5 h-5" /></button>
         )}
@@ -188,7 +191,7 @@ export function AiProgramWizard({ defaults, onBuilt }: {
           </button>
         )}
       </div>
-      {last && remaining !== null && <p className="text-[11px] text-text-tertiary text-center">{remaining === 0 ? 'You have used today’s builds. Try again tomorrow.' : `${remaining} ${remaining === 1 ? 'build' : 'builds'} left today`}</p>}
+      {last && remaining !== null && <p className="text-[11px] text-text-tertiary text-center">{remaining === 0 ? 'You have used this week’s builds. You can build again from Monday.' : `${remaining} ${remaining === 1 ? 'build' : 'builds'} left this week`}</p>}
     </div>
   );
 }

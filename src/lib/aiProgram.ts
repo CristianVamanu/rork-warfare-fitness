@@ -95,18 +95,36 @@ export function cleanAnswers(input: unknown): BuildAnswers {
 
 const has = (list: string[] | undefined, re: RegExp) => (list ?? []).some((x) => re.test(String(x)));
 
-/** The least equipment an exercise needs: 0 none, 1 dumbbells, 2 home gym, 3 full gym. */
+// Movements that need nothing but a floor. An exercise counts as bodyweight
+// only when its NAME is one of these: the library's equipment tag alone is
+// not trusted, because an entry tagged "bodyweight" (or left untagged) can
+// still need a bench, a bar or a pair of dumbbells, and a member who said
+// "no equipment" was being given exactly those.
+const FLOOR_ONLY = /push.?up|press.?up|plank|crunch|sit.?up|burpee|mountain climber|jumping jack|star jump|squat jump|jump squat|tuck jump|high knee|butt kick|bear crawl|crab walk|inchworm|bird.?dog|dead.?bug|superman|hollow|v.?up|flutter kick|scissor kick|bicycle|leg raise|knee raise|heel touch|toe touch|russian twist|glute bridge|hip bridge|fire hydrant|donkey kick|wall sit|skater|lunge|air squat|bodyweight squat|prisoner squat|sumo squat|pistol squat|cossack|calf raise|pike|handstand|shadow box|sprawl|frog jump|broad jump|shoulder tap|side bend|good morning stretch|cat.?cow|world.?s greatest|downward dog/i;
+/** Needs something to stand on, sit on or lean on. */
+const NEEDS_BENCH = /bulgarian|step.?up|box|bench|hip thrust|incline|decline|seated|elevated|deficit|tricep dip|chair|preacher/i;
+/** Needs something to hang from or hold between. */
+const NEEDS_BAR = /pull.?up|chin.?up|hang|toes.?to.?bar|muscle.?up|inverted row|\bdips?\b|parallel bars|rings|trx|suspension/i;
+/** Ordinarily done with dumbbells when the name says no more. */
+const DUMBBELL_MOVE = /lateral raise|front raise|rear delt|reverse fly|\bfly\b|flye|curl|hammer|kickback|overhead extension|tricep extension|skull|goblet|shrug|farmer|pullover|arnold|shoulder press|chest press|floor press|renegade|thruster|weighted|romanian|rdl|stiff.?leg|row/i;
+const WEIGHTED = /weighted|loaded|with (a )?(plate|vest|weight)|holding/i;
+
+/**
+ * The least equipment an exercise needs: 0 none, 1 dumbbells and a bench,
+ * 2 home gym (barbell, rack, pull-up bar), 3 full gym. When nothing says
+ * what it needs, it is treated as full gym: left out is the safe mistake.
+ */
 export function equipmentTier(e: LibraryExercise): 0 | 1 | 2 | 3 {
   const name = e.name.toLowerCase();
-  const eq = (e.equipment ?? []).map((x) => String(x).toLowerCase());
+  const eq = (e.equipment ?? []).map((x) => String(x).toLowerCase()).filter((x) => x && !/body|none|no equipment|mat\b|floor/.test(x));
   const all = `${name} ${eq.join(' ')}`;
-  if (/machine|cable|smith|pulldown|leg press|pec deck|hack squat|leg extension|leg curl|lat pull|assisted|treadmill|rower|rowing machine|elliptical|stair|bike|sled|landmine|trap bar|ez.?bar|preacher/.test(all)) return 3;
+  if (/machine|cable|smith|pulldown|leg press|pec deck|hack squat|leg extension|leg curl|hamstring curl|lat pull|assisted|treadmill|rower|rowing machine|elliptical|stair|bike|sled|landmine|trap bar|ez.?bar|abductor|adductor|chest fly machine|t.?bar/.test(all)) return 3;
   // Named for dumbbells: a dumbbell bench press needs dumbbells, not a barbell.
   if (/dumbbell|\bdb\b/.test(name)) return 1;
-  if (/barbell|\bbar\b|rack|pull.?up bar|kettlebell|band|plate|bench press|deadlift|back squat|front squat|pull.?up|chin.?up|\bdips?\b|parallel bars|rings|trx/.test(all)) return 2;
-  if (/dumbbell|\bdb\b|bench/.test(all)) return 1;
-  if (eq.length && !eq.every((x) => /body|none|no equipment|mat|floor/.test(x))) return 3; // unknown kit: gym only
-  return 0;
+  if (/barbell|\bbar\b|rack|kettlebell|band|plate|medicine ball|bench press|deadlift|back squat|front squat|overhead press|military press|clean|snatch|good morning/.test(all) || NEEDS_BAR.test(name)) return 2;
+  if (/dumbbell|\bdb\b|bench/.test(all) || NEEDS_BENCH.test(name) || WEIGHTED.test(name) || DUMBBELL_MOVE.test(name)) return 1;
+  if (eq.length) return 3; // tagged with kit we do not recognise
+  return FLOOR_ONLY.test(name) ? 0 : 3;
 }
 const TIER: Record<EquipmentId, number> = { bodyweight: 0, dumbbells: 1, 'home-gym': 2, 'full-gym': 3 };
 
@@ -151,6 +169,16 @@ export function candidateExercises<T extends LibraryExercise>(library: T[], a: B
     seen.add(key);
     return true;
   });
+}
+
+/** Builds a member may make in one week (Monday to Sunday, their own calendar). Staff are not held to it. */
+export const WEEKLY_BUILDS = 2;
+/** The usage bucket for the week containing `localDate` (YYYY-MM-DD): the Monday it starts on. */
+export function weekKey(localDate: string): string {
+  const d = new Date(`${localDate}T12:00:00Z`);
+  if (Number.isNaN(d.getTime())) return 'week-unknown';
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return `week-${d.toISOString().slice(0, 10)}`;
 }
 
 /** Fewer than this and the model has nothing to build a week from. */

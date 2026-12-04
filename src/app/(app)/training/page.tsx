@@ -443,7 +443,7 @@ export default function TrainingPage() {
           </Link>
           <Link href="/training/build" className="tr-quick">
             <span className="tr-cal" aria-hidden>{Array.from({ length: 12 }, (_, i) => <i key={i} className={[1, 2, 4, 5, 7, 9, 10].includes(i) ? 'on' : ''} />)}</span>
-            <span className="tr-quick-txt"><b>Build my program</b><small>Answer a few questions, AI builds your plan</small></span>
+            <span className="tr-quick-txt"><b>AI program</b><small>Built around your answers</small></span>
             <span className="tr-go" aria-hidden><ChevronRight className="w-4 h-4" /></span>
           </Link>
         </div>

@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
  * so and the attempt is not counted.
  *
  * Members only: an active membership (a store or card trial counts), or
- * staff. No free try, by the owner's decision.
+ * staff. No free try, and two builds a week, by the owner's decision.
  */
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
@@ -23,17 +23,21 @@ import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { verifyAuthedNotTfaPending } from '@/lib/verifyAdmin';
 import { hasActiveSubscription } from '@/lib/membership';
 import { checkAndIncrementUsage, refundUsage, getRemainingUsage, resolveLocalDate, ORG_BUDGET_MSG } from '@/lib/usageLimit';
-import { cleanAnswers, candidateExercises, buildPrompt, sanitizeAiProgram, MIN_CANDIDATES, type LibraryExercise } from '@/lib/aiProgram';
+import { cleanAnswers, candidateExercises, buildPrompt, sanitizeAiProgram, weekKey, MIN_CANDIDATES, WEEKLY_BUILDS, type LibraryExercise } from '@/lib/aiProgram';
 
 const FEATURE = 'ai-program';
-const DAILY_LIMIT = 5;
+// Members: WEEKLY_BUILDS a week. A program is meant to be followed for weeks,
+// not rebuilt daily, and each build is a paid AI call. Staff get room to test.
+const STAFF_WEEKLY = 50;
 const MEMBERS_ONLY = 'Building a program with AI is for members. Start your membership to use it.';
 
-async function memberOrStaff(uid: string): Promise<boolean> {
+/** The weekly allowance for this account, or null when it may not use the feature at all. */
+async function allowanceFor(uid: string): Promise<number | null> {
   const app = getAdminApp();
-  if (!app) return false;
+  if (!app) return null;
   const profile = (await getAdminDb(app).collection('users').doc(uid).get()).data() ?? {};
-  return profile.role === 'admin' || profile.role === 'trainer' || hasActiveSubscription(profile);
+  if (profile.role === 'admin' || profile.role === 'trainer') return STAFF_WEEKLY;
+  return hasActiveSubscription(profile) ? WEEKLY_BUILDS : null;
 }
 
 /** How many builds are left today, so the screen can say so before the first one. */
@@ -42,9 +46,10 @@ export async function GET(req: NextRequest) {
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const app = getAdminApp();
   if (!app) return NextResponse.json({ error: 'Server not configured' }, { status: 500 });
-  if (!(await memberOrStaff(auth.uid))) return NextResponse.json({ error: MEMBERS_ONLY, membersOnly: true }, { status: 403 });
-  const remaining = await getRemainingUsage(app, auth.uid, FEATURE, DAILY_LIMIT, resolveLocalDate(req));
-  return NextResponse.json({ remaining, dailyLimit: DAILY_LIMIT });
+  const allowance = await allowanceFor(auth.uid);
+  if (allowance === null) return NextResponse.json({ error: MEMBERS_ONLY, membersOnly: true }, { status: 403 });
+  const remaining = await getRemainingUsage(app, auth.uid, FEATURE, allowance, weekKey(resolveLocalDate(req)));
+  return NextResponse.json({ remaining, weeklyLimit: allowance });
 }
 
 export async function POST(req: NextRequest) {
@@ -53,7 +58,8 @@ export async function POST(req: NextRequest) {
   const uid = auth.uid;
   const app = getAdminApp();
   if (!app) return NextResponse.json({ error: 'Server not configured' }, { status: 500 });
-  if (!(await memberOrStaff(uid))) return NextResponse.json({ error: MEMBERS_ONLY, membersOnly: true }, { status: 403 });
+  const allowance = await allowanceFor(uid);
+  if (allowance === null) return NextResponse.json({ error: MEMBERS_ONLY, membersOnly: true }, { status: 403 });
 
   const apiKey = await getSecret('OPENAI_API_KEY');
   if (!apiKey) return NextResponse.json({ error: 'AI is not set up on this server yet.' }, { status: 500 });
@@ -79,10 +85,11 @@ export async function POST(req: NextRequest) {
     }, { status: 422 });
   }
 
-  const today = resolveLocalDate(req);
-  const usage = await checkAndIncrementUsage(app, uid, FEATURE, DAILY_LIMIT, today);
+  // The bucket is the member's own week, so the allowance resets on their Monday.
+  const today = weekKey(resolveLocalDate(req));
+  const usage = await checkAndIncrementUsage(app, uid, FEATURE, allowance, today);
   if (!usage.allowed) {
-    return NextResponse.json({ error: usage.orgLimitReached ? ORG_BUDGET_MSG : `You have used today's ${DAILY_LIMIT} builds. Try again tomorrow.`, remaining: 0 }, { status: 429 });
+    return NextResponse.json({ error: usage.orgLimitReached ? ORG_BUDGET_MSG : `You have used this week's ${allowance} builds. You can build again from Monday.`, remaining: 0 }, { status: 429 });
   }
 
   try {
