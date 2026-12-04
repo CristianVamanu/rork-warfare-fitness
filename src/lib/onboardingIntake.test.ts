@@ -51,6 +51,13 @@ describe('reveal words', () => {
     expect(r[1]).toMatch(/home-gym/);
     expect(r[2]).toMatch(/counts every day/);
   });
+  it('does not claim a program is built for a goal it was not written for', () => {
+    const near = whyThisFits({ goal: 'lose-fat', equipment: 'minimal', experience: 'advanced', trainingDays: 4, blocker: null, programName: 'Calisthenics', goalMatches: false });
+    expect(near[0]).toContain('closest fit');
+    expect(near[0]).not.toContain('built for exactly that');
+    const exact = whyThisFits({ goal: 'lose-fat', equipment: 'home', experience: 'beginner', trainingDays: 4, blocker: null, programName: 'Burn Ops', goalMatches: true });
+    expect(exact[0]).toContain('built for exactly that');
+  });
   it('falls back to experience and days when there is no blocker', () => {
     const r = whyThisFits({ goal: 'strength', equipment: null, experience: 'advanced', trainingDays: 5, blocker: null, programName: 'X' });
     expect(r).toHaveLength(3);

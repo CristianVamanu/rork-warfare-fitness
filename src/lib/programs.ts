@@ -1391,6 +1391,11 @@ const GOAL_TO_PROGRAM_GOAL: Record<string, Program['goal']> = {
   strength: 'strength',
 };
 
+/** Whether a program is written for this goal, by its own category or by the admin naming it for the goal. */
+export function programServesGoal(p: Pick<Program, 'goal' | 'recommendedForGoals'>, goal: string): boolean {
+  return p.goal === (GOAL_TO_PROGRAM_GOAL[goal] ?? goal) || p.recommendedForGoals?.includes(goal as FitnessGoal) === true;
+}
+
 /**
  * Scores every candidate program against the user's onboarding answers and
  * returns the best fit. Sex/height/weight are deliberately NOT used to

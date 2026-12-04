@@ -1,5 +1,5 @@
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
-import { MOCK_PROGRAMS, rankPrograms } from '@/lib/programs';
+import { MOCK_PROGRAMS, rankPrograms, programServesGoal } from '@/lib/programs';
 import { isCoachingProgram } from '@/lib/coachingPrograms';
 import { buildProgramMarketing, type ProgramMarketing } from '@/lib/programMarketing';
 import { isSessionMinutes, programSessionMinutes } from '@/lib/sessionFit';
@@ -47,6 +47,8 @@ export interface MatchedProgram {
   weeks: number;
   daysPerWeek: number;
   marketing: ProgramMarketing;
+  /** False when the program is the closest available fit but is not written for the goal asked for. */
+  goalMatches?: boolean;
   /** About how long one of its sessions takes, in minutes. Absent when it cannot be estimated. */
   sessionMinutes?: number;
   /**
@@ -121,6 +123,7 @@ export async function matchProgram(answers: MatchAnswers): Promise<MatchedProgra
     weeks: p.weeks,
     daysPerWeek: p.daysPerWeek,
     marketing: buildProgramMarketing(p, undefined, trainingDays),
+    goalMatches: programServesGoal(p, goal),
     ...(programSessionMinutes(p) ? { sessionMinutes: programSessionMinutes(p)! } : {}),
   });
 

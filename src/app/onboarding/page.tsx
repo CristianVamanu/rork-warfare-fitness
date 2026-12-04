@@ -1353,13 +1353,15 @@ function OnboardingPageInner() {
     return (
       <ProgramBrief
         program={previewProgram}
-        reasons={previewProgram ? whyThisFits({ goal, equipment, experience, trainingDays, blocker, programName: shortProgramName(previewProgram.name), commitment: previewProgram.marketing?.commitment }) : []}
+        reasons={previewProgram ? whyThisFits({ goal, equipment, experience, trainingDays, blocker, programName: shortProgramName(previewProgram.name), commitment: previewProgram.marketing?.commitment, goalMatches: previewProgram.goalMatches }) : []}
         timeline={biometricsValid ? goalTimelineFor(ageNum, weightNum, targetWeightNum) : null}
         targetText={weightUnit === 'lbs' ? `${Math.round(kgToLbs(targetWeightNum))} lb` : `${Math.round(targetWeightNum * 10) / 10} kg`}
         notes={[
           ...(sessionMinutes && previewProgram?.sessionMinutes
-            ? [previewProgram.sessionMinutes <= sessionMinutes + SESSION_SLACK_MINUTES
+            ? [previewProgram.sessionMinutes <= sessionMinutes
               ? `Sessions run about ${previewProgram.sessionMinutes} minutes, inside the ${sessionMinutes} you have.`
+              : previewProgram.sessionMinutes <= sessionMinutes + SESSION_SLACK_MINUTES
+              ? `Sessions run about ${previewProgram.sessionMinutes} minutes, close to the ${sessionMinutes} you have.`
               : `Sessions run about ${previewProgram.sessionMinutes} minutes. On a day you only have ${sessionMinutes}, the workout offers a shorter version.`]
             : []),
           ...(avoidAreas?.length

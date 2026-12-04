@@ -10,7 +10,7 @@ import { getMembershipConfig, getMembershipPlans, getSystemConfig } from '@/lib/
 import { freePlanConfig } from '@/lib/freePlan';
 import { getPlanBillingPeriods, planHasAnyPrice, getActiveDiscountPercent, applyDiscount } from '@/lib/utils';
 import { formatMoney } from '@/lib/trialReminder';
-import { offerWords, revealCopy, whyThisFits, athleteLabel, firstName, shortProgramName, type OfferWords, type Blocker } from '@/lib/onboardingIntake';
+import { offerWords, revealCopy, athleteLabel, firstName, shortProgramName, type OfferWords, type Blocker } from '@/lib/onboardingIntake';
 import type { MatchedProgram } from '@/lib/programMatch';
 import type { MembershipConfig, MembershipPlan, FitnessGoal, EquipmentType, ExperienceLevel } from '@/types';
 import type { WeightGoalTimeline } from '@/lib/tdee';
@@ -180,10 +180,6 @@ export function RevealOffer(p: RevealOfferProps) {
   const first = firstName(p.name);
   const label = athleteLabel(p.goal, p.trainingFor);
   const showing = p.matchState === 'ready' && !!p.match;
-  const reasons = p.match ? whyThisFits({
-    goal: p.goal, equipment: p.equipment, experience: p.experience, trainingDays: p.trainingDays,
-    blocker: p.blocker, programName: shortProgramName(p.match.name), commitment: p.match.marketing?.commitment,
-  }) : [];
   // In the apps the button waits for the store's plans: pressed earlier, it
   // would create the account without ever showing the offer.
   const waitingForStore = sellsInStore && !loaded;
@@ -382,24 +378,14 @@ export function RevealOffer(p: RevealOfferProps) {
                   <p className="text-2xl font-black text-white leading-tight mt-1">{p.match.name}</p>
                 </div>
                 <span className="text-[10px] font-bold uppercase tracking-wide text-text-secondary border border-white/15 rounded-lg px-2 py-1 flex-shrink-0">
-                  {p.experience ?? 'matched'}
+                  {/* The program's own level, the same one the program screen shows;
+                      this used to print the member's answer, so the two disagreed. */}
+                  {p.match.marketing?.stats.find((x) => x.label === 'Level')?.value ?? 'matched'}
                 </span>
               </div>
-              {p.match.marketing?.hook && <p className="text-[14px] text-text-secondary leading-relaxed mt-3">{p.match.marketing.hook}</p>}
+              {/* The description and the reasons live on the program screen
+                  that comes before this one; here it is the name and the offer. */}
               <div className="mt-4">{cta}</div>
-              {reasons.length > 0 && (
-                <div className="mt-5 pt-4 border-t border-white/10">
-                  <p className="wf-readout text-[10px] font-bold text-accent">Why this one fits you</p>
-                  <ul className="mt-3 space-y-3">
-                    {reasons.map((r) => (
-                      <li key={r} className="flex items-start gap-2.5 text-[14px] text-text-secondary leading-relaxed">
-                        <span className="w-5 h-5 rounded-full border border-accent/50 text-accent flex items-center justify-center flex-shrink-0 mt-0.5"><Check className="w-3 h-3" /></span>
-                        <span>{r}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
               {p.timeline && p.timeline.weeksToGoal > 0 && (
                 <p className="text-[13px] text-text-secondary leading-relaxed mt-4 pt-4 border-t border-white/10">
                   On this program you reach your goal weight in about <span className="text-white font-bold">{p.timeline.monthsToGoal} month{p.timeline.monthsToGoal !== 1 ? 's' : ''}</span>, at a pace that keeps the muscle.

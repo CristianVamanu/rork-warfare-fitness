@@ -271,9 +271,15 @@ export function whyThisFits(a: {
   blocker: Blocker | null;
   programName: string;
   commitment?: string;
+  /** False when the program is the nearest fit, not one written for this goal. Absent means it is. */
+  goalMatches?: boolean;
 }): string[] {
   const out: string[] = [];
-  if (a.goal) out.push(`You said you want ${GOAL_WANT[a.goal]}. ${a.programName} is built for exactly that, in phased blocks that change as you progress.`);
+  // Only claim "built for exactly that" when it is. Someone with no equipment
+  // who asked to lose fat is given the bodyweight program because it is the
+  // one they can do, and the line has to say so.
+  if (a.goal && a.goalMatches === false) out.push(`You said you want ${GOAL_WANT[a.goal]}. ${a.programName} is the closest fit for the equipment and level you gave us.`);
+  else if (a.goal) out.push(`You said you want ${GOAL_WANT[a.goal]}. ${a.programName} is built for exactly that, in phased blocks that change as you progress.`);
   if (a.equipment) out.push(EQUIPMENT_FIT[a.equipment]);
   if (a.blocker) out.push(BLOCKER_FIT[a.blocker]);
   else if (a.experience) out.push(EXPERIENCE_FIT[a.experience]);
