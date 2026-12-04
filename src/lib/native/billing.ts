@@ -24,8 +24,19 @@ export const NATIVE_MEMBERSHIP_PATH = '/membership';
  * an account, so no way of signing up in the app skips it.
  */
 export function storeSignupMarker(): { signupPlatform?: 'ios' | 'android' } {
-  const p = nativePlatform();
-  return (p === 'ios' || p === 'android') && nativeBillingBlocked() && inAppPurchasesEnabled() ? { signupPlatform: p } : {};
+  // iPhone only for now: Google Play refuses purchases from this Android build
+  // ("not configured for billing"), so an Android account marked here could
+  // neither buy nor have the free trial. Android signs up as it did before.
+  return storeOnboardingEnabled() ? { signupPlatform: 'ios' } : {};
+}
+
+/**
+ * Whether onboarding sells the plan through the store (and new accounts get the
+ * store's trial only). iPhone only until Google Play billing works for the
+ * Android build; Android onboarding behaves as it did before.
+ */
+export function storeOnboardingEnabled(): boolean {
+  return nativePlatform() === 'ios' && nativeBillingBlocked() && inAppPurchasesEnabled();
 }
 
 export function nativeBillingBlocked(): boolean {

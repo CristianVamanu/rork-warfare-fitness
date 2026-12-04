@@ -186,7 +186,7 @@ esac
 fetch POST /api/stripe/webhook '{}'
 case "$CODE" in 4*) ok "stripe webhook without a signature → $CODE" ;; *) fail "stripe webhook without a signature → HTTP $CODE (expected 4xx)" ;; esac
 fetch POST /api/ai/build-my-program '{}'
-[ "$CODE" = "410" ] && ok "build-my-program is retired (410)" || warn "build-my-program → HTTP $CODE (expected 410)"
+[ "$CODE" = "401" ] && ok "build-my-program refuses a signed-out caller (401)" || warn "build-my-program → HTTP $CODE (expected 401)"
 # An EMPTY report on purpose. The route answers 200 and writes nothing when
 # there is no message, which is exactly the path to exercise: this proves the
 # endpoint is up, parses JSON and rate-limits, without creating an error

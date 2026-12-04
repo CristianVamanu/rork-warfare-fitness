@@ -1,7 +1,7 @@
 'use client';
 
-import { nativeBillingBlocked } from '@/lib/native/billing';
-import { inAppPurchasesEnabled, loadPackages, storeName, type StorePackage } from '@/lib/native/purchases';
+import { nativeBillingBlocked, storeOnboardingEnabled } from '@/lib/native/billing';
+import { loadPackages, storeName, type StorePackage } from '@/lib/native/purchases';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Check, ChevronRight, Loader2, Eye, EyeOff, Sparkles, Lock } from 'lucide-react';
@@ -101,7 +101,7 @@ export function RevealOffer(p: RevealOfferProps) {
   const [freePlanOn, setFreePlanOn] = useState(false);
   // Inside the phone apps the same plan cards are sold through the App
   // Store / Google Play, at the store's own price (see storeOffer below).
-  const sellsInStore = nativeBillingBlocked() && inAppPurchasesEnabled();
+  const sellsInStore = storeOnboardingEnabled();
   const [storePkgs, setStorePkgs] = useState<StorePackage[]>([]);
   /** The store package that sells this plan: monthly plan ↔ monthly package, yearly ↔ yearly. */
   const pkgIn = (list: StorePackage[], pl: MembershipPlan | null): StorePackage | null => {

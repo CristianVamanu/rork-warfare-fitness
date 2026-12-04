@@ -169,7 +169,9 @@ describe('checking what the model returns', () => {
     const r = sanitizeAiProgram(good, candidateExercises(LIB, k), k);
     expect(r.value.schedule.flatMap((d) => d.exercises.map((e) => e.name))).not.toContain('Leg Press');
     expect(r.dropped).toEqual(expect.arrayContaining(['Back Squat', 'Leg Press', 'DB Goblet Squat']));
-    expect(r.problems.join(' ')).toMatch(/Only 2 of 3 training days/);
+    // The knee-safe days that survived are repeated to reach the 3 days asked for, not refused.
+    expect(r.problems).toEqual([]);
+    expect(r.value.schedule.filter((d) => !d.isRest)).toHaveLength(3);
   });
 
   it('caps training days at what was asked and reports a thin or empty answer', () => {
@@ -179,5 +181,11 @@ describe('checking what the model returns', () => {
     expect(sanitizeAiProgram({ schedule: 'no' }, menu, a).value.schedule).toHaveLength(7);
     const thin = { name: 'x', schedule: [day('A', [{ name: 'Push-Up', sets: 3, reps: 10 }]), rest, good.schedule[2], rest, good.schedule[4], rest, rest] };
     expect(sanitizeAiProgram(thin, menu, a).problems[0]).toMatch(/Monday came back with only 1 usable exercise/);
+    // The model wrote 3 of 5 days: the sessions it wrote are repeated on rest days, spread out.
+    const five = sanitizeAiProgram(good, menu, A({ daysPerWeek: 5 }));
+    expect(five.problems).toEqual([]);
+    const train = five.value.schedule.map((d) => !d.isRest);
+    expect(train.filter(Boolean)).toHaveLength(5);
+    expect(five.value.schedule.filter((d) => !d.isRest).map((d) => d.label)).toEqual(expect.arrayContaining(['Push', 'Pull', 'Legs']));
   });
 });

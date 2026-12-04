@@ -313,6 +313,18 @@ export interface SanitizedProgram {
  * exercises and forcing every number into this member's limits. Nothing the
  * model wrote is trusted: not the names, the counts or the shape.
  */
+/** The rest day whose neighbours rest most, so added sessions spread out (never 4 training days in a row when avoidable). */
+function bestRestSlot(schedule: CustomDay[]): number {
+  let best = -1, bestScore = -1;
+  schedule.forEach((d, i) => {
+    if (!d.isRest) return;
+    const prev = schedule[(i + 6) % 7], next = schedule[(i + 1) % 7];
+    const score = (prev.isRest ? 1 : 0) + (next.isRest ? 1 : 0);
+    if (score > bestScore) { best = i; bestScore = score; }
+  });
+  return best;
+}
+
 export function sanitizeAiProgram(raw: unknown, candidates: LibraryExercise[], a: BuildAnswers): SanitizedProgram {
   const L = limitsFor(a);
   const byKey = new Map<string, string>();
@@ -350,11 +362,27 @@ export function sanitizeAiProgram(raw: unknown, candidates: LibraryExercise[], a
     const isRest = d.isRest === true || exercises.length === 0 || training >= a.daysPerWeek;
     if (isRest) return { label: 'Rest', isRest: true, exercises: [] };
     training++;
-    if (exercises.length < L.minExercises) problems.push(`${DAY_NAMES[i]} came back with only ${exercises.length} usable ${exercises.length === 1 ? 'exercise' : 'exercises'}.`);
+    // Two real exercises is a short session, not a broken one; one is.
+    if (exercises.length < Math.min(2, L.minExercises)) problems.push(`${DAY_NAMES[i]} came back with only ${exercises.length} usable exercise.`);
     const label = String(d.label ?? '').replace(/\s+/g, ' ').replace(/\b(mon|tues|wednes|thurs|fri|satur|sun)day\b[\s:·-]*/gi, '').trim().slice(0, 30);
     return { label: label || 'Workout', isRest: false, exercises };
   });
 
+  // Fewer training days than asked (the model wrote too few, or a day lost
+  // every exercise to the checks above): repeat the sessions it did write, in
+  // order, on the emptiest rest days, as any coach would ("A, B, A, B, A").
+  // The days are real, checked sessions, so this never adds anything new.
+  if (training > 0 && training < a.daysPerWeek) {
+    const sessions = schedule.filter((d) => !d.isRest);
+    let k = 0;
+    while (training < a.daysPerWeek) {
+      const slot = bestRestSlot(schedule);
+      if (slot < 0) break;
+      const src = sessions[k++ % sessions.length];
+      schedule[slot] = { label: src.label, isRest: false, exercises: src.exercises.map((e) => ({ ...e })) };
+      training++;
+    }
+  }
   if (training < a.daysPerWeek) problems.push(`Only ${training} of ${a.daysPerWeek} training days could be built.`);
   const name = String(src.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) || `My ${GOALS.find((g) => g.id === a.goal)!.label.toLowerCase()} plan`;
   return { value: { name, weeks: a.weeks, schedule }, problems, dropped };
