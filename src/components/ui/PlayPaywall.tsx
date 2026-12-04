@@ -7,10 +7,14 @@ import { Button } from '@/components/ui/Button';
 import { loadPackages, buyPackage, restore, revenueCatLog, storeName, type StorePackage } from '@/lib/native/purchases';
 import { getMembershipPlans } from '@/lib/firestore';
 import type { MembershipPlan } from '@/types';
+import { useAuth } from '@/contexts/AuthContext';
 
 /** Google Play subscriptions (RevenueCat), shown only inside the app when configured. */
 export function PlayPaywall({ uid }: { uid: string }) {
   const store = storeName(); const ios = store !== 'Google Play';
+  const { profile } = useAuth();
+  // The store's raw answer is a support tool: staff accounts only, never members.
+  const staff = profile?.role === 'admin' || profile?.role === 'trainer';
   const [pkgs, setPkgs] = useState<StorePackage[] | null>(null);
   const [pick, setPick] = useState<string | null>(null);
   const [busy, setBusy] = useState<'buy' | 'restore' | null>(null);
@@ -117,11 +121,11 @@ export function PlayPaywall({ uid }: { uid: string }) {
       })}
       <button type="button" onClick={back} disabled={!!busy} className="w-full text-xs font-semibold text-accent py-1">{busy === 'restore' ? 'Restoring…' : 'Restore purchases'}</button>
       {msg && <p className="text-sm text-text-secondary text-center" role="status">{msg}</p>}
-      {/* What the store itself returned, so a screenshot answers "why is there no trial". */}
-      <details className="text-[10px] text-text-tertiary text-center">
+      {/* What the store itself returned, so a screenshot answers "why is there no trial". Staff only. */}
+      {staff && <details className="text-[10px] text-text-tertiary text-center">
         <summary className="cursor-pointer py-1">Store details</summary>
         <pre className="text-left whitespace-pre-wrap break-words mt-1">{ordered.map((p) => `${p.period ?? p.id}: ${p.offers.join(' · ')}`).join('\n')}</pre>
-      </details>
+      </details>}
       <p className="text-[11px] text-text-tertiary leading-relaxed text-center">
         {ios ? 'Renews automatically until cancelled. Cancel any time in Settings → Apple Account → Subscriptions, at least 24 hours before the period ends. Payment is charged to your Apple Account.' : 'Renews automatically until cancelled. Cancel any time in Google Play → Subscriptions. Payment is charged to your Google account.'}{' '}
         <Link href="/terms" className="underline">Terms</Link> · <Link href="/privacy" className="underline">Privacy</Link>
