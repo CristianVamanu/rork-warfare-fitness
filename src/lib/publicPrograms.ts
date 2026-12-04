@@ -55,7 +55,8 @@ async function loadPublicPrograms(): Promise<PublicProgram[]> {
     ]);
     firestorePrograms = progsSnap.docs
       .map((d) => ({ id: d.id, ...(d.data() as Omit<Program, 'id'>) }))
-      .filter((p) => (p as Program & { visibility?: string }).visibility !== 'coaching');
+      // Coaching programs are assigned, and a member's own program is theirs alone: neither is ever listed publicly.
+        .filter((p) => !['coaching', 'personal'].includes((p as Program & { visibility?: string }).visibility ?? ''));
     deletedIds = new Set((deletedSnap.data()?.ids as string[]) ?? []);
     builtinsImported = configSnap.data()?.builtinsImported === true;
   }

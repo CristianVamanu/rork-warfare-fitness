@@ -73,13 +73,19 @@ export function pickAlternatives(ranked: Program[], n = ALTERNATIVE_COUNT): Prog
 
 /** The candidate pool: the admin's own public programs, or the seed library
  *  when they have not created any. */
+/** Built by a member for themselves (by hand or with AI): never offered to anyone else. */
+export const isPersonalProgram = (p: unknown): boolean => { const x = (p ?? {}) as { visibility?: unknown; ownerId?: unknown }; return x.visibility === 'personal' || (typeof x.ownerId === 'string' && x.ownerId.length > 0); };
+
 export async function programPool(): Promise<Program[]> {
   const app = getAdminApp();
   if (!app) return MOCK_PROGRAMS;
   const snap = await getAdminDb(app).collection('programs').where('isPublic', '==', true).get();
   // 1-to-1 coaching programs are assigned by a trainer, never matched. A
   // published one used to carry isPublic: true, so the query alone let it in.
-  const adminPrograms = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Program).filter((p) => !isCoachingProgram(p));
+  // Nor a program a member built for themselves: it is saved private (isPublic
+  // false), and this second check keeps it out of onboarding even if that flag
+  // were ever wrong on a document.
+  const adminPrograms = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Program).filter((p) => !isCoachingProgram(p) && !isPersonalProgram(p));
   return adminPrograms.length > 0 ? adminPrograms : MOCK_PROGRAMS;
 }
 

@@ -1207,3 +1207,27 @@ describe('users/{uid} — store-app signups', () => {
     await assertFails(updateDoc(doc(asBob(), 'users', BOB), prog(7)));
   });
 });
+
+// ── A member's own program ──────────────────────────────────────────────────
+
+describe('programs — a program a member built is theirs alone', () => {
+  beforeEach(async () => {
+    await seed(async (db) => {
+      await setDoc(doc(db, 'programs', 'mine'), { name: 'Alice AI plan', visibility: 'personal', isPublic: false, ownerId: ALICE });
+      await setDoc(doc(db, 'programs', 'lib'), { name: 'Library', visibility: 'public', isPublic: true });
+    });
+  });
+  it('its owner and staff can open it; another member cannot', async () => {
+    await assertSucceeds(getDoc(doc(asAlice(), 'programs', 'mine')));
+    await assertSucceeds(getDoc(doc(asAdmin(), 'programs', 'mine')));
+    await assertFails(getDoc(doc(asBob(), 'programs', 'mine')));
+  });
+  it('pointing your active program at someone else\'s does not open it', async () => {
+    await seed(async (db) => { await updateDoc(doc(db, 'users', BOB), { activeProgram: { programId: 'mine', programName: 'x' } }); });
+    await assertFails(getDoc(doc(asBob(), 'programs', 'mine')));
+  });
+  it('library programs and missing ones read as before', async () => {
+    await assertSucceeds(getDoc(doc(asBob(), 'programs', 'lib')));
+    await assertSucceeds(getDoc(doc(asBob(), 'programs', 'nope')));
+  });
+});

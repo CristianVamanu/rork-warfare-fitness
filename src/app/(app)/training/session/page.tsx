@@ -24,6 +24,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { resolveProgram, getExerciseHistory, getMembershipConfig, getExerciseVideos } from '@/lib/firestore';
 import { suggestFromHistory, planFor, memberStep } from '@/lib/progression';
 import { useHealthHistory } from '@/lib/useHealthHistory';
+import { exerciseKey } from '@/lib/exerciseName';
 import { trainingContext } from '@/lib/trainingContext';
 import { swapOptions } from '@/lib/exerciseSwap';
 import { getProgramDayForDow } from '@/lib/programs';
@@ -1883,6 +1884,27 @@ function WorkoutSessionPageInner() {
     }).catch(() => {});
     return () => { alive = false; };
   }, []);
+
+  // An exercise with no demo of its own takes the library's, by name. A
+  // program a member built (by hand or with AI) stores names, sets and reps
+  // only, so every one of its exercises showed "Form tip" in the session
+  // although the library had the clip, and the builder had just shown it.
+  // Only fills gaps: a clip set on the program's exercise is never replaced.
+  useEffect(() => {
+    if (library.length === 0 || exStates.length === 0) return;
+    if (!exStates.some((ex) => !ex.videoUrl && !ex.isCardio && !ex.isHiit)) return;
+    const byKey = new Map<string, ExerciseVideo>();
+    for (const v of library) if (v.videoUrl) for (const n of [v.name, ...(v.aliases ?? [])]) { const k = exerciseKey(n); if (k && !byKey.has(k)) byKey.set(k, v); }
+    let changed = false;
+    const next = exStates.map((ex) => {
+      if (ex.videoUrl) return ex;
+      const hit = byKey.get(exerciseKey(ex.name));
+      if (!hit) return ex;
+      changed = true;
+      return { ...ex, videoUrl: hit.videoUrl, muscleGroup: ex.muscleGroup || hit.muscleGroups?.[0] };
+    });
+    if (changed) setExStates(next);
+  }, [library, exStates]);
 
   // ── Swap exercise ───────────────────────────────────────────────────────
   // Machine taken, no kit, something hurts: replace the current exercise

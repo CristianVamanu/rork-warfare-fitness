@@ -636,11 +636,16 @@ service cloud.firestore {
       // is private: staff, and the one member a trainer has put on it (their
       // activeProgram, which they cannot point at a coaching program
       // themselves, see coachingEnrollAllowed).
+      // A program a member built for themselves (visibility 'personal') is
+      // theirs alone: only its owner and staff may open it. It used to be
+      // readable by anyone signed in who had its id.
       allow get: if isAuthed() && (
         resource == null
-        || resource.data.get('visibility', '') != 'coaching'
+        || !(resource.data.get('visibility', '') in ['coaching', 'personal'])
+        || (resource.data.get('visibility', '') == 'personal' && resource.data.get('ownerId', '') == uid())
         || callerRole() in ['admin', 'trainer']
-        || get(/databases/$(database)/documents/users/$(uid())).data.get('activeProgram', {}).get('programId', '') == programId
+        || (resource.data.get('visibility', '') == 'coaching'
+            && get(/databases/$(database)/documents/users/$(uid())).data.get('activeProgram', {}).get('programId', '') == programId)
       );
       // Listing the collection is for staff only. A member's list comes from
       // /api/programs/list, which leaves out coaching programs that are not

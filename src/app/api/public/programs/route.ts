@@ -57,7 +57,8 @@ async function loadCards() {
       ]);
       firestorePrograms = progsSnap.docs
         .map((d) => ({ id: d.id, ...(d.data() as Omit<Program, 'id'>) }))
-        .filter((p) => (p as Program & { visibility?: string }).visibility !== 'coaching');
+        // Coaching programs are assigned, and a member's own program is theirs alone: neither is ever listed publicly.
+        .filter((p) => !['coaching', 'personal'].includes((p as Program & { visibility?: string }).visibility ?? ''));
       deletedIds = new Set((deletedSnap.data()?.ids as string[]) ?? []);
       programsToShow = (configSnap.data()?.landingPage?.programsToShow as number) || 0;
       builtinsImported = configSnap.data()?.builtinsImported === true;
