@@ -141,24 +141,58 @@ async function loadPackagesInner(uid: string): Promise<StorePackage[]> {
   }));
 }
 
+/** How quickly a "cancelled" comes back when no sheet was ever shown: nobody reads and closes one this fast. */
+const NO_SHEET_MS = 1500;
+
 /** True when the purchase went through; false when the member cancelled the sheet. */
 export async function buyPackage(uid: string, pkg: StorePackage): Promise<boolean> {
+  const before = configuredFor;
   const { P } = await rc(uid);
-  try {
-    await P.purchasePackage({ aPackage: pkg.raw as Parameters<typeof P.purchasePackage>[0]['aPackage'] });
-    // The membership lands a few seconds later (store → RevenueCat → server).
-    // Same marker a website checkout leaves, so the next screen says the
-    // payment is being confirmed instead of showing the paywall again.
-    try { sessionStorage.setItem('wf:justPaidAt', String(Date.now())); } catch { /* storage blocked */ }
-    // Ask the server to confirm with RevenueCat now, so access does not wait
-    // on the webhook. Whatever it answers, the purchase itself succeeded; the
-    // waiting screen (MembershipGuard) keeps checking if this was too early.
-    await syncMembershipFromServer(8000).catch(() => null);
-    return true;
-  } catch (e) {
-    if ((e as { userCancelled?: boolean })?.userCancelled) return false;
-    throw e;
+  // The keyboard (a password was just typed) must be down before the store's
+  // sheet is presented, or iOS can drop the sheet as the keyboard closes.
+  try { (document.activeElement as HTMLElement | null)?.blur?.(); } catch { /* no document */ }
+
+  type Raw = Parameters<typeof P.purchasePackage>[0]['aPackage'];
+  /** The same plan, as the store offers it to the account that is signed in now. */
+  const fresh = async (): Promise<Raw | null> => {
+    try {
+      const o = await within(P.getOfferings(), 10000, 'offerings');
+      return (o.current?.availablePackages.find((x) => x.identifier === pkg.id) as Raw | undefined) ?? null;
+    } catch { return null; }
+  };
+  // A plan priced before the account existed (sign-up) was fetched for an
+  // anonymous customer. RevenueCat has since been signed in as the account,
+  // so buy the plan as it is offered to that account, not the earlier copy.
+  let raw = pkg.raw as Raw;
+  if (before !== uid) raw = (await fresh()) ?? raw;
+
+  for (let attempt = 0; ; attempt++) {
+    const started = Date.now();
+    try {
+      await P.purchasePackage({ aPackage: raw });
+      break;
+    } catch (e) {
+      if (!(e as { userCancelled?: boolean })?.userCancelled) throw e;
+      // "Cancelled" at once means the sheet never appeared. Try once more
+      // with a freshly fetched plan before taking it as the member's answer.
+      if (attempt === 0 && Date.now() - started < NO_SHEET_MS) {
+        rcLog.push(`WF: purchase cancelled after ${Date.now() - started}ms with no sheet; retrying`);
+        await new Promise((ok) => setTimeout(ok, 700));
+        raw = (await fresh()) ?? raw;
+        continue;
+      }
+      return false;
+    }
   }
+  // The membership lands a few seconds later (store → RevenueCat → server).
+  // Same marker a website checkout leaves, so the next screen says the
+  // payment is being confirmed instead of showing the paywall again.
+  try { sessionStorage.setItem('wf:justPaidAt', String(Date.now())); } catch { /* storage blocked */ }
+  // Ask the server to confirm with RevenueCat now, so access does not wait
+  // on the webhook. Whatever it answers, the purchase itself succeeded; the
+  // waiting screen (MembershipGuard) keeps checking if this was too early.
+  await syncMembershipFromServer(8000).catch(() => null);
+  return true;
 }
 
 /**
