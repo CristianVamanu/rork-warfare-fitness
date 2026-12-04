@@ -34,7 +34,6 @@ import {
   isTrainingFor, isBlocker, isPriority, isBodyType, cleanProblemAreas, intelBreakFor, intakePercent,
   type TrainingFor, type Blocker, type Priority, type BodyType, type ProblemArea, type OfferWords,
 } from '@/lib/onboardingIntake';
-import { athleteLabel, firstName, shortProgramName } from '@/lib/onboardingIntake';
 import { RevealOffer } from './RevealOffer';
 import { buyPackage, preloadPackages, type StorePackage } from '@/lib/native/purchases';
 import { storeSignupMarker, storeOnboardingEnabled } from '@/lib/native/billing';
@@ -131,8 +130,8 @@ const AGE_BRACKETS = [
   { label: '55+', min: 55, max: 100, mid: 58 },
 ];
 
-/** Steps that advance on a tap (see selectAndAdvance). */
-const TAP_STEPS = new Set<StepId>(['body', 'goal', 'experience', 'days', 'equipment', 'blocker', 'priority']);
+/** Steps that advance on a tap. None now: every screen moves on with Continue. */
+const TAP_STEPS = new Set<StepId>([]);
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -251,8 +250,6 @@ function OnboardingPageInner() {
   // the email step and before any account exists. A reload lands back on
   // the email step with every answer intact.
   const [phase, setPhase] = useState<'quiz' | 'reveal'>('quiz');
-  // The result is announced on a screen of its own first; the offer follows.
-  const [introSeen, setIntroSeen] = useState(false);
   // What the reveal's button asked for. Read after the account is created
   // so the person goes straight to the checkout they pressed, not the
   // dashboard.
@@ -630,29 +627,27 @@ function OnboardingPageInner() {
     });
   }
 
-  // Auto-advance for the single-choice steps (goal, experience, days,
-  // equipment): picking an option IS the answer, so making the user then
-  // reach for a Continue button is a redundant second tap on every one of
-  // them. Deliberately NOT applied to the multi-field steps (biometrics,
-  // preferences, account) — those aren't finished just
-  // because one field changed, and auto-advancing out of them would be
-  // actively wrong.
-  //
-  // The short delay lets the selected state paint before the slide
-  // transition starts, so the user sees WHAT they picked rather than the
-  // screen leaving instantly; the guard makes a fast double-tap or a
-  // change-of-mind before it fires a no-op rather than skipping two steps.
-  const autoAdvanceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (autoAdvanceRef.current) clearTimeout(autoAdvanceRef.current); }, []);
-
-  function selectAndAdvance(fromStep: number, apply: () => void) {
+  // Picking an option only selects it; Continue moves on. The quiz used to
+  // advance by itself a quarter of a second after a tap, which the owner
+  // found annoying: a mis-tap was gone before it could be corrected.
+  function selectAndAdvance(_fromStep: number, apply: () => void) {
     apply();
-    if (autoAdvanceRef.current) clearTimeout(autoAdvanceRef.current);
-    autoAdvanceRef.current = setTimeout(() => {
-      autoAdvanceRef.current = null;
-      setStep((s) => (s === fromStep ? Math.min(TOTAL_STEPS - 1, s + 1) : s));
-    }, 260);
   }
+
+  // The screen is as tall as what is actually visible. On an iPhone the
+  // keyboard slides over the page without resizing it, which left Continue
+  // hidden underneath; the visual viewport is the part above the keyboard,
+  // so sizing the screen to it puts the button directly on top of the keys.
+  const [vv, setVv] = useState<{ h: number; top: number } | null>(null);
+  useEffect(() => {
+    const v = window.visualViewport;
+    if (!v) return;
+    const read = () => setVv({ h: Math.round(v.height), top: Math.round(v.offsetTop) });
+    read();
+    v.addEventListener('resize', read);
+    v.addEventListener('scroll', read);
+    return () => { v.removeEventListener('resize', read); v.removeEventListener('scroll', read); };
+  }, []);
 
   /**
    * The offline path, when /api/ai/recommend-program cannot be reached.
@@ -1327,36 +1322,6 @@ function OnboardingPageInner() {
 
   if (authLoading || needsAccount === null) return <BrandSplash />;
 
-  if (phase === 'reveal' && needsAccount && !introSeen && !error) {
-    const short = previewProgram ? shortProgramName(previewProgram.name) : athleteLabel(goal, trainingFor);
-    const first = firstName(name);
-    return (
-      <div data-onb-focus className="onb-shell relative isolate h-[100dvh] flex flex-col overflow-hidden">
-        <OnbBackdrop />
-        {/* The athlete, top right, fading into the black behind the words. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={sex === 'female' ? '/home/hero-female-signature.webp' : '/home/hero-male-signature.webp'} alt="" aria-hidden className="onb-athlete" />
-        <div className="relative flex-shrink-0 px-5 pt-[max(1rem,env(safe-area-inset-top))] max-w-lg mx-auto w-full">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/logo-wf.webp" alt="Warfare Fitness" width={920} height={155} className="w-auto h-6" />
-        </div>
-        <div className="relative flex-1 min-h-0 flex flex-col justify-end px-5 pb-6 max-w-lg mx-auto w-full wf-rise">
-          <h1 className="text-[38px] leading-[1.08] font-extrabold tracking-tight text-white" data-testid="intro-headline">
-            {first ? `${first},` : 'You are in.'}<br />
-            {first ? 'you\u2019re ' : 'You\u2019re '}{/^[aeiou]/i.test(short) ? 'an' : 'a'}<br />
-            <span className="text-accent">{short}</span><br />athlete.
-          </h1>
-          <p className="mt-4 pl-3 border-l border-white/30 text-[15px] leading-snug text-[#b5b5b5] max-w-[16rem]">
-            {previewProgram ? `${previewProgram.name} is matched to your answers. Let\u2019s get you started.` : 'Your program is matched to your answers. Let\u2019s get you started.'}
-          </p>
-        </div>
-        <div className="onb-cta relative flex-shrink-0 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] max-w-lg mx-auto w-full">
-          <Button fullWidth size="lg" onClick={() => setIntroSeen(true)}>Continue <ChevronRight className="w-4 h-4" /></Button>
-        </div>
-      </div>
-    );
-  }
-
   if (phase === 'reveal' && needsAccount) {
     return (
       <div data-onb-focus className="onb-shell relative isolate min-h-screen overflow-x-hidden">
@@ -1422,7 +1387,8 @@ function OnboardingPageInner() {
   const counted = asking.includes(stepId) ? { at: asking.indexOf(stepId) + 1, of: asking.length } : null;
 
   return (
-    <div data-onb-focus className="onb-shell relative isolate h-[100dvh] flex flex-col overflow-hidden">
+    <div data-onb-focus className="onb-shell fixed inset-x-0 top-0 isolate h-[100dvh] flex flex-col overflow-hidden"
+      style={vv ? { height: vv.h, transform: vv.top ? `translateY(${vv.top}px)` : undefined } : undefined}>
       {/* One screen, three bands: the bar, the question, the button. The
           screen never grows past the phone, so the button is always at the
           bottom and only a long list of options scrolls, inside the middle. */}
@@ -1583,9 +1549,6 @@ function OnboardingPageInner() {
             See my program <ChevronRight className="w-4 h-4" />
           </Button>
         ) : step < TOTAL_STEPS - 1 ? (
-          // Tap-to-advance steps move on by themselves, so a greyed-out
-          // Continue under them was a button that looked tappable and did
-          // nothing. It appears only once there is something to continue with.
           TAP_STEPS.has(stepId) && !canAdvance ? (
             <p className="text-center text-sm text-[#929292] h-[52px] flex items-center justify-center">Tap an option to continue</p>
           ) : (
@@ -1935,7 +1898,7 @@ function StepYou({ sex, onSex, age, onAge, showSexPicker, showAgeInput, onDone }
           {SEX_OPTIONS.map(({ value, label, icon: Icon }) => (
             <button
               key={value}
-              onClick={() => { onSex(value); if (!showAgeInput) onDone(); }}
+              onClick={() => onSex(value)}
               aria-pressed={sex === value}
               className={`onb-card ${sex === value ? 'is-on' : ''} h-[58px] px-4 flex items-center justify-center gap-2`}
             >
