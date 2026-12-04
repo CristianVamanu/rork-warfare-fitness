@@ -118,6 +118,32 @@ const EQUIPMENT_RULES: { match: RegExp; label: string }[] = [
   { match: /sled|prowler|farmer|yoke/i, label: 'Sled or carry implements' },
 ];
 
+/**
+ * The one line under a program's name. It used to be the goal's stock line,
+ * so every general-fitness program opened with the same sentence. It is now
+ * the program's own opening sentence, written by whoever wrote the program;
+ * the stock line is only the fallback when there is no description or its
+ * opening is too long to stand as a single line.
+ */
+export function programHook(description: string | undefined, fallback: string): string {
+  const first = (description ?? '').split('\n')[0].trim();
+  if (!first) return fallback;
+  const MAX = 150;
+  // The first sentence: up to the first . ! or ? that ends one (not a decimal like 1.5).
+  const sentence = /^(.+?[.!?])(?=\s|$)/.exec(first)?.[1] ?? first;
+  if (sentence.length <= MAX && !/^not\b/i.test(sentence)) return sentence;
+  // Too long: keep the clause before a dash if that reads as a line by itself.
+  const parts = sentence.split(/\s[—–-]\s/).map((x) => x.trim());
+  // "Not an official … plan — a realistic civilian program …": the disclaimer
+  // is not the pitch; the clause after the dash is.
+  const clause = /^not\b/i.test(parts[0]) && parts[1] ? parts.slice(1).join(' — ') : parts[0];
+  if (clause.length >= 30 && clause.length <= MAX) {
+    const line = clause.charAt(0).toUpperCase() + clause.slice(1);
+    return /[.!?]$/.test(line) ? line : `${line}.`;
+  }
+  return fallback;
+}
+
 export interface ProgramFaq { q: string; a: string }
 
 export interface ProgramMarketing {
@@ -237,7 +263,7 @@ export function buildProgramMarketing(p: Program, trialDisclosure?: string, memb
       `${LEVEL_LABEL[p.level]} level, ${totalSessions} coached sessions with progression built in. Start free.`,
     headline: p.name,
     eyebrow: `${LEVEL_LABEL[p.level]} · ${goalLabel}`,
-    hook: goalCopy.hook,
+    hook: programHook(p.description, goalCopy.hook),
     subheadline:
       `${p.weeks} weeks. ${p.daysPerWeek} days a week. ${totalSessions} sessions, each one written, ordered and progressed for you.`,
     stats: [
