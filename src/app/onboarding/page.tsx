@@ -21,6 +21,7 @@ import { EquipmentGrid } from '@/components/ui/EquipmentGrid';
 import { trackEvent } from '@/lib/analytics';
 import { estimateNutritionTargets, calculateBmi, estimateWeightGoalTimeline, isMinor, type NutritionTargets, type WeightGoalTimeline } from '@/lib/tdee';
 import { lbsToKg, kgToLbs, cmToFtIn, ftInToCm } from '@/lib/utils';
+import { RulerPicker } from '@/components/ui/RulerPicker';
 import { MOCK_PROGRAMS, pickBestProgram } from '@/lib/programs';
 import { buildProgramMarketing, type ProgramMarketing } from '@/lib/programMarketing';
 import type { MatchedProgram } from '@/lib/programMatch';
@@ -62,7 +63,7 @@ const EXPERIENCE: { value: ExperienceLevel; label: string; sub: string }[] = EXP
  * equipment, biometrics) are unchanged; the added screens are saved to the
  * profile and used for the reveal copy only.
  */
-type StepId = 'body' | 'you' | 'goal' | 'areas' | 'experience' | 'days' | 'equipment' | 'break' | 'blocker' | 'priority' | 'biometrics' | 'analysing' | 'email';
+type StepId = 'name' | 'body' | 'you' | 'goal' | 'areas' | 'experience' | 'days' | 'equipment' | 'break' | 'blocker' | 'priority' | 'biometrics' | 'analysing' | 'email';
 // Goal first: it is the thing the visitor came for, and answering it is
 // the first small commitment. Everything the matcher needs is still asked.
 //
@@ -73,7 +74,12 @@ type StepId = 'body' | 'you' | 'goal' | 'areas' | 'experience' | 'days' | 'equip
 // (components/dashboard/IntakeFollowUp), one tap each, once the person is
 // inside. The step renderers stay so a draft or profile that already holds
 // an answer keeps it.
-const STEPS_ANON: StepId[] = ['goal', 'you', 'experience', 'days', 'equipment', 'break', 'biometrics', 'analysing', 'email'];
+// The order a new visitor goes through: first name, then one question per
+// screen, a look at what tracking gives them, the "building" screen, and
+// then the offer, which is where the email and password are asked. The email
+// used to be its own screen before the offer; it was the biggest drop-off in
+// the quiz and is now asked once, beside the password.
+const STEPS_ANON: StepId[] = ['name', 'goal', 'experience', 'you', 'biometrics', 'days', 'equipment', 'break', 'analysing'];
 // Already signed in (resuming an unfinished quiz): no email step, and the
 // program is generated from the last screen exactly as before.
 const STEPS_AUTHED: StepId[] = ['goal', 'you', 'experience', 'days', 'equipment', 'break', 'biometrics'];
@@ -422,7 +428,7 @@ function OnboardingPageInner() {
   // still being answered, so the offer opens with its plans already there
   // instead of a "Loading plans…" button. From the body-measurements step on:
   // far enough in that most people who reach it see the offer.
-  const nearOffer = stepId === 'biometrics' || stepId === 'analysing' || stepId === 'email';
+  const nearOffer = stepId === 'days' || stepId === 'equipment' || stepId === 'break' || stepId === 'analysing' || stepId === 'email';
   useEffect(() => {
     if (!nearOffer || needsAccount !== true) return;
     void getMembershipConfig().catch(() => {});
@@ -431,7 +437,6 @@ function OnboardingPageInner() {
   }, [nearOffer, needsAccount]);
   // From the live STEPS, not STEPS_ANON: the 'you' step is dropped when sex
   // and age arrived prefilled, which shifts every later index down by one.
-  const EMAIL_STEP = Math.max(0, STEPS.indexOf('email'));
 
   // Second half of the draft clamp above. An already-signed-in visitor has
   // fewer steps (no analysing or email step), so a restored draft sitting on
@@ -475,6 +480,7 @@ function OnboardingPageInner() {
   const accountValidWith = (pw: string) => emailValid && pw.length >= 8;
 
   const canAdvanceById: Record<StepId, boolean> = {
+    name: name.trim().length >= 2,
     body: !!bodyType,
     you: sexAgeAnswered,
     goal: !!goal,
@@ -595,10 +601,22 @@ function OnboardingPageInner() {
   // the answers; it does not pretend to compute anything it is not.
   useEffect(() => {
     if (stepId !== 'analysing') return;
-    const t = setTimeout(() => setStep((s) => (STEPS[s] === 'analysing' ? Math.min(TOTAL_STEPS - 1, s + 1) : s)), 4200);
+    const t = setTimeout(() => {
+      // For a new visitor this is the last quiz screen: on to the offer.
+      if (needsAccount && STEPS[STEPS.length - 1] === 'analysing') {
+        trackEvent('OnboardingRevealViewed');
+        setError(null);
+        setPhase('reveal');
+        return;
+      }
+      setStep((s) => (STEPS[s] === 'analysing' ? Math.min(TOTAL_STEPS - 1, s + 1) : s));
+    }, 3600);
     return () => clearTimeout(t);
+    // needsAccount is in the list on purpose: someone resuming a saved quiz
+    // lands here before sign-in state is known, and the timer must be set
+    // again once it is, or this screen would never move on.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stepId]);
+  }, [stepId, needsAccount]);
 
   function go(delta: number) {
     setStep((s) => {
@@ -1022,7 +1040,8 @@ function OnboardingPageInner() {
       // If account creation itself failed, jump back to the account step so
       // the error is visible right next to the field that needs fixing
       // rather than wherever the user happened to be scrolled to.
-      if (code?.startsWith('auth/')) { setPhase('quiz'); setStep(EMAIL_STEP); }
+      // The email and password are on the offer screen, so that is where the error is shown.
+      if (code?.startsWith('auth/') && needsAccount) setPhase('reveal');
       setStatus('idle');
     }
   }
@@ -1312,7 +1331,13 @@ function OnboardingPageInner() {
         <div aria-hidden className="wf-field" />
         <div className="relative mx-auto w-full max-w-lg px-4 pt-4">
           <button
-            onClick={() => { setPhase('quiz'); setError(null); }}
+            onClick={() => {
+              // Back to the last screen that asks something; the "building"
+              // screen would only bounce straight forward again.
+              const last = STEPS.length - 1;
+              setStep(STEPS[last] === 'analysing' ? Math.max(0, last - 1) : last);
+              setPhase('quiz'); setError(null);
+            }}
             disabled={isGenerating}
             className="p-2 -ml-2 rounded-xl text-text-secondary hover:text-white hover:bg-white/5 transition-colors disabled:opacity-40"
             aria-label="Back to your answers"
@@ -1332,8 +1357,21 @@ function OnboardingPageInner() {
           preferredPlanId={preselectedPlanId}
           accountCreated={accountReady}
           onSkip={enterApp}
+          email={email} onEmail={setEmail}
+          optIn={marketingOptIn} onOptIn={setMarketingOptIn}
+          errorCode={errorCode}
           onStart={(pw: string, plan: { id: string; months: 1 | 3 | 6 | 12 } | null, offer: OfferWords, storePackage?: StorePackage | null) => {
             if (accountReady) { void retryPayment(plan, offer, storePackage); return; }
+            // The email and its marketing choice are recorded as they always
+            // were (api/onboarding/lead), now at the moment the account is asked for.
+            const key = email.trim().toLowerCase();
+            if (key && leadSentForRef.current !== key) {
+              leadSentForRef.current = key;
+              fetch('/api/onboarding/lead', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+                body: JSON.stringify({ email, name, optIn: marketingOptIn, campaign: sessionCampaign() }),
+              }).catch(() => { leadSentForRef.current = null; });
+            }
             setPassword(pw);
             pendingStoreRef.current = offer.kind === 'store' ? storePackage ?? null : null;
             pendingCheckoutRef.current = offer.kind !== 'store' && offer.checkout && plan ? { planId: plan.id, months: plan.months } : null;
@@ -1346,16 +1384,10 @@ function OnboardingPageInner() {
   }
 
   const percent = intakePercent(step, TOTAL_STEPS);
-  const trail: string[] = [
-    goal ? (GOALS.find((g) => g.value === goal)?.label ?? '') : '',
-    bodyType ? (BODY_TYPES.find((c) => c.value === bodyType)?.label ?? '') : '',
-    sex ? (sex === 'male' ? 'Male' : 'Female') : '',
-    Number.isFinite(ageNum) && ageNum >= MIN_AGE ? (AGE_BRACKETS.find((b) => ageNum >= b.min && ageNum <= b.max)?.label ?? `${ageNum}`) : '',
-    experience ? (EXPERIENCE_CHOICES.find((c) => c.value === experience)?.label.split(',')[0] ?? '') : '',
-    trainingDays ? `${trainingDays} days/wk` : '',
-    equipmentItems.length ? `${equipmentItems.length} kit item${equipmentItems.length === 1 ? '' : 's'}` : '',
-  ].filter(Boolean).slice(0, 7);
   const isBreak = stepId === 'break';
+  // "3/7": only the screens that ask something are counted.
+  const asking: StepId[] = STEPS.filter((x) => x !== 'break' && x !== 'analysing');
+  const counted = asking.includes(stepId) ? { at: asking.indexOf(stepId) + 1, of: asking.length } : null;
 
   return (
     <div className="relative isolate min-h-screen bg-background flex flex-col overflow-hidden">
@@ -1398,26 +1430,17 @@ function OnboardingPageInner() {
               <ChevronLeft className="w-5 h-5" />
             </button>
           )}
-          <span className="wf-readout text-[10px] font-bold text-accent">{isBreak ? 'Quick check' : stepId === 'analysing' ? 'Building' : 'The intake'}</span>
-          <span className="wf-readout text-[10px] font-bold text-text-tertiary tabular-nums w-9 text-right">{percent}%</span>
+          {/* What this screen asks and how far through it is, in one line. */}
+          <span className="text-sm font-black text-white">
+            {STEP_TITLE[stepId]}{counted ? <span className="text-text-tertiary font-bold tabular-nums"> ({counted.at}/{counted.of})</span> : null}
+          </span>
+          <span className="w-9" aria-hidden />
         </div>
         {/* One bar with a percentage: "how far into the intake", not "which
             of N screens". Never reaches 100 before the reveal. */}
         <div className="h-1 rounded-full bg-white/10 overflow-hidden">
           <div className="h-full rounded-full bg-gradient-accent transition-[width] duration-500" style={{ width: `${percent}%` }} />
         </div>
-        {/* The trail: every answer so far, as a pill. Each tap adds one,
-            so the visitor watches their own program take shape and has
-            something to lose by leaving. Nothing here is asked twice. */}
-        {trail.length > 0 && stepId !== 'analysing' && (
-          <div className="flex flex-wrap gap-1.5 mt-3" aria-label="Your answers so far">
-            {trail.map((t) => (
-              <span key={t} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-accent/25 bg-accent/10 text-[10px] font-bold text-accent wf-rise">
-                <Check className="w-3 h-3" /> {t}
-              </span>
-            ))}
-          </div>
-        )}
       </div>
 
       {/* Content */}
@@ -1431,6 +1454,7 @@ function OnboardingPageInner() {
           </p>
         )}
         <div key={step} className="wf-step space-y-4">
+            {stepId === 'name' && <StepName name={name} onName={setName} onEnter={() => { if (name.trim().length >= 2) go(1); }} />}
             {stepId === 'body' && (
               <StepChoice
                 title="How would you describe your body right now?"
@@ -1466,7 +1490,7 @@ function OnboardingPageInner() {
             {stepId === 'equipment' && (
               <StepEquipment selected={equipmentItems} onToggle={pickEquipment} />
             )}
-            {stepId === 'break' && <StepIntelBreak trainingFor={trainingFor} goal={goal} experience={experience} trainingDays={trainingDays} equipment={equipment} />}
+            {stepId === 'break' && <StepShowcase />}
             {stepId === 'blocker' && (
               <StepChoice
                 title="What's actually stopped you before?"
@@ -1563,7 +1587,7 @@ function OnboardingPageInner() {
               disabled={!canAdvance}
               onClick={() => go(1)}
             >
-              {isBreak ? 'Keep going' : 'Continue'} <ChevronRight className="w-4 h-4" />
+              {isBreak ? 'Next' : 'Continue'} <ChevronRight className="w-4 h-4" />
             </Button>
           )
         ) : (
@@ -1622,6 +1646,47 @@ function StepChoice<T extends string>({ title, sub, choices, selected, onSelect 
  * The break between questions: a published standard, not a testimonial.
  * Real numbers from the same table the standards test scores against.
  */
+const STEP_TITLE: Record<StepId, string> = {
+  name: 'First name', goal: 'Fitness goal', experience: 'Experience', you: 'About you', biometrics: 'Body stats',
+  days: 'Training days', equipment: 'Equipment', break: 'Your progress', analysing: 'Building your plan',
+  email: 'Your details', body: 'Your body', areas: 'Focus areas', blocker: 'What stops you', priority: 'Priority',
+};
+
+/** The first screen: what to call them. The name heads the offer ("Sam, you're a … athlete"). */
+function StepName({ name, onName, onEnter }: { name: string; onName: (v: string) => void; onEnter: () => void }) {
+  return (
+    <div>
+      <p className="text-sm text-text-secondary">Let&apos;s get started.</p>
+      <h1 className="text-2xl font-black text-white mt-1 mb-5">What should we call you?</h1>
+      <input
+        type="text" value={name} onChange={(e) => onName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') onEnter(); }}
+        placeholder="First name" autoComplete="given-name" autoCapitalize="words" enterKeyHint="next" aria-label="First name"
+        className="w-full bg-surface border border-white/10 rounded-xl px-4 py-3.5 text-white text-base placeholder:text-text-tertiary focus:outline-none focus:border-accent/50"
+      />
+    </div>
+  );
+}
+
+/** One look at what logging gives back, between the questions and the plan. Every line is a feature the app has. */
+function StepShowcase() {
+  const points = ['Every set logged against the last time you did it.', 'Personal records and a strength score that moves as you do.', 'Streaks, and a weekly report on what went well and what is next.'];
+  return (
+    <div>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/showcase/02.webp" alt="" className="mx-auto w-auto max-h-[38vh] rounded-2xl border border-white/10" loading="eager" />
+      <h1 className="text-2xl font-black text-white mt-5 text-center text-balance">See yourself get stronger</h1>
+      <ul className="mt-4 space-y-3">
+        {points.map((t) => (
+          <li key={t} className="flex items-start gap-3 text-sm text-text-secondary leading-relaxed">
+            <span className="w-5 h-5 rounded-md bg-accent text-black flex items-center justify-center flex-shrink-0 mt-0.5"><Check className="w-3.5 h-3.5" strokeWidth={3} /></span>
+            <span>{t}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function StepIntelBreak(a: {
   trainingFor: TrainingFor | null; goal: FitnessGoal | null; experience: ExperienceLevel | null;
   trainingDays: number | null; equipment: EquipmentType | null;
@@ -1648,21 +1713,36 @@ function StepIntelBreak(a: {
   );
 }
 
-/** A few seconds of honest status while the match request runs. */
+/** A few seconds of honest status while the match request runs: three stages, filled one after another. */
 function StepAnalysing() {
-  const lines = ['Reading your answers…', 'Matching your goal and level…', 'Checking your equipment and days…', 'Setting nutrition targets…'];
-  const [i, setI] = useState(0);
+  const stages = ['Reading your answers', 'Matching your goal, level and equipment', 'Setting your nutrition targets'];
+  // 0–300: each stage owns a hundred. Driven by time; the screen moves on by itself.
+  const [p, setP] = useState(0);
   useEffect(() => {
-    const t = setInterval(() => setI((n) => Math.min(lines.length - 1, n + 1)), 1000);
+    const started = Date.now();
+    const t = setInterval(() => setP(Math.min(300, ((Date.now() - started) / 3300) * 300)), 60);
     return () => clearInterval(t);
-  }, [lines.length]);
+  }, []);
   return (
-    // No progress bar of its own: the quiz header already has one, and two
-    // bars on one screen read as a mistake. A spinner says "working".
-    <div className="pt-10 text-center">
-      <Loader2 className="w-7 h-7 text-accent animate-spin mx-auto" aria-hidden />
-      <h1 className="text-2xl font-black text-white mt-6 text-balance" aria-live="polite">{lines[i]}</h1>
-      <p className="text-sm text-text-secondary mt-3">Real programs, matched to what you told us. Nothing generated on the spot.</p>
+    <div className="pt-8">
+      <h1 className="text-2xl font-black text-white text-balance" aria-live="polite">Almost there. We&apos;re matching your program.</h1>
+      <div className="mt-7 space-y-5">
+        {stages.map((label, i) => {
+          const pct = Math.round(Math.max(0, Math.min(100, p - i * 100)));
+          return (
+            <div key={label}>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className={`text-sm font-bold ${pct > 0 ? 'text-white' : 'text-text-tertiary'}`}>{label}…</span>
+                <span className="text-sm font-bold text-text-secondary tabular-nums">{pct}%</span>
+              </div>
+              <div className="h-1.5 rounded-full bg-white/10 mt-2 overflow-hidden">
+                <div className="h-full rounded-full bg-gradient-accent" style={{ width: `${pct}%` }} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <p className="text-sm text-text-secondary mt-7">Real programs, matched to what you told us. Nothing generated on the spot.</p>
     </div>
   );
 }
@@ -1777,7 +1857,12 @@ function StepYou({ sex, onSex, age, onAge, showSexPicker, showAgeInput, onDone }
   onDone: () => void;
 }) {
   const ageNow = parseInt(age, 10);
-  const ageOk = Number.isFinite(ageNow) && ageNow >= MIN_AGE && ageNow <= 100;
+  // The ruler starts on 30 when nothing has been given yet; that is then the
+  // answer unless they slide it, exactly as the figure on screen says.
+  useEffect(() => {
+    if (showAgeInput && age === '') onAge('30');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Whichever of sex/age was not already answered on the landing page or
   // /register is asked here, on its own screen, second. Both feed the
   // matcher (sex excludes the wrong programs, age the wrong brackets) and
@@ -1793,7 +1878,7 @@ function StepYou({ sex, onSex, age, onAge, showSexPicker, showAgeInput, onDone }
           {SEX_OPTIONS.map(({ value, label, icon: Icon }) => (
             <button
               key={value}
-              onClick={() => { onSex(value); if (!showAgeInput || ageOk) onDone(); }}
+              onClick={() => { onSex(value); if (!showAgeInput) onDone(); }}
               className={`p-5 text-center rounded-2xl border transition-all ${
                 sex === value ? 'border-accent bg-accent/10' : 'border-white/10 bg-surface-elevated hover:border-white/20'
               }`}
@@ -1805,42 +1890,10 @@ function StepYou({ sex, onSex, age, onAge, showSexPicker, showAgeInput, onDone }
         </div>
       )}
       {showAgeInput && (
-        <>
-          {showSexPicker && <p className="text-xs font-medium text-text-secondary mb-2">Your age</p>}
-          {/* A tap, not a keyboard. The bracket sets the age used for the
-              standards and calorie targets; the exact number underneath is
-              there for anyone who wants it precise. */}
-          <div className="grid grid-cols-5 gap-2">
-            {AGE_BRACKETS.map((b) => {
-              const n = parseInt(age, 10);
-              const on = Number.isFinite(n) && n >= b.min && n <= b.max;
-              return (
-                <button
-                  key={b.label}
-                  type="button"
-                  onClick={() => { onAge(String(b.mid)); if (!showSexPicker || sex) onDone(); }}
-                  className={`py-3 rounded-xl border text-sm font-bold transition-all ${on ? 'border-accent bg-accent/10 text-white' : 'border-white/10 bg-surface-elevated text-text-secondary hover:border-white/20'}`}
-                >
-                  {b.label}
-                </button>
-              );
-            })}
-          </div>
-          <details className="mt-3">
-            <summary className="text-[11px] text-text-tertiary cursor-pointer select-none">Type your exact age instead</summary>
-            {age !== '' && parseInt(age, 10) < MIN_AGE && <p className="text-xs text-red-400 mt-2">You need to be 13 or over to use Warfare Fitness.</p>}
-            <input
-              type="number"
-              inputMode="numeric"
-              min={MIN_AGE}
-              max={100}
-              value={age}
-              onChange={(e) => onAge(e.target.value)}
-              placeholder="Your age"
-              className="mt-2 w-full bg-surface border border-white/10 rounded-xl px-4 py-3 text-white text-base text-center placeholder:text-text-tertiary focus:outline-none focus:border-accent/50"
-            />
-          </details>
-        </>
+        <div className="mt-6">
+          <p className="text-xs font-medium text-text-secondary mb-3 text-center">Your age</p>
+          <RulerPicker label="Age" testId="ruler-age" value={Number.isFinite(ageNow) ? ageNow : null} min={MIN_AGE} max={90} onChange={(v) => onAge(String(v))} />
+        </div>
       )}
     </div>
   );
@@ -1893,28 +1946,16 @@ function StepExperience({ selected, onSelect }: { selected: ExperienceLevel | nu
 function StepDays({ selected, onSelect }: { selected: number | null; onSelect: (v: number) => void }) {
   return (
     <div>
-      <h1 className="text-2xl font-black text-white mb-1">Days per week</h1>
-      <p className="text-text-secondary text-sm mb-5">How many days can you commit to training?</p>
-      <div className="grid grid-cols-4 gap-2">
+      <h1 className="text-2xl font-black text-white mb-1">How often do you want to train?</h1>
+      <p className="text-text-secondary text-sm mb-5">A number you can keep to beats one you cannot.</p>
+      <div className="space-y-3">
         {DAYS.map((d) => (
-          <button
-            key={d}
-            onClick={() => onSelect(d)}
-            className={`aspect-square rounded-2xl flex items-center justify-center text-xl font-black transition-all ${
-              selected === d
-                ? 'bg-accent text-black scale-105'
-                : 'bg-surface-elevated border border-white/10 text-white hover:border-accent/40'
-            }`}
-          >
-            {d}
-          </button>
+          <div key={d} className="relative">
+            <OptionTile label={`${d} days per week`} sub={`${7 - d} rest day${7 - d === 1 ? '' : 's'}`} selected={selected === d} onClick={() => onSelect(d)} />
+            {d === 4 && selected !== d && <span className="pointer-events-none absolute right-14 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded-full bg-white/10 text-[10px] font-bold text-text-secondary">Recommended</span>}
+          </div>
         ))}
       </div>
-      {selected && (
-        <p className="text-center text-text-secondary text-sm mt-4">
-          {selected} training days · {7 - selected} rest days per week
-        </p>
-      )}
     </div>
   );
 }
@@ -1950,6 +1991,18 @@ function StepEquipment({ selected, onToggle }: { selected: EquipmentItem[]; onTo
   );
 }
 
+/** Two-way unit switch above a ruler. */
+function UnitSwitch<T extends string>({ value, options, onChange, label }: { value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; label: string }) {
+  return (
+    <div className="flex rounded-full border border-white/10 overflow-hidden p-0.5" role="group" aria-label={label}>
+      {options.map(([u, text]) => (
+        <button key={u} type="button" aria-pressed={value === u} onClick={() => { if (u !== value) onChange(u); }}
+          className={`px-3 h-7 rounded-full text-[11px] font-bold transition-colors ${value === u ? 'bg-accent text-black' : 'text-text-tertiary'}`}>{text}</button>
+      ))}
+    </div>
+  );
+}
+
 const SEX_OPTIONS: { value: BiologicalSex; label: string; icon: React.ElementType }[] = [
   { value: 'male', label: 'Male', icon: User },
   { value: 'female', label: 'Female', icon: User },
@@ -1978,24 +2031,23 @@ function StepBiometrics({
   heightUnit: 'cm' | 'ftin'; onHeightUnit: (v: 'cm' | 'ftin') => void;
   sexAgeAnswered: boolean; onEditSexAge: () => void;
 }) {
-  // weightKg/targetWeightKg (the parent's canonical state, used everywhere
-  // downstream — BMI, nutrition targets, program matching) always stay in
-  // kg regardless of what unit is displayed here. These two hold the RAW
-  // text the user is actually typing, in whichever unit is currently
-  // selected — kept separate from a value reactively re-derived from the
-  // canonical kg on every render, which would fight the user mid-keystroke
-  // (e.g. typing "180" redrawing itself as "180.0" after the "8",
-  // corrupting whatever they type next) every time the round-trip
-  // kg->lbs->kg conversion didn't land on an exact decimal.
-  const [weightText, setWeightText] = useState(() => weightKg ? (weightUnit === 'lbs' ? kgToLbs(parseFloat(weightKg)).toFixed(1) : weightKg) : '');
-  const [targetWeightText, setTargetWeightText] = useState(() => targetWeightKg ? (weightUnit === 'lbs' ? kgToLbs(parseFloat(targetWeightKg)).toFixed(1) : targetWeightKg) : '');
-
-  // Same canonical-vs-display split as weight: heightCm (the parent's state,
-  // used for BMI/TDEE/program matching) always stays in cm; these hold the
-  // raw ft/in the user is typing.
-  const initialFtIn = heightCm ? cmToFtIn(parseFloat(heightCm)) : null;
-  const [feetText, setFeetText] = useState(initialFtIn ? String(initialFtIn.ft) : '');
-  const [inchesText, setInchesText] = useState(initialFtIn ? String(initialFtIn.inches) : '');
+  // heightCm / weightKg / targetWeightKg are the parent's canonical values
+  // (always cm and kg, used for BMI, nutrition targets and program matching).
+  // The rulers show them in whichever unit is chosen and write back metric.
+  const num = (v: string): number | null => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
+  const hCm = num(heightCm), wKg = num(weightKg), tKg = num(targetWeightKg);
+  // A ruler always sits on some figure, so each starts on a sensible one and
+  // that figure is the answer unless it is moved. The goal starts a little
+  // below or above the weight, in the direction the chosen goal points.
+  useEffect(() => {
+    if (heightCm === '') onHeight(sex === 'female' ? '165' : '178');
+    if (weightKg === '') onWeight(sex === 'female' ? '68' : '82');
+    if (targetWeightKg === '') {
+      const w = parseFloat(weightKg) || (sex === 'female' ? 68 : 82);
+      onTargetWeight(String(goal === 'lose-fat' ? w - 5 : goal === 'build-muscle' || goal === 'strength' ? w + 3 : w));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // The reference line at the bottom of this step. Computed here rather than
   // passed in, because it is derived entirely from two fields this component
@@ -2040,53 +2092,11 @@ function StepBiometrics({
       })()
     : null;
 
-  function pushFtIn(ftRaw: string, inRaw: string) {
-    const ft = parseFloat(ftRaw);
-    const inches = inRaw === '' ? 0 : parseFloat(inRaw);
-    if (isNaN(ft) || isNaN(inches)) { onHeight(''); return; }
-    onHeight(String(ftInToCm(ft, inches)));
-  }
-  function handleFeetChange(raw: string) { setFeetText(raw); pushFtIn(raw, inchesText); }
-  function handleInchesChange(raw: string) { setInchesText(raw); pushFtIn(feetText, raw); }
-  function handleHeightUnitChange(unit: 'cm' | 'ftin') {
-    if (unit === heightUnit) return;
-    if (unit === 'ftin') {
-      const cm = parseFloat(heightCm);
-      if (!isNaN(cm)) { const { ft, inches } = cmToFtIn(cm); setFeetText(String(ft)); setInchesText(String(inches)); }
-    }
-    onHeightUnit(unit);
-  }
-
-  function handleWeightChange(raw: string) {
-    setWeightText(raw);
-    const num = parseFloat(raw);
-    onWeight(raw === '' ? '' : isNaN(num) ? '' : String(weightUnit === 'lbs' ? lbsToKg(num) : num));
-  }
-  function handleTargetWeightChange(raw: string) {
-    setTargetWeightText(raw);
-    const num = parseFloat(raw);
-    onTargetWeight(raw === '' ? '' : isNaN(num) ? '' : String(weightUnit === 'lbs' ? lbsToKg(num) : num));
-  }
-  // Re-express whatever's already been typed in the newly-selected unit —
-  // the canonical kg values themselves don't change, only how they're
-  // displayed/entered here.
-  function handleUnitChange(unit: 'kg' | 'lbs') {
-    if (unit === weightUnit) return;
-    const convert = (kgStr: string, currentText: string) => {
-      const kgNum = kgStr ? parseFloat(kgStr) : NaN;
-      if (isNaN(kgNum)) return currentText;
-      return unit === 'lbs' ? kgToLbs(kgNum).toFixed(1) : kgNum.toFixed(1);
-    };
-    setWeightText(convert(weightKg, weightText));
-    setTargetWeightText(convert(targetWeightKg, targetWeightText));
-    onWeightUnit(unit);
-  }
-
   return (
     <div>
-      <h1 className="text-2xl font-black text-white mb-1">About you</h1>
+      <h1 className="text-2xl font-black text-white mb-1">Your height and weight</h1>
       <p className="text-text-secondary text-sm mb-5">
-        Used to calculate your calorie needs accurately and calibrate your program — not shared with anyone.
+        Slide each ruler. Used for your calorie targets and your program; not shared with anyone.
       </p>
 
       {sexAgeAnswered ? (
@@ -2117,117 +2127,54 @@ function StepBiometrics({
       )}
 
       {!sexAgeAnswered && age !== '' && parseInt(age, 10) < MIN_AGE && <p className="text-xs text-red-400 mb-3">You need to be 13 or over to use Warfare Fitness.</p>}
-      <div className={`grid ${sexAgeAnswered ? 'grid-cols-2' : 'grid-cols-3'} gap-3 mb-5`}>
-        {!sexAgeAnswered && (
-          <div>
-            <label className="text-xs font-medium text-text-secondary mb-1.5 block">Age</label>
-            <input
-              type="number"
-              inputMode="numeric"
-              value={age}
-              onChange={(e) => onAge(e.target.value)}
-              placeholder="28"
-              className="w-full bg-surface border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm placeholder:text-text-tertiary focus:outline-none focus:border-accent/50"
-            />
-          </div>
-        )}
-        <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label className="text-xs font-medium text-text-secondary">Height</label>
-            <div className="flex rounded-lg border border-white/10 overflow-hidden">
-              {([['cm', 'CM'], ['ftin', 'FT']] as const).map(([u, label]) => (
-                <button
-                  key={u}
-                  type="button"
-                  onClick={() => handleHeightUnitChange(u)}
-                  className={`px-2 py-0.5 text-[10px] font-bold uppercase transition-colors ${heightUnit === u ? 'bg-accent text-black' : 'text-text-tertiary hover:text-white'}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
-          {heightUnit === 'cm' ? (
-            <input
-              type="number"
-              inputMode="decimal"
-              value={heightCm}
-              onChange={(e) => onHeight(e.target.value)}
-              placeholder="178"
-              className="w-full bg-surface border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm placeholder:text-text-tertiary focus:outline-none focus:border-accent/50"
-            />
-          ) : (
-            <div className="flex gap-1.5">
-              <div className="relative flex-1">
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  value={feetText}
-                  onChange={(e) => handleFeetChange(e.target.value)}
-                  placeholder="5"
-                  className="w-full bg-surface border border-white/10 rounded-xl pl-3 pr-6 py-2.5 text-white text-sm placeholder:text-text-tertiary focus:outline-none focus:border-accent/50"
-                />
-                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-text-tertiary pointer-events-none">ft</span>
-              </div>
-              <div className="relative flex-1">
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  value={inchesText}
-                  onChange={(e) => handleInchesChange(e.target.value)}
-                  placeholder="10"
-                  className="w-full bg-surface border border-white/10 rounded-xl pl-3 pr-6 py-2.5 text-white text-sm placeholder:text-text-tertiary focus:outline-none focus:border-accent/50"
-                />
-                <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-text-tertiary pointer-events-none">in</span>
-              </div>
-            </div>
-          )}
-        </div>
-        <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label className="text-xs font-medium text-text-secondary">Weight</label>
-            {/* Defaults to kg, but plenty of users (US especially) think in
-                lbs and were previously stuck converting in their head —
-                this toggle applies to both weight fields at once and
-                converts whatever's already typed, not just future input. */}
-            <div className="flex rounded-lg border border-white/10 overflow-hidden">
-              {(['kg', 'lbs'] as const).map((u) => (
-                <button
-                  key={u}
-                  type="button"
-                  onClick={() => handleUnitChange(u)}
-                  className={`px-2 py-0.5 text-[10px] font-bold uppercase transition-colors ${weightUnit === u ? 'bg-accent text-black' : 'text-text-tertiary hover:text-white'}`}
-                >
-                  {u}
-                </button>
-              ))}
-            </div>
-          </div>
+      {!sexAgeAnswered && (
+        <div className="mb-5">
+          <label className="text-xs font-medium text-text-secondary mb-1.5 block">Age</label>
           <input
             type="number"
-            inputMode="decimal"
-            value={weightText}
-            onChange={(e) => handleWeightChange(e.target.value)}
-            placeholder={weightUnit === 'lbs' ? '176' : '80'}
+            inputMode="numeric"
+            value={age}
+            onChange={(e) => onAge(e.target.value)}
+            placeholder="28"
             className="w-full bg-surface border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm placeholder:text-text-tertiary focus:outline-none focus:border-accent/50"
           />
         </div>
+      )}
+
+      {/* Height: slide the ruler. Stored in cm whatever is shown. */}
+      <div className="mb-7">
+        <div className="flex items-center justify-between mb-3">
+          <p className="text-sm font-bold text-white">Height</p>
+          <UnitSwitch value={heightUnit} options={[['cm', 'cm'], ['ftin', 'ft / in']]} onChange={onHeightUnit} label="Height unit" />
+        </div>
+        {heightUnit === 'cm' ? (
+          <RulerPicker label="Height" testId="ruler-height" unit="cm" min={120} max={220} value={hCm} onChange={(v) => onHeight(String(v))} />
+        ) : (
+          <RulerPicker label="Height" testId="ruler-height" min={48} max={87} major={12} value={hCm === null ? null : Math.round(hCm / 2.54)}
+            format={(v) => `${Math.floor(v / 12)}'${v % 12}"`} onChange={(v) => onHeight(String(Math.round(v * 2.54 * 10) / 10))} />
+        )}
+      </div>
+
+      {/* Weight, and the weight they are aiming for. Stored in kg whatever is shown. */}
+      <div className="mb-7">
+        <div className="flex items-center justify-between mb-3">
+          <p className="text-sm font-bold text-white">Weight</p>
+          <UnitSwitch value={weightUnit} options={[['kg', 'kg'], ['lbs', 'lb']]} onChange={onWeightUnit} label="Weight unit" />
+        </div>
+        {weightUnit === 'kg'
+          ? <RulerPicker label="Weight" testId="ruler-weight" unit="kg" min={35} max={200} step={0.5} major={10} value={wKg === null ? null : Math.round(wKg * 2) / 2} format={(v) => v.toFixed(1)} onChange={(v) => onWeight(String(v))} />
+          : <RulerPicker label="Weight" testId="ruler-weight" unit="lb" min={80} max={440} value={wKg === null ? null : Math.round(kgToLbs(wKg))} onChange={(v) => onWeight(String(lbsToKg(v)))} />}
       </div>
 
       {/* Goal weight — mandatory alongside current weight. Without it there's
           no timeline to estimate ("reach your goal in X months") and no way
           to match program duration to how long that goal actually takes. */}
       <div>
-        <label className="text-xs font-medium text-text-secondary mb-1.5 block">Goal weight ({weightUnit})</label>
-        <input
-          type="number"
-          inputMode="decimal"
-          value={targetWeightText}
-          onChange={(e) => handleTargetWeightChange(e.target.value)}
-          placeholder={weightUnit === 'lbs' ? 'e.g. 165' : 'e.g. 75'}
-          className="w-full bg-surface border border-white/10 rounded-xl px-3 py-2.5 text-white text-sm placeholder:text-text-tertiary focus:outline-none focus:border-accent/50"
-        />
-        <p className="text-[11px] text-text-tertiary mt-1.5">
+        <p className="text-sm font-bold text-white mb-3">Goal weight</p>
+        {weightUnit === 'kg'
+          ? <RulerPicker label="Goal weight" testId="ruler-goal" unit="kg" min={35} max={200} step={0.5} major={10} value={tKg === null ? null : Math.round(tKg * 2) / 2} format={(v) => v.toFixed(1)} onChange={(v) => onTargetWeight(String(v))} />
+          : <RulerPicker label="Goal weight" testId="ruler-goal" unit="lb" min={80} max={440} value={tKg === null ? null : Math.round(kgToLbs(tKg))} onChange={(v) => onTargetWeight(String(lbsToKg(v)))} />}
+        <p className="text-[11px] text-text-tertiary mt-3 text-center">
           We&apos;ll use this to estimate your timeline and pick a program matched to it — not just your current weight.
         </p>
         {/* The goal and the goal weight can contradict each other: "Lose

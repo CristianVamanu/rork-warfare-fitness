@@ -49,6 +49,14 @@ export interface RevealOfferProps {
   error: string | null;
   /** The plan clicked on the landing page, if any. Wins over the default pick. */
   preferredPlanId?: string | null;
+  /** The account's email, asked here beside the password. */
+  email: string;
+  onEmail: (v: string) => void;
+  /** "Email me about my program and training tips." */
+  optIn: boolean;
+  onOptIn: (v: boolean) => void;
+  /** The sign-up error's code, when there is one, so "already has an account" can offer sign-in. */
+  errorCode?: string | null;
   /** True when the account already exists and only the payment is left (store sheet closed, or a payment that failed): no password is asked again. */
   accountCreated?: boolean;
   /** "Not now", offered once the account exists: into the app without paying. */
@@ -103,6 +111,7 @@ export function RevealOffer(p: RevealOfferProps) {
   const [password, setPassword] = useState('');
   const [showPw, setShowPw] = useState(false);
   const [pwNote, setPwNote] = useState<string | null>(null);
+  const [emailNote, setEmailNote] = useState<string | null>(null);
   // Inside the phone apps the same plan cards are sold through the App
   // Store / Google Play, at the store's own price (see storeOffer below).
   const sellsInStore = storeOnboardingEnabled();
@@ -180,6 +189,13 @@ export function RevealOffer(p: RevealOfferProps) {
   // offer's checkout or store sheet opens straight after.
   function start() {
     if (p.busy || waitingForStore) return;
+    if (!p.accountCreated && !/^\S+@\S+\.\S+$/.test(p.email.trim())) {
+      setEmailNote('Enter your email address first.');
+      const el = document.getElementById('reveal-email') as HTMLInputElement | null;
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el?.focus({ preventScroll: true });
+      return;
+    }
     const problem = p.accountCreated ? null : passwordProblem(password);
     if (problem) {
       setPwNote(`Set a password first. ${problem}`);
@@ -259,7 +275,23 @@ export function RevealOffer(p: RevealOfferProps) {
       {planPicker}
       {!p.accountCreated && (
       <div>
-        <label htmlFor="reveal-password" className="block text-sm font-bold text-white mb-2">Set a password to keep your program</label>
+        <label htmlFor="reveal-email" className="block text-sm font-bold text-white mb-2">Create your account to keep your program</label>
+        <input
+          id="reveal-email"
+          type="email"
+          value={p.email}
+          onChange={(e) => { p.onEmail(e.target.value); setEmailNote(null); }}
+          placeholder="Email"
+          autoComplete="email"
+          inputMode="email"
+          autoCapitalize="none"
+          aria-invalid={!!emailNote}
+          aria-describedby={emailNote ? 'reveal-email-note' : undefined}
+          className={`w-full bg-background border rounded-xl px-3 py-3 text-white text-base placeholder:text-text-tertiary focus:outline-none focus:border-accent/50 ${emailNote ? 'border-red-400/60' : 'border-white/10'}`}
+        />
+        {emailNote && <p id="reveal-email-note" className="text-xs text-red-400 mt-1.5" role="alert">{emailNote}</p>}
+        <label htmlFor="reveal-password" className="sr-only">Password</label>
+        <div className="h-2" />
         <div className="relative">
           <input
             id="reveal-password"
@@ -267,7 +299,7 @@ export function RevealOffer(p: RevealOfferProps) {
             value={password}
             onChange={(e) => { setPassword(e.target.value); setPwNote(null); }}
             onKeyDown={(e) => { if (e.key === 'Enter') start(); }}
-            placeholder="8+ characters"
+            placeholder="Password (8+ characters)"
             autoComplete="new-password"
             aria-invalid={!!pwNote}
             aria-describedby={pwNote ? 'reveal-password-note' : undefined}
@@ -278,6 +310,10 @@ export function RevealOffer(p: RevealOfferProps) {
           </button>
         </div>
         {pwNote && <p id="reveal-password-note" className="text-xs text-red-400 mt-1.5" role="alert">{pwNote}</p>}
+        <label className="flex items-start gap-2.5 mt-3 cursor-pointer">
+          <input id="reveal-marketing-opt-in" type="checkbox" checked={p.optIn} onChange={(e) => p.onOptIn(e.target.checked)} className="mt-0.5 w-4 h-4 accent-[var(--accent)] flex-shrink-0" />
+          <span className="text-[11px] text-text-tertiary leading-relaxed">Email me about my program and training tips. One-click unsubscribe on every one.</span>
+        </label>
       </div>
       )}
       <button
@@ -385,7 +421,16 @@ export function RevealOffer(p: RevealOfferProps) {
       </div>
 
       {p.error && (
-        <div className="mt-3 text-sm text-red-400 text-center bg-red-400/10 border border-red-400/20 rounded-xl p-3">{p.error}</div>
+        <div className="mt-3 text-sm text-red-400 text-center bg-red-400/10 border border-red-400/20 rounded-xl p-3">
+          <p>{p.error}</p>
+          {p.errorCode === 'auth/email-already-in-use' && (
+            <div className="flex items-center justify-center gap-4 mt-2.5">
+              <Link href="/login" className="font-bold text-accent hover:underline">Sign in</Link>
+              <span className="text-red-400/40">·</span>
+              <Link href="/forgot-password" className="font-bold text-accent hover:underline">Reset password</Link>
+            </div>
+          )}
+        </div>
       )}
 
       {/* The offer, only when there is one. */}
