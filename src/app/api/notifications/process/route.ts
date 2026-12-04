@@ -657,7 +657,7 @@ export async function POST(req: NextRequest) {
         }
 
         // Trial-ending email — fires once, exactly 2 days before the free trial expires
-        if (trialDays > 0 && u.membership?.status !== 'active' && u.email && u.createdAt) {
+        if (trialDays > 0 && u.membership?.status !== 'active' && u.email && u.createdAt && u.signupPlatform !== 'ios' && u.signupPlatform !== 'android') {
           const createdAtMs = (u.createdAt as FirebaseFirestore.Timestamp).toMillis();
           const trialEndsMs = createdAtMs + trialDays * 24 * 60 * 60 * 1000;
           const daysLeft = Math.ceil((trialEndsMs - Date.now()) / (24 * 60 * 60 * 1000));

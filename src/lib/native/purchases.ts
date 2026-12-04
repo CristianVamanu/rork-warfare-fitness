@@ -93,15 +93,20 @@ async function loadPackagesInner(uid: string): Promise<StorePackage[]> {
   step = 'offerings';
   const o = await within(P.getOfferings(), 15000, 'offerings');
   const available = o.current?.availablePackages ?? [];
-  // App Store: a free trial is once per Apple Account. Ask which products
-  // this person can no longer have it on, so no trial is promised that
-  // Apple's own sheet would then not offer. Unknown counts as eligible.
+  // App Store: a free trial is once per Apple Account. A trial is shown
+  // only for products Apple confirms this person can still have it on
+  // (status 2 = eligible). Anything else, including "unknown" or a failed
+  // check, shows the plain price: the paywall said "7-day free trial" to an
+  // account whose sheet then charged from day one. Apple's sheet still
+  // gives the trial to anyone entitled to it.
   const used = new Set<string>();
   if (nativePlatform() === 'ios' && available.length) {
+    const ids = available.map((p) => p.product.identifier);
+    ids.forEach((id) => used.add(id));
     try {
-      const el = await within(P.checkTrialOrIntroductoryPriceEligibility({ productIdentifiers: available.map((p) => p.product.identifier) }), 5000, 'eligibility');
-      for (const [id, v] of Object.entries(el)) if ((v as { status?: number })?.status === 1) used.add(id);
-    } catch { /* best effort: Apple's sheet is the final word */ }
+      const el = await within(P.checkTrialOrIntroductoryPriceEligibility({ productIdentifiers: ids }), 5000, 'eligibility');
+      for (const [id, v] of Object.entries(el)) if ((v as { status?: number })?.status === 2) used.delete(id);
+    } catch { /* stays hidden */ }
   }
   return available.map((p) => ({
     id: p.identifier,

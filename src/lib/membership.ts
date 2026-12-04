@@ -20,6 +20,18 @@ export function trialIsStripeManaged(config: TrialConfig | null | undefined): bo
 }
 
 /**
+ * An account made inside the iPhone or Android app, where membership is
+ * sold by the App Store / Google Play. Its free trial is the store's own
+ * (started on the store's sheet, with the subscription), so the app's
+ * no-card calendar trial does not apply: without this, declining the
+ * store's sheet still left seven days of full access. Accounts made on
+ * the website, and every account older than this field, are unaffected.
+ */
+export function signedUpInStoreApp(signupPlatform: unknown): boolean {
+  return signupPlatform === 'ios' || signupPlatform === 'android';
+}
+
+/**
  * Is this account inside the FREE, no-card trial window — the one anchored
  * to account creation rather than to any Stripe subscription?
  *
@@ -42,10 +54,12 @@ export function trialIsStripeManaged(config: TrialConfig | null | undefined): bo
  */
 export function isInFreeTrial(
   config: TrialConfig | null | undefined,
-  createdAt: unknown
+  createdAt: unknown,
+  signupPlatform?: unknown,
 ): boolean {
   if (!config?.enabled) return false;
   if (trialIsStripeManaged(config)) return false;
+  if (signedUpInStoreApp(signupPlatform)) return false;
   const trialDays = config.trialDays ?? 0;
   if (!trialDays || !createdAt) return false;
   const created = (createdAt as { toDate?: () => Date })?.toDate?.() ?? new Date(createdAt as string | number | Date);
@@ -56,9 +70,10 @@ export function isInFreeTrial(
 /** When the free trial window ends, or null if there isn't one. */
 export function freeTrialEndsAt(
   config: TrialConfig | null | undefined,
-  createdAt: unknown
+  createdAt: unknown,
+  signupPlatform?: unknown,
 ): Date | null {
-  if (!config?.enabled || trialIsStripeManaged(config)) return null;
+  if (!config?.enabled || trialIsStripeManaged(config) || signedUpInStoreApp(signupPlatform)) return null;
   const trialDays = config.trialDays ?? 0;
   if (!trialDays || !createdAt) return null;
   const created = (createdAt as { toDate?: () => Date })?.toDate?.() ?? new Date(createdAt as string | number | Date);

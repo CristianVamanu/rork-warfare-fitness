@@ -70,7 +70,7 @@ export function useFeatureAccess(feature?: string, programId?: string): FeatureA
 
   const hasMembership = hasActiveSubscription(profile);
 
-  const inTrial = isInFreeTrial(config, profile?.createdAt);
+  const inTrial = isInFreeTrial(config, profile?.createdAt, profile?.signupPlatform);
 
   // Admins/trainers always bypass — same exception MembershipGuard already
   // makes for the full-app paywall. Without this, an admin previewing a

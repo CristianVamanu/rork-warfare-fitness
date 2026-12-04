@@ -47,7 +47,7 @@ export function WelcomeVideo() {
   const [membershipCfg, setMembershipCfg] = useState<MembershipConfig | null | undefined>(undefined);
   const entitled = hasActiveSubscription(profile)
     || (membershipCfg !== undefined && !!profile?.onboardingComplete
-      && (!membershipCfg?.enabled || isInFreeTrial(membershipCfg, profile?.createdAt)));
+      && (!membershipCfg?.enabled || isInFreeTrial(membershipCfg, profile?.createdAt, profile?.signupPlatform)));
   // `undefined` on a profile that simply predates this field is the same as
   // "not seen" — which is why existing members are backfilled at deploy
   // (scripts/backfill-welcome-video.mjs) rather than being shown a welcome

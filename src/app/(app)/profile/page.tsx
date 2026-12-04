@@ -361,8 +361,8 @@ export default function ProfilePage() {
   const trialDays = (membershipConfig as (MembershipConfig & { trialDays?: number }) | null)?.trialDays ?? 0;
   const paidTrialEnabled = !!membershipConfig?.paidTrialEnabled;
   const discountPercent = getActiveDiscountPercent(membershipConfig);
-  const inTrial = isInFreeTrial(membershipConfig, profile?.createdAt);
-  const trialEndsAt = freeTrialEndsAt(membershipConfig, profile?.createdAt);
+  const inTrial = isInFreeTrial(membershipConfig, profile?.createdAt, profile?.signupPlatform);
+  const trialEndsAt = freeTrialEndsAt(membershipConfig, profile?.createdAt, profile?.signupPlatform);
 
   const stats = [
     { icon: Dumbbell, label: 'Workouts', value: totalWorkouts, color: 'text-accent', art: 'equipment' },

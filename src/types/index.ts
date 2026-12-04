@@ -226,6 +226,8 @@ export interface UserProfile {
   email: string;
   photoURL: string | null;
   weightUnit: 'kg' | 'lbs';
+  /** Set when the account was made inside the iPhone/Android app with store billing: no no-card calendar trial (lib/membership). */
+  signupPlatform?: 'ios' | 'android';
   /** The member's smallest weight jump in their unit; absent or null means automatic. */
   weightStep?: number | null;
   // Merged flat onto this doc by saveOnboardingData(OnboardingData) — real

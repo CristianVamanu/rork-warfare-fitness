@@ -13,7 +13,7 @@ import { getMembershipConfig } from '@/lib/firestore';
 import type { MembershipConfig } from '@/types';
 import { useAuth } from '@/contexts/AuthContext';
 import { Header } from '@/components/layout/Header';
-import { hasActiveSubscription, isInFreeTrial } from '@/lib/membership';
+import { hasActiveSubscription, isInFreeTrial, freeTrialEndsAt } from '@/lib/membership';
 import { inAppPurchasesEnabled } from '@/lib/native/purchases';
 import { iosApp } from '@/lib/native/billing';
 import { PlayPaywall } from '@/components/ui/PlayPaywall';
@@ -25,9 +25,22 @@ export default function MembershipPage() {
   const active = !!profile && hasActiveSubscription(profile);
   const [cfg, setCfg] = useState<MembershipConfig | null>(null);
   useEffect(() => { getMembershipConfig().then(setCfg).catch(() => {}); }, []);
-  const trial = !!profile && !active && isInFreeTrial(cfg, profile.createdAt);
+  const trial = !!profile && !active && isInFreeTrial(cfg, profile.createdAt, profile.signupPlatform);
   const sellsInApp = !active && !!user && inAppPurchasesEnabled();
-  const m = profile?.membership as { source?: string; store?: string } | undefined;
+  const m = profile?.membership as { source?: string; store?: string; inStoreTrial?: boolean; expiresAt?: unknown } | undefined;
+  // Days left, for either kind of trial: the website's no-card one (counted
+  // from the day the account was made) or the store's (ends when the first
+  // payment is due).
+  const storeTrial = active && m?.inStoreTrial === true;
+  const toDate = (v: unknown): Date | null => {
+    if (!v) return null;
+    const d = (v as { toDate?: () => Date }).toDate?.() ?? new Date(v as string | number | Date);
+    return d instanceof Date && !isNaN(d.getTime()) ? d : null;
+  };
+  const trialEnd = storeTrial ? toDate(m?.expiresAt) : trial ? freeTrialEndsAt(cfg, profile?.createdAt, profile?.signupPlatform) : null;
+  const daysLeft = trialEnd ? Math.max(0, Math.ceil((trialEnd.getTime() - Date.now()) / 86_400_000)) : null;
+  const trialLine = daysLeft == null ? null
+    : `${daysLeft === 0 ? 'Ends today' : daysLeft === 1 ? '1 day left' : `${daysLeft} days left`} · ${storeTrial ? 'first payment' : 'trial ends'} ${trialEnd!.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
 
   const line = active
     ? m?.source === 'google_play'
@@ -51,11 +64,12 @@ export default function MembershipPage() {
             {active ? <ShieldCheck className="w-8 h-8 text-accent" /> : <Crown className="w-8 h-8 text-accent" />}
           </div>
           <p className="relative mt-4 text-[10px] font-bold tracking-[0.3em] uppercase text-accent">
-            {active ? 'Status · Active' : trial ? 'Status · Free trial' : 'Warfare Fitness Pro'}
+            {storeTrial || trial ? 'Status · Free trial' : active ? 'Status · Active' : 'Warfare Fitness Pro'}
           </p>
           <h1 className="relative mt-1 text-[28px] leading-tight font-black text-white">
             {active ? 'Membership active' : sellsInApp ? 'Become a member' : 'Membership required'}
           </h1>
+          {trialLine && <p className="relative mt-2 text-sm font-bold text-accent tabular-nums">{trialLine}</p>}
           <p className="relative mt-2 text-sm text-text-secondary leading-relaxed">{line}</p>
           {sellsInApp && (
             <div className="relative mt-4 flex flex-wrap justify-center gap-2">

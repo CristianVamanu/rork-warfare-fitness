@@ -35,7 +35,9 @@ import {
   type TrainingFor, type Blocker, type Priority, type BodyType, type ProblemArea, type OfferWords,
 } from '@/lib/onboardingIntake';
 import { RevealOffer } from './RevealOffer';
-import { buyPackage, type StorePackage } from '@/lib/native/purchases';
+import { buyPackage, inAppPurchasesEnabled, type StorePackage } from '@/lib/native/purchases';
+import { nativeBillingBlocked } from '@/lib/native/billing';
+import { nativePlatform } from '@/lib/native/health';
 
 // ─── Step data ────────────────────────────────────────────────────────────────
 
@@ -850,7 +852,9 @@ function OnboardingPageInner() {
       // being stuck unable to sign up at all cannot.
       const saveTask = (async (): Promise<boolean> => {
         try {
-          await saveOnboardingData(activeUser.uid, { ...onboardingData, onboardingComplete: true });
+          // An account made in the app with store billing gets the store's trial, not the no-card one (lib/membership).
+          const storeSignup = needsAccount && nativeBillingBlocked() && inAppPurchasesEnabled() && nativePlatform() !== 'web' ? { signupPlatform: nativePlatform() } : {};
+          await saveOnboardingData(activeUser.uid, { ...onboardingData, ...storeSignup, onboardingComplete: true });
           return true;
         } catch (err) {
           console.error('[Onboarding] Saving full onboarding data failed — writing onboardingComplete only:', err);

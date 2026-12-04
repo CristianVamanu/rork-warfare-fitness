@@ -216,7 +216,7 @@ export function MembershipGuard({ pathname, children }: Props) {
   const hasMembership = hasActiveSubscription(profile);
 
   const trialDays = config?.trialDays ?? 0;
-  const inTrialWindow = isInFreeTrial(config, profile?.createdAt);
+  const inTrialWindow = isInFreeTrial(config, profile?.createdAt, profile?.signupPlatform);
   // Mirrors verifyFeatureAccess server-side: the trial window only counts
   // once the address is verified. Inside the window but unverified, show the
   // verify screen instead of the paywall — the fix is one click in their

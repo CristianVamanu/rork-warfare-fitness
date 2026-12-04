@@ -101,3 +101,19 @@ describe('isInFreeTrial — which trial mode is in force', () => {
     expect(isInFreeTrial(config({ enabled: false }), daysAgo(1))).toBe(false);
   });
 });
+
+describe('accounts made in the store apps', () => {
+  const cfg = { enabled: true, trialDays: 7 };
+  const threeDaysAgo = new Date(Date.now() - 3 * 86_400_000);
+  it('get no no-card calendar trial: the store runs their trial', () => {
+    expect(isInFreeTrial(cfg, threeDaysAgo)).toBe(true);
+    expect(isInFreeTrial(cfg, threeDaysAgo, 'ios')).toBe(false);
+    expect(isInFreeTrial(cfg, threeDaysAgo, 'android')).toBe(false);
+    expect(freeTrialEndsAt(cfg, threeDaysAgo, 'ios')).toBeNull();
+  });
+  it('website and older accounts keep it', () => {
+    expect(isInFreeTrial(cfg, threeDaysAgo, undefined)).toBe(true);
+    expect(isInFreeTrial(cfg, threeDaysAgo, 'web')).toBe(true);
+    expect(freeTrialEndsAt(cfg, threeDaysAgo, undefined)).not.toBeNull();
+  });
+});

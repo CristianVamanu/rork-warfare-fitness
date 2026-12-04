@@ -50,7 +50,9 @@ export function VerifyEmailNotice({ variant = 'banner' }: { variant?: 'banner' |
       .then((cfg) => setPaidTrial(!!cfg && trialIsStripeManaged(cfg)))
       .catch(() => setPaidTrial(false));
   }, []);
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+  // Accounts made in the store apps have no no-card trial to unlock (lib/membership).
+  const storeSignup = profile?.signupPlatform === 'ios' || profile?.signupPlatform === 'android';
   const [busy, setBusy] = useState<'send' | 'confirm' | 'email' | null>(null);
   const [codeSent, setCodeSent] = useState(() => shared.expiresAt !== null);
   const [code, setCode] = useState('');
@@ -427,7 +429,7 @@ export function VerifyEmailNotice({ variant = 'banner' }: { variant?: 'banner' |
             // an address in the abstract. Someone who has just been mailed one
             // was previously told to ask for another.
             ? <>Enter the code we sent to <span className="text-white">{user.email}</span>.</>
-            : paidTrial
+            : paidTrial || storeSignup
               ? <>Confirm <span className="text-white">{user.email}</span> so you can recover your account.</>
               : <>Confirm <span className="text-white">{user.email}</span> to unlock your trial.</>}
         </span>

@@ -47,7 +47,7 @@ export async function verifyFeatureAccess(
   // without touching isInFreeTrial itself, whose date arithmetic is shared
   // and tested. One Auth lookup, only on the trial branch, only for
   // non-members inside the window.
-  if (isInFreeTrial(config, profile.createdAt)) {
+  if (isInFreeTrial(config, profile.createdAt, profile.signupPlatform)) {
     const authUser = await getAuth(app).getUser(uid).catch(() => null);
     if (authUser?.emailVerified) return { allowed: true };
     return { allowed: false, error: 'Verify your email address to use your free trial — check your inbox for the link.', status: 403 };

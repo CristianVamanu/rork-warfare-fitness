@@ -75,7 +75,9 @@ export async function POST(req: NextRequest) {
   // plan left behind by an earlier website membership, or a former member of
   // a restricted plan would buy on Play and still see that plan's locks.
   const stalePlan = change.kind === 'grant' && !planId ? { planId: FieldValue.delete(), planName: FieldValue.delete() } : {};
-  await db.collection('users').doc(change.uid).set({ membership: { source: 'google_play', store: (event as { store?: string }).store === 'APP_STORE' ? 'app_store' : 'play_store', storeProductId: change.productId, ...stalePlan } }, { merge: true });
+  await db.collection('users').doc(change.uid).set({ membership: { source: 'google_play', store: (event as { store?: string }).store === 'APP_STORE' ? 'app_store' : 'play_store', storeProductId: change.productId,
+    // True while the store's free trial is running, so Membership can say how many days are left.
+    inStoreTrial: (event as { period_type?: string }).period_type === 'TRIAL', ...stalePlan } }, { merge: true });
   // Referral reward: a paid Play payment counts toward the referred member's
   // second payment, exactly like a card payment. Never fails the webhook.
   if (change.kind === 'grant') {

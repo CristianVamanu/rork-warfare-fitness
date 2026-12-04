@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
     const me = meSnap.data() ?? {};
     const cfg = cfgSnap.data() as { enabled?: boolean; fullLock?: boolean; trialDays?: number; paidTrialEnabled?: boolean } | undefined;
     const staff = me.role === 'admin' || me.role === 'trainer';
-    if (!staff && cfg?.enabled && cfg.fullLock && !isInFreeTrial(cfg, me.createdAt) && !hasActiveSubscription(me)) {
+    if (!staff && cfg?.enabled && cfg.fullLock && !isInFreeTrial(cfg, me.createdAt, me.signupPlatform) && !hasActiveSubscription(me)) {
       return NextResponse.json({ error: 'Membership required' }, { status: 403 });
     }
   }
