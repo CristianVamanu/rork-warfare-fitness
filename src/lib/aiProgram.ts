@@ -1,0 +1,276 @@
+/**
+ * "Build my program" by AI: the member answers a few questions, the model
+ * arranges exercises FROM THE LIBRARY into a week, and everything it returns
+ * is checked here before the member ever sees it.
+ *
+ * The self-serve version of this was removed once because nothing bounded
+ * the output. This one is bounded three ways, all in code, not in the prompt:
+ *  1. The model can only use exercises that survived `candidateExercises`
+ *     (equipment the member has; nothing that loads an area they told us to
+ *     leave alone). A name that is not on that list is dropped.
+ *  2. Sets, reps, rest, exercises per session and days per week are clamped
+ *     to ranges that depend on the member's experience (`sanitizeAiProgram`).
+ *  3. The result is an ordinary personal program (lib/customProgram), saved
+ *     through the same endpoint and validation as before.
+ *
+ * Injuries: we are not medical professionals. An area the member flags is
+ * excluded completely, not "worked around", and the screen tells them to see
+ * a professional. Pure functions, unit-tested.
+ */
+import { exerciseKey } from './exerciseName';
+import { DAY_NAMES, readReps, type CustomDay, type CustomExercise, type CustomProgramInput } from './customProgram';
+
+export const GOALS = [
+  { id: 'build-muscle', label: 'Build muscle', hint: 'Size and shape' },
+  { id: 'lose-fat', label: 'Lose fat', hint: 'Burn fat, keep muscle' },
+  { id: 'strength', label: 'Get stronger', hint: 'Lift more on the big lifts' },
+  { id: 'recomposition', label: 'Lean and toned', hint: 'Lose fat, build muscle' },
+  { id: 'general-fitness', label: 'General fitness', hint: 'Feel and move better' },
+] as const;
+export const EXPERIENCE = [
+  { id: 'beginner', label: 'Beginner', hint: 'New, or back after a long break' },
+  { id: 'intermediate', label: 'Intermediate', hint: 'Training steadily for 6+ months' },
+  { id: 'advanced', label: 'Advanced', hint: 'Years of consistent lifting' },
+] as const;
+export const EQUIPMENT = [
+  { id: 'full-gym', label: 'Full gym', hint: 'Machines, cables, barbells, dumbbells' },
+  { id: 'home-gym', label: 'Home gym', hint: 'Barbell, rack, bench, dumbbells' },
+  { id: 'dumbbells', label: 'Dumbbells only', hint: 'Dumbbells and a bench' },
+  { id: 'bodyweight', label: 'Bodyweight', hint: 'No equipment' },
+] as const;
+export const FOCUS = ['chest', 'back', 'shoulders', 'arms', 'legs', 'glutes', 'core'] as const;
+export const AREAS = [
+  { id: 'shoulder', label: 'Shoulder' },
+  { id: 'elbow-wrist', label: 'Elbow or wrist' },
+  { id: 'neck', label: 'Neck' },
+  { id: 'lower-back', label: 'Lower back' },
+  { id: 'hip', label: 'Hip' },
+  { id: 'knee', label: 'Knee' },
+  { id: 'ankle', label: 'Ankle or foot' },
+] as const;
+export const MINUTES = [30, 45, 60, 75, 90] as const;
+export const WEEKS = [4, 6, 8, 12] as const;
+
+export type GoalId = typeof GOALS[number]['id'];
+export type ExperienceId = typeof EXPERIENCE[number]['id'];
+export type EquipmentId = typeof EQUIPMENT[number]['id'];
+export type AreaId = typeof AREAS[number]['id'];
+
+export interface BuildAnswers {
+  goal: GoalId;
+  experience: ExperienceId;
+  daysPerWeek: number;
+  minutes: number;
+  equipment: EquipmentId;
+  focus: string[];
+  /** Areas to leave out completely (pain, injury, told to rest it). */
+  avoidAreas: AreaId[];
+  weeks: number;
+}
+
+export interface LibraryExercise { name: string; aliases?: string[]; muscleGroups?: string[]; equipment?: string[] }
+
+const oneOf = <T extends string>(v: unknown, list: readonly { id: T }[], fallback: T): T => (list.some((x) => x.id === v) ? (v as T) : fallback);
+const clamp = (v: unknown, lo: number, hi: number, fallback: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback; };
+
+/** Whatever was posted, as valid answers. Never throws. */
+export function cleanAnswers(input: unknown): BuildAnswers {
+  const s = (input ?? {}) as Record<string, unknown>;
+  const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
+  return {
+    goal: oneOf(s.goal, GOALS, 'general-fitness'),
+    experience: oneOf(s.experience, EXPERIENCE, 'beginner'),
+    daysPerWeek: clamp(s.daysPerWeek, 2, 6, 3),
+    minutes: (MINUTES as readonly number[]).includes(Number(s.minutes)) ? Number(s.minutes) : 45,
+    equipment: oneOf(s.equipment, EQUIPMENT, 'full-gym'),
+    focus: [...new Set(list(s.focus).filter((f) => (FOCUS as readonly string[]).includes(f)))].slice(0, 3),
+    avoidAreas: [...new Set(list(s.avoidAreas).filter((a) => AREAS.some((x) => x.id === a)))] as AreaId[],
+    weeks: (WEEKS as readonly number[]).includes(Number(s.weeks)) ? Number(s.weeks) : 8,
+  };
+}
+
+// ── What an exercise needs, and what it loads ───────────────────────────────
+
+const has = (list: string[] | undefined, re: RegExp) => (list ?? []).some((x) => re.test(String(x)));
+
+/** The least equipment an exercise needs: 0 none, 1 dumbbells, 2 home gym, 3 full gym. */
+export function equipmentTier(e: LibraryExercise): 0 | 1 | 2 | 3 {
+  const name = e.name.toLowerCase();
+  const eq = (e.equipment ?? []).map((x) => String(x).toLowerCase());
+  const all = `${name} ${eq.join(' ')}`;
+  if (/machine|cable|smith|pulldown|leg press|pec deck|hack squat|leg extension|leg curl|lat pull|assisted|treadmill|rower|rowing machine|elliptical|stair|bike|sled|landmine|trap bar|ez.?bar|preacher/.test(all)) return 3;
+  // Named for dumbbells: a dumbbell bench press needs dumbbells, not a barbell.
+  if (/dumbbell|\bdb\b/.test(name)) return 1;
+  if (/barbell|\bbar\b|rack|pull.?up bar|kettlebell|band|plate|bench press|deadlift|back squat|front squat|pull.?up|chin.?up|\bdips?\b|parallel bars|rings|trx/.test(all)) return 2;
+  if (/dumbbell|\bdb\b|bench/.test(all)) return 1;
+  if (eq.length && !eq.every((x) => /body|none|no equipment|mat|floor/.test(x))) return 3; // unknown kit: gym only
+  return 0;
+}
+const TIER: Record<EquipmentId, number> = { bodyweight: 0, dumbbells: 1, 'home-gym': 2, 'full-gym': 3 };
+
+/**
+ * Does this exercise put load through the area? Deliberately broad: when in
+ * doubt an exercise is counted as loading it and left out. A program that is
+ * too cautious is a nuisance; one that is not cautious enough is an injury.
+ */
+/** Leg-machine names that share a word with arm work ("leg press", "leg curl"); taken out before an upper-body check. */
+const legOnly = (n: string) => n.replace(/\b(leg|calf|hamstring|hip|glute|seated leg|lying leg)\s+(press|curl|extension|raise)s?\b/gi, ' ');
+
+const LOADS: Record<AreaId, (name: string, e: LibraryExercise) => boolean> = {
+  shoulder: (n, e) => has(e.muscleGroups, /shoulder|delt|chest|pec|lat|back|trap|tricep|bicep|arm|rotator/i)
+    || /press|raise|fly|flye|dip|pull.?up|chin|pulldown|row|push.?up|overhead|handstand|snatch|clean|jerk|upright|face pull|plank|burpee|bear|crawl|hang|swing|thruster|carry|shrug|pullover|curl|extension|kickback|skull|get.?up|wall ball|battle rope|mountain climber/i.test(legOnly(n)),
+  'elbow-wrist': (n, e) => has(e.muscleGroups, /tricep|bicep|forearm|arm|chest|pec|shoulder|delt|lat|back|grip/i)
+    || /curl|extension|press|push.?up|dip|pull.?up|chin|row|pulldown|plank|carry|hang|deadlift|clean|snatch|swing|skull|kickback|handstand|burpee|bear|crawl|wall ball|battle rope|mountain climber|fly|raise|shrug/i.test(legOnly(n)),
+  neck: (n, e) => has(e.muscleGroups, /neck|trap/i)
+    || /shrug|neck|upright row|overhead|behind the|headstand|handstand|wrestler|sit.?up|crunch|back squat|good morning|snatch|jerk|clean|farmer|carry|deadlift|rack pull/i.test(n),
+  'lower-back': (n, e) => has(e.muscleGroups, /lower back|erector|lumbar|spinal/i)
+    || /deadlift|good morning|bent|row|squat|hyperextension|back extension|clean|snatch|swing|rdl|romanian|superman|overhead press|military|standing press|thruster|sit.?up|russian twist|leg raise|toes to bar|burpee|carry|farmer|jefferson|rack pull|hip thrust|kettlebell|rowing|t.?bar|jump|sprint|run/i.test(n),
+  hip: (n, e) => has(e.muscleGroups, /glute|hip|hamstring|quad|leg|adductor|abductor|groin/i)
+    || /squat|lunge|deadlift|hip|leg|step|bridge|thrust|jump|run|sprint|swing|clean|snatch|burpee|skater|kick|climb|bike|cycl|row|sled|stair|pistol|good morning|rdl|romanian|mountain climber|carry/i.test(n),
+  knee: (n, e) => has(e.muscleGroups, /quad|hamstring|leg|calf|calves|glute/i)
+    || /squat|lunge|leg|step|jump|run|sprint|box|burpee|skater|pistol|deadlift|clean|snatch|thruster|wall ball|sled|bike|cycl|stair|climb|skip|rope|kneel|hip thrust|bridge|swing|carry/i.test(n),
+  ankle: (n, e) => has(e.muscleGroups, /calf|calves|ankle|foot|shin/i)
+    || /calf|jump|run|sprint|skip|rope|box|burpee|lunge|squat|step|skater|sled|stair|climb|carry|deadlift|clean|snatch|thruster|wall ball|swing|pistol|walk|hop|bound/i.test(n),
+};
+
+/** The library exercises this member may be given: kit they have, nothing through an area they flagged. */
+export function candidateExercises<T extends LibraryExercise>(library: T[], a: BuildAnswers): T[] {
+  const seen = new Set<string>();
+  return library.filter((e) => {
+    const name = String(e?.name ?? '').trim();
+    const key = exerciseKey(name);
+    if (name.length < 2 || !key || seen.has(key)) return false;
+    if (equipmentTier(e) > TIER[a.equipment]) return false;
+    if (a.avoidAreas.some((area) => LOADS[area](name, e))) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** Fewer than this and the model has nothing to build a week from. */
+export const MIN_CANDIDATES = 10;
+
+// ── Limits ──────────────────────────────────────────────────────────────────
+
+/** Working limits for this member. The prompt states them; `sanitizeAiProgram` enforces them. */
+export function limitsFor(a: BuildAnswers) {
+  const perSession = a.minutes <= 30 ? 4 : a.minutes <= 45 ? 5 : a.minutes <= 60 ? 6 : a.minutes <= 75 ? 7 : 8;
+  return {
+    maxExercises: a.experience === 'beginner' ? Math.min(perSession, 6) : perSession,
+    minExercises: 3,
+    maxSets: a.experience === 'beginner' ? 3 : a.experience === 'intermediate' ? 4 : 5,
+    minSets: 2,
+    // Beginners stay out of very low reps: heavy singles and triples are a
+    // skill, and the wrong place to start.
+    minReps: a.experience === 'beginner' ? 8 : a.goal === 'strength' ? 3 : 5,
+    maxReps: 20,
+    minRest: 30,
+    maxRest: a.goal === 'strength' ? 240 : 150,
+  };
+}
+
+const GOAL_BRIEF: Record<GoalId, string> = {
+  'build-muscle': 'Hypertrophy: mostly 8-12 reps, 60-90s rest, 10-20 hard sets per muscle group a week.',
+  'lose-fat': 'Fat loss while keeping muscle: 8-15 reps, 45-75s rest, big compound lifts, keep sessions moving.',
+  strength: 'Strength: the main lifts first at lower reps with long rest (120-240s), then accessories at 6-10 reps.',
+  recomposition: 'Recomposition: compound lifts at 6-10 reps, accessories at 10-15 reps, 60-90s rest.',
+  'general-fitness': 'General fitness: balanced full-body work, 8-12 reps, 60-90s rest, nothing extreme.',
+};
+
+/** The instruction sent to the model. `candidates` is the only vocabulary it may use for exercise names. */
+export function buildPrompt(a: BuildAnswers, candidates: LibraryExercise[]): string {
+  const L = limitsFor(a);
+  const menu = candidates.map((e) => `- ${e.name}${e.muscleGroups?.length ? ` [${e.muscleGroups.slice(0, 3).join(', ')}]` : ''}`).join('\n');
+  const avoided = a.avoidAreas.map((id) => AREAS.find((x) => x.id === id)?.label).filter(Boolean).join(', ');
+  return `You are a certified strength and conditioning coach writing ONE training week that will be repeated for ${a.weeks} weeks.
+
+THE PERSON
+- Goal: ${GOALS.find((g) => g.id === a.goal)!.label}. ${GOAL_BRIEF[a.goal]}
+- Experience: ${a.experience}.
+- Trains ${a.daysPerWeek} days a week, about ${a.minutes} minutes a session.
+- Equipment: ${EQUIPMENT.find((e) => e.id === a.equipment)!.label}.
+${a.focus.length ? `- Wants extra attention on: ${a.focus.join(', ')} (more sets there, without neglecting the rest).` : '- No special focus: keep it balanced.'}
+${avoided ? `- Areas already removed from the menu below because they must not be trained: ${avoided}. Do not look for substitutes that load them.` : ''}
+
+THE MENU: you may ONLY use these exercises, spelled exactly as written. Anything else is discarded.
+${menu}
+
+RETURN strictly this JSON and nothing else:
+{
+  "name": "Short program name, max 40 characters, no weekday names",
+  "schedule": [
+    { "label": "e.g. Upper Body · Push", "isRest": false, "exercises": [ { "name": "<exactly from the menu>", "sets": <number>, "reps": "<number or range like 8-10>", "restSeconds": <number> } ] }
+  ]
+}
+
+RULES
+- "schedule" has EXACTLY 7 entries, Monday first. EXACTLY ${a.daysPerWeek} are training days; the others are { "label": "Rest", "isRest": true, "exercises": [] }.
+- Spread rest days through the week; never more than 3 training days in a row.
+- Each training day: ${L.minExercises} to ${L.maxExercises} exercises, compound lifts first, isolation after. No exercise twice in one day.
+- Sets: ${L.minSets} to ${L.maxSets}. Reps: ${L.minReps} to ${L.maxReps}. Rest: ${L.minRest} to ${L.maxRest} seconds.
+- Pick the split that suits ${a.daysPerWeek} days (2-3: full body; 4: upper/lower; 5-6: push/pull/legs or similar), using only what the menu allows. If the menu has no exercises for a body area, leave that area out rather than inventing one.
+- Labels describe the session ("Lower Body · Quad Focus"), never a weekday.
+- ${a.experience === 'beginner' ? 'Beginner: simple, stable movements; no advanced or highly technical lifts; leave reps in reserve.' : 'Train each muscle group about twice a week where the days allow.'}`;
+}
+
+// ── Checking what came back ─────────────────────────────────────────────────
+
+export interface SanitizedProgram {
+  value: CustomProgramInput;
+  /** Reasons this cannot be shown as is. Empty means usable. */
+  problems: string[];
+  /** Exercises the model named that are not on the menu (dropped). */
+  dropped: string[];
+}
+
+/**
+ * Turns the model's answer into a personal program, keeping only menu
+ * exercises and forcing every number into this member's limits. Nothing the
+ * model wrote is trusted: not the names, the counts or the shape.
+ */
+export function sanitizeAiProgram(raw: unknown, candidates: LibraryExercise[], a: BuildAnswers): SanitizedProgram {
+  const L = limitsFor(a);
+  const byKey = new Map<string, string>();
+  for (const c of candidates) for (const n of [c.name, ...(c.aliases ?? [])]) { const k = exerciseKey(n); if (k && !byKey.has(k)) byKey.set(k, c.name); }
+
+  const src = (raw ?? {}) as { name?: unknown; schedule?: unknown };
+  const days = Array.isArray(src.schedule) ? src.schedule : [];
+  const dropped: string[] = [];
+  const problems: string[] = [];
+  let training = 0;
+
+  const schedule: CustomDay[] = DAY_NAMES.map((_, i) => {
+    const d = (days[i] ?? {}) as { label?: unknown; isRest?: unknown; exercises?: unknown };
+    const list = Array.isArray(d.exercises) ? d.exercises : [];
+    const used = new Set<string>();
+    const exercises: CustomExercise[] = [];
+    for (const item of list) {
+      const e = (item ?? {}) as { name?: unknown; sets?: unknown; reps?: unknown; restSeconds?: unknown };
+      const real = byKey.get(exerciseKey(e.name));
+      if (!real) { if (e.name) dropped.push(String(e.name).slice(0, 60)); continue; }
+      if (used.has(real) || exercises.length >= L.maxExercises) continue;
+      used.add(real);
+      const r = readReps(e.reps);
+      const lo = clamp(r.reps, L.minReps, L.maxReps, Math.max(L.minReps, 10));
+      const hi = r.repsMax ? clamp(r.repsMax, lo, Math.min(L.maxReps + 5, 25), lo) : 0;
+      exercises.push({
+        name: real,
+        sets: clamp(e.sets, L.minSets, L.maxSets, 3),
+        reps: lo,
+        ...(hi > lo ? { repsMax: hi } : {}),
+        restSeconds: clamp(e.restSeconds, L.minRest, L.maxRest, 75),
+      });
+    }
+    // More training days than asked for: the extra ones become rest.
+    const isRest = d.isRest === true || exercises.length === 0 || training >= a.daysPerWeek;
+    if (isRest) return { label: 'Rest', isRest: true, exercises: [] };
+    training++;
+    if (exercises.length < L.minExercises) problems.push(`${DAY_NAMES[i]} came back with only ${exercises.length} usable ${exercises.length === 1 ? 'exercise' : 'exercises'}.`);
+    const label = String(d.label ?? '').replace(/\s+/g, ' ').replace(/\b(mon|tues|wednes|thurs|fri|satur|sun)day\b[\s:·-]*/gi, '').trim().slice(0, 30);
+    return { label: label || 'Workout', isRest: false, exercises };
+  });
+
+  if (training < a.daysPerWeek) problems.push(`Only ${training} of ${a.daysPerWeek} training days could be built.`);
+  const name = String(src.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) || `My ${GOALS.find((g) => g.id === a.goal)!.label.toLowerCase()} plan`;
+  return { value: { name, weeks: a.weeks, schedule }, problems, dropped };
+}

@@ -5,7 +5,11 @@
  * understands: it never appears in anyone else's list, and once enrolled it
  * is tracked exactly like a library program (progress, streaks, XP, ranks).
  */
-export interface CustomExercise { name: string; sets: number; reps: number; restSeconds: number }
+export interface CustomExercise {
+  name: string; sets: number; reps: number; restSeconds: number;
+  /** Top of a rep range ("8-10" is reps 8, repsMax 10). Absent for a single number. */
+  repsMax?: number;
+}
 export interface CustomDay { label: string; isRest: boolean; exercises: CustomExercise[] }
 export interface CustomProgramInput { name: string; weeks: number; schedule: CustomDay[] }
 
@@ -23,7 +27,19 @@ const text = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').t
 export function cleanExercise(e: Partial<CustomExercise> | undefined): CustomExercise | null {
   const name = text(e?.name, 60);
   if (name.length < 2) return null;
-  return { name, sets: int(e?.sets, 1, 10, 3), reps: int(e?.reps, 1, 100, 10), restSeconds: int(e?.restSeconds, 0, 600, 90) };
+  const reps = int(e?.reps, 1, 100, 10);
+  const top = e?.repsMax == null ? 0 : int(e.repsMax, 1, 100, 0);
+  return { name, sets: int(e?.sets, 1, 10, 3), reps, ...(top > reps ? { repsMax: top } : {}), restSeconds: int(e?.restSeconds, 0, 600, 90) };
+}
+
+/** "8", or "8–10" for a range. */
+export const repsText = (e: Pick<CustomExercise, 'reps' | 'repsMax'>) => (e.repsMax && e.repsMax > e.reps ? `${e.reps}–${e.repsMax}` : String(e.reps));
+
+/** Reads what a program document stored back into the builder: a number, or a range written as "8-10". */
+export function readReps(v: unknown): { reps: number; repsMax?: number } {
+  const m = /^\s*(\d+)\s*[-–]\s*(\d+)/.exec(String(v ?? ''));
+  if (m) { const lo = Number(m[1]), hi = Number(m[2]); return hi > lo ? { reps: lo, repsMax: hi } : { reps: lo || 10 }; }
+  return { reps: Number(v) || 10 };
 }
 
 /** Cleans what was entered and lists what is wrong. `value` is safe to store when `problems` is empty. */
@@ -47,7 +63,9 @@ export function cleanCustomProgram(input: unknown): { value: CustomProgramInput;
 
 /** The `programs` document fields for a member's program. */
 export function customProgramDoc(v: CustomProgramInput, uid: string) {
-  const withIds = v.schedule.map((d, di) => ({ ...d, exercises: d.exercises.map((e, ei) => ({ id: `d${di}e${ei}`, ...e })) }));
+  // A range is stored the way library programs write it ("8-10"): the
+  // session screen and program pages already read reps as number or text.
+  const withIds = v.schedule.map((d, di) => ({ ...d, exercises: d.exercises.map(({ repsMax, ...e }, ei) => ({ id: `d${di}e${ei}`, ...e, ...(repsMax && repsMax > e.reps ? { reps: `${e.reps}-${repsMax}` } : {}) })) }));
   const daysPerWeek = withIds.filter((d) => !d.isRest).length;
   return {
     name: v.name, description: 'Built by you.', level: 'intermediate', goal: 'general', weeks: v.weeks, daysPerWeek,

@@ -1,18 +1,23 @@
 'use client';
 export const dynamic = 'force-dynamic';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Reorder, useDragControls } from 'framer-motion';
 import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight, Dumbbell, X, CalendarDays, RefreshCw, Pencil, Plus, CheckCircle2, Loader2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Dumbbell, X, CalendarDays, RefreshCw, Pencil, Plus, CheckCircle2, Loader2, Play, GripVertical } from 'lucide-react';
+import { ExercisePicker } from '@/components/workout/ExercisePicker';
+import { AiProgramWizard, MEDICAL_NOTE } from '@/components/workout/AiProgramWizard';
+import type { BuildAnswers } from '@/lib/aiProgram';
+import type { ExerciseVideo } from '@/types';
 import { ExerciseListEditor, ExerciseNameList } from '@/components/workout/ExerciseListEditor';
 import { useExerciseNames } from '@/lib/useExerciseNames';
 import { useAuth } from '@/contexts/AuthContext';
 import { auth } from '@/lib/firebase';
 import { getProgram, invalidateProgramsCache, getExerciseVideos } from '@/lib/firestore';
 import { exerciseKey } from '@/lib/exerciseName';
-import { DAY_NAMES, blankWeek, blankExercise, cleanCustomProgram, MAX_EXERCISES_PER_DAY, type CustomDay } from '@/lib/customProgram';
+import { DAY_NAMES, blankWeek, blankExercise, cleanCustomProgram, repsText, readReps, MAX_EXERCISES_PER_DAY, type CustomDay, type CustomExercise } from '@/lib/customProgram';
 
 const field = 'mt-1 w-full rounded-xl bg-surface-elevated border border-white/10 px-3 py-2.5 text-sm text-white';
 /** The glowing card Home is built from. */
@@ -34,7 +39,10 @@ async function api(method: 'POST' | 'DELETE', path: string, body?: unknown) {
 export default function BuildProgramPage() {
   const router = useRouter();
   const editId = useSearchParams().get('id');
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+  // A new program starts with the AI's questions; editing one goes straight to the week.
+  const [phase, setPhase] = useState<'ask' | 'review'>(editId ? 'review' : 'ask');
+  const [built, setBuilt] = useState<BuildAnswers | null>(null);
   const names = useExerciseNames();
   const [name, setName] = useState('');
   const [weeks, setWeeks] = useState(8);
@@ -42,7 +50,11 @@ export default function BuildProgramPage() {
   const [open, setOpen] = useState(0);
   // The open day starts as a summary; Edit shows the full editor.
   const [editing, setEditing] = useState(false);
-  const [thumbs, setThumbs] = useState<Map<string, string>>(new Map());
+  const [library, setLibrary] = useState<ExerciseVideo[]>([]);
+  const [libraryLoading, setLibraryLoading] = useState(true);
+  /** The day the exercise library is open for, or null. */
+  const [pickFor, setPickFor] = useState<number | null>(null);
+  const [preview, setPreview] = useState(false);
   const [busy, setBusy] = useState('');
   const [loading, setLoading] = useState(!!editId);
 
@@ -52,19 +64,26 @@ export default function BuildProgramPage() {
       const prog = p as { name?: string; weeks?: number; ownerId?: string; schedule?: CustomDay[] } | null;
       if (!prog || prog.ownerId !== user.uid) { toast.error('Program not found'); router.replace('/training'); return; }
       setName(prog.name ?? ''); setWeeks(prog.weeks ?? 8);
-      setWeek(DAY_NAMES.map((_, i) => { const d = prog.schedule?.[i]; return d ? { label: d.isRest ? '' : d.label, isRest: !!d.isRest, exercises: (d.exercises ?? []).map((e) => ({ name: e.name, sets: Number(e.sets) || 3, reps: Number(e.reps) || 10, restSeconds: Number(e.restSeconds) || 90 })) } : { label: '', isRest: true, exercises: [] }; }));
+      setWeek(DAY_NAMES.map((_, i) => { const d = prog.schedule?.[i]; return d ? { label: d.isRest ? '' : d.label, isRest: !!d.isRest, exercises: (d.exercises ?? []).map((e) => ({ name: e.name, sets: Number(e.sets) || 3, ...readReps(e.reps), restSeconds: Number(e.restSeconds) || 90 })) } : { label: '', isRest: true, exercises: [] }; }));
       setLoading(false);
     }).catch(() => { toast.error('Could not load the program'); router.replace('/training'); });
   }, [editId, user, router]);
 
-  // Library thumbnails by exercise name (and its aliases), for the day list.
+  // The exercise library: the picker's content, and the pictures in the day list.
   useEffect(() => {
-    getExerciseVideos().then((lib) => {
-      const m = new Map<string, string>();
-      for (const v of lib) if (v.thumbnailUrl) for (const n of [v.name, ...(v.aliases ?? [])]) { const k = exerciseKey(n); if (k && !m.has(k)) m.set(k, v.thumbnailUrl); }
-      setThumbs(m);
-    }).catch(() => {});
+    let alive = true;
+    // A read that never answers (no signal in the gym) must not leave the
+    // picker on its placeholders: after eight seconds it shows what it has,
+    // and a name can still be typed in.
+    const giveUp = setTimeout(() => { if (alive) setLibraryLoading(false); }, 8000);
+    getExerciseVideos().then((v) => { if (alive) setLibrary(v); }).catch(() => {}).finally(() => { clearTimeout(giveUp); if (alive) setLibraryLoading(false); });
+    return () => { alive = false; clearTimeout(giveUp); };
   }, []);
+  const thumbs = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const v of library) if (v.thumbnailUrl) for (const n of [v.name, ...(v.aliases ?? [])]) { const k = exerciseKey(n); if (k && !m.has(k)) m.set(k, v.thumbnailUrl); }
+    return m;
+  }, [library]);
 
   // One rest time for the whole program. Each exercise still stores its own
   // (the format is unchanged); this shows the most common one and sets all.
@@ -76,11 +95,32 @@ export default function BuildProgramPage() {
   })();
   const setRestAll = (sec: number) => setWeek((w) => w.map((d) => ({ ...d, exercises: d.exercises.map((e) => ({ ...e, restSeconds: sec })) })));
   const openDay = (i: number) => { setOpen(open === i ? -1 : i); setEditing(false); };
+  // Add Exercise opens the library; each pick lands on the day at once.
   const addExercise = (i: number) => {
-    const d = week[i];
-    if (d.exercises.length >= MAX_EXERCISES_PER_DAY) { toast.error(`Up to ${MAX_EXERCISES_PER_DAY} exercises a day`); return; }
-    setDay(i, { isRest: false, exercises: [...d.exercises, { ...blankExercise(), restSeconds: restNow }] });
-    setOpen(i); setEditing(true);
+    if (week[i].exercises.filter((e) => e.name.trim()).length >= MAX_EXERCISES_PER_DAY) { toast.error(`Up to ${MAX_EXERCISES_PER_DAY} exercises a day`); return; }
+    setPickFor(i);
+  };
+  const pickExercise = (exerciseName: string) => {
+    if (pickFor === null) return;
+    const kept = week[pickFor].exercises.filter((e) => e.name.trim());
+    if (kept.length >= MAX_EXERCISES_PER_DAY) { toast.error(`Up to ${MAX_EXERCISES_PER_DAY} exercises a day`); return; }
+    setDay(pickFor, { isRest: false, exercises: [...kept, { ...blankExercise(), name: exerciseName, restSeconds: restNow }] });
+    toast.success(`${exerciseName} added to ${DAY_NAMES[pickFor]}`, { duration: 1500 });
+  };
+
+  // What the member already told us in onboarding, as the wizard's starting answers.
+  const defaults: Partial<BuildAnswers> = {
+    goal: profile?.fitnessGoal === 'military-prep' ? 'general-fitness' : profile?.fitnessGoal,
+    experience: profile?.experience,
+    daysPerWeek: (profile as { trainingDays?: number } | null)?.trainingDays,
+    equipment: profile?.equipment === 'home' ? 'home-gym' : profile?.equipment === 'minimal' ? 'bodyweight' : profile?.equipment,
+  };
+  const onBuilt = (program: { name: string; weeks: number; schedule: CustomDay[] }, answers: BuildAnswers) => {
+    setName(program.name); setWeeks(program.weeks);
+    setWeek(DAY_NAMES.map((_, i) => { const d = program.schedule[i]; return d && !d.isRest ? { label: d.label, isRest: false, exercises: d.exercises } : { label: '', isRest: true, exercises: [] }; }));
+    setOpen(Math.max(0, program.schedule.findIndex((d) => !d.isRest)));
+    setEditing(false); setBuilt(answers); setPhase('review');
+    window.scrollTo({ top: 0 });
   };
 
   const setDay = (i: number, patch: Partial<CustomDay>) => setWeek((w) => w.map((d, k) => (k === i ? { ...d, ...patch } : d)));
@@ -113,18 +153,30 @@ export default function BuildProgramPage() {
     <div className="min-h-screen pb-28">
       <div className="px-4 pt-[calc(env(safe-area-inset-top)+12px)] max-w-2xl mx-auto flex items-center gap-3">
         <Link href="/training" aria-label="Back" className="w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 text-white" style={ROW}><ChevronLeft className="w-5 h-5" /></Link>
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h1 className="text-[22px] font-black text-white leading-tight">{editId ? 'Edit Workout' : 'Workout Builder'}</h1>
-          <p className="text-[13px] text-text-secondary">Create your workout in seconds</p>
+          <p className="text-[13px] text-text-secondary truncate">{phase === 'ask' ? 'A few questions, then AI builds it' : 'Check it, change anything, save'}</p>
         </div>
+        {phase === 'review' && <button type="button" onClick={() => setPreview(true)} className="ml-auto flex items-center gap-1.5 px-3.5 h-10 rounded-full text-sm font-bold text-accent flex-shrink-0" style={{ border: '1px solid rgb(var(--accent-rgb) / .55)' }}>
+          <Play className="w-3.5 h-3.5" fill="currentColor" /> Preview
+        </button>}
       </div>
-      <div className="px-4 py-4 space-y-3 max-w-2xl mx-auto">
-        {loading ? <div className="h-40 rounded-[22px] bg-surface-elevated animate-pulse" /> : (
+      <div className="px-4 py-3 space-y-2 max-w-2xl mx-auto">
+        {loading ? <div className="h-40 rounded-[22px] bg-surface-elevated animate-pulse" /> : phase === 'ask' ? (
+          <AiProgramWizard defaults={defaults} onBuilt={onBuilt} />
+        ) : (
           <>
+            {built && (
+              <div className="rounded-[18px] p-3 text-[12px] leading-relaxed text-text-secondary" style={{ border: '1px solid rgb(var(--accent-rgb) / .4)', background: 'rgb(var(--accent-rgb) / .08)' }}>
+                <p><b className="text-white">Built by AI from your answers, using only exercises in our library.</b> Look it over before you save: swap or remove anything that does not suit you.{built.avoidAreas.length > 0 && <> Nothing that loads the {built.avoidAreas.length === 1 ? 'area' : 'areas'} you flagged is included.</>}</p>
+                <p className="mt-1.5">{MEDICAL_NOTE}</p>
+                <button type="button" onClick={() => { setPhase('ask'); setBuilt(null); }} className="mt-2 font-bold text-accent underline underline-offset-2">Change my answers and build again</button>
+              </div>
+            )}
             {/* Program settings */}
-            <div className="rounded-[22px] p-4 space-y-4" style={GLOW}>
+            <div className="rounded-[22px] p-3.5 space-y-3" style={GLOW}>
               <div className="flex items-center gap-3">
-                <span className="w-14 h-14 rounded-full flex items-center justify-center flex-shrink-0 text-accent" style={{ border: '1.5px solid rgb(var(--accent-rgb) / .55)', background: 'rgb(var(--accent-rgb) / .10)' }}><Dumbbell className="w-6 h-6" /></span>
+                <span className="w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0 text-accent" style={{ border: '1.5px solid rgb(var(--accent-rgb) / .55)', background: 'rgb(var(--accent-rgb) / .10)' }}><Dumbbell className="w-6 h-6" /></span>
                 <label className="flex-1 min-w-0 block text-xs text-text-secondary">Program name
                   <span className="relative block mt-1">
                     <input className="w-full rounded-full bg-surface-elevated border border-white/15 pl-4 pr-10 py-2.5 text-[15px] text-white placeholder:text-text-tertiary focus:outline-none focus:border-accent/60" value={name} maxLength={60} placeholder="My upper / lower split" onChange={(e) => setName(e.target.value)} />
@@ -142,15 +194,14 @@ export default function BuildProgramPage() {
                     ))}
                   </div>
                 </div>
-                <label className="w-[120px] flex-shrink-0 block">
-                  <span className="flex items-center gap-1.5 text-xs text-text-secondary mb-1.5"><RefreshCw className="w-4 h-4 text-accent" /> Rest</span>
+                <label className="w-[128px] flex-shrink-0 block">
+                  <span className="flex items-center gap-1.5 text-xs text-text-secondary mb-1.5 leading-tight"><RefreshCw className="w-4 h-4 text-accent flex-shrink-0" /> Rest between sets</span>
                   <select value={restNow} onChange={(e) => setRestAll(Number(e.target.value))} disabled={allExercises.length === 0} aria-label="Rest between sets, for every exercise"
                     className="w-full h-11 rounded-full bg-surface-elevated border border-white/10 px-4 text-sm font-bold text-white disabled:opacity-50">
                     {restChoices.map((r) => <option key={r} value={r}>{restLabel(r)}</option>)}
                   </select>
                 </label>
               </div>
-              <p className="text-[11px] text-text-tertiary">One week, repeated every week · {trainingDays} training {trainingDays === 1 ? 'day' : 'days'}, {7 - trainingDays} rest</p>
             </div>
 
             <ExerciseNameList id="build-names" names={names} />
@@ -166,7 +217,7 @@ export default function BuildProgramPage() {
               if (!isOpen) {
                 return (
                   <button key={i} type="button" onClick={() => openDay(i)} aria-expanded={false}
-                    className="w-full flex items-center gap-3 px-3.5 py-3 rounded-[18px] text-left active:scale-[.99] transition-transform" style={ROW}>
+                    className="w-full flex items-center gap-3 px-3.5 h-[46px] rounded-full text-left active:scale-[.99] transition-transform" style={ROW}>
                     {badge}
                     <span className="w-24 text-[15px] font-bold text-white flex-shrink-0">{DAY_NAMES[i]}</span>
                     <span className={`flex-1 min-w-0 truncate text-[13px] ${d.isRest ? 'text-text-tertiary' : 'text-text-secondary'}`}>{summary}</span>
@@ -208,19 +259,9 @@ export default function BuildProgramPage() {
                     ) : d.isRest ? (
                       <p className="text-sm text-text-tertiary pt-2">Rest day. Tap Edit to make it a training day.</p>
                     ) : (
-                      done.map((e, k) => {
-                        const t = thumbs.get(exerciseKey(e.name));
-                        return (
-                          <div key={k} className="flex items-center gap-3 py-1.5 border-b border-white/5 last:border-0">
-                            <span className="w-14 h-10 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center bg-surface-elevated border border-white/10">
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              {t ? <img src={t} alt="" loading="lazy" className="w-full h-full object-cover" /> : <Dumbbell className="w-4 h-4 text-text-tertiary" />}
-                            </span>
-                            <span className="flex-1 min-w-0 truncate text-sm font-semibold text-white">{e.name}</span>
-                            <span className="px-3 py-1.5 rounded-full text-[13px] font-bold text-white tabular-nums bg-surface-elevated flex-shrink-0">{e.sets} × {e.reps}</span>
-                          </div>
-                        );
-                      })
+                      <Reorder.Group axis="y" values={done} onReorder={(next) => setDay(i, { exercises: next as CustomExercise[] })} className="pt-1">
+                        {done.map((e) => <ExerciseRow key={keyOf(e)} exercise={e} thumb={thumbs.get(exerciseKey(e.name))} />)}
+                      </Reorder.Group>
                     )}
                     <button type="button" onClick={() => addExercise(i)}
                       className="w-full h-11 rounded-full flex items-center justify-center gap-2 text-sm font-bold text-accent" style={{ border: '1px solid rgb(var(--accent-rgb) / .35)', background: 'rgb(var(--accent-rgb) / .06)' }}>
@@ -241,9 +282,107 @@ export default function BuildProgramPage() {
                 {busy === 'delete' ? 'Deleting…' : 'Delete program'}
               </button>
             )}
-            <p className="text-[11px] text-text-tertiary text-center">Only you can see this program. Once you start it, it is tracked like any other: progress, streak, XP and strength ranks.</p>
+            <p className="text-[11px] text-text-tertiary text-center">One week, repeated for {weeks} weeks · {trainingDays} training {trainingDays === 1 ? 'day' : 'days'}, {7 - trainingDays} rest · only you can see it</p>
           </>
         )}
+      </div>
+
+      <ExercisePicker
+        open={pickFor !== null}
+        library={library}
+        loading={libraryLoading}
+        added={pickFor === null ? [] : week[pickFor].exercises.map((e) => e.name)}
+        dayName={pickFor === null ? '' : DAY_NAMES[pickFor]}
+        onAdd={pickExercise}
+        onClose={() => setPickFor(null)}
+      />
+
+      {preview && <ProgramPreview name={name} weeks={weeks} week={week} thumbs={thumbs} onClose={() => setPreview(false)} />}
+    </div>
+  );
+}
+
+// A stable key for each exercise while it is dragged: the exercise has no id
+// of its own until the program is saved.
+const keys = new WeakMap<object, number>();
+let nextKey = 1;
+const keyOf = (e: object) => { let k = keys.get(e); if (!k) { k = nextKey++; keys.set(e, k); } return k; };
+
+/** One exercise in the open day: picture, name, sets x reps, and a grip to drag it up or down. */
+function ExerciseRow({ exercise: e, thumb }: { exercise: CustomExercise; thumb?: string }) {
+  const controls = useDragControls();
+  return (
+    <Reorder.Item value={e} dragListener={false} dragControls={controls} className="flex items-center gap-3 py-1.5 border-b border-white/5 last:border-0 bg-transparent" style={{ position: 'relative' }}>
+      <span className="w-14 h-10 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center bg-surface-elevated border border-white/10">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        {thumb ? <img src={thumb} alt="" loading="lazy" draggable={false} className="w-full h-full object-cover" /> : <Dumbbell className="w-4 h-4 text-text-tertiary" />}
+      </span>
+      <span className="flex-1 min-w-0 truncate text-sm font-semibold text-white">{e.name}</span>
+      <span className="px-3 py-1.5 rounded-full text-[13px] font-bold text-white tabular-nums bg-surface-elevated flex-shrink-0">{e.sets} × {repsText(e)}</span>
+      <span onPointerDown={(ev) => controls.start(ev)} role="button" aria-label={`Drag to reorder ${e.name}`} className="w-7 h-9 -mr-1 flex items-center justify-center text-text-tertiary cursor-grab active:cursor-grabbing flex-shrink-0" style={{ touchAction: 'none' }}>
+        <GripVertical className="w-4 h-4" />
+      </span>
+    </Reorder.Item>
+  );
+}
+
+/** The week exactly as it will be saved, read-only. */
+function ProgramPreview({ name, weeks, week, thumbs, onClose }: { name: string; weeks: number; week: CustomDay[]; thumbs: Map<string, string>; onClose: () => void }) {
+  const { value, problems } = cleanCustomProgram({ name, weeks, schedule: week });
+  const training = value.schedule.filter((d) => !d.isRest);
+  const totalSets = training.reduce((a, d) => a + d.exercises.reduce((b, e) => b + e.sets, 0), 0);
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, []);
+  return (
+    <div className="fixed inset-0 z-[70] flex flex-col" role="dialog" aria-modal="true" aria-label="Program preview" style={{ background: 'rgb(var(--background-rgb))' }}>
+      <div className="px-4 pt-[calc(env(safe-area-inset-top)+12px)] pb-3 max-w-2xl w-full mx-auto flex items-center gap-3">
+        <div className="flex-1 min-w-0">
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-accent">Preview</p>
+          <h2 className="text-[20px] font-black text-white leading-tight truncate">{value.name || 'Your program'}</h2>
+          <p className="text-xs text-text-secondary">{value.weeks} weeks · {training.length} training {training.length === 1 ? 'day' : 'days'} a week · {totalSets} sets a week</p>
+        </div>
+        <button type="button" onClick={onClose} className="px-4 h-10 rounded-full text-sm font-bold text-black bg-gradient-accent flex-shrink-0">Close</button>
+      </div>
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom)+20px)]">
+        <div className="max-w-2xl mx-auto space-y-2.5">
+          {problems.length > 0 && (
+            <div className="rounded-2xl p-3 text-sm text-accent" style={{ border: '1px solid rgb(var(--accent-rgb) / .4)', background: 'rgb(var(--accent-rgb) / .08)' }}>
+              <p className="font-bold">Before you can save</p>
+              <ul className="mt-1 space-y-0.5 text-[13px] text-text-secondary">{problems.map((p) => <li key={p}>{p}</li>)}</ul>
+            </div>
+          )}
+          {value.schedule.map((d, i) => (
+            <div key={i} className="rounded-[20px] p-3.5" style={d.isRest ? ROW : GLOW}>
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="text-[15px] font-black text-white">{DAY_NAMES[i]}</p>
+                <p className={`text-xs truncate ${d.isRest ? 'text-text-tertiary' : 'text-accent font-bold'}`}>{d.isRest ? 'Rest Day' : d.label}</p>
+              </div>
+              {!d.isRest && (
+                <ul className="mt-2">
+                  {d.exercises.map((e, k) => {
+                    const t = thumbs.get(exerciseKey(e.name));
+                    return (
+                      <li key={k} className="flex items-center gap-3 py-1.5 border-b border-white/5 last:border-0">
+                        <span className="w-12 h-9 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center bg-surface-elevated border border-white/10">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          {t ? <img src={t} alt="" loading="lazy" className="w-full h-full object-cover" /> : <Dumbbell className="w-4 h-4 text-text-tertiary" />}
+                        </span>
+                        <span className="flex-1 min-w-0">
+                          <span className="block text-sm font-semibold text-white truncate">{e.name}</span>
+                          <span className="block text-[11px] text-text-tertiary">{restLabel(e.restSeconds)} rest</span>
+                        </span>
+                        <span className="text-[13px] font-bold text-white tabular-nums flex-shrink-0">{e.sets} × {repsText(e)}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

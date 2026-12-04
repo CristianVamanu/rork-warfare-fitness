@@ -1,14 +1,117 @@
-import { NextResponse } from 'next/server';
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
-// Self-serve "Build Your Own Program" was removed — too many uncontrolled
-// variables (AI output quality/safety review, equipment/injury edge cases)
-// to leave unsupervised for regular users. The UI entry points are gone;
-// this keeps the endpoint itself from doing anything if it's still called
-// directly (an old bookmark, a replayed network request, etc). Programs
-// users already built remain enrollable as-is — nothing here touches them.
-export async function POST() {
-  return NextResponse.json(
-    { error: 'Building your own program is no longer available. Pick one of our existing programs instead.' },
-    { status: 410 },
-  );
+/**
+ * POST { answers } : a training week written by AI for the signed-in member,
+ * from the exercise library only. Nothing is saved here; the member reviews
+ * it in the Workout Builder and saves it through /api/programs/custom.
+ *
+ * This endpoint was switched off once because nothing bounded what the model
+ * returned. Everything that bounds it now is in lib/aiProgram and is code,
+ * not prompt: the menu the model may choose from, the removal of every
+ * exercise that loads an area the member flagged, and the clamping of every
+ * number. If the answer is still unusable after one retry the member is told
+ * so and the attempt is not counted.
+ *
+ * Members only: an active membership (a store or card trial counts), or
+ * staff. No free try, by the owner's decision.
+ */
+import { NextRequest, NextResponse } from 'next/server';
+import OpenAI from 'openai';
+import { getSecret } from '@/lib/secrets';
+import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
+import { verifyAuthedNotTfaPending } from '@/lib/verifyAdmin';
+import { hasActiveSubscription } from '@/lib/membership';
+import { checkAndIncrementUsage, refundUsage, getRemainingUsage, resolveLocalDate, ORG_BUDGET_MSG } from '@/lib/usageLimit';
+import { cleanAnswers, candidateExercises, buildPrompt, sanitizeAiProgram, MIN_CANDIDATES, type LibraryExercise } from '@/lib/aiProgram';
+
+const FEATURE = 'ai-program';
+const DAILY_LIMIT = 5;
+const MEMBERS_ONLY = 'Building a program with AI is for members. Start your membership to use it.';
+
+async function memberOrStaff(uid: string): Promise<boolean> {
+  const app = getAdminApp();
+  if (!app) return false;
+  const profile = (await getAdminDb(app).collection('users').doc(uid).get()).data() ?? {};
+  return profile.role === 'admin' || profile.role === 'trainer' || hasActiveSubscription(profile);
+}
+
+/** How many builds are left today, so the screen can say so before the first one. */
+export async function GET(req: NextRequest) {
+  const auth = await verifyAuthedNotTfaPending(req);
+  if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  const app = getAdminApp();
+  if (!app) return NextResponse.json({ error: 'Server not configured' }, { status: 500 });
+  if (!(await memberOrStaff(auth.uid))) return NextResponse.json({ error: MEMBERS_ONLY, membersOnly: true }, { status: 403 });
+  const remaining = await getRemainingUsage(app, auth.uid, FEATURE, DAILY_LIMIT, resolveLocalDate(req));
+  return NextResponse.json({ remaining, dailyLimit: DAILY_LIMIT });
+}
+
+export async function POST(req: NextRequest) {
+  const auth = await verifyAuthedNotTfaPending(req);
+  if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  const uid = auth.uid;
+  const app = getAdminApp();
+  if (!app) return NextResponse.json({ error: 'Server not configured' }, { status: 500 });
+  if (!(await memberOrStaff(uid))) return NextResponse.json({ error: MEMBERS_ONLY, membersOnly: true }, { status: 403 });
+
+  const apiKey = await getSecret('OPENAI_API_KEY');
+  if (!apiKey) return NextResponse.json({ error: 'AI is not set up on this server yet.' }, { status: 500 });
+
+  const body = (await req.json().catch(() => null)) as { answers?: unknown } | null;
+  const answers = cleanAnswers(body?.answers);
+
+  // The menu: the library, minus what they have no kit for and minus
+  // everything that loads an area they flagged.
+  const db = getAdminDb(app);
+  const snap = await db.collection('exerciseLibrary').limit(2000).get();
+  const library: LibraryExercise[] = snap.docs.map((d) => {
+    const v = d.data();
+    return { name: String(v.name ?? ''), aliases: Array.isArray(v.aliases) ? v.aliases.map(String) : [], muscleGroups: Array.isArray(v.muscleGroups) ? v.muscleGroups.map(String) : [], equipment: Array.isArray(v.equipment) ? v.equipment.map(String) : [] };
+  });
+  const menu = candidateExercises(library, answers);
+  if (menu.length < MIN_CANDIDATES) {
+    return NextResponse.json({
+      error: answers.avoidAreas.length
+        ? 'With those areas left out and that equipment there are too few exercises left to build a safe week. Please speak to a doctor or physiotherapist about what you can train, or pick one of our programs.'
+        : 'There are too few exercises in the library for that equipment. Try a different equipment choice.',
+      tooFew: true,
+    }, { status: 422 });
+  }
+
+  const today = resolveLocalDate(req);
+  const usage = await checkAndIncrementUsage(app, uid, FEATURE, DAILY_LIMIT, today);
+  if (!usage.allowed) {
+    return NextResponse.json({ error: usage.orgLimitReached ? ORG_BUDGET_MSG : `You have used today's ${DAILY_LIMIT} builds. Try again tomorrow.`, remaining: 0 }, { status: 429 });
+  }
+
+  try {
+    const openai = new OpenAI({ apiKey, timeout: 60_000, maxRetries: 1 });
+    const model = process.env.OPENAI_MODEL ?? 'gpt-4o-mini';
+    const prompt = buildPrompt(answers, menu);
+    let best: ReturnType<typeof sanitizeAiProgram> | null = null;
+    // One retry: a model that slips once usually gets it right when asked again.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await openai.chat.completions.create({
+        model, max_tokens: 2500, temperature: attempt === 0 ? 0.6 : 0.3,
+        response_format: { type: 'json_object' },
+        messages: [{ role: 'user', content: prompt }],
+      });
+      let parsed: unknown = null;
+      try { parsed = JSON.parse(res.choices[0]?.message?.content ?? ''); } catch { /* handled as unusable below */ }
+      const checked = sanitizeAiProgram(parsed, menu, answers);
+      if (!best || checked.problems.length < best.problems.length) best = checked;
+      if (checked.problems.length === 0) break;
+    }
+    if (!best || best.problems.length > 0) {
+      await refundUsage(app, uid, FEATURE, today);
+      console.warn('[build-my-program] unusable after retry:', best?.problems);
+      return NextResponse.json({ error: 'The AI could not build a full week from those answers. Nothing was used up; try again or change an answer.' }, { status: 502 });
+    }
+    return NextResponse.json({ program: best.value, answers, remaining: usage.remaining ?? null });
+  } catch (err) {
+    await refundUsage(app, uid, FEATURE, today).catch(() => {});
+    console.error('[build-my-program] failed:', err instanceof Error ? err.message : err);
+    return NextResponse.json({ error: 'Could not reach the AI just now. Nothing was used up; try again in a moment.' }, { status: 502 });
+  }
 }

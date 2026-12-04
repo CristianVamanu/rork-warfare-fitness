@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cleanCustomProgram, customProgramDoc, cleanExercise, blankWeek } from './customProgram';
+import { cleanCustomProgram, customProgramDoc, cleanExercise, blankWeek, readReps, repsText } from './customProgram';
 
 const week = () => { const w = blankWeek(); w[0] = { label: 'Push', isRest: false, exercises: [{ name: ' Bench  Press ', sets: 4, reps: 8, restSeconds: 120 }, { name: '', sets: 3, reps: 10, restSeconds: 90 }] }; return w; };
 
@@ -29,5 +29,16 @@ describe('custom program', () => {
     expect(doc).toMatchObject({ ownerId: 'u1', createdBy: 'u1', visibility: 'personal', isPublic: false, daysPerWeek: 1, weeks: 6 });
     expect(doc.schedule[0].exercises[0].id).toBe('d0e0');
     expect(doc.exercises).toHaveLength(1);
+  });
+  it('keeps a rep range and stores it the way library programs do', () => {
+    expect(cleanExercise({ name: 'Bench', sets: 4, reps: 8, repsMax: 10, restSeconds: 90 })).toEqual({ name: 'Bench', sets: 4, reps: 8, repsMax: 10, restSeconds: 90 });
+    expect(cleanExercise({ name: 'Bench', sets: 4, reps: 8, repsMax: 6, restSeconds: 90 })).toEqual({ name: 'Bench', sets: 4, reps: 8, restSeconds: 90 });
+    const w = blankWeek(); w[0] = { label: 'Push', isRest: false, exercises: [{ name: 'Bench', sets: 4, reps: 8, repsMax: 10, restSeconds: 90 }] };
+    const docEx = customProgramDoc(cleanCustomProgram({ name: 'Range', weeks: 4, schedule: w }).value, 'u').schedule[0].exercises[0];
+    expect(docEx.reps).toBe('8-10');
+    expect('repsMax' in docEx).toBe(false);
+    expect(readReps('8-10')).toEqual({ reps: 8, repsMax: 10 });
+    expect(readReps(12)).toEqual({ reps: 12 });
+    expect(repsText({ reps: 8, repsMax: 10 })).toBe('8–10');
   });
 });

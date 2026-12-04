@@ -94,7 +94,7 @@ export function ExercisePicker({ open, library, loading, added, onAdd, onClose, 
           )}
           {loading && library.length === 0 && [0, 1, 2, 3, 4].map((i) => <div key={i} className="h-[76px] rounded-2xl bg-surface-elevated animate-pulse" />)}
           {!loading && shown.length === 0 && !canAddTyped && (
-            <p className="text-sm text-text-secondary text-center py-10">{library.length === 0 ? 'The exercise library is empty. Type a name above to add your own.' : 'No exercise matches. Try another word.'}</p>
+            <p className="text-sm text-text-secondary text-center py-10">{library.length === 0 ? 'The exercise library could not be loaded. Check your connection, or type a name above to add your own.' : 'No exercise matches. Try another word.'}</p>
           )}
           {shown.map((v) => {
             const isAdded = addedSet.has(v.name.trim().toLowerCase());
