@@ -60,7 +60,9 @@ function storeOffer(pkg: StorePackage | null, trialDays: number): OfferWords {
     const span = trialDays > 0 ? `${trialDays} days` : 'your trial';
     return {
       kind: 'store',
-      button: trialDays > 0 ? `Start ${trialDays} days free` : 'Start free trial',
+      // The price sits in the button itself, beside the trial: Apple rejects
+      // paywalls where the free trial is louder than what is charged after it.
+      button: trialDays > 0 ? `${trialDays} days free, then ${price}` : `Free trial, then ${price}`,
       line: `Free for ${span} · then ${price} · cancel anytime`,
       boxes: [
         { title: 'Today', body: 'Nothing charged. Your program loaded, day one ready.' },
