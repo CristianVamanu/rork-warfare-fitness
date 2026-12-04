@@ -114,7 +114,11 @@ export function RevealOffer(p: RevealOfferProps) {
       getMembershipPlans().catch(() => [] as MembershipPlan[]),
       getSystemConfig().catch(() => null),
       // '' = no account yet; the store still prices the plans for this phone.
-      sellsInStore ? loadPackages('').catch(() => [] as StorePackage[]) : Promise.resolve([] as StorePackage[]),
+      // Capped at six seconds: a store that will not answer must not hold the
+      // screen; it then behaves as it did before the apps sold anything.
+      sellsInStore
+        ? Promise.race([loadPackages('').catch(() => [] as StorePackage[]), new Promise<StorePackage[]>((ok) => setTimeout(() => ok([]), 6000))])
+        : Promise.resolve([] as StorePackage[]),
     ]).then(([c, plans, sys, pkgs]) => {
       if (!alive) return;
       setCfg(c);
@@ -164,8 +168,12 @@ export function RevealOffer(p: RevealOfferProps) {
   }) : [];
   const passwordOk = password.length >= 8;
 
+  // In the apps the button waits for the store's plans: pressed earlier, it
+  // would create the account without ever showing the offer.
+  const waitingForStore = sellsInStore && !loaded;
+
   function start() {
-    if (!passwordOk || !agreed || p.busy) return;
+    if (!passwordOk || !agreed || p.busy || waitingForStore) return;
     p.onStart(password, plan && period ? { id: plan.id, months: period.months } : null, offer, pkg);
   }
 
@@ -241,10 +249,10 @@ export function RevealOffer(p: RevealOfferProps) {
         <button
           type="button"
           onClick={openPassword}
-          disabled={p.busy}
+          disabled={p.busy || waitingForStore}
           className="w-full min-h-[56px] rounded-2xl bg-gradient-accent text-black text-base font-black flex items-center justify-center gap-2 shadow-glow-sm hover:brightness-110 active:scale-[0.99] transition disabled:opacity-60"
         >
-          {offer.button} <ChevronRight className="w-4 h-4" />
+          {waitingForStore ? <><Loader2 className="w-4 h-4 animate-spin" /> Loading plans…</> : <>{offer.button} <ChevronRight className="w-4 h-4" /></>}
         </button>
       ) : (
         <div className="rounded-2xl border border-accent/30 bg-surface p-4 space-y-3 wf-rise">
@@ -266,7 +274,7 @@ export function RevealOffer(p: RevealOfferProps) {
           <button
             type="button"
             onClick={start}
-            disabled={!passwordOk || !agreed || p.busy}
+            disabled={!passwordOk || !agreed || p.busy || waitingForStore}
             className="w-full min-h-[52px] px-4 rounded-xl bg-gradient-accent text-black text-base font-black flex items-center justify-center gap-2 shadow-glow-sm disabled:opacity-60"
           >
             {/* The card's own heading already says this creates the account;

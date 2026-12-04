@@ -1211,6 +1211,11 @@ function OnboardingPageInner() {
             </div>
           )}
 
+          {/* A checkout or store purchase that failed after the account was
+              made lands here; say so, the way forward is still the button. */}
+          {error && (
+            <div className="mt-6 lg:max-w-sm lg:mx-auto text-sm text-red-400 text-center bg-red-400/10 border border-red-400/20 rounded-xl p-3">{error}</div>
+          )}
           <div className="mt-7 lg:max-w-sm lg:mx-auto">
             <Button fullWidth size="lg" onClick={proceedToApp}>
               Let&apos;s Go <ChevronRight className="w-4 h-4" />
