@@ -93,3 +93,27 @@ describe('the short session', () => {
     expect(shortSessionKeep(day, 90)).toBe(day.length);
   });
 });
+
+import { programMisfit } from './programs';
+import type { Program } from '@/types';
+
+describe('why a program does not suit the answers given', () => {
+  const base = { id: 'x', name: 'X', description: '', goal: 'general', level: 'beginner', weeks: 12, daysPerWeek: 4, exercises: [], schedule: [] } as unknown as Program;
+  it('says nothing when it suits', () => {
+    expect(programMisfit({ ...base, equipmentTier: 'home' } as Program, 'male', 'home', 30)).toBeNull();
+    expect(programMisfit({ ...base, equipmentTier: 'minimal' } as Program, 'female', 'full-gym', 30)).toBeNull();
+  });
+  it('names the sex, the age range or the kit', () => {
+    expect(programMisfit({ ...base, targetGender: 'female' } as Program, 'male', 'home', 30)).toBe('Written for women');
+    expect(programMisfit({ ...base, ageBrackets: ['50-plus'] } as Program, 'male', 'home', 30)).toBe('Written for ages 50 and over');
+    expect(programMisfit({ ...base, equipmentTier: 'full-gym' } as Program, 'male', 'home', 30)).toBe('Needs a full gym');
+    expect(programMisfit({ ...base, equipmentTier: 'home' } as Program, 'male', 'minimal', 30)).toBe('Needs dumbbells or kettlebells');
+  });
+  it('agrees with the matcher: a program it ranks first for someone is never labelled a misfit', () => {
+    for (const equipment of ['minimal', 'home', 'full-gym']) for (const sex of ['male', 'female']) for (const goal of ['lose-fat', 'build-muscle', 'strength']) {
+      const top = rankPrograms(MOCK_PROGRAMS, goal, 'intermediate', 4, sex, equipment, undefined, 30)[0];
+      const others = MOCK_PROGRAMS.filter((p) => programMisfit(p, sex, equipment, 30) === null);
+      if (others.length) expect(programMisfit(top, sex, equipment, 30), `${goal}/${sex}/${equipment}: ${top.name}`).toBeNull();
+    }
+  });
+});

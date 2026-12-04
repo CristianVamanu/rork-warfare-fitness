@@ -391,18 +391,7 @@ export function RevealOffer(p: RevealOfferProps) {
                   On this program you reach your goal weight in about <span className="text-white font-bold">{p.timeline.monthsToGoal} month{p.timeline.monthsToGoal !== 1 ? 's' : ''}</span>, at a pace that keeps the muscle.
                 </p>
               )}
-              {p.options.length > 1 && (
-                <div className="mt-4 pt-4 border-t border-white/10">
-                  <p className="wf-readout text-[10px] font-bold text-text-tertiary">Also fits you</p>
-                  <div className="flex flex-wrap gap-2 mt-2">
-                    {p.options.filter((o) => o.id !== p.match!.id).map((o) => (
-                      <button key={o.id} type="button" onClick={() => p.onPick(o)} className="min-h-[40px] px-3 rounded-xl border border-white/10 bg-background text-[13px] font-semibold text-text-secondary hover:border-accent/40 hover:text-white transition-colors">
-                        {o.name}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
+              {/* Choosing between programs happens on the screen before this one. */}
             </>
           )}
           {!showing && p.matchState !== 'loading' && <div className="mt-4">{cta}</div>}

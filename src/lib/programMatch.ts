@@ -1,5 +1,5 @@
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
-import { MOCK_PROGRAMS, rankPrograms, programServesGoal } from '@/lib/programs';
+import { MOCK_PROGRAMS, rankPrograms, programServesGoal, programMisfit } from '@/lib/programs';
 import { isCoachingProgram } from '@/lib/coachingPrograms';
 import { buildProgramMarketing, type ProgramMarketing } from '@/lib/programMarketing';
 import { isSessionMinutes, programSessionMinutes } from '@/lib/sessionFit';
@@ -47,6 +47,14 @@ export interface MatchedProgram {
   weeks: number;
   daysPerWeek: number;
   marketing: ProgramMarketing;
+  /** Why it does not suit the answers given ("Needs a full gym"), when it does not. */
+  misfit?: string;
+  /**
+   * Every program, best first: the ones that suit the answers in ranked
+   * order, then the rest. Only on the top match. Onboarding lists these and
+   * lets the member choose; the first is the recommendation.
+   */
+  all?: MatchedProgram[];
   /** False when the program is the closest available fit but is not written for the goal asked for. */
   goalMatches?: boolean;
   /** About how long one of its sessions takes, in minutes. Absent when it cannot be estimated. */
@@ -104,8 +112,9 @@ export async function matchProgram(answers: MatchAnswers): Promise<MatchedProgra
   // from an unauthenticated body. A nonsense age becomes "not given",
   // which excludes nothing.
   const safeAge = typeof age === 'number' && Number.isFinite(age) && age >= 13 && age <= 100 ? age : undefined;
+  const pool = await programPool();
   const ranked = rankPrograms(
-    await programPool(),
+    pool,
     goal, experience, trainingDays, sex, equipment, estimatedWeeksToGoal, safeAge, limit,
   );
   const program = ranked[0];
@@ -124,8 +133,15 @@ export async function matchProgram(answers: MatchAnswers): Promise<MatchedProgra
     daysPerWeek: p.daysPerWeek,
     marketing: buildProgramMarketing(p, undefined, trainingDays),
     goalMatches: programServesGoal(p, goal),
+    ...(programMisfit(p, sex, equipment, safeAge) ? { misfit: programMisfit(p, sex, equipment, safeAge)! } : {}),
     ...(programSessionMinutes(p) ? { sessionMinutes: programSessionMinutes(p)! } : {}),
   });
 
-  return { ...summarise(program), alternatives: pickAlternatives(ranked).map(summarise) };
+  // The programs the matcher set aside, in the order it would have put them.
+  const kept = new Set(ranked.map((p) => p.id));
+  const rest = pool.filter((p) => !kept.has(p.id));
+  const restRanked = rest.length ? rankPrograms(rest, goal, experience, trainingDays, undefined, undefined, estimatedWeeksToGoal, undefined, limit) : [];
+  const seen = new Set<string>();
+  const all = [...ranked, ...restRanked].filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true))).map(summarise);
+  return { ...summarise(program), alternatives: pickAlternatives(ranked).map(summarise), all };
 }

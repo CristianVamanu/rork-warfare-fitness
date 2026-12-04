@@ -1391,6 +1391,36 @@ const GOAL_TO_PROGRAM_GOAL: Record<string, Program['goal']> = {
   strength: 'strength',
 };
 
+const AGE_LABEL: Record<string, string> = { '18-29': '18 to 29', '30-39': '30 to 39', '40-49': '40 to 49', '50-plus': '50 and over' };
+
+/**
+ * Why a program does not suit the answers given, in a few words, or null
+ * when it does. The same three facts the matcher excludes on (sex, age,
+ * equipment), stated instead of applied: the program list in onboarding shows
+ * every program and lets the member choose, so a poor fit is labelled, not
+ * hidden.
+ */
+export function programMisfit(p: Program, sex?: string, equipment?: string, age?: number): string | null {
+  if (sex && p.targetGender && p.targetGender !== 'anyone' && p.targetGender !== sex) {
+    return p.targetGender === 'female' ? 'Written for women' : 'Written for men';
+  }
+  const bracket = ageBracketFor(age);
+  if (bracket && p.ageBrackets?.length && !p.ageBrackets.includes(bracket)) {
+    return `Written for ages ${p.ageBrackets.map((b) => AGE_LABEL[b] ?? b).join(', ')}`;
+  }
+  if (equipment) {
+    const need = estimateEquipmentTier(p);
+    const listed = p.suitableEquipment?.length ? p.suitableEquipment.includes(equipment as 'minimal' | 'home' | 'full-gym') : null;
+    const over = equipment === 'minimal' ? need !== 'minimal' : listed === null ? (EQUIPMENT_RANK[need] ?? 0) > (EQUIPMENT_RANK[equipment] ?? 0) : !listed;
+    if (over) {
+      if (need === 'full-gym') return 'Needs a full gym';
+      if (need === 'home') return 'Needs dumbbells or kettlebells';
+      return equipment === 'full-gym' ? 'Written for training at home' : 'Not written for your equipment';
+    }
+  }
+  return null;
+}
+
 /** Whether a program is written for this goal, by its own category or by the admin naming it for the goal. */
 export function programServesGoal(p: Pick<Program, 'goal' | 'recommendedForGoals'>, goal: string): boolean {
   return p.goal === (GOAL_TO_PROGRAM_GOAL[goal] ?? goal) || p.recommendedForGoals?.includes(goal as FitnessGoal) === true;

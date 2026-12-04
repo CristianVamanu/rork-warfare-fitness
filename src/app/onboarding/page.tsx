@@ -593,9 +593,10 @@ function OnboardingPageInner() {
         if (d.program) {
           // alternatives is split off here so it never travels with the
           // selected program into enrolment.
-          const { alternatives = [], ...top } = d.program;
+          const { alternatives = [], all, ...top } = d.program;
           setPreviewProgram(top);
-          setPreviewOptions([top, ...alternatives]);
+          // Every program, recommendation first; the member chooses from these.
+          setPreviewOptions(all?.length ? all : [top, ...alternatives]);
           setPreviewState('ready');
         }
         else { setPreviewState('failed'); setPreviewProgram(null); setPreviewOptions([]); }
@@ -1351,18 +1352,18 @@ function OnboardingPageInner() {
       setPhase('quiz');
     };
     return (
-      <ProgramBrief
-        program={previewProgram}
-        reasons={previewProgram ? whyThisFits({ goal, equipment, experience, trainingDays, blocker, programName: shortProgramName(previewProgram.name), commitment: previewProgram.marketing?.commitment, goalMatches: previewProgram.goalMatches }) : []}
-        timeline={biometricsValid ? goalTimelineFor(ageNum, weightNum, targetWeightNum) : null}
-        targetText={weightUnit === 'lbs' ? `${Math.round(kgToLbs(targetWeightNum))} lb` : `${Math.round(targetWeightNum * 10) / 10} kg`}
-        notes={[
-          ...(sessionMinutes && previewProgram?.sessionMinutes
-            ? [previewProgram.sessionMinutes <= sessionMinutes
-              ? `Sessions run about ${previewProgram.sessionMinutes} minutes, inside the ${sessionMinutes} you have.`
-              : previewProgram.sessionMinutes <= sessionMinutes + SESSION_SLACK_MINUTES
-              ? `Sessions run about ${previewProgram.sessionMinutes} minutes, close to the ${sessionMinutes} you have.`
-              : `Sessions run about ${previewProgram.sessionMinutes} minutes. On a day you only have ${sessionMinutes}, the workout offers a shorter version.`]
+      <ProgramChooser
+        options={previewOptions}
+        selected={previewProgram}
+        onSelect={setPreviewProgram}
+        reasonsFor={(pr) => whyThisFits({ goal, equipment, experience, trainingDays, blocker, programName: shortProgramName(pr.name), commitment: pr.marketing?.commitment, goalMatches: pr.goalMatches })}
+        notesFor={(pr) => [
+          ...(sessionMinutes && pr.sessionMinutes
+            ? [pr.sessionMinutes <= sessionMinutes
+              ? `Sessions run about ${pr.sessionMinutes} minutes, inside the ${sessionMinutes} you have.`
+              : pr.sessionMinutes <= sessionMinutes + SESSION_SLACK_MINUTES
+              ? `Sessions run about ${pr.sessionMinutes} minutes, close to the ${sessionMinutes} you have.`
+              : `Sessions run about ${pr.sessionMinutes} minutes. On a day you only have ${sessionMinutes}, the workout offers a shorter version.`]
             : []),
           ...(avoidAreas?.length
             ? [`You flagged your ${avoidAreas.map((a) => areaLabel(a).toLowerCase()).join(', ')}. Exercises that load ${avoidAreas.length > 1 ? 'them' : 'it'} are marked in the workout, with a swap offered.`]
@@ -1656,27 +1657,33 @@ function OnboardingPageInner() {
   );
 }
 
+/** How many programs the list shows before "Show all". */
+const CHOOSER_FIRST = 4;
+
 /**
- * The matched program, laid out the way the quiz is: bar, content, button.
- * Everything on it comes from the program itself (length, frequency, phases)
- * or from the answers just given (why it fits, the goal-weight estimate).
+ * Choose your program. Every program is listed, the matcher's pick first and
+ * already selected; the member can take it or pick another. A program that
+ * does not suit their answers says why instead of being hidden: the matcher
+ * is a set of rules, not a coach, and a wrong guess should cost a tap, not
+ * lock someone out of the program they came for.
  */
-function ProgramBrief({ program, reasons, notes, timeline, targetText, vv, onBack, onContinue }: {
-  program: MatchedProgram | null;
-  reasons: string[];
-  /** What the session-length and protected-area answers mean for this program. */
-  notes: string[];
-  timeline: WeightGoalTimeline | null;
-  targetText: string;
+function ProgramChooser({ options, selected, onSelect, reasonsFor, notesFor, vv, onBack, onContinue }: {
+  options: MatchedProgram[];
+  selected: MatchedProgram | null;
+  onSelect: (p: MatchedProgram) => void;
+  reasonsFor: (p: MatchedProgram) => string[];
+  notesFor: (p: MatchedProgram) => string[];
   vv: { h: number; top: number } | null;
   onBack: () => void;
   onContinue: () => void;
 }) {
-  const m = program?.marketing;
-  const weeks = timeline && timeline.direction !== 'maintain' && timeline.weeksToGoal > 0 ? timeline.weeksToGoal : 0;
-  // Level sits beside the title; the other three figures share one row.
-  const level = m?.stats.find((x) => x.label === 'Level')?.value;
-  const figures = (m?.stats ?? []).filter((x) => x.label !== 'Level');
+  const [showAll, setShowAll] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const recommendedId = options[0]?.id;
+  // The chosen program is always on screen, even when it sits below the fold of the short list.
+  const selectedIdx = selected ? options.findIndex((o) => o.id === selected.id) : -1;
+  const shown = showAll || options.length <= CHOOSER_FIRST + 1 ? options : options.filter((_, i) => i < CHOOSER_FIRST || i === selectedIdx);
+  const stat = (p: MatchedProgram, label: string) => p.marketing?.stats.find((x) => x.label === label)?.value;
   return (
     <div data-onb-focus className="onb-shell fixed inset-x-0 top-0 isolate h-[100dvh] flex flex-col overflow-hidden"
       style={vv ? { height: vv.h, transform: vv.top ? `translateY(${vv.top}px)` : undefined } : undefined}>
@@ -1691,76 +1698,80 @@ function ProgramBrief({ program, reasons, notes, timeline, targetText, vv, onBac
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-5 pt-2 pb-2 max-w-lg mx-auto w-full" data-testid="program-brief">
-        {!program ? (
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-5 pt-2 pb-3 max-w-lg mx-auto w-full" data-testid="program-brief">
+        {options.length === 0 || !selected ? (
           <div className="h-full flex items-center justify-center gap-3 text-[#929292]">
             <Loader2 className="w-5 h-5 text-accent animate-spin" /> <span className="text-[15px]">Matching you to a program…</span>
           </div>
         ) : (
           <div className="wf-rise">
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-[12px] font-bold uppercase tracking-[0.16em] text-accent">Your program</p>
-              {level && <span className="text-[10.5px] font-bold uppercase tracking-wide text-[#b5b5b5] border border-white/15 rounded-full px-2.5 py-1">{level}</span>}
-            </div>
-            <h1 className="onb-h1 mt-2">{program.name}</h1>
-            {m?.hook && <p className="onb-sub !mt-2 !mb-3">{m.hook}</p>}
-
-            {/* The shape of it, in four figures. */}
-            {m && (
-              <div className="grid grid-cols-3 gap-2">
-                {figures.map((st) => (
-                  <div key={st.label} className="onb-card px-2 py-2.5 text-center">
-                    <p className="text-[17px] font-extrabold text-white leading-tight tabular-nums whitespace-nowrap">{st.value}</p>
-                    <p className="text-[10px] uppercase tracking-[0.1em] text-[#929292] mt-1">{st.label}</p>
+            <h1 className="onb-h1">Choose your <span className="text-accent">program</span></h1>
+            <p className="onb-sub !mb-4">We recommend one from your answers. The choice is yours, and you can switch later.</p>
+            <div className="space-y-2.5">
+              {shown.map((o) => {
+                const on = o.id === selected.id;
+                const open = openId === o.id;
+                const figures = [stat(o, 'Level'), stat(o, 'Length'), stat(o, 'Frequency'), o.sessionMinutes ? `about ${o.sessionMinutes} min` : null].filter(Boolean);
+                const lines = open ? [...reasonsFor(o), ...notesFor(o)] : [];
+                return (
+                  <div key={o.id} data-testid="program-option" data-selected={on ? '1' : undefined} className={`onb-card ${on ? 'is-on' : ''}`}>
+                    <button type="button" aria-pressed={on} onClick={() => onSelect(o)} className="w-full text-left px-4 pt-3 pb-2.5 flex items-start gap-3">
+                      <div className="flex-1 min-w-0">
+                        {o.id === recommendedId && <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-accent mb-1">Recommended for you</p>}
+                        <p className="text-[16px] font-extrabold text-white leading-tight">{o.name}</p>
+                        <p className="text-[12.5px] text-[#929292] mt-1 leading-snug">{figures.join(' · ')}</p>
+                        {o.misfit && <p className="text-[12px] font-semibold text-amber-300 mt-1">{o.misfit}</p>}
+                      </div>
+                      {on ? (
+                        <span className="mt-0.5 w-6 h-6 rounded-full bg-accent flex items-center justify-center flex-shrink-0"><Check className="w-4 h-4 text-black" strokeWidth={3} /></span>
+                      ) : (
+                        <span className="mt-0.5 w-6 h-6 rounded-full border-2 border-white/25 flex-shrink-0" />
+                      )}
+                    </button>
+                    <button type="button" aria-expanded={open} onClick={() => setOpenId(open ? null : o.id)} className="w-full px-4 pb-2.5 flex items-center gap-1 text-[12.5px] font-semibold text-[#b5b5b5]">
+                      {open ? 'Hide details' : 'Details'} <ChevronRight className={`w-3.5 h-3.5 transition-transform ${open ? 'rotate-90' : ''}`} />
+                    </button>
+                    {open && (
+                      <div className="px-4 pb-4 border-t border-white/[0.06] pt-3">
+                        {o.marketing?.hook && <p className="text-[13.5px] leading-snug text-[#c4c4c4]">{o.marketing.hook}</p>}
+                        {lines.length > 0 && (
+                          <ul className="space-y-1.5 mt-3">
+                            {lines.map((r) => (
+                              <li key={r} className="flex items-start gap-2.5">
+                                <span className="mt-0.5 w-[18px] h-[18px] rounded-full bg-accent flex items-center justify-center flex-shrink-0"><Check className="w-3 h-3 text-black" strokeWidth={3.5} /></span>
+                                <span className="text-[13px] leading-snug text-[#c4c4c4]">{r}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {o.marketing && o.marketing.phases.length > 1 && (
+                          <div className="mt-3 rounded-xl bg-white/[0.03] divide-y divide-white/[0.06]">
+                            {o.marketing.phases.map((ph, i) => (
+                              <div key={`${ph.label}-${i}`} className="flex items-center gap-3 px-3 py-2">
+                                <span className="w-5 h-5 rounded-full bg-white/[0.06] text-[11px] font-bold text-accent flex items-center justify-center flex-shrink-0">{i + 1}</span>
+                                <span className="flex-1 min-w-0 text-[13px] font-semibold text-white truncate">{ph.label}</span>
+                                <span className="text-[12px] text-[#929292] tabular-nums flex-shrink-0">{ph.weeks}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
-                ))}
-              </div>
-            )}
-
-            {reasons.length + notes.length > 0 && (
-              <div className="mt-4">
-                <p className="text-[13px] font-bold text-white mb-2">Why it fits you</p>
-                <ul className="space-y-1.5">
-                  {[...reasons, ...notes].map((r) => (
-                    <li key={r} className="flex items-start gap-2.5">
-                      <span className="mt-0.5 w-[18px] h-[18px] rounded-full bg-accent flex items-center justify-center flex-shrink-0"><Check className="w-3 h-3 text-black" strokeWidth={3.5} /></span>
-                      <span className="text-[13.5px] leading-snug text-[#c4c4c4]">{r}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {m && m.phases.length > 1 && (
-              <div className="mt-4">
-                <p className="text-[13px] font-bold text-white mb-2">How it is built</p>
-                <div className="onb-card divide-y divide-white/[0.06]">
-                  {m.phases.map((ph, i) => (
-                    <div key={`${ph.label}-${i}`} className="flex items-center gap-3 px-4 py-2">
-                      <span className="w-6 h-6 rounded-full bg-white/[0.06] text-[12px] font-bold text-accent flex items-center justify-center flex-shrink-0">{i + 1}</span>
-                      <span className="flex-1 min-w-0 text-[14px] font-semibold text-white truncate">{ph.label}</span>
-                      <span className="text-[12.5px] text-[#929292] tabular-nums flex-shrink-0">{ph.weeks}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* An estimate from the two weights given, at a steady safe rate. */}
-            {weeks > 0 && timeline && (
-              <div className="onb-card mt-4 px-4 py-3 flex items-center gap-3">
-                {timeline.direction === 'lose' ? <TrendingDown className="w-5 h-5 text-accent flex-shrink-0" /> : <TrendingUp className="w-5 h-5 text-accent flex-shrink-0" />}
-                <p className="text-[13.5px] leading-snug text-[#c4c4c4]">
-                  At a steady rate, <span className="font-bold text-white">{targetText}</span> is about <span className="font-bold text-white">{weeks} weeks</span> away. An estimate, not a promise.
-                </p>
-              </div>
+                );
+              })}
+            </div>
+            {shown.length < options.length && (
+              <button type="button" onClick={() => setShowAll(true)} className="onb-card w-full mt-2.5 h-12 text-[14px] font-bold text-white">
+                Show all {options.length} programs
+              </button>
             )}
           </div>
         )}
       </div>
 
       <div className="onb-cta flex-shrink-0 px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] max-w-lg mx-auto w-full">
-        <Button fullWidth size="lg" disabled={!program} onClick={onContinue}>Continue <ChevronRight className="w-4 h-4" /></Button>
+        <Button fullWidth size="lg" disabled={!selected} onClick={onContinue}>Continue <ChevronRight className="w-4 h-4" /></Button>
       </div>
     </div>
   );
@@ -2173,17 +2184,17 @@ function StepAreas({ selected, onToggle }: { selected: ProblemArea[]; onToggle: 
 }
 
 const TRAIN_PLACES: { value: EquipmentType; label: string; sub: string; icon: React.ElementType }[] = [
-  { value: 'full-gym', label: 'Full gym', sub: 'Barbells, racks, cables', icon: Dumbbell },
-  { value: 'home', label: 'Home gym', sub: 'Dumbbells, kettlebells', icon: Home },
-  { value: 'minimal', label: 'No equipment', sub: 'Bodyweight only', icon: Ban },
+  { value: 'full-gym', label: 'Full gym', sub: 'A full fitness club: barbells, racks, cables and machines.', icon: Dumbbell },
+  { value: 'home', label: 'Home gym', sub: 'Dumbbells or kettlebells at home, maybe a bench.', icon: Home },
+  { value: 'minimal', label: 'No equipment', sub: 'Bodyweight only, anywhere.', icon: Ban },
 ];
 
 /** Where they train. Three answers, one tap; it decides which programs they can be given. */
 function StepEquipment({ selected, onSelect }: { selected: EquipmentType | null; onSelect: (v: EquipmentType) => void }) {
   return (
     <div>
-      <h1 className="onb-h1">Where do you train?</h1>
-      <p className="onb-sub">Your program only uses what you have.</p>
+      <h1 className="onb-h1">Where do you exercise?</h1>
+      <p className="onb-sub">Select the equipment you have access to. You can also change this later.</p>
       <div className="space-y-2.5">
         {TRAIN_PLACES.map((o) => (
           <OptionTile key={o.value} icon={o.icon} selected={selected === o.value} onClick={() => onSelect(o.value)} label={o.label} sub={o.sub} />
