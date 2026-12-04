@@ -940,7 +940,11 @@ function OnboardingPageInner() {
       // Refresh profile so layout no longer redirects here, then show the
       // plan reveal — proceedToApp() (triggered by its "Let's Go" button)
       // handles the video-greeting check and final navigation.
-      setStatus('done');
+      // With a store purchase to make, the completion screen waits for the
+      // store's answer: it used to appear first, so a sheet that was slow to
+      // open (or never did) left the person on "Let's Go" having paid nothing.
+      const buyingInStore = !!pendingStoreRef.current;
+      if (!buyingInStore) setStatus('done');
       await refreshProfile();
       // The reveal's button was an offer with a price. Honour it now that
       // the account exists: straight to that checkout, program already
@@ -961,7 +965,13 @@ function OnboardingPageInner() {
         try {
           // Closed without buying: the offer is shown once more before the app.
           if (!(await buyPackage(activeUser.uid, storePkg))) setSecondChance({ uid: activeUser.uid, first: storePkg });
-        } catch { setError('The purchase did not go through and you have not been charged. You can start it any time from Profile → Membership.'); }
+        } catch (e) {
+          // The store's own reason, so a screenshot says what went wrong.
+          const why = String((e as { code?: string | number; message?: string })?.code ?? (e as { message?: string })?.message ?? '').slice(0, 60);
+          console.error('[Onboarding] store purchase failed:', e);
+          setError(`The purchase did not go through and you have not been charged. You can start it any time from Profile → Membership.${why ? ` (Code: ${why})` : ''}`);
+        }
+        setStatus('done');
         return;
       }
       const pending = pendingCheckoutRef.current;
