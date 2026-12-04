@@ -306,6 +306,8 @@ export interface SanitizedProgram {
   problems: string[];
   /** Exercises the model named that are not on the menu (dropped). */
   dropped: string[];
+  /** True when sessions were repeated to reach the days asked for. */
+  repeated: boolean;
 }
 
 /**
@@ -314,15 +316,90 @@ export interface SanitizedProgram {
  * model wrote is trusted: not the names, the counts or the shape.
  */
 /** The rest day whose neighbours rest most, so added sessions spread out (never 4 training days in a row when avoidable). */
-function bestRestSlot(schedule: CustomDay[]): number {
+function bestRestSlot(schedule: CustomDay[], allowed: (i: number) => boolean = () => true): number {
   let best = -1, bestScore = -1;
   schedule.forEach((d, i) => {
-    if (!d.isRest) return;
+    if (!d.isRest || !allowed(i)) return;
     const prev = schedule[(i + 6) % 7], next = schedule[(i + 1) % 7];
     const score = (prev.isRest ? 1 : 0) + (next.isRest ? 1 : 0);
     if (score > bestScore) { best = i; bestScore = score; }
   });
   return best;
+}
+
+// ── Is the week any good? ───────────────────────────────────────────────────
+
+export type Region = 'chest' | 'back' | 'shoulders' | 'arms' | 'legs' | 'core';
+const MAJOR: Region[] = ['chest', 'back', 'legs'];
+
+/** The areas an exercise works, from the library's muscle groups and its name. */
+export function regionsFor(name: string, muscleGroups: string[] = []): Region[] {
+  const t = `${name} ${muscleGroups.join(' ')}`.toLowerCase();
+  const r = new Set<Region>();
+  if (/chest|pec|bench press|push.?up|press.?up|fly|flye|dip/.test(t)) r.add('chest');
+  // "Back squat" and "back extension" are not back training in this sense.
+  if (/back|lat|row|pull.?up|chin.?up|pulldown|deadlift|trap|rhomboid/.test(t.replace(/back (squat|extension)s?/g, ''))) r.add('back');
+  if (/shoulder|delt|overhead|military|lateral raise|front raise|arnold|pike|face pull/.test(t)) r.add('shoulders');
+  if (/bicep|tricep|curl|extension(?!.*leg)|skull|kickback|arm/.test(t) && !/leg extension/.test(t)) r.add('arms');
+  if (/leg|quad|hamstring|glute|calf|calves|squat|lunge|step.?up|hip thrust|bridge|rdl|romanian|deadlift|split squat|leg press|wall sit/.test(t)) r.add('legs');
+  if (/core|ab|oblique|plank|crunch|sit.?up|dead.?bug|hollow|leg raise|knee raise|russian twist|mountain climber|bird.?dog|v.?up/.test(t)) r.add('core');
+  return [...r];
+}
+
+type RegionOf = (exerciseName: string) => Region[];
+function regionLookup(candidates: LibraryExercise[]): RegionOf {
+  const m = new Map<string, Region[]>();
+  for (const c of candidates) m.set(c.name, regionsFor(c.name, c.muscleGroups));
+  return (n) => m.get(n) ?? regionsFor(n);
+}
+
+/** Major areas a day trains hard: two or more exercises, or at least half its sets. */
+function heavyAreas(day: CustomDay, regionsOf: RegionOf): Set<Region> {
+  const total = day.exercises.reduce((x, e) => x + e.sets, 0) || 1;
+  const out = new Set<Region>();
+  for (const area of MAJOR) {
+    const hits = day.exercises.filter((e) => regionsOf(e.name).includes(area));
+    if (hits.length >= 2 || hits.reduce((x, e) => x + e.sets, 0) / total >= 0.5) out.add(area);
+  }
+  return out;
+}
+
+/** Would `day` at index i sit next to a session that trains the same major area hard? The week repeats, so Sunday is next to Monday. */
+function clashesWithNeighbours(schedule: CustomDay[], i: number, day: CustomDay, regionsOf: RegionOf): boolean {
+  const mine = heavyAreas(day, regionsOf);
+  return [schedule[(i + 6) % 7], schedule[(i + 1) % 7]].some((n) => !n.isRest && [...heavyAreas(n, regionsOf)].some((x) => mine.has(x)));
+}
+
+/** Hard sets a major area may take in a week, by experience (common coaching ranges). */
+const WEEKLY_SET_CAP: Record<ExperienceId, number> = { beginner: 14, intermediate: 20, advanced: 26 };
+
+/**
+ * What is wrong with the week as training, whoever wrote it (the model or the
+ * repeat fallback). Empty means it holds up.
+ */
+export function weekQualityProblems(schedule: CustomDay[], regionsOf: RegionOf, a: BuildAnswers, candidates: LibraryExercise[]): string[] {
+  const out: string[] = [];
+  const train = schedule.map((d, i) => ({ d, i })).filter(({ d }) => !d.isRest);
+  // 1. Recovery: the same major area hard on back-to-back days (Sunday → Monday included).
+  for (const { d, i } of train) {
+    const next = schedule[(i + 1) % 7];
+    if (next.isRest || (i === 6 && train.length < 2)) continue;
+    const shared = [...heavyAreas(d, regionsOf)].filter((x) => heavyAreas(next, regionsOf).has(x));
+    if (shared.length) out.push(`${DAY_NAMES[i]} and ${DAY_NAMES[(i + 1) % 7]} both train ${shared.join(' and ')} hard, with no day to recover.`);
+  }
+  // 2. Volume: hard sets per major area per week, within what this level recovers from.
+  const cap = WEEKLY_SET_CAP[a.experience];
+  for (const area of MAJOR) {
+    const sets = train.reduce((x, { d }) => x + d.exercises.filter((e) => regionsOf(e.name).includes(area)).reduce((y, e) => y + e.sets, 0), 0);
+    if (sets > cap) out.push(`${area} gets ${sets} sets a week; ${cap} is the most for ${a.experience} level.`);
+  }
+  // 3. Balance: every major area the member can train (the menu has it) is trained at least once a week.
+  const available = new Set(candidates.flatMap((c) => regionsFor(c.name, c.muscleGroups)));
+  const trained = new Set(train.flatMap(({ d }) => d.exercises.flatMap((e) => regionsOf(e.name))));
+  for (const area of MAJOR) if (available.has(area) && !trained.has(area)) out.push(`Nothing trains ${area} all week.`);
+  // 4. Variety: at four or more days, not one session over and over.
+  if (train.length >= 4 && new Set(train.map(({ d }) => d.exercises.map((e) => e.name).sort().join('|'))).size < 2) out.push('Every training day is the same session.');
+  return out;
 }
 
 export function sanitizeAiProgram(raw: unknown, candidates: LibraryExercise[], a: BuildAnswers): SanitizedProgram {
@@ -372,18 +449,26 @@ export function sanitizeAiProgram(raw: unknown, candidates: LibraryExercise[], a
   // every exercise to the checks above): repeat the sessions it did write, in
   // order, on the emptiest rest days, as any coach would ("A, B, A, B, A").
   // The days are real, checked sessions, so this never adds anything new.
+  // A repeat only goes where neither neighbour hits the same major area hard,
+  // so it always gets recovery; if no such day is left, the build is refused
+  // (and retried) rather than padded.
+  const regionsOf = regionLookup(candidates);
+  let repeated = false;
   if (training > 0 && training < a.daysPerWeek) {
     const sessions = schedule.filter((d) => !d.isRest);
-    let k = 0;
-    while (training < a.daysPerWeek) {
-      const slot = bestRestSlot(schedule);
-      if (slot < 0) break;
+    let k = 0, tries = 0;
+    while (training < a.daysPerWeek && tries < sessions.length * 7) {
+      tries++;
       const src = sessions[k++ % sessions.length];
+      const slot = bestRestSlot(schedule, (i) => !clashesWithNeighbours(schedule, i, src, regionsOf));
+      if (slot < 0) continue;
       schedule[slot] = { label: src.label, isRest: false, exercises: src.exercises.map((e) => ({ ...e })) };
-      training++;
+      training++; repeated = true;
     }
   }
-  if (training < a.daysPerWeek) problems.push(`Only ${training} of ${a.daysPerWeek} training days could be built.`);
+  if (training < a.daysPerWeek) problems.push(`Only ${training} of ${a.daysPerWeek} training days could be built with enough recovery between them.`);
+  // A week is judged on how it trains, not on how many days it has.
+  if (training > 0) problems.push(...weekQualityProblems(schedule, regionsOf, a, candidates));
   const name = String(src.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) || `My ${GOALS.find((g) => g.id === a.goal)!.label.toLowerCase()} plan`;
-  return { value: { name, weeks: a.weeks, schedule }, problems, dropped };
+  return { value: { name, weeks: a.weeks, schedule }, problems, dropped, repeated };
 }

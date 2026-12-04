@@ -102,7 +102,12 @@ export async function POST(req: NextRequest) {
       const res = await openai.chat.completions.create({
         model, max_tokens: 2500, temperature: attempt === 0 ? 0.6 : 0.3,
         response_format: { type: 'json_object' },
-        messages: [{ role: 'user', content: prompt }],
+        // The retry is told what the checks found, so it fixes those rather
+        // than rolling the dice again.
+        messages: attempt === 0 || !best?.problems.length ? [{ role: 'user', content: prompt }] : [
+          { role: 'user', content: prompt },
+          { role: 'user', content: `Your previous week was rejected by our checks:\n${best.problems.map((p) => `- ${p}`).join('\n')}\nWrite the week again, fixing every point, with all the rules above.` },
+        ],
       });
       let parsed: unknown = null;
       try { parsed = JSON.parse(res.choices[0]?.message?.content ?? ''); } catch { /* handled as unusable below */ }

@@ -189,3 +189,46 @@ describe('checking what the model returns', () => {
     expect(five.value.schedule.filter((d) => !d.isRest).map((d) => d.label)).toEqual(expect.arrayContaining(['Push', 'Pull', 'Legs']));
   });
 });
+
+describe('week quality, not just day count', () => {
+  const a = A({ daysPerWeek: 3 });
+  const menu = candidateExercises(LIB, a);
+  const legs = (label = 'Legs') => day(label, [{ name: 'Back Squat', sets: 3, reps: 8 }, { name: 'Leg Press', sets: 3, reps: 10 }, { name: 'Romanian Deadlift', sets: 3, reps: 10 }]);
+  const push = day('Push', [{ name: 'Barbell Bench Press', sets: 3, reps: 8 }, { name: 'Dumbbell Bench Press', sets: 3, reps: 10 }, { name: 'Dumbbell Shoulder Press', sets: 3, reps: 10 }]);
+  const pull = day('Pull', [{ name: 'Seated Cable Row', sets: 3, reps: 10 }, { name: 'Lat Pulldown', sets: 3, reps: 10 }, { name: 'Dumbbell Curl', sets: 3, reps: 12 }]);
+
+  it('accepts a sound push / pull / legs week', () => {
+    expect(sanitizeAiProgram({ name: 'PPL', schedule: [push, rest, pull, rest, legs(), rest, rest] }, menu, a).problems).toEqual([]);
+  });
+  it('refuses the same area hard on back-to-back days, Sunday to Monday included', () => {
+    const r = sanitizeAiProgram({ name: 'x', schedule: [legs(), legs('Legs B'), push, rest, pull, rest, rest] }, menu, a);
+    expect(r.problems.join(' ')).toMatch(/Monday and Tuesday both train (back and )?legs hard/);
+    const wrap = sanitizeAiProgram({ name: 'x', schedule: [legs(), rest, push, rest, pull, rest, legs('Legs B')] }, menu, A({ daysPerWeek: 4 }));
+    expect(wrap.problems.join(' ')).toMatch(/Sunday and Monday both train (back and )?legs hard/);
+  });
+  it('refuses more weekly sets for an area than the level recovers from', () => {
+    const b = A({ daysPerWeek: 3, experience: 'beginner' });
+    const big = day('Legs', [{ name: 'Back Squat', sets: 3, reps: 10 }, { name: 'Leg Press', sets: 3, reps: 10 }, { name: 'Romanian Deadlift', sets: 3, reps: 10 }, { name: 'Goblet Squat', sets: 3, reps: 10 }, { name: 'Glute Bridge', sets: 3, reps: 10 }, { name: 'Leg Extension', sets: 3, reps: 12 }]);
+    const r = sanitizeAiProgram({ name: 'x', schedule: [big, rest, push, rest, { ...big, label: 'Legs B' }, rest, rest] }, candidateExercises(LIB, b), b);
+    expect(r.problems.join(' ')).toMatch(/legs gets 36 sets a week; 14 is the most for beginner/);
+  });
+  it('refuses a week that leaves out an area the member can train', () => {
+    const r = sanitizeAiProgram({ name: 'x', schedule: [push, rest, push, rest, push, rest, rest] }, menu, a);
+    expect(r.problems.join(' ')).toMatch(/Nothing trains back all week/);
+    expect(r.problems.join(' ')).toMatch(/Nothing trains legs all week/);
+  });
+  it('the repeat fallback never puts a repeat next to the same area, and refuses when it cannot', () => {
+    // 4 days asked, a legs day and a push day written: repeats go where they get recovery.
+    const r = sanitizeAiProgram({ name: 'x', schedule: [legs(), rest, push, rest, pull, rest, rest] }, menu, A({ daysPerWeek: 4 }));
+    expect(r.repeated).toBe(true);
+    expect(r.value.schedule.filter((d) => !d.isRest)).toHaveLength(4);
+    expect(r.problems).toEqual([]);
+    // 5 days from only legs and push: a fifth day would sit next to the same area, so it is refused, not padded.
+    const five = sanitizeAiProgram({ name: 'x', schedule: [legs(), rest, push, rest, rest, rest, rest] }, menu, A({ daysPerWeek: 5 }));
+    expect(five.problems.join(' ')).toMatch(/training days could be built with enough recovery/);
+    expect(five.problems.join(' ')).not.toMatch(/both train/);
+    // One legs session asked for 6 days: there is no way to repeat it with recovery.
+    const six = sanitizeAiProgram({ name: 'x', schedule: [legs(), rest, rest, rest, rest, rest, rest] }, menu, A({ daysPerWeek: 6 }));
+    expect(six.problems.join(' ')).toMatch(/training days could be built with enough recovery/);
+  });
+});
