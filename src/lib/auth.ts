@@ -49,7 +49,9 @@ export async function signUp(
   email: string,
   password: string,
   displayName: string,
-  weightUnit: 'kg' | 'lbs' = 'kg'
+  weightUnit: 'kg' | 'lbs' = 'kg',
+  /** True when `password` is the random one quick sign-up generates (lib/passwordSetup). */
+  passwordPending = false,
 ) {
   console.log('[Auth] signUp() called');
 
@@ -106,6 +108,7 @@ export async function signUp(
       lastActive: serverTimestamp(),
       onboardingComplete: false,
       ...storeSignupMarker(),
+      ...(passwordPending ? { passwordPending: true } : {}),
       stats: { streak: 0, powerLevel: 1, totalWorkouts: 0, totalWeightLifted: 0 },
       // Captured once at signup so server-side jobs (the daily notification
       // cron) can compute "today"/"yesterday" in the user's own timezone

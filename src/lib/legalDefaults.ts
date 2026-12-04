@@ -50,6 +50,9 @@ We do not sell your personal data. Your data may be shared with your assigned tr
 ## 5. Your Rights
 Under UK and EU data protection law you may access, correct, export or delete your personal data, object to or restrict its processing, and withdraw consent at any time. You can delete your account and its data yourself from Settings. For anything else, email hello@warfarefitness.com. You also have the right to complain to the Information Commissioner's Office (ico.org.uk) or your local supervisory authority.
 
+## 5a. Children
+The platform is not for children under 13 and we do not knowingly collect their personal data. People aged 13 to 17 may use it only with the permission of a parent or legal guardian. If you believe a child under 13 has created an account, or a person under 18 has done so without that permission, email hello@warfarefitness.com and we will delete the account and its data.
+
 ${DATA_RETENTION_SECTION.replace(/`/g, '')}
 
 ## 6. Cookies and Analytics
@@ -66,7 +69,9 @@ We may update this Privacy Policy from time to time. Continued use of the platfo
 export const DEFAULT_TERMS = `## 1. Acceptance of Terms
 This platform is operated by Davcris Ltd, a company registered in England and Wales ("we", "us"). By creating an account and using this platform you agree to be bound by these Terms & Conditions. If you do not agree, do not use the platform.
 
-You must be at least 18 years old to create an account. By registering you confirm that you are.
+You must be at least 13 years old to create an account. By registering you confirm that you are.
+
+If you are under 18, you may only use the platform with the permission of a parent or legal guardian, who must read these Terms, agree to them on your behalf, supervise your training, and approve any purchase or subscription. A parent or guardian who allows a person under 18 to use the platform accepts these Terms for that person and is responsible for their use of it.
 
 ## 2. Health & Safety Disclaimer
 All workout programs, nutrition guidance, coaching advice, and content provided on this platform are for informational and educational purposes only. They do not constitute medical advice, diagnosis, or treatment.

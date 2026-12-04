@@ -37,6 +37,7 @@ import {
 import { RevealOffer } from './RevealOffer';
 import { buyPackage, type StorePackage } from '@/lib/native/purchases';
 import { storeSignupMarker } from '@/lib/native/billing';
+import { SecondChanceOffer } from './SecondChanceOffer';
 
 // ─── Step data ────────────────────────────────────────────────────────────────
 
@@ -84,10 +85,9 @@ const STEPS_AUTHED: StepId[] = ['goal', 'you', 'experience', 'days', 'equipment'
 // for it (Beginner Full Body, Alpha Bulk).
 const DAYS = [3, 4, 5, 6];
 
-// The Terms, the sign-up tick box and the Play listing all say 18+. The
-// quiz itself used to accept 13, so a 15-year-old could type their real age
-// and still be let through to an account.
-const MIN_AGE = 18;
+// The Terms, the sign-up wording and the Play listing all say 13+ (under 18
+// with a parent or guardian's permission). Keep them in step.
+const MIN_AGE = 13;
 
 /**
  * Pounds and feet for visitors whose phone or browser is set to the US or
@@ -247,6 +247,8 @@ function OnboardingPageInner() {
   // The same thing inside the phone apps: the store package chosen on the
   // reveal, bought through the App Store / Google Play once the account exists.
   const pendingStoreRef = useRef<StorePackage | null>(null);
+  // Set when the store's sheet was closed without buying: one more look at the offer.
+  const [secondChance, setSecondChance] = useState<{ uid: string; first: StorePackage } | null>(null);
   // One account creation at a time: a second press while signUp is in
   // flight would call signUp again and fail with email-already-in-use for
   // the account the first press is still creating.
@@ -681,7 +683,7 @@ function OnboardingPageInner() {
       if (createdUserRef.current) {
         activeUser = createdUserRef.current;
       } else if (needsAccount) {
-        activeUser = await signUp(email.trim(), pw, name.trim(), weightUnit);
+        activeUser = await signUp(email.trim(), pw, name.trim(), weightUnit, true);
         createdUserRef.current = activeUser;
         trackEvent('CompleteRegistration');
       } else {
@@ -853,13 +855,14 @@ function OnboardingPageInner() {
         try {
           // An account made in the app with store billing gets the store's trial, not the no-card one (lib/membership).
           // signUp() already wrote it; repeated for an account made in this run in case that write lost a race.
-          const storeSignup = needsAccount ? storeSignupMarker() : {};
+          // passwordPending: the account was made without asking for a password (lib/passwordSetup).
+          const storeSignup = needsAccount ? { ...storeSignupMarker(), passwordPending: true } : {};
           await saveOnboardingData(activeUser.uid, { ...onboardingData, ...storeSignup, onboardingComplete: true });
           return true;
         } catch (err) {
           console.error('[Onboarding] Saving full onboarding data failed — writing onboardingComplete only:', err);
           try {
-            await updateUserDoc(activeUser.uid, { onboardingComplete: true, ...(needsAccount ? storeSignupMarker() : {}) });
+            await updateUserDoc(activeUser.uid, { onboardingComplete: true, ...(needsAccount ? { ...storeSignupMarker(), passwordPending: true } : {}) });
             return true;
           } catch (fallbackErr) {
             console.error('[Onboarding] onboardingComplete fallback write also failed:', fallbackErr);
@@ -950,8 +953,10 @@ function OnboardingPageInner() {
         // The store's own sheet ("7 days free, then …") opens here. Closing
         // it is not an error: the account and program are ready either way,
         // and Membership offers it again.
-        try { await buyPackage(activeUser.uid, storePkg); }
-        catch { setError('The purchase did not go through and you have not been charged. You can start it any time from Profile → Membership.'); }
+        try {
+          // Closed without buying: the offer is shown once more before the app.
+          if (!(await buyPackage(activeUser.uid, storePkg))) setSecondChance({ uid: activeUser.uid, first: storePkg });
+        } catch { setError('The purchase did not go through and you have not been charged. You can start it any time from Profile → Membership.'); }
         return;
       }
       const pending = pendingCheckoutRef.current;
@@ -1042,6 +1047,9 @@ function OnboardingPageInner() {
   // short of hand-editing the URL, on an account that had already been
   // created. The program-specific blocks below are conditional instead, so
   // the completion screen (nutrition targets, "Let's Go") always renders.
+  if (status === 'done' && secondChance) {
+    return <SecondChanceOffer uid={secondChance.uid} first={secondChance.first} programName={revealProgram?.name ?? null} onDone={() => setSecondChance(null)} />;
+  }
   if (status === 'done') {
     const stats = revealProgram?.marketing?.stats ?? [];
     return (
@@ -1590,7 +1598,7 @@ function StepAnalysing() {
   );
 }
 
-/** Name and email. No password here: that is asked on the reveal, once the person has seen what it keeps. */
+/** Name and email. No password here or on the reveal: the member sets one once inside (lib/passwordSetup). */
 function StepEmail({ name, onName, email, onEmail, matchState, optIn, onOptIn }: {
   name: string; onName: (v: string) => void; email: string; onEmail: (v: string) => void;
   matchState: 'idle' | 'loading' | 'ready' | 'failed';
@@ -1604,7 +1612,7 @@ function StepEmail({ name, onName, email, onEmail, matchState, optIn, onOptIn }:
           : <><CheckCircle className="w-3 h-3" /> Almost there</>}
       </p>
       <h1 className="text-2xl font-black text-white mt-2">Your program is ready.</h1>
-      <p className="text-text-secondary text-sm mb-5 mt-1">Your name and email to keep it. You set a password on the next screen.</p>
+      <p className="text-text-secondary text-sm mb-5 mt-1">Your name and email to keep it.</p>
       <div className="space-y-3">
         <input
           type="text" value={name} onChange={(e) => onName(e.target.value)} placeholder="Full name" autoComplete="name"
@@ -1751,11 +1759,11 @@ function StepYou({ sex, onSex, age, onAge, showSexPicker, showAgeInput, onDone }
           </div>
           <details className="mt-3">
             <summary className="text-[11px] text-text-tertiary cursor-pointer select-none">Type your exact age instead</summary>
-            {age !== '' && parseInt(age, 10) < MIN_AGE && <p className="text-xs text-red-400 mt-2">You need to be 18 or over to use Warfare Fitness.</p>}
+            {age !== '' && parseInt(age, 10) < MIN_AGE && <p className="text-xs text-red-400 mt-2">You need to be 13 or over to use Warfare Fitness.</p>}
             <input
               type="number"
               inputMode="numeric"
-              min={18}
+              min={MIN_AGE}
               max={100}
               value={age}
               onChange={(e) => onAge(e.target.value)}
@@ -2039,7 +2047,7 @@ function StepBiometrics({
         </>
       )}
 
-      {!sexAgeAnswered && age !== '' && parseInt(age, 10) < MIN_AGE && <p className="text-xs text-red-400 mb-3">You need to be 18 or over to use Warfare Fitness.</p>}
+      {!sexAgeAnswered && age !== '' && parseInt(age, 10) < MIN_AGE && <p className="text-xs text-red-400 mb-3">You need to be 13 or over to use Warfare Fitness.</p>}
       <div className={`grid ${sexAgeAnswered ? 'grid-cols-2' : 'grid-cols-3'} gap-3 mb-5`}>
         {!sexAgeAnswered && (
           <div>

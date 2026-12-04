@@ -4,7 +4,8 @@ import { nativeBillingBlocked, storeOnboardingEnabled } from '@/lib/native/billi
 import { loadPackages, storeName, type StorePackage } from '@/lib/native/purchases';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Check, ChevronRight, Loader2, Eye, EyeOff, Sparkles, Lock } from 'lucide-react';
+import { Check, ChevronRight, Loader2, Sparkles, Lock } from 'lucide-react';
+import { randomPassword } from '@/lib/passwordSetup';
 import { getMembershipConfig, getMembershipPlans, getSystemConfig } from '@/lib/firestore';
 import { freePlanConfig } from '@/lib/freePlan';
 import { getPlanBillingPeriods, planHasAnyPrice, getActiveDiscountPercent, applyDiscount } from '@/lib/utils';
@@ -19,7 +20,8 @@ import type { WeightGoalTimeline } from '@/lib/tdee';
  *
  * This is the page the quiz was for. It names the person, names the
  * program their answers earned, says why in their own terms, shows the
- * offer in plain figures, and asks for one thing: a password. The
+ * offer in plain figures, and has one button. No password is asked
+ * here (lib/passwordSetup). The
  * account is created only when they press the button, by the same
  * handleFinish the quiz has always used, and the program enrolled is the
  * one on this screen — never a second match.
@@ -47,7 +49,7 @@ export interface RevealOfferProps {
   error: string | null;
   /** The plan clicked on the landing page, if any. Wins over the default pick. */
   preferredPlanId?: string | null;
-  /** Called with the password; the parent creates the account and, when the offer says so, goes to checkout. */
+  /** Called with the account's starting password (random; the member sets their own once inside); the parent creates the account and, when the offer says so, goes to checkout. */
   onStart: (password: string, plan: { id: string; months: 1 | 3 | 6 | 12 } | null, offer: OfferWords, storePackage?: StorePackage | null) => void;
 }
 
@@ -91,13 +93,6 @@ export function RevealOffer(p: RevealOfferProps) {
   const [plans, setPlans] = useState<MembershipPlan[]>([]);
   const [copy, setCopy] = useState(() => revealCopy(null));
   const [loaded, setLoaded] = useState(false);
-  const [password, setPassword] = useState('');
-  const [reveal, setReveal] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
-  // The same tick the register page asks for: terms, 18+, fit to train. The
-  // quiz used to create accounts on an implied "by continuing you agree"
-  // line, so nobody who signed up this way had actually accepted anything.
-  const [agreed, setAgreed] = useState(false);
   const [freePlanOn, setFreePlanOn] = useState(false);
   // Inside the phone apps the same plan cards are sold through the App
   // Store / Google Play, at the store's own price (see storeOffer below).
@@ -168,22 +163,17 @@ export function RevealOffer(p: RevealOfferProps) {
     goal: p.goal, equipment: p.equipment, experience: p.experience, trainingDays: p.trainingDays,
     blocker: p.blocker, programName: shortProgramName(p.match.name), commitment: p.match.marketing?.commitment,
   }) : [];
-  const passwordOk = password.length >= 8;
-
   // In the apps the button waits for the store's plans: pressed earlier, it
   // would create the account without ever showing the offer.
   const waitingForStore = sellsInStore && !loaded;
 
+  // One tap: the account is made from the email already given (with a
+  // password nobody knows), and the offer's checkout or store sheet opens
+  // straight after. The member chooses their own password once inside
+  // (components/ui/SetPasswordPrompt).
   function start() {
-    if (!passwordOk || !agreed || p.busy || waitingForStore) return;
-    p.onStart(password, plan && period ? { id: plan.id, months: period.months } : null, offer, pkg);
-  }
-
-  function openPassword() {
-    setShowPassword(true);
-    // The panel lives in the match card at the top; bring it into view so
-    // the keyboard opens where the person is looking.
-    requestAnimationFrame(() => document.getElementById('reveal-cta')?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+    if (p.busy || waitingForStore) return;
+    p.onStart(randomPassword(), plan && period ? { id: plan.id, months: period.months } : null, offer, pkg);
   }
 
   // The price sits directly above the Start button: nobody is asked to
@@ -249,59 +239,22 @@ export function RevealOffer(p: RevealOfferProps) {
   const cta = (
     <div className="space-y-3" id="reveal-cta">
       {planPicker}
-      {!showPassword ? (
-        <button
-          type="button"
-          onClick={openPassword}
-          disabled={p.busy || waitingForStore}
-          className="w-full min-h-[56px] rounded-2xl bg-gradient-accent text-black text-base font-black flex items-center justify-center gap-2 shadow-glow-sm hover:brightness-110 active:scale-[0.99] transition disabled:opacity-60"
-        >
-          {waitingForStore ? <><Loader2 className="w-4 h-4 animate-spin" /> Loading plans…</> : <>{offer.button} <ChevronRight className="w-4 h-4" /></>}
-        </button>
-      ) : (
-        <div className="rounded-2xl border border-accent/30 bg-surface p-4 space-y-3 wf-rise">
-          <p className="text-sm font-bold text-white">Set a password to keep your program</p>
-          <div className="relative">
-            <input
-              type={reveal ? 'text' : 'password'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="8+ characters"
-              autoComplete="new-password"
-              onKeyDown={(e) => { if (e.key === 'Enter') start(); }}
-              className="w-full bg-background border border-white/10 rounded-xl pl-3 pr-12 py-3 text-white text-base placeholder:text-text-tertiary focus:outline-none focus:border-accent/50"
-            />
-            <button type="button" onClick={() => setReveal((v) => !v)} aria-label={reveal ? 'Hide password' : 'Show password'} className="absolute inset-y-0 right-0 px-3 flex items-center text-text-tertiary hover:text-white">
-              {reveal ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-            </button>
-          </div>
-          <button
-            type="button"
-            onClick={start}
-            disabled={!passwordOk || !agreed || p.busy || waitingForStore}
-            className="w-full min-h-[52px] px-4 rounded-xl bg-gradient-accent text-black text-base font-black flex items-center justify-center gap-2 shadow-glow-sm disabled:opacity-60"
-          >
-            {/* The card's own heading already says this creates the account;
-                prefixing "Create account ·" made the label wrap or hit the
-                edges on a phone, so the button just names the outcome. */}
-            {p.busy ? <><Loader2 className="w-4 h-4 animate-spin" /> Setting up your program…</> : <>{offer.kind === 'none' ? 'Create account & start' : offer.button} <ChevronRight className="w-4 h-4 flex-shrink-0" /></>}
-          </button>
-          <label className="flex items-start gap-2.5 cursor-pointer">
-            <input
-              id="reveal-agree"
-              type="checkbox"
-              checked={agreed}
-              onChange={(e) => setAgreed(e.target.checked)}
-              className="mt-0.5 w-4 h-4 accent-[var(--accent)] flex-shrink-0"
-            />
-            <span className="text-[11px] text-text-tertiary leading-relaxed">
-              I am 18 or over, fit to exercise or have checked with a doctor, and I train within my own limits. I agree to the{' '}
-              <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-accent underline">Terms</a> and{' '}
-              <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-accent underline">Privacy Policy</a>.
-            </span>
-          </label>
-        </div>
-      )}
+      <button
+        type="button"
+        onClick={start}
+        disabled={p.busy || waitingForStore}
+        className="w-full min-h-[56px] px-4 rounded-2xl bg-gradient-accent text-black text-base font-black flex items-center justify-center gap-2 shadow-glow-sm hover:brightness-110 active:scale-[0.99] transition disabled:opacity-60"
+      >
+        {waitingForStore ? <><Loader2 className="w-4 h-4 animate-spin" /> Loading plans…</>
+          : p.busy ? <><Loader2 className="w-4 h-4 animate-spin" /> Setting up your program…</>
+          : <>{offer.kind === 'none' ? 'Create account & start' : offer.button} <ChevronRight className="w-4 h-4 flex-shrink-0" /></>}
+      </button>
+      {/* What pressing the button agrees to, said once, directly under it. */}
+      <p className="text-[11px] text-text-tertiary leading-relaxed text-center">
+        By continuing you confirm you are 13 or over (under 18: with a parent or guardian&apos;s permission), fit to exercise or have checked with a doctor, and agree to the{' '}
+        <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-accent underline">Terms</a> and{' '}
+        <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-accent underline">Privacy Policy</a>.
+      </p>
       {offer.line && <p className="wf-readout text-[10px] font-bold text-text-tertiary text-center">{offer.line}</p>}
       {/* No second option here on purpose: the offer screen has one action.
           (It used to link to the free week-one plan by email; the owner removed
@@ -427,8 +380,8 @@ export function RevealOffer(p: RevealOfferProps) {
           <div className="mt-6 space-y-2">
             <button
               type="button"
-              onClick={openPassword}
-              disabled={p.busy}
+              onClick={() => { start(); requestAnimationFrame(() => document.getElementById('reveal-cta')?.scrollIntoView({ behavior: 'smooth', block: 'center' })); }}
+              disabled={p.busy || waitingForStore}
               className="w-full min-h-[56px] rounded-2xl bg-gradient-accent text-black text-base font-black flex items-center justify-center gap-2 shadow-glow-sm hover:brightness-110 active:scale-[0.99] transition disabled:opacity-60"
             >
               {offer.button} <ChevronRight className="w-4 h-4" />
