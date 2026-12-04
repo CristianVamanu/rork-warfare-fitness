@@ -79,11 +79,17 @@ export default function BuildProgramPage() {
     getExerciseVideos().then((v) => { if (alive) setLibrary(v); }).catch(() => {}).finally(() => { clearTimeout(giveUp); if (alive) setLibraryLoading(false); });
     return () => { alive = false; clearTimeout(giveUp); };
   }, []);
-  const thumbs = useMemo(() => {
-    const m = new Map<string, string>();
-    for (const v of library) if (v.thumbnailUrl) for (const n of [v.name, ...(v.aliases ?? [])]) { const k = exerciseKey(n); if (k && !m.has(k)) m.set(k, v.thumbnailUrl); }
+  // Each exercise's demo from the library, by name and alias: the still for
+  // the row and the clip that plays when the row's picture is tapped.
+  const demos = useMemo(() => {
+    const m = new Map<string, Demo>();
+    for (const v of library) {
+      if (!v.thumbnailUrl && !v.videoUrl) continue;
+      for (const n of [v.name, ...(v.aliases ?? [])]) { const k = exerciseKey(n); if (k && !m.has(k)) m.set(k, { name: v.name, thumb: v.thumbnailUrl || undefined, video: v.videoUrl || undefined }); }
+    }
     return m;
   }, [library]);
+  const [demo, setDemo] = useState<Demo | null>(null);
 
   // One rest time for the whole program. Each exercise still stores its own
   // (the format is unchanged); this shows the most common one and sets all.
@@ -260,7 +266,7 @@ export default function BuildProgramPage() {
                       <p className="text-sm text-text-tertiary pt-2">Rest day. Tap Edit to make it a training day.</p>
                     ) : (
                       <Reorder.Group axis="y" values={done} onReorder={(next) => setDay(i, { exercises: next as CustomExercise[] })} className="pt-1">
-                        {done.map((e) => <ExerciseRow key={keyOf(e)} exercise={e} thumb={thumbs.get(exerciseKey(e.name))} />)}
+                        {done.map((e) => <ExerciseRow key={keyOf(e)} exercise={e} demo={demos.get(exerciseKey(e.name))} onDemo={setDemo} />)}
                       </Reorder.Group>
                     )}
                     <button type="button" onClick={() => addExercise(i)}
@@ -297,7 +303,55 @@ export default function BuildProgramPage() {
         onClose={() => setPickFor(null)}
       />
 
-      {preview && <ProgramPreview name={name} weeks={weeks} week={week} thumbs={thumbs} onClose={() => setPreview(false)} />}
+      {preview && <ProgramPreview name={name} weeks={weeks} week={week} demos={demos} onDemo={setDemo} onClose={() => setPreview(false)} />}
+      {demo && <DemoOverlay demo={demo} onClose={() => setDemo(null)} />}
+    </div>
+  );
+}
+
+/** A library exercise's demo: the still, the clip, or both. */
+interface Demo { name: string; thumb?: string; video?: string }
+
+/**
+ * The exercise's picture. With a clip behind it, it is a button that plays
+ * the demo. An entry with a clip but no still shows the clip's own first
+ * frame, so a demo that exists is never hidden behind a placeholder.
+ */
+function DemoThumb({ demo, onDemo, className }: { demo?: Demo; onDemo: (d: Demo) => void; className: string }) {
+  const box = `${className} relative rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center bg-surface-elevated border border-white/10`;
+  if (!demo) return <span className={box}><Dumbbell className="w-4 h-4 text-text-tertiary" /></span>;
+  const still = demo.thumb
+    // eslint-disable-next-line @next/next/no-img-element
+    ? <img src={demo.thumb} alt="" loading="lazy" draggable={false} className="absolute inset-0 w-full h-full object-cover" />
+    // #t=0.1 makes iPhone Safari paint a frame instead of a black box.
+    : <video src={`${demo.video}#t=0.1`} preload="metadata" muted playsInline tabIndex={-1} className="absolute inset-0 w-full h-full object-cover pointer-events-none" />;
+  if (!demo.video) return <span className={box}>{still}</span>;
+  return (
+    <button type="button" onClick={() => onDemo(demo)} aria-label={`Play ${demo.name} demo`} className={box}>
+      {still}
+      <span aria-hidden className="absolute bottom-0.5 right-0.5 w-4 h-4 rounded-full flex items-center justify-center bg-black/65 text-white border border-white/30"><Play className="w-2 h-2 ml-[1px]" fill="currentColor" /></span>
+    </button>
+  );
+}
+
+/** The demo clip, playing, over the page. Tap anywhere outside it to close. */
+function DemoOverlay({ demo, onClose }: { demo: Demo; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-[80] bg-black/85 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={`${demo.name} demo`} onClick={onClose}>
+      <div className="w-full max-w-sm" onClick={(e) => e.stopPropagation()}>
+        <div className="rounded-[22px] overflow-hidden" style={GLOW}>
+          <video src={demo.video} poster={demo.thumb} autoPlay loop muted playsInline className="w-full aspect-square object-cover bg-black" />
+          <div className="flex items-center gap-3 p-3.5">
+            <p className="flex-1 min-w-0 text-[15px] font-black text-white truncate">{demo.name}</p>
+            <button type="button" onClick={onClose} className="px-4 h-9 rounded-full text-sm font-bold text-black bg-gradient-accent flex-shrink-0">Close</button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -309,14 +363,11 @@ let nextKey = 1;
 const keyOf = (e: object) => { let k = keys.get(e); if (!k) { k = nextKey++; keys.set(e, k); } return k; };
 
 /** One exercise in the open day: picture, name, sets x reps, and a grip to drag it up or down. */
-function ExerciseRow({ exercise: e, thumb }: { exercise: CustomExercise; thumb?: string }) {
+function ExerciseRow({ exercise: e, demo, onDemo }: { exercise: CustomExercise; demo?: Demo; onDemo: (d: Demo) => void }) {
   const controls = useDragControls();
   return (
     <Reorder.Item value={e} dragListener={false} dragControls={controls} className="flex items-center gap-3 py-1.5 border-b border-white/5 last:border-0 bg-transparent" style={{ position: 'relative' }}>
-      <span className="w-14 h-10 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center bg-surface-elevated border border-white/10">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {thumb ? <img src={thumb} alt="" loading="lazy" draggable={false} className="w-full h-full object-cover" /> : <Dumbbell className="w-4 h-4 text-text-tertiary" />}
-      </span>
+      <DemoThumb demo={demo} onDemo={onDemo} className="w-14 h-10" />
       <span className="flex-1 min-w-0 truncate text-sm font-semibold text-white">{e.name}</span>
       <span className="px-3 py-1.5 rounded-full text-[13px] font-bold text-white tabular-nums bg-surface-elevated flex-shrink-0">{e.sets} × {repsText(e)}</span>
       <span onPointerDown={(ev) => controls.start(ev)} role="button" aria-label={`Drag to reorder ${e.name}`} className="w-7 h-9 -mr-1 flex items-center justify-center text-text-tertiary cursor-grab active:cursor-grabbing flex-shrink-0" style={{ touchAction: 'none' }}>
@@ -327,7 +378,7 @@ function ExerciseRow({ exercise: e, thumb }: { exercise: CustomExercise; thumb?:
 }
 
 /** The week exactly as it will be saved, read-only. */
-function ProgramPreview({ name, weeks, week, thumbs, onClose }: { name: string; weeks: number; week: CustomDay[]; thumbs: Map<string, string>; onClose: () => void }) {
+function ProgramPreview({ name, weeks, week, demos, onDemo, onClose }: { name: string; weeks: number; week: CustomDay[]; demos: Map<string, Demo>; onDemo: (d: Demo) => void; onClose: () => void }) {
   const { value, problems } = cleanCustomProgram({ name, weeks, schedule: week });
   const training = value.schedule.filter((d) => !d.isRest);
   const totalSets = training.reduce((a, d) => a + d.exercises.reduce((b, e) => b + e.sets, 0), 0);
@@ -363,13 +414,9 @@ function ProgramPreview({ name, weeks, week, thumbs, onClose }: { name: string; 
               {!d.isRest && (
                 <ul className="mt-2">
                   {d.exercises.map((e, k) => {
-                    const t = thumbs.get(exerciseKey(e.name));
                     return (
                       <li key={k} className="flex items-center gap-3 py-1.5 border-b border-white/5 last:border-0">
-                        <span className="w-12 h-9 rounded-lg overflow-hidden flex-shrink-0 flex items-center justify-center bg-surface-elevated border border-white/10">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          {t ? <img src={t} alt="" loading="lazy" className="w-full h-full object-cover" /> : <Dumbbell className="w-4 h-4 text-text-tertiary" />}
-                        </span>
+                        <DemoThumb demo={demos.get(exerciseKey(e.name))} onDemo={onDemo} className="w-12 h-9" />
                         <span className="flex-1 min-w-0">
                           <span className="block text-sm font-semibold text-white truncate">{e.name}</span>
                           <span className="block text-[11px] text-text-tertiary">{restLabel(e.restSeconds)} rest</span>

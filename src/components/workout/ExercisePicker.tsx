@@ -104,8 +104,11 @@ export function ExercisePicker({ open, library, loading, added, onAdd, onClose, 
                 <div className="flex items-center gap-3 p-2.5">
                   <button type="button" onClick={() => setPlaying(isPlaying ? null : v.id)} disabled={!v.videoUrl} aria-label={`${isPlaying ? 'Close' : 'Play'} ${v.name} demo`} aria-expanded={isPlaying}
                     className="relative w-[72px] h-[56px] rounded-xl overflow-hidden flex-shrink-0 flex items-center justify-center bg-surface-elevated border border-white/10">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    {v.thumbnailUrl ? <img src={v.thumbnailUrl} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" /> : <Dumbbell className="w-5 h-5 text-text-tertiary" />}
+                    {/* eslint-disable @next/next/no-img-element */}
+                    {v.thumbnailUrl ? <img src={v.thumbnailUrl} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
+                      // No still on the library entry: show the clip's own first frame rather than a placeholder.
+                      : v.videoUrl ? <video src={`${v.videoUrl}#t=0.1`} preload="metadata" muted playsInline tabIndex={-1} className="absolute inset-0 w-full h-full object-cover pointer-events-none" />
+                      : <Dumbbell className="w-5 h-5 text-text-tertiary" />}
                     {v.videoUrl && <span className="absolute bottom-1 right-1 w-5 h-5 rounded-full flex items-center justify-center bg-black/65 text-white border border-white/30"><Play className="w-2.5 h-2.5 ml-[1px]" fill="currentColor" /></span>}
                   </button>
                   <div className="flex-1 min-w-0">

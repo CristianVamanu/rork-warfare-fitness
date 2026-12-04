@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { cleanAnswers, candidateExercises, equipmentTier, limitsFor, buildPrompt, sanitizeAiProgram, type BuildAnswers, type LibraryExercise } from './aiProgram';
+import { AREAS, FOCUS, cleanAnswers, candidateExercises, equipmentTier, limitsFor, buildPrompt, sanitizeAiProgram, type BuildAnswers, type LibraryExercise } from './aiProgram';
 
 const LIB: LibraryExercise[] = [
   { name: 'Barbell Bench Press', muscleGroups: ['chest'], equipment: ['barbell'] },
@@ -55,6 +55,16 @@ describe('the menu', () => {
     expect(shoulder).toContain('Leg Press');
     const back = names(candidateExercises(LIB, A({ avoidAreas: ['lower-back'] })));
     for (const n of ['Back Squat', 'Romanian Deadlift', 'Seated Cable Row', 'Goblet Squat']) expect(back).not.toContain(n);
+  });
+
+  it('offers eight areas and eight focus choices (even grids), and treats elbow and wrist alike', () => {
+    expect(AREAS).toHaveLength(8);
+    expect(FOCUS).toHaveLength(8);
+    for (const area of ['elbow', 'wrist'] as const) {
+      const left = names(candidateExercises(LIB, A({ avoidAreas: [area] })));
+      for (const n of ['Barbell Bench Press', 'Dumbbell Curl', 'Seated Cable Row', 'Push-Up']) expect(left).not.toContain(n);
+      expect(left).toContain('Leg Press');
+    }
   });
 
   it('never offers the same lift twice', () => {

@@ -38,10 +38,12 @@ export const EQUIPMENT = [
   { id: 'dumbbells', label: 'Dumbbells only', hint: 'Dumbbells and a bench' },
   { id: 'bodyweight', label: 'Bodyweight', hint: 'No equipment' },
 ] as const;
-export const FOCUS = ['chest', 'back', 'shoulders', 'arms', 'legs', 'glutes', 'core'] as const;
+// Eight of each, so the two-column pickers have no odd box left over.
+export const FOCUS = ['chest', 'back', 'shoulders', 'arms', 'legs', 'glutes', 'core', 'calves'] as const;
 export const AREAS = [
   { id: 'shoulder', label: 'Shoulder' },
-  { id: 'elbow-wrist', label: 'Elbow or wrist' },
+  { id: 'elbow', label: 'Elbow' },
+  { id: 'wrist', label: 'Wrist or hand' },
   { id: 'neck', label: 'Neck' },
   { id: 'lower-back', label: 'Lower back' },
   { id: 'hip', label: 'Hip' },
@@ -116,11 +118,15 @@ const TIER: Record<EquipmentId, number> = { bodyweight: 0, dumbbells: 1, 'home-g
 /** Leg-machine names that share a word with arm work ("leg press", "leg curl"); taken out before an upper-body check. */
 const legOnly = (n: string) => n.replace(/\b(leg|calf|hamstring|hip|glute|seated leg|lying leg)\s+(press|curl|extension|raise)s?\b/gi, ' ');
 
+/** Elbow, wrist and hand: anything gripped, pushed, pulled or leant on. */
+const armLoaded = (n: string, e: LibraryExercise) => has(e.muscleGroups, /tricep|bicep|forearm|arm|chest|pec|shoulder|delt|lat|back|grip/i)
+    || /curl|extension|press|push.?up|dip|pull.?up|chin|row|pulldown|plank|carry|hang|deadlift|clean|snatch|swing|skull|kickback|handstand|burpee|bear|crawl|wall ball|battle rope|mountain climber|fly|raise|shrug/i.test(legOnly(n));
+
 const LOADS: Record<AreaId, (name: string, e: LibraryExercise) => boolean> = {
   shoulder: (n, e) => has(e.muscleGroups, /shoulder|delt|chest|pec|lat|back|trap|tricep|bicep|arm|rotator/i)
     || /press|raise|fly|flye|dip|pull.?up|chin|pulldown|row|push.?up|overhead|handstand|snatch|clean|jerk|upright|face pull|plank|burpee|bear|crawl|hang|swing|thruster|carry|shrug|pullover|curl|extension|kickback|skull|get.?up|wall ball|battle rope|mountain climber/i.test(legOnly(n)),
-  'elbow-wrist': (n, e) => has(e.muscleGroups, /tricep|bicep|forearm|arm|chest|pec|shoulder|delt|lat|back|grip/i)
-    || /curl|extension|press|push.?up|dip|pull.?up|chin|row|pulldown|plank|carry|hang|deadlift|clean|snatch|swing|skull|kickback|handstand|burpee|bear|crawl|wall ball|battle rope|mountain climber|fly|raise|shrug/i.test(legOnly(n)),
+  elbow: (n, e) => armLoaded(n, e),
+  wrist: (n, e) => armLoaded(n, e),
   neck: (n, e) => has(e.muscleGroups, /neck|trap/i)
     || /shrug|neck|upright row|overhead|behind the|headstand|handstand|wrestler|sit.?up|crunch|back squat|good morning|snatch|jerk|clean|farmer|carry|deadlift|rack pull/i.test(n),
   'lower-back': (n, e) => has(e.muscleGroups, /lower back|erector|lumbar|spinal/i)

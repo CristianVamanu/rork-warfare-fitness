@@ -33,12 +33,12 @@ const TITLES: Record<Step, [string, string]> = {
   weeks: ['How many weeks?', 'The week repeats for this long.'],
 };
 
-function Choice({ on, onClick, label, hint, multi }: { on: boolean; onClick: () => void; label: string; hint?: string; multi?: boolean }) {
+function Choice({ on, onClick, label, hint, multi, capitalize }: { on: boolean; onClick: () => void; label: string; hint?: string; multi?: boolean; capitalize?: boolean }) {
   return (
     <button type="button" role={multi ? 'checkbox' : 'radio'} aria-checked={on} onClick={onClick}
       className="w-full flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[18px] text-left active:scale-[.99] transition-transform" style={on ? ON : OFF}>
       <span className="flex-1 min-w-0">
-        <span className="block text-[15px] font-bold text-white capitalize">{label}</span>
+        <span className={`block text-[15px] font-bold text-white ${capitalize ? 'capitalize' : ''}`}>{label}</span>
         {hint && <span className="block text-xs text-text-secondary mt-0.5">{hint}</span>}
       </span>
       <span className={`w-6 h-6 flex items-center justify-center flex-shrink-0 ${multi ? 'rounded-md' : 'rounded-full'} ${on ? 'bg-accent text-black' : 'border border-white/25'}`}>{on && <Check className="w-4 h-4" strokeWidth={3} />}</span>
@@ -152,7 +152,7 @@ export function AiProgramWizard({ defaults, onBuilt }: {
           )}
           {step === 'focus' && (
             <div className="grid grid-cols-2 gap-2">
-              {FOCUS.map((f) => <Choice key={f} multi on={a.focus.includes(f)} onClick={() => toggle('focus', f, 3)} label={f} />)}
+              {FOCUS.map((f) => <Choice key={f} multi capitalize on={a.focus.includes(f)} onClick={() => toggle('focus', f, 3)} label={f} />)}
             </div>
           )}
           {step === 'areas' && (
