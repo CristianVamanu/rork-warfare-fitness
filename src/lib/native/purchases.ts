@@ -75,7 +75,7 @@ async function rc(uid: string) {
   return { P: Purchases };
 }
 
-export interface StorePackage { id: string; title: string; price: string; /** The same price as a number, in `currency`. */ amount: number | null; currency: string | null; period: string | null; /** e.g. "7-day" when Google Play offers a free trial on this plan */ trial: string | null; raw: unknown }
+export interface StorePackage { id: string; title: string; price: string; /** The same price as a number, in `currency`. */ amount: number | null; currency: string | null; period: string | null; /** e.g. "7-day" when Google Play offers a free trial on this plan */ trial: string | null; /** What the store returned for this plan (Google Play: every offer this account may have), for the paywall's details line. */ offers: string[]; raw: unknown }
 
 /** The current offering's packages, priced by the store in the member's currency.
  *  Pass '' before the account exists (onboarding). */
@@ -127,6 +127,13 @@ async function loadPackagesInner(uid: string): Promise<StorePackage[]> {
       if (!ph?.value || !ph.unit) return null;
       const unit = ph.unit.toLowerCase();
       return unit === 'week' ? `${ph.value * 7}-day` : `${ph.value}-${unit}`;
+    })(),
+    offers: (() => {
+      type Opt = { id?: string; freePhase?: { billingPeriod?: { unit?: string; value?: number } } | null };
+      const pr = p.product as { identifier?: string; subscriptionOptions?: Opt[] | null; defaultOption?: Opt | null };
+      const opts = pr.subscriptionOptions ?? [];
+      const one = (o: Opt) => `${o.id ?? '?'}${o.freePhase?.billingPeriod ? ` (free ${o.freePhase.billingPeriod.value} ${String(o.freePhase.billingPeriod.unit).toLowerCase()})` : ''}`;
+      return [`product ${pr.identifier ?? '?'}`, opts.length ? `offers: ${opts.map(one).join(', ')}` : 'offers: none listed', `default: ${pr.defaultOption ? one(pr.defaultOption) : 'none'}`];
     })(),
     period: p.packageType === 'ANNUAL' ? 'year' : p.packageType === 'MONTHLY' ? 'month' : p.packageType === 'WEEKLY' ? 'week' : null,
     raw: p,
