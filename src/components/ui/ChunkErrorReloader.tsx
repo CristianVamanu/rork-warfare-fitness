@@ -28,7 +28,24 @@ export function reloadOnceForChunkError(): boolean {
     if (last && Date.now() - last < 20_000) return false; // just reloaded and it failed again: avoid a loop
     sessionStorage.setItem(RELOAD_FLAG, String(Date.now()));
   } catch { /* storage blocked: still try one reload */ }
-  window.location.reload();
+  // The offline copy of this page (service worker 'app-pages' cache) can be
+  // an older build's HTML that points at chunks the server no longer has.
+  // On a slow connection the worker serves that copy again after its
+  // timeout, so a plain reload hit the same missing chunk and was reported
+  // as a crash. Drop the stale copy first; the reload then fetches the
+  // current page (and the dashboard saves a fresh offline copy later).
+  const reload = () => window.location.reload();
+  try {
+    if (typeof caches !== 'undefined' && navigator.onLine) {
+      caches.open('app-pages')
+        .then((c) => c.delete(window.location.href))
+        .catch(() => false)
+        .then(reload);
+      setTimeout(reload, 1500); // never wait on the cache API for long
+      return true;
+    }
+  } catch { /* no cache API: plain reload */ }
+  reload();
   return true;
 }
 
