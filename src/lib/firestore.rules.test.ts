@@ -1202,6 +1202,12 @@ describe('users/{uid} — store-app signups', () => {
     await assertSucceeds(updateDoc(doc(asAlice(), 'users', ALICE), prog(0)));
   });
 
+  it('an account marked android keeps the preview (Play billing is not live)', async () => {
+    await seed(async (db) => { await updateDoc(doc(db, 'users', ALICE), { signupPlatform: 'android' }); });
+    await assertSucceeds(updateDoc(doc(asAlice(), 'users', ALICE), prog(6)));
+    await assertFails(updateDoc(doc(asAlice(), 'users', ALICE), prog(7)));
+  });
+
   it('website accounts keep the free preview days', async () => {
     await assertSucceeds(updateDoc(doc(asBob(), 'users', BOB), prog(6)));
     await assertFails(updateDoc(doc(asBob(), 'users', BOB), prog(7)));

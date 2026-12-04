@@ -9,6 +9,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { signedUpInStoreApp } from '@/lib/membership';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import OpenAI from 'openai';
@@ -657,7 +658,7 @@ export async function POST(req: NextRequest) {
         }
 
         // Trial-ending email — fires once, exactly 2 days before the free trial expires
-        if (trialDays > 0 && u.membership?.status !== 'active' && u.email && u.createdAt && u.signupPlatform !== 'ios' && u.signupPlatform !== 'android') {
+        if (trialDays > 0 && u.membership?.status !== 'active' && u.email && u.createdAt && !signedUpInStoreApp(u.signupPlatform)) {
           const createdAtMs = (u.createdAt as FirebaseFirestore.Timestamp).toMillis();
           const trialEndsMs = createdAtMs + trialDays * 24 * 60 * 60 * 1000;
           const daysLeft = Math.ceil((trialEndsMs - Date.now()) / (24 * 60 * 60 * 1000));

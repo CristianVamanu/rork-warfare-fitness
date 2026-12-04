@@ -27,8 +27,19 @@ export function trialIsStripeManaged(config: TrialConfig | null | undefined): bo
  * store's sheet still left seven days of full access. Accounts made on
  * the website, and every account older than this field, are unaffected.
  */
+/**
+ * The platforms whose sign-ups get the store's trial only. Android is NOT in
+ * it: Google Play refuses purchases from the current Android build ("not
+ * configured for billing", a Play Console setting), so an Android account
+ * held to the store trial could neither buy nor train. Accounts already
+ * marked 'android' are therefore treated like any other account (the
+ * website's trial and preview) until Play billing works; add 'android' here,
+ * in firestore.rules (storeAppSignup) and in lib/native/billing to switch it on.
+ */
+export const STORE_TRIAL_PLATFORMS: readonly string[] = ['ios'];
+
 export function signedUpInStoreApp(signupPlatform: unknown): boolean {
-  return signupPlatform === 'ios' || signupPlatform === 'android';
+  return typeof signupPlatform === 'string' && STORE_TRIAL_PLATFORMS.includes(signupPlatform);
 }
 
 /**

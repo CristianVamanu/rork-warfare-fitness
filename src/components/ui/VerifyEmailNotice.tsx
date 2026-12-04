@@ -5,7 +5,7 @@ import { MailCheck, RefreshCw } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { getMembershipConfig } from '@/lib/firestore';
-import { trialIsStripeManaged } from '@/lib/membership';
+import { trialIsStripeManaged, signedUpInStoreApp } from '@/lib/membership';
 import { signOut } from '@/lib/auth';
 import { Button } from './Button';
 import { Card } from './Card';
@@ -52,7 +52,7 @@ export function VerifyEmailNotice({ variant = 'banner' }: { variant?: 'banner' |
   }, []);
   const { user, profile } = useAuth();
   // Accounts made in the store apps have no no-card trial to unlock (lib/membership).
-  const storeSignup = profile?.signupPlatform === 'ios' || profile?.signupPlatform === 'android';
+  const storeSignup = signedUpInStoreApp(profile?.signupPlatform);
   const [busy, setBusy] = useState<'send' | 'confirm' | 'email' | null>(null);
   const [codeSent, setCodeSent] = useState(() => shared.expiresAt !== null);
   const [code, setCode] = useState('');

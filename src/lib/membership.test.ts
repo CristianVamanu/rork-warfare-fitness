@@ -108,7 +108,8 @@ describe('accounts made in the store apps', () => {
   it('get no no-card calendar trial: the store runs their trial', () => {
     expect(isInFreeTrial(cfg, threeDaysAgo)).toBe(true);
     expect(isInFreeTrial(cfg, threeDaysAgo, 'ios')).toBe(false);
-    expect(isInFreeTrial(cfg, threeDaysAgo, 'android')).toBe(false);
+    // Android keeps the website's trial while Google Play billing is not working.
+    expect(isInFreeTrial(cfg, threeDaysAgo, 'android')).toBe(true);
     expect(freeTrialEndsAt(cfg, threeDaysAgo, 'ios')).toBeNull();
   });
   it('website and older accounts keep it', () => {
@@ -124,6 +125,8 @@ describe('program preview for accounts made in the store apps', () => {
     expect(getProgramDayLimit(cfg, { signupPlatform: 'ios' })).toBe(0);
     expect(getProgramDayLimit(cfg, {})).toBe(7);
     expect(getProgramDayLimit(cfg, { signupPlatform: 'ios', membership: { status: 'active' } } as Parameters<typeof getProgramDayLimit>[1])).toBe(Infinity);
-    expect(getProgramDayLimit(cfg, { signupPlatform: 'android', purchasedProgramIds: ['p1'] }, 'p1')).toBe(Infinity);
+    expect(getProgramDayLimit(cfg, { signupPlatform: 'ios', purchasedProgramIds: ['p1'] }, 'p1')).toBe(Infinity);
+    // An account already marked 'android' gets its preview back.
+    expect(getProgramDayLimit(cfg, { signupPlatform: 'android' })).toBe(7);
   });
 });
