@@ -420,7 +420,7 @@ function CardioTimerRow({
     return (
       <motion.div
         layout
-        initial={{ opacity: 0, x: -16 }}
+        initial={{ opacity: 0.6, x: -10 }}
         animate={{ opacity: 1, x: 0 }}
         className={`flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ws-c-row ${
           isCompleted ? 'ws-row-done' : 'ws-row opacity-50'
@@ -460,7 +460,7 @@ function CardioTimerRow({
   return (
     <motion.div
       layout
-      initial={{ opacity: 0, scale: 0.97 }}
+      initial={{ opacity: 0.6, scale: 0.985 }}
       animate={{ opacity: 1, scale: 1 }}
       className="rounded-[28px] ws-active overflow-hidden"
     >
@@ -693,7 +693,7 @@ function DistanceLogRow({
     return (
       <motion.div
         layout
-        initial={{ opacity: 0, x: -16 }}
+        initial={{ opacity: 0.6, x: -10 }}
         animate={{ opacity: 1, x: 0 }}
         className={`flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ws-c-row ${
           isCompleted ? 'ws-row-done' : 'ws-row opacity-50'
@@ -736,7 +736,7 @@ function DistanceLogRow({
   return (
     <motion.div
       layout
-      initial={{ opacity: 0, scale: 0.97 }}
+      initial={{ opacity: 0.6, scale: 0.985 }}
       animate={{ opacity: 1, scale: 1 }}
       className="rounded-[28px] ws-active overflow-hidden"
     >
@@ -931,7 +931,7 @@ function HiitTimerRow({
     return (
       <motion.div
         layout
-        initial={{ opacity: 0, x: -16 }}
+        initial={{ opacity: 0.6, x: -10 }}
         animate={{ opacity: 1, x: 0 }}
         className={`flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ws-c-row ${
           isCompleted ? 'ws-row-done' : 'ws-row opacity-50'
@@ -970,7 +970,7 @@ function HiitTimerRow({
   return (
     <motion.div
       layout
-      initial={{ opacity: 0, scale: 0.97 }}
+      initial={{ opacity: 0.6, scale: 0.985 }}
       animate={{ opacity: 1, scale: 1 }}
       className={`rounded-2xl border ${phase === 'work' ? 'border-accent/40 bg-accent/5' : 'border-blue-400/30 bg-blue-400/5'}`}
     >
@@ -1103,7 +1103,7 @@ function SetRow({
     return (
       <motion.div
         layout
-        initial={{ opacity: 0, x: -16 }}
+        initial={{ opacity: 0.6, x: -10 }}
         animate={{ opacity: 1, x: 0 }}
         onClick={isSkipped ? onActivate : undefined}
         className={`flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ws-c-row ${
@@ -1160,7 +1160,7 @@ function SetRow({
   return (
     <motion.div
       layout
-      initial={{ opacity: 0, scale: 0.97 }}
+      initial={{ opacity: 0.6, scale: 0.985 }}
       animate={{ opacity: 1, scale: 1 }}
       className="rounded-[28px] ws-active overflow-hidden"
     >
@@ -2279,17 +2279,9 @@ function WorkoutSessionPageInner() {
             </button>
 
             <div className="flex-1 min-w-0">
-              <AnimatePresence mode="wait">
-                <motion.p
-                  key={currentEx.name}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  className="text-[17px] font-black text-white truncate leading-tight"
-                >
-                  {currentEx.name}
-                </motion.p>
-              </AnimatePresence>
+              <p key={currentEx.name} className="ws-swap text-[17px] font-black text-white truncate leading-tight">
+                {currentEx.name}
+              </p>
               <p className="text-[11px] text-text-secondary mt-0.5 truncate">
                 Exercise {currentExIdx + 1} of {exStates.length}
                 {currentEx.muscleGroup && <span className="capitalize"> · {currentEx.muscleGroup}</span>}
@@ -2314,14 +2306,13 @@ function WorkoutSessionPageInner() {
       <div className="flex-1 overflow-y-auto pb-40 ws-c-body">
         <div className="px-4 py-4 max-w-lg md:max-w-2xl lg:max-w-4xl mx-auto space-y-3 ws-c-inner">
           {/* Exercise title card */}
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={currentEx.id}
-              initial={{ opacity: 0, x: 40 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -40 }}
-              transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-            >
+          {/* The next exercise replaces this one at once. It used to wait for
+              the old one to animate out, then fade the new one in from
+              invisible, both driven by script: while the phone was busy
+              building the new exercise the screen sat empty for a second or
+              two. Now nothing is ever hidden, and the short slide is a CSS
+              animation, which keeps running when the script is busy. */}
+            <div key={currentEx.id} className="ws-swap">
               <div className="flex items-start gap-3 px-1 mb-1 ws-c-target">
                 <div className="flex-1 min-w-0 pt-1">
                   <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-accent mb-1">Target</p>
@@ -2445,8 +2436,7 @@ function WorkoutSessionPageInner() {
                   )
                 ))}
               </div>
-            </motion.div>
-          </AnimatePresence>
+            </div>
         </div>
       </div>
 

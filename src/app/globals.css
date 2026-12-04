@@ -3366,3 +3366,7 @@ html main.wf-app-main:has(.ws-page) { padding-bottom: 0; }
 .ws-page .ws-c-nav .ws-icon-btn { width: var(--ws-btn); height: var(--ws-btn); }
 /* Tablets and desktop keep the roomy layout: there is height to spare. */
 @media (min-width: 768px) { .ws-page { height: auto; } }
+/* Switching exercise: a short slide, never from invisible (see the session page). */
+@keyframes ws-swap { from { opacity: .55; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+.ws-swap { animation: ws-swap .18s cubic-bezier(.22, 1, .36, 1) both; }
+@media (prefers-reduced-motion: reduce) { .ws-swap { animation: none; } }
