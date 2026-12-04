@@ -9,6 +9,7 @@
  * to the plain membership notice.
  */
 import { nativePlatform } from '@/lib/native/health';
+import { syncMembershipFromServer } from '@/lib/native/storeSync';
 
 // RevenueCat's public Google Play SDK key. Public by design (it ships inside
 // every app build); an env value overrides it.
@@ -149,6 +150,10 @@ export async function buyPackage(uid: string, pkg: StorePackage): Promise<boolea
     // Same marker a website checkout leaves, so the next screen says the
     // payment is being confirmed instead of showing the paywall again.
     try { sessionStorage.setItem('wf:justPaidAt', String(Date.now())); } catch { /* storage blocked */ }
+    // Ask the server to confirm with RevenueCat now, so access does not wait
+    // on the webhook. Whatever it answers, the purchase itself succeeded; the
+    // waiting screen (MembershipGuard) keeps checking if this was too early.
+    await syncMembershipFromServer(8000).catch(() => null);
     return true;
   } catch (e) {
     if ((e as { userCancelled?: boolean })?.userCancelled) return false;
@@ -156,9 +161,15 @@ export async function buyPackage(uid: string, pkg: StorePackage): Promise<boolea
   }
 }
 
-/** Re-syncs past Play purchases to this account; the webhook then updates the membership. */
-export async function restore(uid: string): Promise<boolean> {
+/**
+ * Restores this store account's purchases to the signed-in account, then has
+ * the server check RevenueCat and write the membership. The answer is the
+ * server's: 'active', 'none', or 'unconfirmed' when it could not be checked.
+ */
+export async function restore(uid: string): Promise<'active' | 'none' | 'unconfirmed'> {
   const { P } = await rc(uid);
-  const { customerInfo } = await P.restorePurchases();
-  return Object.keys(customerInfo.entitlements.active).length > 0;
+  await P.restorePurchases();
+  const r = await syncMembershipFromServer();
+  if (!r) return 'unconfirmed';
+  return r.access ? 'active' : r.status === 'unconfirmed' ? 'unconfirmed' : 'none';
 }

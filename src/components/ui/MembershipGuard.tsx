@@ -7,7 +7,8 @@ import { getMembershipConfig, getMembershipPlans, peekMembershipConfig } from '@
 import { startPlanCheckout } from '@/lib/checkout';
 import { getPlanBillingPeriods, planHasAnyPrice, getActiveDiscountPercent, applyDiscount } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
-import { isInFreeTrial, hasActiveSubscription, trialIsStripeManaged } from '@/lib/membership';
+import { isInFreeTrial, hasActiveSubscription, trialIsStripeManaged, signedUpInStoreApp } from '@/lib/membership';
+import { syncMembershipFromServer, firstStoreCheckThisSession, storeCheckWorthwhile } from '@/lib/native/storeSync';
 import { Card } from './Card';
 import { Button } from './Button';
 import { VerifyEmailNotice } from './VerifyEmailNotice';
@@ -143,6 +144,35 @@ export function MembershipGuard({ pathname, children }: Props) {
     return () => clearTimeout(t);
   }, [justPaidAt, paidNow]);
 
+  // Store purchases (App Store / Google Play). The webhook normally writes
+  // the membership within a second or two; these make access not depend on
+  // it. While a purchase made in this session is unconfirmed, the server is
+  // asked to check RevenueCat every few seconds; the profile listener then
+  // delivers the membership and `paidNow` ends the wait.
+  const inStoreApp = nativeBillingBlocked();
+  const waitingOnStore = inStoreApp && justPaidAt !== null && !paidNow && !!user;
+  const stillInWindow = justPaidAt !== null && Date.now() - justPaidAt < CONFIRMING_TIMEOUT_MS;
+  useEffect(() => {
+    if (!waitingOnStore || !stillInWindow) return;
+    const t = setInterval(() => { void syncMembershipFromServer(); }, 6000);
+    return () => clearInterval(t);
+  }, [waitingOnStore, stillInWindow]);
+
+  // Once per app session, and only where a store membership may be out of
+  // date (see storeCheckWorthwhile): a missed renewal or first purchase is
+  // picked up on opening the app instead of leaving the member on the plans.
+  useEffect(() => {
+    if (!user || !profile || profileFromCache) return;
+    const m = profile.membership as { source?: string; expiresAt?: unknown } | undefined;
+    const exp = (m?.expiresAt as { toDate?: () => Date } | undefined)?.toDate?.() ?? (m?.expiresAt ? new Date(m.expiresAt as string) : null);
+    const expiresAtMs = exp && !isNaN(exp.getTime()) ? exp.getTime() : null;
+    const worthwhile = storeCheckWorthwhile({
+      paying: paidNow, staff: profile.role === 'admin' || profile.role === 'trainer', source: m?.source, expiresAtMs,
+      storeSignup: signedUpInStoreApp(profile.signupPlatform), inApp: inStoreApp, now: Date.now(),
+    });
+    if (worthwhile && firstStoreCheckThisSession(user.uid)) void syncMembershipFromServer();
+  }, [user, profile, profileFromCache, paidNow, inStoreApp]);
+
   useEffect(() => {
     let cancelled = false;
     // Deliberately NOT setLoaded(false): blanking a config we already have
@@ -203,6 +233,10 @@ export function MembershipGuard({ pathname, children }: Props) {
   // someone who just paid — say what is happening instead.
   const awaitingWebhook = justPaidAt !== null && Date.now() - justPaidAt < CONFIRMING_TIMEOUT_MS;
   if (awaitingWebhook && !paying && !isStaff && !isFreePath) return <ConfirmingPayment />;
+  // A store purchase went through in this session and is still not confirmed
+  // after the wait. Never the plans and a buy button: say so, and let them
+  // check again. (A card payment on the website keeps its existing behaviour.)
+  if (waitingOnStore && !paying && !isStaff && !isFreePath) return <StillConfirming />;
 
   // No config or membership disabled → free access
   if (!config || !config.enabled) return <>{children}</>;
@@ -264,6 +298,35 @@ function ConfirmingPayment() {
         <div className="h-1 w-full bg-white/5 rounded overflow-hidden">
           <div className="h-full w-1/3 bg-accent/60 animate-pulse rounded" />
         </div>
+      </Card>
+    </div>
+  );
+}
+
+/** A store purchase that the server has not confirmed yet: a way to check again, never a buy button. */
+function StillConfirming() {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const check = async () => {
+    if (busy) return;
+    setBusy(true); setNote(null);
+    const r = await syncMembershipFromServer();
+    // On success the membership arrives through the profile and this screen is replaced.
+    if (!r) setNote('We could not reach the server. Check your connection and try again.');
+    else if (!r.access) setNote(r.status === 'unconfirmed' ? 'We could not check just now. Try again in a moment.' : 'Not confirmed yet. This can take a few minutes; try again shortly.');
+    setBusy(false);
+  };
+  return (
+    <div className="px-4 pt-16 max-w-sm mx-auto text-center">
+      <Card className="p-6 space-y-3">
+        <div className="w-12 h-12 rounded-2xl bg-accent-muted flex items-center justify-center mx-auto">
+          <Check className="w-6 h-6 text-accent" />
+        </div>
+        <p className="text-sm text-white font-semibold">We&apos;re still confirming your purchase</p>
+        <p className="text-xs text-text-secondary">You don&apos;t need to pay again. Your access opens as soon as the store confirms it.</p>
+        <Button fullWidth onClick={check} disabled={busy}>{busy ? 'Checking…' : 'Check again'}</Button>
+        {note && <p className="text-xs text-text-secondary" role="status">{note}</p>}
+        <a href="/support" className="block text-xs font-semibold text-accent">Contact support</a>
       </Card>
     </div>
   );

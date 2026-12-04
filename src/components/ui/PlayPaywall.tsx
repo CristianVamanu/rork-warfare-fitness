@@ -69,7 +69,12 @@ export function PlayPaywall({ uid }: { uid: string }) {
   const ordered = [...pkgs].sort((a, b) => (a.period === 'month' ? 0 : 1) - (b.period === 'month' ? 0 : 1));
   const back = async () => {
     setBusy('restore'); setMsg(null);
-    try { setMsg((await restore(uid)) ? 'Purchases restored. Unlocking your membership…' : `No active subscription from ${store} found for this account.`); }
+    try {
+      const r = await restore(uid);
+      setMsg(r === 'active' ? 'Purchases restored. Unlocking your membership…'
+        : r === 'none' ? `No active subscription from ${store} found for this account.`
+        : 'We could not check your subscription just now. Try again in a moment.');
+    }
     catch { setMsg(`Could not reach ${store}. Try again in a moment.`); }
     finally { setBusy(null); }
   };
