@@ -8,6 +8,7 @@ import {
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { resolveTrainerId, invalidateWorkoutsCache, invalidateProgramsCache, invalidateChannelsCache } from './firestore';
+import { storeSignupMarker } from './native/billing';
 
 // signUp() writes the initial users/{uid} doc itself, but Firebase's
 // onAuthStateChanged fires the moment createUserWithEmailAndPassword
@@ -104,6 +105,7 @@ export async function signUp(
       createdAt: serverTimestamp(),
       lastActive: serverTimestamp(),
       onboardingComplete: false,
+      ...storeSignupMarker(),
       stats: { streak: 0, powerLevel: 1, totalWorkouts: 0, totalWeightLifted: 0 },
       // Captured once at signup so server-side jobs (the daily notification
       // cron) can compute "today"/"yesterday" in the user's own timezone

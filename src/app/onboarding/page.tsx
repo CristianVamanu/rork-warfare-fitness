@@ -35,9 +35,8 @@ import {
   type TrainingFor, type Blocker, type Priority, type BodyType, type ProblemArea, type OfferWords,
 } from '@/lib/onboardingIntake';
 import { RevealOffer } from './RevealOffer';
-import { buyPackage, inAppPurchasesEnabled, type StorePackage } from '@/lib/native/purchases';
-import { nativeBillingBlocked } from '@/lib/native/billing';
-import { nativePlatform } from '@/lib/native/health';
+import { buyPackage, type StorePackage } from '@/lib/native/purchases';
+import { storeSignupMarker } from '@/lib/native/billing';
 
 // ─── Step data ────────────────────────────────────────────────────────────────
 
@@ -853,13 +852,14 @@ function OnboardingPageInner() {
       const saveTask = (async (): Promise<boolean> => {
         try {
           // An account made in the app with store billing gets the store's trial, not the no-card one (lib/membership).
-          const storeSignup = needsAccount && nativeBillingBlocked() && inAppPurchasesEnabled() && nativePlatform() !== 'web' ? { signupPlatform: nativePlatform() } : {};
+          // signUp() already wrote it; repeated for an account made in this run in case that write lost a race.
+          const storeSignup = needsAccount ? storeSignupMarker() : {};
           await saveOnboardingData(activeUser.uid, { ...onboardingData, ...storeSignup, onboardingComplete: true });
           return true;
         } catch (err) {
           console.error('[Onboarding] Saving full onboarding data failed — writing onboardingComplete only:', err);
           try {
-            await updateUserDoc(activeUser.uid, { onboardingComplete: true });
+            await updateUserDoc(activeUser.uid, { onboardingComplete: true, ...(needsAccount ? storeSignupMarker() : {}) });
             return true;
           } catch (fallbackErr) {
             console.error('[Onboarding] onboardingComplete fallback write also failed:', fallbackErr);

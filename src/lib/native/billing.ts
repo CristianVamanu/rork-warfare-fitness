@@ -11,9 +11,22 @@
  * Every purchase entry point calls `nativeBillingBlocked()` first and, when
  * true, sends the user to the notice instead of Stripe.
  */
-import { isNativeApp } from '@/lib/native/health';
+import { isNativeApp, nativePlatform } from '@/lib/native/health';
+import { inAppPurchasesEnabled } from '@/lib/native/purchases';
 
 export const NATIVE_MEMBERSHIP_PATH = '/membership';
+
+/**
+ * The marker for an account being created right now inside the iPhone or
+ * Android app with store billing: `{ signupPlatform: 'ios' | 'android' }`,
+ * or `{}` anywhere else. Such an account gets the store's trial only
+ * (lib/membership signedUpInStoreApp). Written by every path that creates
+ * an account, so no way of signing up in the app skips it.
+ */
+export function storeSignupMarker(): { signupPlatform?: 'ios' | 'android' } {
+  const p = nativePlatform();
+  return (p === 'ios' || p === 'android') && nativeBillingBlocked() && inAppPurchasesEnabled() ? { signupPlatform: p } : {};
+}
 
 export function nativeBillingBlocked(): boolean {
   if (typeof navigator === 'undefined') return false;

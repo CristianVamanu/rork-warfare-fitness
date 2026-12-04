@@ -138,6 +138,10 @@ export async function buyPackage(uid: string, pkg: StorePackage): Promise<boolea
   const { P } = await rc(uid);
   try {
     await P.purchasePackage({ aPackage: pkg.raw as Parameters<typeof P.purchasePackage>[0]['aPackage'] });
+    // The membership lands a few seconds later (store → RevenueCat → server).
+    // Same marker a website checkout leaves, so the next screen says the
+    // payment is being confirmed instead of showing the paywall again.
+    try { sessionStorage.setItem('wf:justPaidAt', String(Date.now())); } catch { /* storage blocked */ }
     return true;
   } catch (e) {
     if ((e as { userCancelled?: boolean })?.userCancelled) return false;

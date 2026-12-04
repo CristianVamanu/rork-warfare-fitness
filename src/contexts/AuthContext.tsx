@@ -10,6 +10,7 @@ import { reportIssue } from '@/lib/reportIssue';
 import { getTenant } from '@/lib/tenants';
 import { checkAndRunMigration } from '@/lib/migration';
 import type { UserProfile, Tenant } from '@/types';
+import { storeSignupMarker } from '@/lib/native/billing';
 
 interface AuthContextValue {
   user: User | null;
@@ -113,6 +114,9 @@ async function ensureUserDoc(firebaseUser: User): Promise<void> {
       role: 'user',
       trainerId,
       onboardingComplete: false,
+      // Only for an account made in the last few minutes: this also repairs
+      // a missing doc for an old account, which must keep what it had.
+      ...(Date.now() - new Date(firebaseUser.metadata.creationTime ?? 0).getTime() < 10 * 60_000 ? storeSignupMarker() : {}),
       createdAt: serverTimestamp(),
       lastActive: serverTimestamp(),
       stats: {
