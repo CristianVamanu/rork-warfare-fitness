@@ -8,7 +8,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import toast from 'react-hot-toast';
-import { Mail, Lock, Eye, EyeOff } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { signIn, signOut } from '@/lib/auth';
 import { getUserDoc } from '@/lib/firestore';
 import { getTrustedDevice } from '@/lib/twoFactor';
@@ -16,10 +16,6 @@ import { isMfaRequiredError, totpChallengeFrom, resolveTotpSignIn, mfaErrorMessa
 import { authErrorMessage } from '@/lib/authErrors';
 import { consumeCheckoutIntent } from '@/lib/checkoutMode';
 import type { User } from 'firebase/auth';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
-import { Card } from '@/components/ui/Card';
-import { AuthBrandMark } from '@/components/auth/AuthBrandMark';
 
 const schema = z.object({
   email: z.string().email('Invalid email'),
@@ -209,18 +205,45 @@ export default function LoginClient({
   };
 
   return (
-    <div className="wf-rise">
-      <AuthBrandMark title={appName} subtitle="Welcome back" eager />
+    <div className="wf-rise wfl">
+      {/* Stealth backdrop: covers the shared auth grid on this screen only. */}
+      <div aria-hidden="true" className="wfl-bg">
+        <div className="wfl-carbon" />
+        <div className="wfl-glow wfl-glow-top" />
+        <div className="wfl-glow wfl-glow-bottom" />
+        <span className="wfl-streak" style={{ top: '9%', left: '-12%', width: '58%' }} />
+        <span className="wfl-streak wfl-streak-thin" style={{ top: '15%', left: '-6%', width: '40%' }} />
+        <span className="wfl-streak" style={{ bottom: '10%', right: '-14%', width: '62%' }} />
+        <span className="wfl-streak wfl-streak-thin" style={{ bottom: '17%', right: '-8%', width: '38%' }} />
+        <span className="wfl-shard" style={{ top: '-8%', right: '-22%' }} />
+        <span className="wfl-shard" style={{ bottom: '-10%', left: '-24%' }} />
+        {/* The oversized W behind the panel. */}
+        <svg className="wfl-w" viewBox="0 0 200 120" fill="none">
+          <path d="M6 8h34l26 62 20-46h28l20 46 26-62h34L146 112h-28l-18-42-18 42H54L6 8Z" stroke="currentColor" strokeWidth="1.2" />
+          <path d="M40 8l32 76M160 8l-32 76" stroke="currentColor" strokeWidth="0.6" opacity=".6" />
+        </svg>
+      </div>
 
-      <Card glass className="p-6">
+      <Link href="/" className="block mx-auto w-[230px] max-w-[70%]" aria-label={appName}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/logo-wf.webp" alt={appName} width={920} height={155} className="w-full h-auto" />
+      </Link>
+
+      <div className="text-center mt-9 mb-7">
+        <h1 className="text-[26px] leading-[1.1] font-black tracking-[0.04em] text-white uppercase">Welcome back,<br />Warrior</h1>
+        <span aria-hidden="true" className="wfl-rule" />
+        <p className="text-sm text-[#A9A9B2] mt-3">Discipline builds freedom.</p>
+      </div>
+
+      <div className="wfl-card">
         {totpChallenge ? (
           <form onSubmit={(e) => { e.preventDefault(); finishTotp(); }} className="space-y-4">
             <div>
               <h2 className="text-lg font-bold text-white">Enter your authenticator code</h2>
-              <p className="text-sm text-text-secondary mt-1">Open your authenticator app and enter the 6-digit code for {appName}.</p>
+              <p className="text-sm text-[#A9A9B2] mt-1">Open your authenticator app and enter the 6-digit code for {appName}.</p>
             </div>
             <label className="block">
-              <span className="text-xs text-text-tertiary">6-digit code</span>
+              <span className="text-xs text-[#8A8A93]">6-digit code</span>
               <input
                 autoFocus
                 inputMode="numeric"
@@ -229,60 +252,125 @@ export default function LoginClient({
                 maxLength={7}
                 value={totpCode}
                 onChange={(e) => setTotpCode(e.target.value)}
-                className="w-full bg-surface border border-white/10 rounded-xl px-4 py-3 text-white text-xl font-bold tracking-[0.3em] text-center focus:outline-none focus:border-accent/50"
+                className="wfl-input text-xl font-bold tracking-[0.3em] text-center !pl-4"
                 placeholder="000000"
               />
             </label>
-            <Button type="submit" fullWidth loading={loading} size="lg" disabled={totpCode.replace(/\s+/g, '').length !== 6}>
-              Verify
-            </Button>
-            <button type="button" onClick={() => { setTotpChallenge(null); setTotpCode(''); }} className="w-full text-xs text-text-secondary hover:text-white">
+            <button type="submit" className="wfl-btn" disabled={loading || totpCode.replace(/\s+/g, '').length !== 6} aria-busy={loading || undefined}>
+              {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Verify'}
+            </button>
+            <button type="button" onClick={() => { setTotpChallenge(null); setTotpCode(''); }} className="w-full text-xs text-[#A9A9B2] hover:text-white">
               Use a different account
             </button>
           </form>
         ) : (
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <Input
-            label="Email"
-            type="email"
-            placeholder="you@example.com"
-            leftIcon={<Mail className="w-4 h-4" />}
-            error={errors.email?.message}
-            {...register('email')}
-          />
-          <Input
-            label="Password"
-            type={showPassword ? 'text' : 'password'}
-            placeholder="••••••••"
-            leftIcon={<Lock className="w-4 h-4" />}
-            rightIcon={
-              <button type="button" onClick={() => setShowPassword(!showPassword)}>
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-3" noValidate>
+          <div>
+            <label className="wfl-field">
+              <span className="sr-only">Email</span>
+              <Mail className="wfl-icon" aria-hidden="true" />
+              <input
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                autoCapitalize="none"
+                placeholder="Email"
+                aria-invalid={!!errors.email || undefined}
+                className="wfl-input"
+                {...register('email')}
+              />
+            </label>
+            {errors.email?.message && <p className="wfl-error">{errors.email.message}</p>}
+          </div>
+          <div>
+            <label className="wfl-field">
+              <span className="sr-only">Password</span>
+              <Lock className="wfl-icon" aria-hidden="true" />
+              <input
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="current-password"
+                placeholder="Password"
+                aria-invalid={!!errors.password || undefined}
+                className="wfl-input !pr-12"
+                {...register('password')}
+              />
+              <button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute inset-y-0 right-0 w-12 flex items-center justify-center text-[#8A8A93] hover:text-white">
+                {showPassword ? <EyeOff className="w-[18px] h-[18px]" /> : <Eye className="w-[18px] h-[18px]" />}
               </button>
-            }
-            error={errors.password?.message}
-            {...register('password')}
-          />
+            </label>
+            {errors.password?.message && <p className="wfl-error">{errors.password.message}</p>}
+          </div>
 
-          <div className="flex justify-end">
-            <Link href="/forgot-password" className="text-xs text-accent hover:underline">
+          <div className="flex justify-end pt-0.5">
+            <Link href="/forgot-password" className="text-[13px] font-semibold text-[#F5B544] hover:underline">
               Forgot password?
             </Link>
           </div>
 
-          <Button type="submit" fullWidth loading={loading} size="lg">
-            Sign In
-          </Button>
+          <button type="submit" className="wfl-btn" disabled={loading} aria-busy={loading || undefined}>
+            {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Sign In'}
+          </button>
         </form>
         )}
-      </Card>
+      </div>
 
-      <p className="text-center text-sm text-text-secondary mt-6">
+      <p className="text-center text-sm text-[#A9A9B2] mt-7">
         New here?{' '}
-        <Link href="/onboarding" className="text-accent font-medium hover:underline">
+        <Link href="/onboarding" className="text-[#F5B544] font-semibold underline underline-offset-4 decoration-[#F5B544]/50">
           Create account
         </Link>
       </p>
+
+      <style>{WFL_CSS}</style>
     </div>
   );
 }
+
+/** Styles for this screen only (matte black, gunmetal, metallic gold). */
+const WFL_CSS = `
+.wfl{padding:calc(env(safe-area-inset-top) + 28px) 0 calc(env(safe-area-inset-bottom) + 28px)}
+.wfl-bg{position:fixed;inset:0;z-index:-1;overflow:hidden;background:#050505}
+.wfl-carbon{position:absolute;inset:0;opacity:.5;background-image:
+  linear-gradient(27deg,#0d0d0f 5px,transparent 5px),linear-gradient(207deg,#0d0d0f 5px,transparent 5px),
+  linear-gradient(27deg,#141416 5px,transparent 5px),linear-gradient(207deg,#141416 5px,transparent 5px);
+  background-size:10px 10px;background-position:0 5px,5px 0,0 10px,5px 5px;background-color:#070708}
+.wfl-glow{position:absolute;border-radius:50%;filter:blur(70px)}
+.wfl-glow-top{top:-140px;left:50%;transform:translateX(-50%);width:420px;height:300px;background:rgba(245,166,35,.13)}
+.wfl-glow-bottom{bottom:-180px;right:-120px;width:380px;height:320px;background:rgba(245,166,35,.10)}
+.wfl-streak{position:absolute;height:2px;transform:rotate(-38deg);transform-origin:center;
+  background:linear-gradient(90deg,transparent,rgba(245,166,35,.75) 45%,#FFD27A 55%,transparent);
+  box-shadow:0 0 12px rgba(245,166,35,.35)}
+.wfl-streak-thin{height:1px;opacity:.55;box-shadow:none}
+.wfl-shard{position:absolute;width:70%;aspect-ratio:1.6;transform:rotate(-38deg);
+  background:linear-gradient(180deg,rgba(255,255,255,.035),transparent 60%);border-top:1px solid rgba(245,166,35,.14)}
+.wfl-w{position:absolute;left:50%;top:52%;width:150%;max-width:760px;transform:translate(-50%,-50%);color:rgba(245,166,35,.07)}
+.wfl-rule{display:block;width:44px;height:2px;margin:14px auto 0;border-radius:2px;
+  background:linear-gradient(90deg,#B9791A,#FFD27A,#B9791A);box-shadow:0 0 10px rgba(245,166,35,.5)}
+.wfl-card{position:relative;padding:22px 18px;border-radius:24px;
+  background:linear-gradient(180deg,rgba(24,24,27,.72),rgba(10,10,12,.78));
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  border:1px solid rgba(245,166,35,.38);
+  box-shadow:0 0 0 1px rgba(255,255,255,.03) inset,0 0 38px -10px rgba(245,166,35,.32),0 24px 50px -24px #000}
+.wfl-field{position:relative;display:block}
+.wfl-icon{position:absolute;left:16px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:#B8B8C0;pointer-events:none}
+.wfl-input{width:100%;height:54px;padding:0 16px 0 46px;border-radius:14px;color:#fff;font-size:16px;
+  background:rgba(8,8,10,.85);border:1px solid rgba(255,255,255,.10);outline:none;
+  transition:border-color .15s,box-shadow .15s}
+.wfl-input::placeholder{color:#7C7C86}
+.wfl-input:focus{border-color:rgba(245,166,35,.65);box-shadow:0 0 0 3px rgba(245,166,35,.14)}
+.wfl-input[aria-invalid="true"]{border-color:rgba(248,113,113,.7)}
+.wfl-input:-webkit-autofill{-webkit-text-fill-color:#fff;box-shadow:0 0 0 1000px #0a0a0c inset;caret-color:#fff}
+.wfl-error{margin:6px 4px 0;font-size:12px;color:#F87171}
+.wfl-btn{display:flex;align-items:center;justify-content:center;width:100%;height:56px;margin-top:6px;border-radius:999px;
+  font-size:17px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#141006;
+  background:linear-gradient(180deg,#FFD27A 0%,#F5A623 48%,#C9821A 100%);
+  border:1px solid rgba(255,226,160,.85);
+  box-shadow:0 0 0 1px rgba(245,166,35,.35),0 0 26px rgba(245,166,35,.45),0 10px 24px -10px rgba(245,166,35,.6),inset 0 1px 0 rgba(255,255,255,.55);
+  transition:transform .1s,filter .15s}
+.wfl-btn:hover{filter:brightness(1.06)}
+.wfl-btn:active{transform:scale(.985)}
+.wfl-btn:disabled{opacity:.6}
+.wfl-btn:focus-visible,.wfl a:focus-visible{outline:2px solid #FFD27A;outline-offset:3px}
+@media (max-height:640px){.wfl{padding-top:calc(env(safe-area-inset-top) + 12px)}.wfl .mt-9{margin-top:20px}}
+@media (prefers-reduced-motion:reduce){.wfl-btn{transition:none}}
+`;
