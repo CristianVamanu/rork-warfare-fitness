@@ -281,7 +281,10 @@ export default function LoginClient({
 
       <p className="text-center text-sm text-text-secondary mt-6">
         New here?{' '}
-        <Link href="/onboarding" className="text-accent font-medium hover:underline">
+        {/* Underline only for a real pointer: on a phone the first touch
+            "sticks" as a hover, which drew the underline and nothing else,
+            so the tap looked ignored. A touch dims the link at once instead. */}
+        <Link href="/onboarding" prefetch className="text-accent font-medium [@media(hover:hover)]:hover:underline active:opacity-60">
           Create account
         </Link>
       </p>

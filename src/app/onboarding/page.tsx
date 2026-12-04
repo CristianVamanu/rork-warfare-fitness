@@ -21,6 +21,7 @@ import { trackEvent } from '@/lib/analytics';
 import { estimateNutritionTargets, calculateBmi, estimateWeightGoalTimeline, isMinor, type NutritionTargets, type WeightGoalTimeline } from '@/lib/tdee';
 import { lbsToKg, kgToLbs, cmToFtIn, ftInToCm } from '@/lib/utils';
 import { RulerPicker } from '@/components/ui/RulerPicker';
+import { funnelHit } from '@/lib/funnel';
 import { MOCK_PROGRAMS, pickBestProgram } from '@/lib/programs';
 import { buildProgramMarketing, type ProgramMarketing } from '@/lib/programMarketing';
 import type { MatchedProgram } from '@/lib/programMatch';
@@ -201,6 +202,11 @@ function OnboardingPageInner() {
   const { user, loading: authLoading, refreshProfile } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
+
+  // Counted as a visit, once per session. The site menu used to do this
+  // from above the quiz; with the menu gone from onboarding the count is kept
+  // here, so the funnel still has "visited" for people who land on the quiz.
+  useEffect(() => { funnelHit('visit'); }, []);
 
   // Read once per mount — every field below seeds its initial value from
   // this instead of each calling localStorage separately.
