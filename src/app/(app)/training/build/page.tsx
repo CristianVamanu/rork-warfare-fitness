@@ -5,10 +5,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { Reorder, useDragControls } from 'framer-motion';
 import { useRouter, useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
+import Link from 'next/link';
 import { Header } from '@/components/layout/Header';
 import { ChevronLeft, ChevronRight, Dumbbell, X, CalendarDays, RefreshCw, Pencil, Plus, CheckCircle2, Loader2, Play, GripVertical } from 'lucide-react';
 import { ExercisePicker } from '@/components/workout/ExercisePicker';
-import { AiProgramWizard, MEDICAL_NOTE } from '@/components/workout/AiProgramWizard';
+import { AiProgramWizard, StepBar, MEDICAL_NOTE } from '@/components/workout/AiProgramWizard';
+import { describeAnswers } from '@/lib/aiProgram';
 import type { BuildAnswers } from '@/lib/aiProgram';
 import type { ExerciseVideo } from '@/types';
 import { ExerciseListEditor, ExerciseNameList } from '@/components/workout/ExerciseListEditor';
@@ -41,8 +43,14 @@ export default function BuildProgramPage() {
   const editId = useSearchParams().get('id');
   const { user, profile } = useAuth();
   // A new program starts with the AI's questions; editing one goes straight to the week.
-  const [phase, setPhase] = useState<'ask' | 'review'>(editId ? 'review' : 'ask');
+  // ask (screens 1-4) → review (screen 5) → saved. "edit" is the full editor,
+  // reached from the review ("Customise") or by opening a saved program.
+  const [phase, setPhase] = useState<'ask' | 'review' | 'edit' | 'saved'>(editId ? 'edit' : 'ask');
+  const [step, setStep] = useState(0);
   const [built, setBuilt] = useState<BuildAnswers | null>(null);
+  // The answers survive going back from the review, so nothing is re-picked.
+  const [lastAnswers, setLastAnswers] = useState<BuildAnswers | null>(null);
+  const [savedId, setSavedId] = useState<string | null>(null);
   const names = useExerciseNames();
   const [name, setName] = useState('');
   const [weeks, setWeeks] = useState(8);
@@ -116,16 +124,16 @@ export default function BuildProgramPage() {
 
   // What the member already told us in onboarding, as the wizard's starting answers.
   const defaults: Partial<BuildAnswers> = {
-    goal: profile?.fitnessGoal === 'military-prep' ? 'general-fitness' : profile?.fitnessGoal,
+    goal: profile?.fitnessGoal === 'military-prep' ? 'endurance' : profile?.fitnessGoal === 'recomposition' ? 'lose-fat' : profile?.fitnessGoal,
     experience: profile?.experience,
     daysPerWeek: (profile as { trainingDays?: number } | null)?.trainingDays,
-    equipment: profile?.equipment === 'home' ? 'home-gym' : profile?.equipment === 'minimal' ? 'bodyweight' : profile?.equipment,
+    kit: profile?.equipment === 'home' ? ['dumbbells', 'barbell'] : profile?.equipment === 'minimal' ? ['bodyweight'] : profile?.equipment === 'full-gym' ? ['dumbbells', 'barbell', 'machines'] : undefined,
   };
   const onBuilt = (program: { name: string; weeks: number; schedule: CustomDay[] }, answers: BuildAnswers) => {
     setName(program.name); setWeeks(program.weeks);
     setWeek(DAY_NAMES.map((_, i) => { const d = program.schedule[i]; return d && !d.isRest ? { label: d.label, isRest: false, exercises: d.exercises } : { label: '', isRest: true, exercises: [] }; }));
     setOpen(Math.max(0, program.schedule.findIndex((d) => !d.isRest)));
-    setEditing(false); setBuilt(answers); setPhase('review');
+    setEditing(false); setBuilt(answers); setLastAnswers(answers); setPhase('review');
     window.scrollTo({ top: 0 });
   };
 
@@ -139,8 +147,8 @@ export default function BuildProgramPage() {
     try {
       const { id } = await api('POST', '/api/programs/custom', { ...value, ...(editId ? { id: editId } : {}) });
       invalidateProgramsCache();
-      toast.success(editId ? 'Program updated' : 'Program created');
-      router.replace(`/training/${id}`);
+      if (editId) { toast.success('Program updated'); router.replace(`/training/${id}`); return; }
+      setSavedId(id ?? null); setPhase('saved'); window.scrollTo({ top: 0 });
     } catch (e) { toast.error((e as Error).message); }
     finally { setBusy(''); }
   };
@@ -158,10 +166,15 @@ export default function BuildProgramPage() {
   return (
     <div className="min-h-screen pb-28">
       {/* The app's own header, as on every other screen. */}
-      <Header title={editId ? 'Edit Workout' : 'Workout Builder'} showBack />
+      <Header title={editId ? 'Edit Workout' : 'Workout Builder'} showBack onBack={phase === 'ask' && step > 0 ? () => setStep(step - 1) : phase === 'review' ? () => { setPhase('ask'); setStep(3); } : phase === 'edit' && built ? () => setPhase('review') : undefined} />
       <div className="px-4 py-3 space-y-2 max-w-2xl mx-auto">
         {loading ? <div className="h-40 rounded-[22px] bg-surface-elevated animate-pulse" /> : phase === 'ask' ? (
-          <AiProgramWizard defaults={defaults} onBuilt={onBuilt} />
+          <AiProgramWizard defaults={defaults} initial={lastAnswers} step={step} onStep={(n) => { setStep(n); window.scrollTo({ top: 0 }); }} onBuilt={onBuilt} />
+        ) : phase === 'review' && built ? (
+          <PlanReview name={name} answers={built} week={week} weeks={weeks} demos={demos} onDemo={setDemo} busy={busy === 'save'}
+            onSave={save} onCustomise={() => setPhase('edit')} onChange={() => { setPhase('ask'); setStep(0); }} />
+        ) : phase === 'saved' ? (
+          <SavedCard name={name} id={savedId} />
         ) : (
           <>
             <div className="flex items-center gap-2">
@@ -282,7 +295,7 @@ export default function BuildProgramPage() {
             {built && (
               <p className="text-[11px] leading-relaxed text-text-tertiary text-center">
                 Built by AI from our exercise library{built.avoidAreas.length > 0 ? ', leaving out the areas you flagged' : ''}. {MEDICAL_NOTE}{' '}
-                <button type="button" onClick={() => { setPhase('ask'); setBuilt(null); }} className="font-bold text-accent underline underline-offset-2">Change my answers</button>
+                <button type="button" onClick={() => setPhase('review')} className="font-bold text-accent underline underline-offset-2">Back to the summary</button>
               </p>
             )}
             <p className="text-[11px] text-text-tertiary text-center">One week, repeated for {weeks} weeks · {trainingDays} training {trainingDays === 1 ? 'day' : 'days'}, {7 - trainingDays} rest · only you can see it</p>
@@ -302,6 +315,95 @@ export default function BuildProgramPage() {
 
       {preview && <ProgramPreview name={name} weeks={weeks} week={week} demos={demos} onDemo={setDemo} onClose={() => setPreview(false)} />}
       {demo && <DemoOverlay demo={demo} onClose={() => setDemo(null)} />}
+    </div>
+  );
+}
+
+/** Screen 5: the plan in one card, every training day's exercises, and Save. */
+function PlanReview({ name, answers, week, weeks, demos, onDemo, busy, onSave, onCustomise, onChange }: {
+  name: string; answers: BuildAnswers; week: CustomDay[]; weeks: number; demos: Map<string, Demo>; onDemo: (d: Demo) => void;
+  busy: boolean; onSave: () => void; onCustomise: () => void; onChange: () => void;
+}) {
+  const d = describeAnswers(answers);
+  const days = week.map((day, i) => ({ day, i })).filter(({ day }) => !day.isRest);
+  const allNames = [...new Set(days.flatMap(({ day }) => day.exercises.map((e) => e.name)))];
+  const hero = allNames.map((n) => demos.get(exerciseKey(n))).find((x) => x?.thumb || x?.video);
+  return (
+    <div className="space-y-3">
+      <StepBar step={5} />
+      <div className="rounded-[24px] p-4" style={GLOW}>
+        <h2 className="text-[22px] font-black text-white leading-tight">Review your plan</h2>
+        <p className="text-[14px] text-text-secondary mt-1">You’re all set! Here’s your workout plan.</p>
+
+        <div className="mt-4 rounded-2xl p-3 flex gap-3" style={ROW}>
+          <span className="w-[88px] h-[88px] rounded-xl overflow-hidden flex-shrink-0 relative flex items-center justify-center bg-surface-elevated border border-white/10">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {hero?.thumb ? <img src={hero.thumb} alt="" className="absolute inset-0 w-full h-full object-cover" />
+              : hero?.video ? <video src={`${hero.video}#t=0.1`} preload="metadata" muted playsInline className="absolute inset-0 w-full h-full object-cover" />
+              : <Dumbbell className="w-8 h-8 text-accent" />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[17px] font-black text-white leading-tight">{name}</p>
+            <p className="text-[12px] text-text-secondary mt-1">{d.minutes} · {d.intensity} · {d.days}</p>
+            <div className="flex flex-wrap gap-1.5 mt-2">
+              {[d.goal, d.style, `${weeks} weeks`].map((t) => <span key={t} className="px-2 py-0.5 rounded-full text-[11px] font-semibold text-accent" style={{ border: '1px solid rgb(var(--accent-rgb) / .4)' }}>{t}</span>)}
+            </div>
+            <p className="text-[11px] text-text-tertiary mt-1.5 truncate">Equipment: {d.kit}</p>
+          </div>
+        </div>
+
+        <p className="text-[13px] font-bold text-white mt-4">Exercises include:</p>
+        <div className="flex flex-wrap gap-1.5 mt-2">
+          {allNames.slice(0, 6).map((n) => <span key={n} className="px-2.5 py-1 rounded-full text-[12px] font-semibold text-white bg-surface-elevated border border-white/10">{n}</span>)}
+          {allNames.length > 6 && <span className="px-2.5 py-1 rounded-full text-[12px] font-semibold text-text-secondary bg-surface-elevated border border-white/10">+{allNames.length - 6} more</span>}
+        </div>
+      </div>
+
+      {days.map(({ day, i }) => (
+        <div key={i} className="rounded-[20px] p-3.5" style={GLOW}>
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="text-[15px] font-black text-white">{DAY_NAMES[i]}</p>
+            <p className="text-xs font-bold text-accent truncate">{day.label}</p>
+          </div>
+          <ul className="mt-2">
+            {day.exercises.map((e, k) => (
+              <li key={k} className="flex items-center gap-3 py-1.5 border-b border-white/5 last:border-0">
+                <DemoThumb demo={demos.get(exerciseKey(e.name))} onDemo={onDemo} className="w-12 h-9" />
+                <span className="flex-1 min-w-0">
+                  <span className="block text-sm font-semibold text-white truncate">{e.name}</span>
+                  <span className="block text-[11px] text-text-tertiary">{restLabel(e.restSeconds)} rest</span>
+                </span>
+                <span className="text-[13px] font-bold text-white tabular-nums flex-shrink-0">{e.sets} × {repsText(e)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+
+      <button type="button" onClick={onSave} disabled={busy} className="w-full h-14 rounded-full ws-cta font-black text-[17px] flex items-center justify-center gap-2 disabled:opacity-60">
+        {busy ? <Loader2 className="w-5 h-5 animate-spin" /> : <>Save Workout <CheckCircle2 className="w-5 h-5" /></>}
+      </button>
+      <div className="flex gap-2">
+        <button type="button" onClick={onCustomise} className="flex-1 h-11 rounded-full text-[13px] font-bold text-accent" style={{ border: '1px solid rgb(var(--accent-rgb) / .5)' }}>Customise exercises</button>
+        <button type="button" onClick={onChange} className="flex-1 h-11 rounded-full text-[13px] font-bold text-text-secondary" style={ROW}>Change my answers</button>
+      </div>
+      <p className="text-[11px] leading-relaxed text-text-tertiary text-center">Built by AI from our exercise library{answers.avoidAreas.length > 0 ? ', leaving out the areas you flagged' : ''}. Only you can see it. {MEDICAL_NOTE}</p>
+    </div>
+  );
+}
+
+/** After Save: the program is the member's, and one tap starts it. */
+function SavedCard({ name, id }: { name: string; id: string | null }) {
+  return (
+    <div className="space-y-3">
+      <StepBar step={5} />
+      <div className="rounded-[24px] p-6 text-center space-y-3" style={GLOW} role="status">
+        <span className="mx-auto w-16 h-16 rounded-full flex items-center justify-center bg-gradient-accent text-black shadow-glow-sm"><CheckCircle2 className="w-8 h-8" /></span>
+        <h2 className="text-[22px] font-black text-white">Workout saved</h2>
+        <p className="text-sm text-text-secondary"><b className="text-white">{name}</b> is in your programs. Open it to start, or find it any time under Training.</p>
+        {id && <Link href={`/training/${id}`} className="ws-cta w-full h-14 rounded-full font-black text-[17px] flex items-center justify-center gap-2">Open my program <ChevronRight className="w-5 h-5" /></Link>}
+        <Link href="/training" className="block text-sm font-bold text-accent">Back to Training</Link>
+      </div>
     </div>
   );
 }

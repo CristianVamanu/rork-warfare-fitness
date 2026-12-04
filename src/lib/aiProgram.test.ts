@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { AREAS, FOCUS, WEEKLY_BUILDS, weekKey, cleanAnswers, candidateExercises, equipmentTier, limitsFor, buildPrompt, sanitizeAiProgram, type BuildAnswers, type LibraryExercise } from './aiProgram';
+import { AREAS, STYLES, GOALS, WEEKLY_BUILDS, weekKey, cleanAnswers, cleanKit, kitAllows, describeAnswers, candidateExercises, limitsFor, buildPrompt, sanitizeAiProgram, type BuildAnswers, type LibraryExercise } from './aiProgram';
 
 const LIB: LibraryExercise[] = [
   { name: 'Barbell Bench Press', muscleGroups: ['chest'], equipment: ['barbell'] },
@@ -17,46 +17,57 @@ const LIB: LibraryExercise[] = [
   { name: 'Dumbbell Curl', muscleGroups: ['biceps'], equipment: ['dumbbell'] },
   { name: 'Goblet Squat', aliases: ['DB Goblet Squat'], muscleGroups: ['legs'], equipment: ['dumbbell'] },
 ];
-const A = (over: Partial<BuildAnswers> = {}): BuildAnswers => cleanAnswers({ goal: 'build-muscle', experience: 'intermediate', daysPerWeek: 3, minutes: 60, equipment: 'full-gym', weeks: 8, ...over });
+const GYM = ['dumbbells', 'barbell', 'machines', 'bands'];
+const A = (over: Partial<BuildAnswers> = {}): BuildAnswers => cleanAnswers({ goal: 'build-muscle', style: 'full-body', experience: 'intermediate', daysPerWeek: 3, minutes: 60, kit: GYM, weeks: 8, ...over });
 const names = (l: LibraryExercise[]) => l.map((e) => e.name);
 const day = (label: string, ex: unknown[]) => ({ label, isRest: false, exercises: ex });
 const rest = { label: 'Rest', isRest: true, exercises: [] };
 
 describe('answers', () => {
   it('tidies whatever is posted', () => {
-    const a = cleanAnswers({ goal: 'nonsense', daysPerWeek: 99, minutes: 47, focus: ['chest', 'chest', 'wings', 'back', 'legs', 'core'], avoidAreas: ['knee', 'spleen'], weeks: 7 });
-    expect(a).toMatchObject({ goal: 'general-fitness', experience: 'beginner', daysPerWeek: 6, minutes: 45, equipment: 'full-gym', weeks: 8 });
-    expect(a.focus).toEqual(['chest', 'back', 'legs']);
+    const a = cleanAnswers({ goal: 'nonsense', style: 'legs-only', daysPerWeek: 99, minutes: 47, kit: ['machines', 'jetpack', 'machines'], avoidAreas: ['knee', 'spleen'], weeks: 7 });
+    expect(a).toMatchObject({ goal: 'general-fitness', style: 'full-body', experience: 'beginner', daysPerWeek: 6, minutes: 30, kit: ['machines'], weeks: 8 });
     expect(a.avoidAreas).toEqual(['knee']);
-    expect(cleanAnswers(null).daysPerWeek).toBe(3);
+    expect(cleanAnswers(null)).toMatchObject({ daysPerWeek: 3, kit: ['bodyweight'] });
+  });
+  it('bodyweight only means nothing else; any real kit replaces it', () => {
+    expect(cleanKit(['bodyweight'])).toEqual(['bodyweight']);
+    expect(cleanKit([])).toEqual(['bodyweight']);
+    expect(cleanKit(['bodyweight', 'dumbbells'])).toEqual(['dumbbells']);
+    expect(cleanKit(['bands', 'dumbbells'])).toEqual(['dumbbells', 'bands']);
+  });
+  it('has the five goals and four styles of the screens, and describes the answers', () => {
+    expect(GOALS.map((g) => g.label)).toEqual(['Build muscle', 'Lose weight', 'Get stronger', 'Improve endurance', 'Be more active']);
+    expect(STYLES.map((g) => g.label)).toEqual(['Full Body', 'Upper Body', 'Lower Body', 'Core Focus']);
+    expect(describeAnswers(A({ minutes: 30, daysPerWeek: 3, kit: ['dumbbells', 'bands'] }))).toMatchObject({ goal: 'Build muscle', style: 'Full Body', minutes: '30 min', days: '3× per week', kit: 'Dumbbells, Resistance bands', intensity: 'Moderate' });
   });
 });
 
 describe('the menu', () => {
-  it('only offers what the member has the kit for', () => {
-    expect(equipmentTier({ name: 'Dumbbell Bench Press' })).toBe(1);
-    expect(equipmentTier({ name: 'Barbell Bench Press' })).toBe(2);
-    expect(equipmentTier({ name: 'Lat Pulldown' })).toBe(3);
-    expect(equipmentTier({ name: 'Push-Up', equipment: ['bodyweight'] })).toBe(0);
-    expect(names(candidateExercises(LIB, A({ equipment: 'bodyweight' })))).toEqual(['Push-Up', 'Glute Bridge', 'Dead Bug']);
-    const db = names(candidateExercises(LIB, A({ equipment: 'dumbbells' })));
-    expect(db).toContain('Dumbbell Bench Press');
-    expect(db).not.toContain('Barbell Bench Press');
-    expect(db).not.toContain('Leg Press');
-    expect(candidateExercises(LIB, A())).toHaveLength(LIB.length);
+  it('only offers what the member has the kit for, item by item', () => {
+    const only = (kit: string[]) => names(candidateExercises(LIB, A({ kit: kit as BuildAnswers['kit'] })));
+    expect(only(['bodyweight'])).toEqual(['Push-Up', 'Glute Bridge', 'Dead Bug']);
+    const db = only(['dumbbells']);
+    for (const n of ['Dumbbell Bench Press', 'Dumbbell Shoulder Press', 'Dumbbell Curl', 'Goblet Squat', 'Push-Up']) expect(db).toContain(n);
+    for (const n of ['Barbell Bench Press', 'Back Squat', 'Leg Press', 'Lat Pulldown', 'Seated Cable Row']) expect(db).not.toContain(n);
+    const bb = only(['barbell']);
+    expect(bb).toContain('Barbell Bench Press'); expect(bb).toContain('Back Squat'); expect(bb).not.toContain('Dumbbell Bench Press'); expect(bb).not.toContain('Leg Press');
+    const m = only(['machines']);
+    expect(m).toContain('Leg Press'); expect(m).toContain('Lat Pulldown'); expect(m).not.toContain('Barbell Bench Press'); expect(m).not.toContain('Dumbbell Bench Press');
+    expect(only(['bands'])).toEqual(['Push-Up', 'Glute Bridge', 'Dead Bug']);
+    expect(only(GYM)).toHaveLength(LIB.length);
   });
 
   it('does not trust a bodyweight tag: anything needing a bench, a bar or weights is not bodyweight', () => {
-    const tagged = (name: string) => equipmentTier({ name, equipment: ['bodyweight'] });
-    for (const n of ['Bulgarian Split Squat', 'Step-Up', 'Hip Thrust', 'Bench Dip', 'Incline Push-Up on Bench', 'Seated Calf Raise']) expect(tagged(n)).toBeGreaterThanOrEqual(1);
-    for (const n of ['Pull-Up', 'Chin-Up', 'Hanging Leg Raise', 'Dips', 'Inverted Row']) expect(tagged(n)).toBeGreaterThanOrEqual(2);
-    for (const n of ['Lateral Raise', 'Hammer Curl', 'Goblet Squat', 'Weighted Sit-Up', 'Romanian Deadlift']) expect(equipmentTier({ name: n })).toBeGreaterThanOrEqual(1);
-    for (const n of ['Push-Up', 'Bodyweight Squat', 'Walking Lunge', 'Reverse Lunge', 'Glute Bridge', 'Plank', 'Mountain Climbers', 'Burpee', 'Dead Bug', 'Wall Sit']) expect(tagged(n)).toBe(0);
-    // Nothing says what it needs: gym only, never assumed to be equipment-free.
-    expect(equipmentTier({ name: 'Zercher Something' })).toBe(3);
-    expect(equipmentTier({ name: 'Abs: Exercise of Choice' })).toBe(3);
-    const lib = [...LIB, { name: 'Bulgarian Split Squat', muscleGroups: ['legs'], equipment: ['bodyweight'] }, { name: 'Step-Up', muscleGroups: ['legs'], equipment: [] }, { name: 'Pull-Up', muscleGroups: ['back'], equipment: ['bodyweight'] }];
-    expect(names(candidateExercises(lib, A({ equipment: 'bodyweight' })))).toEqual(['Push-Up', 'Glute Bridge', 'Dead Bug']);
+    const bw = (name: string, equipment: string[] = ['bodyweight']) => kitAllows({ name, equipment }, ['bodyweight']);
+    for (const n of ['Bulgarian Split Squat', 'Step-Up', 'Hip Thrust', 'Bench Dip', 'Seated Calf Raise', 'Pull-Up', 'Chin-Up', 'Hanging Leg Raise', 'Dips', 'Lateral Raise', 'Hammer Curl', 'Goblet Squat', 'Weighted Sit-Up', 'Romanian Deadlift', 'Zercher Something', 'Abs: Exercise of Choice']) expect(bw(n)).toBe(false);
+    for (const n of ['Push-Up', 'Diamond Push Up', 'Bodyweight Squat', 'Walking Lunge', 'Glute Bridge', 'Plank', 'Mountain Climbers', 'Burpee', 'Bear Crawl', 'Dead Bug', 'Wall Sit']) expect(bw(n)).toBe(true);
+    // A pull-up bar comes with a barbell rack or a gym; dumbbells alone do not give you one.
+    expect(kitAllows({ name: 'Pull-Up' }, ['dumbbells'])).toBe(false);
+    expect(kitAllows({ name: 'Pull-Up' }, ['barbell'])).toBe(true);
+    // A band exercise needs a band.
+    expect(kitAllows({ name: 'Band Pull-Apart' }, ['dumbbells'])).toBe(false);
+    expect(kitAllows({ name: 'Band Pull-Apart' }, ['bands'])).toBe(true);
   });
 
   it('leaves out everything that loads a flagged area', () => {
@@ -70,9 +81,8 @@ describe('the menu', () => {
     for (const n of ['Back Squat', 'Romanian Deadlift', 'Seated Cable Row', 'Goblet Squat']) expect(back).not.toContain(n);
   });
 
-  it('offers eight areas and eight focus choices (even grids), and treats elbow and wrist alike', () => {
+  it('offers eight areas (an even grid), and treats elbow and wrist alike', () => {
     expect(AREAS).toHaveLength(8);
-    expect(FOCUS).toHaveLength(8);
     for (const area of ['elbow', 'wrist'] as const) {
       const left = names(candidateExercises(LIB, A({ avoidAreas: [area] })));
       for (const n of ['Barbell Bench Press', 'Dumbbell Curl', 'Seated Cable Row', 'Push-Up']) expect(left).not.toContain(n);
@@ -100,6 +110,8 @@ describe('limits and prompt', () => {
   it('scale with experience and session length', () => {
     expect(limitsFor(A({ experience: 'beginner', minutes: 90 }))).toMatchObject({ maxExercises: 6, maxSets: 3, minReps: 8 });
     expect(limitsFor(A({ experience: 'advanced', minutes: 30 }))).toMatchObject({ maxExercises: 4, maxSets: 5 });
+    expect(limitsFor(A({ minutes: 15 }))).toMatchObject({ maxExercises: 3, minExercises: 2, maxSets: 2 });
+    expect(limitsFor(A({ goal: 'endurance' }))).toMatchObject({ maxReps: 25, maxRest: 90 });
     expect(limitsFor(A({ goal: 'strength', experience: 'advanced' }))).toMatchObject({ minReps: 3, maxRest: 240 });
   });
   it('lists only the menu and names what was removed', () => {

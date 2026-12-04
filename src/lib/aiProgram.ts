@@ -22,24 +22,31 @@ import { DAY_NAMES, readReps, type CustomDay, type CustomExercise, type CustomPr
 
 export const GOALS = [
   { id: 'build-muscle', label: 'Build muscle', hint: 'Size and shape' },
-  { id: 'lose-fat', label: 'Lose fat', hint: 'Burn fat, keep muscle' },
+  { id: 'lose-fat', label: 'Lose weight', hint: 'Burn fat, keep muscle' },
   { id: 'strength', label: 'Get stronger', hint: 'Lift more on the big lifts' },
-  { id: 'recomposition', label: 'Lean and toned', hint: 'Lose fat, build muscle' },
-  { id: 'general-fitness', label: 'General fitness', hint: 'Feel and move better' },
+  { id: 'endurance', label: 'Improve endurance', hint: 'Keep going for longer' },
+  { id: 'general-fitness', label: 'Be more active', hint: 'Feel and move better' },
 ] as const;
+export const STYLES = [
+  { id: 'full-body', label: 'Full Body', hint: 'Balanced' },
+  { id: 'upper-body', label: 'Upper Body', hint: 'Arms & Back' },
+  { id: 'lower-body', label: 'Lower Body', hint: 'Legs & Glutes' },
+  { id: 'core', label: 'Core Focus', hint: 'Abs & Core' },
+] as const;
+/** Kit a member can tick. Bodyweight is "nothing else": ticking it clears the rest. */
+export const KIT = [
+  { id: 'dumbbells', label: 'Dumbbells' },
+  { id: 'barbell', label: 'Barbell' },
+  { id: 'machines', label: 'Machines' },
+  { id: 'bands', label: 'Resistance bands' },
+  { id: 'bodyweight', label: 'Bodyweight only' },
+] as const;
+/** "Intensity" on screen; it sets the volume, rep ranges and exercise choice the way experience does. */
 export const EXPERIENCE = [
-  { id: 'beginner', label: 'Beginner', hint: 'New, or back after a long break' },
-  { id: 'intermediate', label: 'Intermediate', hint: 'Training steadily for 6+ months' },
-  { id: 'advanced', label: 'Advanced', hint: 'Years of consistent lifting' },
+  { id: 'beginner', label: 'Beginner / Light', hint: 'New, or back after a break' },
+  { id: 'intermediate', label: 'Moderate', hint: 'Training steadily for 6+ months' },
+  { id: 'advanced', label: 'Advanced / Intense', hint: 'Years of consistent lifting' },
 ] as const;
-export const EQUIPMENT = [
-  { id: 'full-gym', label: 'Full gym', hint: 'Machines, cables, barbells, dumbbells' },
-  { id: 'home-gym', label: 'Home gym', hint: 'Barbell, rack, bench, dumbbells' },
-  { id: 'dumbbells', label: 'Dumbbells only', hint: 'Dumbbells and a bench' },
-  { id: 'bodyweight', label: 'Bodyweight', hint: 'No equipment' },
-] as const;
-// Eight of each, so the two-column pickers have no odd box left over.
-export const FOCUS = ['chest', 'back', 'shoulders', 'arms', 'legs', 'glutes', 'core', 'calves'] as const;
 export const AREAS = [
   { id: 'shoulder', label: 'Shoulder' },
   { id: 'elbow', label: 'Elbow' },
@@ -50,21 +57,24 @@ export const AREAS = [
   { id: 'knee', label: 'Knee' },
   { id: 'ankle', label: 'Ankle or foot' },
 ] as const;
-export const MINUTES = [30, 45, 60, 75, 90] as const;
+export const MINUTES = [15, 20, 30, 45, 60, 90] as const;
+export const DAYS = [2, 3, 4, 5, 6] as const;
 export const WEEKS = [4, 6, 8, 12] as const;
 
 export type GoalId = typeof GOALS[number]['id'];
+export type StyleId = typeof STYLES[number]['id'];
+export type KitId = typeof KIT[number]['id'];
 export type ExperienceId = typeof EXPERIENCE[number]['id'];
-export type EquipmentId = typeof EQUIPMENT[number]['id'];
 export type AreaId = typeof AREAS[number]['id'];
 
 export interface BuildAnswers {
   goal: GoalId;
+  style: StyleId;
+  /** What the member has. ['bodyweight'] means nothing at all. */
+  kit: KitId[];
   experience: ExperienceId;
   daysPerWeek: number;
   minutes: number;
-  equipment: EquipmentId;
-  focus: string[];
   /** Areas to leave out completely (pain, injury, told to rest it). */
   avoidAreas: AreaId[];
   weeks: number;
@@ -74,6 +84,14 @@ export interface LibraryExercise { name: string; aliases?: string[]; muscleGroup
 
 const oneOf = <T extends string>(v: unknown, list: readonly { id: T }[], fallback: T): T => (list.some((x) => x.id === v) ? (v as T) : fallback);
 const clamp = (v: unknown, lo: number, hi: number, fallback: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : fallback; };
+const label = <T extends string>(list: readonly { id: T; label: string }[], id: T) => list.find((x) => x.id === id)?.label ?? id;
+
+/** Bodyweight only on its own; otherwise the ticked kit. Nothing ticked reads as bodyweight. */
+export function cleanKit(v: unknown): KitId[] {
+  const picked = [...new Set((Array.isArray(v) ? v : []).map(String).filter((k) => KIT.some((x) => x.id === k)))] as KitId[];
+  const real = picked.filter((k) => k !== 'bodyweight');
+  return real.length ? KIT.map((k) => k.id as KitId).filter((k) => (real as KitId[]).includes(k)) : ['bodyweight'];
+}
 
 /** Whatever was posted, as valid answers. Never throws. */
 export function cleanAnswers(input: unknown): BuildAnswers {
@@ -81,13 +99,25 @@ export function cleanAnswers(input: unknown): BuildAnswers {
   const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
   return {
     goal: oneOf(s.goal, GOALS, 'general-fitness'),
+    style: oneOf(s.style, STYLES, 'full-body'),
+    kit: cleanKit(s.kit),
     experience: oneOf(s.experience, EXPERIENCE, 'beginner'),
     daysPerWeek: clamp(s.daysPerWeek, 2, 6, 3),
-    minutes: (MINUTES as readonly number[]).includes(Number(s.minutes)) ? Number(s.minutes) : 45,
-    equipment: oneOf(s.equipment, EQUIPMENT, 'full-gym'),
-    focus: [...new Set(list(s.focus).filter((f) => (FOCUS as readonly string[]).includes(f)))].slice(0, 3),
+    minutes: (MINUTES as readonly number[]).includes(Number(s.minutes)) ? Number(s.minutes) : 30,
     avoidAreas: [...new Set(list(s.avoidAreas).filter((a) => AREAS.some((x) => x.id === a)))] as AreaId[],
     weeks: (WEEKS as readonly number[]).includes(Number(s.weeks)) ? Number(s.weeks) : 8,
+  };
+}
+
+/** A plain-English line per answer, for the review screen. */
+export function describeAnswers(a: BuildAnswers) {
+  return {
+    goal: label(GOALS, a.goal),
+    style: label(STYLES, a.style),
+    intensity: label(EXPERIENCE, a.experience),
+    kit: a.kit.map((k) => label(KIT, k)).join(', '),
+    minutes: `${a.minutes} min`,
+    days: `${a.daysPerWeek}× per week`,
   };
 }
 
@@ -110,23 +140,35 @@ const DUMBBELL_MOVE = /lateral raise|front raise|rear delt|reverse fly|\bfly\b|f
 const WEIGHTED = /weighted|loaded|with (a )?(plate|vest|weight)|holding/i;
 
 /**
- * The least equipment an exercise needs: 0 none, 1 dumbbells and a bench,
- * 2 home gym (barbell, rack, pull-up bar), 3 full gym. When nothing says
- * what it needs, it is treated as full gym: left out is the safe mistake.
+ * What an exercise needs, as alternatives: it can be done if ANY one of the
+ * returned kit lists is fully owned. [] inside means "nothing". When nothing
+ * says what it needs, it needs a gym ("machines"): left out is the safe
+ * mistake, and the reason a member who ticked "bodyweight only" was given a
+ * Bulgarian split squat before.
  */
-export function equipmentTier(e: LibraryExercise): 0 | 1 | 2 | 3 {
+export function kitOptions(e: LibraryExercise): KitId[][] {
   const name = e.name.toLowerCase();
   const eq = (e.equipment ?? []).map((x) => String(x).toLowerCase()).filter((x) => x && !/body|none|no equipment|mat\b|floor/.test(x));
   const all = `${name} ${eq.join(' ')}`;
-  if (/machine|cable|smith|pulldown|leg press|pec deck|hack squat|leg extension|leg curl|hamstring curl|lat pull|assisted|treadmill|rower|rowing machine|elliptical|stair|bike|sled|landmine|trap bar|ez.?bar|abductor|adductor|chest fly machine|t.?bar/.test(all)) return 3;
-  // Named for dumbbells: a dumbbell bench press needs dumbbells, not a barbell.
-  if (/dumbbell|\bdb\b/.test(name)) return 1;
-  if (/barbell|\bbar\b|rack|kettlebell|band|plate|medicine ball|bench press|deadlift|back squat|front squat|overhead press|military press|clean|snatch|good morning/.test(all) || NEEDS_BAR.test(name)) return 2;
-  if (/dumbbell|\bdb\b|bench/.test(all) || NEEDS_BENCH.test(name) || WEIGHTED.test(name) || DUMBBELL_MOVE.test(name)) return 1;
-  if (eq.length) return 3; // tagged with kit we do not recognise
-  return FLOOR_ONLY.test(name) ? 0 : 3;
+  if (/machine|cable|smith|pulldown|leg press|pec deck|hack squat|leg extension|leg curl|hamstring curl|lat pull|assisted|treadmill|rower|rowing machine|elliptical|stair|bike|sled|landmine|trap bar|ez.?bar|abductor|adductor|\bt.?bar\b|kettlebell|medicine ball/.test(all)) return [['machines']];
+  if (/band/.test(all)) return [['bands']];
+  if (/dumbbell|\bdb\b/.test(name)) return [['dumbbells']];
+  if (/barbell|\bbar\b|rack|plate|bench press|deadlift|back squat|front squat|overhead press|military press|clean|snatch|good morning/.test(all)) return [['barbell']];
+  // Something to hang from: a pull-up bar comes with a barbell rack or a gym.
+  if (NEEDS_BAR.test(name)) return [['barbell'], ['machines']];
+  // Classic free-weight moves: dumbbells, a barbell or a cable all do them.
+  if (/dumbbell/.test(all) || WEIGHTED.test(name) || DUMBBELL_MOVE.test(name)) return [['dumbbells'], ['barbell'], ['machines']];
+  // A bench, box or step: part of any kit beyond bodyweight.
+  if (/bench/.test(all) || NEEDS_BENCH.test(name)) return [['dumbbells'], ['barbell'], ['machines']];
+  if (eq.length) return [['machines']];
+  return FLOOR_ONLY.test(name) ? [[]] : [['machines']];
 }
-const TIER: Record<EquipmentId, number> = { bodyweight: 0, dumbbells: 1, 'home-gym': 2, 'full-gym': 3 };
+
+/** Can this member do it with what they ticked? */
+export function kitAllows(e: LibraryExercise, kit: KitId[]): boolean {
+  const own = new Set<KitId>(kit.filter((k) => k !== 'bodyweight'));
+  return kitOptions(e).some((need) => need.every((k) => own.has(k)));
+}
 
 /**
  * Does this exercise put load through the area? Deliberately broad: when in
@@ -164,7 +206,7 @@ export function candidateExercises<T extends LibraryExercise>(library: T[], a: B
     const name = String(e?.name ?? '').trim();
     const key = exerciseKey(name);
     if (name.length < 2 || !key || seen.has(key)) return false;
-    if (equipmentTier(e) > TIER[a.equipment]) return false;
+    if (!kitAllows(e, a.kit)) return false;
     if (a.avoidAreas.some((area) => LOADS[area](name, e))) return false;
     seen.add(key);
     return true;
@@ -188,27 +230,36 @@ export const MIN_CANDIDATES = 10;
 
 /** Working limits for this member. The prompt states them; `sanitizeAiProgram` enforces them. */
 export function limitsFor(a: BuildAnswers) {
-  const perSession = a.minutes <= 30 ? 4 : a.minutes <= 45 ? 5 : a.minutes <= 60 ? 6 : a.minutes <= 75 ? 7 : 8;
+  // About eight minutes an exercise with its sets and rest; never fewer than two.
+  const perSession = a.minutes <= 20 ? 3 : a.minutes <= 30 ? 4 : a.minutes <= 45 ? 5 : a.minutes <= 60 ? 6 : 8;
+  const maxExercises = a.experience === 'beginner' ? Math.min(perSession, 6) : perSession;
   return {
-    maxExercises: a.experience === 'beginner' ? Math.min(perSession, 6) : perSession,
-    minExercises: 3,
-    maxSets: a.experience === 'beginner' ? 3 : a.experience === 'intermediate' ? 4 : 5,
+    maxExercises,
+    minExercises: Math.min(3, maxExercises - (a.minutes <= 15 ? 1 : 0)),
+    maxSets: a.minutes <= 15 ? 2 : a.experience === 'beginner' ? 3 : a.experience === 'intermediate' ? 4 : 5,
     minSets: 2,
     // Beginners stay out of very low reps: heavy singles and triples are a
     // skill, and the wrong place to start.
     minReps: a.experience === 'beginner' ? 8 : a.goal === 'strength' ? 3 : 5,
-    maxReps: 20,
+    maxReps: a.goal === 'endurance' ? 25 : 20,
     minRest: 30,
-    maxRest: a.goal === 'strength' ? 240 : 150,
+    maxRest: a.goal === 'strength' ? 240 : a.goal === 'endurance' ? 90 : 150,
   };
 }
+
+const STYLE_BRIEF: Record<StyleId, string> = {
+  'full-body': 'every major muscle group across the week, evenly',
+  'upper-body': 'most sessions and sets go to chest, back, shoulders and arms; keep one short lower-body session a week when there are 3 or more days, for balance',
+  'lower-body': 'most sessions and sets go to quads, hamstrings, glutes and calves; keep one short upper-body session a week when there are 3 or more days, for balance',
+  core: 'full-body sessions, each one finishing with 2-3 core exercises (abs, obliques, anti-rotation)',
+};
 
 const GOAL_BRIEF: Record<GoalId, string> = {
   'build-muscle': 'Hypertrophy: mostly 8-12 reps, 60-90s rest, 10-20 hard sets per muscle group a week.',
   'lose-fat': 'Fat loss while keeping muscle: 8-15 reps, 45-75s rest, big compound lifts, keep sessions moving.',
   strength: 'Strength: the main lifts first at lower reps with long rest (120-240s), then accessories at 6-10 reps.',
-  recomposition: 'Recomposition: compound lifts at 6-10 reps, accessories at 10-15 reps, 60-90s rest.',
-  'general-fitness': 'General fitness: balanced full-body work, 8-12 reps, 60-90s rest, nothing extreme.',
+  endurance: 'Muscular endurance: 12-20+ reps, short rest (30-60s), circuits of compound moves.',
+  'general-fitness': 'General activity: balanced, approachable work, 10-15 reps, 60-90s rest, nothing extreme.',
 };
 
 /** The instruction sent to the model. `candidates` is the only vocabulary it may use for exercise names. */
@@ -222,8 +273,8 @@ THE PERSON
 - Goal: ${GOALS.find((g) => g.id === a.goal)!.label}. ${GOAL_BRIEF[a.goal]}
 - Experience: ${a.experience}.
 - Trains ${a.daysPerWeek} days a week, about ${a.minutes} minutes a session.
-- Equipment: ${EQUIPMENT.find((e) => e.id === a.equipment)!.label}.
-${a.focus.length ? `- Wants extra attention on: ${a.focus.join(', ')} (more sets there, without neglecting the rest).` : '- No special focus: keep it balanced.'}
+- Equipment: ${a.kit.map((k) => label(KIT, k)).join(', ')}. The menu below already contains only what this allows.
+- Workout style: ${label(STYLES, a.style)} (${STYLE_BRIEF[a.style]})
 ${avoided ? `- Areas already removed from the menu below because they must not be trained: ${avoided}. Do not look for substitutes that load them.` : ''}
 
 THE MENU: you may ONLY use these exercises, spelled exactly as written. Anything else is discarded.
@@ -242,7 +293,7 @@ RULES
 - Spread rest days through the week; never more than 3 training days in a row.
 - Each training day: ${L.minExercises} to ${L.maxExercises} exercises, compound lifts first, isolation after. No exercise twice in one day.
 - Sets: ${L.minSets} to ${L.maxSets}. Reps: ${L.minReps} to ${L.maxReps}. Rest: ${L.minRest} to ${L.maxRest} seconds.
-- Pick the split that suits ${a.daysPerWeek} days (2-3: full body; 4: upper/lower; 5-6: push/pull/legs or similar), using only what the menu allows. If the menu has no exercises for a body area, leave that area out rather than inventing one.
+- ${a.style === 'full-body' ? `Pick the split that suits ${a.daysPerWeek} days (2-3: full body; 4: upper/lower; 5-6: push/pull/legs or similar).` : `Follow the workout style above for the split.`} Use only what the menu allows; if it has nothing for a body area, leave that area out rather than inventing one.
 - Labels describe the session ("Lower Body · Quad Focus"), never a weekday.
 - ${a.experience === 'beginner' ? 'Beginner: simple, stable movements; no advanced or highly technical lifts; leave reps in reserve.' : 'Train each muscle group about twice a week where the days allow.'}`;
 }

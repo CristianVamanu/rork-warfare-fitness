@@ -18,9 +18,11 @@ interface HeaderProps {
   showBack?: boolean;
   /** Home: transparent, sits over the hero art; round icon buttons and a settings cog. */
   overlay?: boolean;
+  /** Replaces the Back button's history.back(), for screens with steps of their own. */
+  onBack?: () => void;
 }
 
-export function Header({ title, showActions = true, rightElement, showBack = false, overlay = false }: HeaderProps) {
+export function Header({ title, showActions = true, rightElement, showBack = false, overlay = false, onBack }: HeaderProps) {
   const { profile } = useAuth();
   const router = useRouter();
   // Shared conversations/notifications/branding data lives in
@@ -50,7 +52,7 @@ export function Header({ title, showActions = true, rightElement, showBack = fal
           <div className="flex items-center gap-1">
             {showBack && (
               <button
-                onClick={() => router.back()}
+                onClick={() => (onBack ? onBack() : router.back())}
                 className="wf-icon-tile -ml-1 mr-1"
                 aria-label="Back"
               >
