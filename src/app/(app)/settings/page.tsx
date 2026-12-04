@@ -2,6 +2,7 @@
 export const dynamic = 'force-dynamic';
 
 import { useState, useEffect } from 'react';
+import { STEP_CHOICES, memberStep } from '@/lib/progression';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { LogOut, ChevronRight, Scale, Bell, Shield, Info, LayoutDashboard, BellOff, Download, Trash2, Cookie, ShieldCheck, Smartphone, Handshake } from 'lucide-react';
@@ -238,12 +239,32 @@ export default function SettingsPage() {
     }
   };
 
+  // Automatic → each choice for the unit → back to automatic.
+  const stepUnit: 'kg' | 'lbs' = profile?.weightUnit === 'lbs' ? 'lbs' : 'kg';
+  const stepNow = memberStep(profile?.weightStep, stepUnit);
+  const cycleWeightStep = async () => {
+    if (!user || updatingUnit) return;
+    setUpdatingUnit(true);
+    const choices = STEP_CHOICES[stepUnit];
+    const next = stepNow === undefined ? choices[0] : choices[choices.indexOf(stepNow) + 1] ?? null;
+    try {
+      await updateUserDoc(user.uid, { weightStep: next });
+      await refreshProfile();
+      toast.success(next ? `Weight suggestions now move in ${next} ${stepUnit} steps` : 'Weight jump set to automatic');
+    } catch {
+      toast.error('Failed to update');
+    } finally {
+      setUpdatingUnit(false);
+    }
+  };
+
   const toggleWeightUnit = async () => {
     if (!user) return;
     setUpdatingUnit(true);
     const newUnit = profile?.weightUnit === 'kg' ? 'lbs' : 'kg';
     try {
-      await updateUserDoc(user.uid, { weightUnit: newUnit });
+      // A jump saved in the old unit means nothing in the new one.
+      await updateUserDoc(user.uid, { weightUnit: newUnit, weightStep: null });
       await refreshProfile();
       toast.success(`Weight unit changed to ${newUnit}`);
     } catch {
@@ -351,6 +372,15 @@ export default function SettingsPage() {
           description: `Currently: ${profile?.weightUnit || 'kg'}`,
           action: toggleWeightUnit,
           rightLabel: profile?.weightUnit === 'kg' ? 'Switch to lbs' : 'Switch to kg',
+        },
+        {
+          icon: Scale,
+          label: 'Smallest Weight Jump',
+          description: stepNow
+            ? `Suggestions move in ${stepNow} ${stepUnit} steps`
+            : 'Automatic: follows the lift (smaller for dumbbells)',
+          action: cycleWeightStep,
+          rightLabel: 'Change',
         },
       ],
     },

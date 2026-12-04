@@ -226,6 +226,8 @@ export interface UserProfile {
   email: string;
   photoURL: string | null;
   weightUnit: 'kg' | 'lbs';
+  /** The member's smallest weight jump in their unit; absent or null means automatic. */
+  weightStep?: number | null;
   // Merged flat onto this doc by saveOnboardingData(OnboardingData) — real
   // fields on the document, just not previously reflected in this type.
   fitnessGoal?: FitnessGoal;

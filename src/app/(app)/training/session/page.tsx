@@ -21,8 +21,8 @@ import {
   Copy, SkipForward, Plus, Minus, Dumbbell, Zap, Play, Pause, RotateCcw, Info, Lock, Crown, ArrowLeftRight,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { resolveProgram, getExerciseSessions, getMembershipConfig, getExerciseVideos } from '@/lib/firestore';
-import { suggest } from '@/lib/progression';
+import { resolveProgram, getExerciseHistory, getMembershipConfig, getExerciseVideos } from '@/lib/firestore';
+import { suggestFromHistory, planFor, memberStep } from '@/lib/progression';
 import { swapOptions } from '@/lib/exerciseSwap';
 import { getProgramDayForDow } from '@/lib/programs';
 import { getProgramDayLimit } from '@/lib/membership';
@@ -1199,8 +1199,8 @@ function SetRow({
               Last time: <span className="text-white font-semibold">{state.suggestion.lastWeight}{weightUnit} × {state.suggestion.lastReps}</span>
               {' → '}
               <span className="text-accent font-bold">Today {state.suggestion.weight}{weightUnit} × {state.suggestion.reps}</span>
-              {state.suggestion.kind === 'increase' && <span className="ml-1 text-success font-bold">▲</span>}
-              {state.suggestion.kind === 'deload' && <span className="ml-1 text-text-tertiary font-bold">▼</span>}
+              {state.suggestion.kind === 'increase' && state.suggestion.weight > state.suggestion.lastWeight && <span className="ml-1 text-success font-bold">▲</span>}
+              {state.suggestion.kind === 'deload' && state.suggestion.weight < state.suggestion.lastWeight && <span className="ml-1 text-text-tertiary font-bold">▼</span>}
             </p>
             {state.suggestion.reason && <p className="text-[11px] text-text-tertiary mt-0.5 leading-snug">{state.suggestion.reason}</p>}
           </div>
@@ -1694,27 +1694,27 @@ function WorkoutSessionPageInner() {
       const names = Array.from(new Set(
         exStates.filter((ex) => !ex.isCardio && !ex.isHiit).map((ex) => ex.name)
       ));
-      // Last two sessions per exercise: enough to tell a bad day from a
-      // stall. One suggestion per exercise, applied to every set.
+      // Up to six sessions per exercise: enough to tell a bad day from a
+      // stall or a plateau. Each set gets its own line of the plan.
       const entries = await Promise.all(
-        names.map(async (name) => [name, await getExerciseSessions(user.uid, name, 2).catch(() => [])] as const)
+        names.map(async (name) => [name, await getExerciseHistory(user.uid, name, 6).catch(() => [])] as const)
       );
       const sessionsByName = new Map(entries);
 
       setExStates((prev) => prev.map((ex) => {
         const sessions = sessionsByName.get(ex.name);
-        const sug = sessions ? suggest(ex.name, ex.targetReps, sessions, unit, { recovery: eased }) : null;
+        const sug = sessions ? suggestFromHistory(ex.name, ex.targetReps, sessions, unit, { recovery: eased, step: memberStep(profile?.weightStep, unit) }) : null;
         if (!sug) return ex;
         return {
           ...ex,
-          sets: ex.sets.map((s) => (s.weight !== 0 ? s : {
+          sets: ex.sets.map((s, si) => (s.weight !== 0 ? s : {
             ...s,
-            suggestion: { weight: sug.weight, reps: sug.reps, lastWeight: sug.lastWeight, lastReps: sug.lastReps, reason: sug.reason, kind: sug.kind },
+            suggestion: { ...planFor(sug, si), reason: sug.reason, kind: sug.kind },
           })),
         };
       }));
     })();
-  }, [user, exStates, weightUnit, eased]);
+  }, [user, exStates, weightUnit, eased, profile?.weightStep]);
 
   const startedTrackedRef = useRef(false);
   useEffect(() => {
@@ -1891,13 +1891,14 @@ function WorkoutSessionPageInner() {
     toast.success(`Swapped to ${clean} for today`);
     // Fresh weight suggestion for the new lift.
     if (!user) return;
-    const sessions = await getExerciseSessions(user.uid, clean, 2).catch(() => []);
+    const sessions = await getExerciseHistory(user.uid, clean, 6).catch(() => []);
     const target = exStates[idx];
-    const sug = target ? suggest(clean, target.targetReps, sessions, weightUnit === 'lbs' ? 'lbs' : 'kg', { recovery: eased }) : null;
+    const swapUnit = weightUnit === 'lbs' ? 'lbs' : 'kg';
+    const sug = target ? suggestFromHistory(clean, target.targetReps, sessions, swapUnit, { recovery: eased, step: memberStep(profile?.weightStep, swapUnit) }) : null;
     if (!sug) return;
     setExStates((prev) => prev.map((ex, i) => (i !== idx || ex.name !== clean ? ex : {
       ...ex,
-      sets: ex.sets.map((st) => (st.weight !== 0 ? st : { ...st, suggestion: { weight: sug.weight, reps: sug.reps, lastWeight: sug.lastWeight, lastReps: sug.lastReps, reason: sug.reason, kind: sug.kind } })),
+      sets: ex.sets.map((st, si) => (st.weight !== 0 ? st : { ...st, suggestion: { ...planFor(sug, si), reason: sug.reason, kind: sug.kind } })),
     })));
   };
 

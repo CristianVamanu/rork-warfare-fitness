@@ -11,6 +11,8 @@
  */
 
 import { exerciseKey } from './exerciseName';
+import { exerciseHistory } from './exerciseHistory';
+import type { PastSession } from './progression';
 import {
   doc,
   getDoc,
@@ -877,6 +879,16 @@ export async function getExerciseSessions(userId: string, exerciseName: string, 
     if (out.length >= n) break;
   }
   return out;
+}
+
+/**
+ * Dated history of one exercise (last `n` sessions, newest first) with any
+ * reps-in-reserve logged. Shares the 30-workout cached window with the
+ * dashboard reads above, so it costs no extra fetch.
+ */
+export async function getExerciseHistory(userId: string, exerciseName: string, n = 6): Promise<PastSession[]> {
+  const workouts = await getUserWorkouts(userId, 30);
+  return exerciseHistory(workouts as unknown as Parameters<typeof exerciseHistory>[0], exerciseName, n);
 }
 
 // ---------------------------------------------------------------------------
