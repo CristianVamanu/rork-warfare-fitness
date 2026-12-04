@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
-import { StealthBackdrop } from './StealthBackdrop';
+import { BrandVideo } from './BrandVideo';
 
 /**
  * Full-screen brand hold — the same burning-logo clip the landing page and
@@ -43,58 +43,97 @@ const AFTER_HYDRATE = 45;
 const AFTER_AUTH = 80;
 const AFTER_REDIRECT = 93;
 
+// The bar's position outlives any one splash. Opening the app mounts this
+// screen more than once in a row (the page shell, then the app shell), and
+// each new one used to start again from the beginning: the bar jumped back,
+// which is the flicker. A splash that mounts within a few seconds of the
+// last one carries on from where that one stopped.
+const shared = { p: START, at: 0 };
+const CARRY_MS = 4000;
+
 export function BrandSplash({ label = 'Loading', gated = false }: { label?: string; gated?: boolean }) {
   const { loading, user } = useAuth();
-  const [progress, setProgress] = useState(START);
+  const fill = useRef<HTMLDivElement>(null);
+  const track = useRef<HTMLDivElement>(null);
+  // Read inside the frame loop, so a change of milestone never restarts it.
+  const ceiling = useRef(AFTER_HYDRATE);
+  ceiling.current = !loading && user ? AFTER_REDIRECT : !loading ? AFTER_AUTH : AFTER_HYDRATE;
 
   useEffect(() => {
     // A gated splash that CSS is hiding (a stranger on the landing) has
     // nothing to report and should not tick in the background.
     if (gated && document.documentElement.getAttribute('data-wf-session') !== '1') return;
 
-    const ceiling = !loading && user ? AFTER_REDIRECT : !loading ? AFTER_AUTH : AFTER_HYDRATE;
-    // Jump most of the way to the new ceiling on the event itself, then
-    // creep toward it: each tick closes 6% of the remaining gap, which is
-    // visibly alive for a few seconds and asymptotic after that.
-    setProgress((p) => Math.max(p, ceiling - (ceiling - p) * 0.45));
-    const id = window.setInterval(() => {
-      setProgress((p) => (ceiling - p < 0.2 ? p : p + (ceiling - p) * 0.06));
-    }, 120);
-    return () => window.clearInterval(id);
-  }, [gated, loading, user]);
+    let p = Date.now() - shared.at < CARRY_MS ? shared.p : START;
+    let last = performance.now();
+    let raf = 0;
+    let shownWhole = -1;
+    const paint = () => {
+      // Scaled, not resized: the browser moves it without laying the page
+      // out again, so it glides on a busy phone instead of stepping.
+      if (fill.current) fill.current.style.transform = `scaleX(${p / 100})`;
+      const whole = Math.round(p);
+      if (whole !== shownWhole) { shownWhole = whole; track.current?.setAttribute('aria-valuenow', String(whole)); }
+    };
+    paint();
+    const tick = (now: number) => {
+      const dt = Math.min(100, now - last); last = now;
+      // Every frame closes a fixed share of the gap to the current mark:
+      // quick at first, slower as it nears, never reaching and never going
+      // back. A new milestone only raises the mark it is heading for.
+      const gap = ceiling.current - p;
+      if (gap > 0.02) p += gap * (1 - Math.exp(-dt / 1600));
+      shared.p = p; shared.at = Date.now();
+      paint();
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [gated]);
 
   return (
     <div
       {...(gated ? { 'data-brand-splash': '' } : {})}
-      data-status-colour="#050505"
+      data-status-colour="#0A0A0A"
       className="wf-dark fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden"
       // Always the brand's dark look, whatever the member's theme: it follows
       // the app's dark launch screen, and a themed (light) splash in between
       // flashed a second, different screen on every open.
-      style={{ background: '#050505', ['--accent' as string]: '#F5A623', ['--accent-rgb' as string]: '245 166 35' }}
+      style={{ background: '#0A0A0A', ['--accent' as string]: '#F5A623', ['--accent-rgb' as string]: '245 166 35' }}
     >
-      {/* The same ground and the same logo as the sign-in screen, so the
-          hand-over between the two is not a change of scene. */}
-      <StealthBackdrop />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/brand/logo-wf.webp" alt="Warfare Fitness" width={920} height={155} decoding="sync" fetchPriority="high" className="relative w-[230px] max-w-[70%] h-auto select-none" />
-      {/* Sitting just under the wordmark. The track is faint;
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+        <div
+          className="absolute inset-0 opacity-[0.06]"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, white 1px, transparent 1px), linear-gradient(to bottom, white 1px, transparent 1px)',
+            backgroundSize: '48px 48px',
+            maskImage: 'radial-gradient(ellipse 70% 55% at 50% 45%, black 30%, transparent 100%)',
+            WebkitMaskImage: 'radial-gradient(ellipse 70% 55% at 50% 45%, black 30%, transparent 100%)',
+          }}
+        />
+        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[440px] h-[440px] rounded-full bg-accent/[0.10] blur-3xl" />
+      </div>
+      {/* The burning logo. Its still frame is a 20 KB image that paints at
+          once; the clip (the small 400px file) fades in over it when ready. */}
+      <BrandVideo small eager className="relative w-44 h-44 rounded-[28px] shadow-glow-accent" />
+      {/* Sitting just under the logo. The track is faint;
           the fill is the brand accent with a soft glow so it reads on the
           dark ground without shouting. */}
       <div
+        ref={track}
         className="relative mt-7 w-48 h-[3px] rounded-full bg-white/10 overflow-hidden"
         role="progressbar"
         aria-label={label}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={Math.round(progress)}
+        aria-valuenow={START}
       >
         <div
-          className="h-full rounded-full bg-accent shadow-[0_0_10px] shadow-accent/70 transition-[width] duration-300 ease-out motion-reduce:transition-none"
-          style={{ width: `${progress}%` }}
+          ref={fill}
+          className="h-full w-full rounded-full bg-accent shadow-[0_0_10px] shadow-accent/70 origin-left will-change-transform"
+          style={{ transform: `scaleX(${START / 100})` }}
         />
-        {/* A light sweeping along the bar, so it always looks alive. */}
-        <div aria-hidden className="wf-splash-sweep absolute inset-y-0 w-10 motion-reduce:hidden" style={{ background: 'linear-gradient(90deg, transparent, rgba(255,255,255,.75), transparent)' }} />
       </div>
       <span className="sr-only" role="status">{label}</span>
     </div>

@@ -29,11 +29,19 @@ export function BrandVideo({
   className,
   ariaHidden = true,
   still = false,
+  small = false,
+  eager = false,
 }: {
   className?: string;
   ariaHidden?: boolean;
   /** Show the still logo only and never download the clip (the apps' loading screen). */
   still?: boolean;
+  /** Shown at about 180px or less (loading screen, sign-in): a 400px file
+   *  under half the size of the full one, so it starts sooner. */
+  small?: boolean;
+  /** Start loading at once instead of waiting for the page to settle. For
+   *  the loading screen, which is gone by the time the page has settled. */
+  eager?: boolean;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   // Safari can blank the poster once a src is attached (and never paints it
@@ -59,7 +67,7 @@ export function BrandVideo({
       v.setAttribute('webkit-playsinline', '');
       v.autoplay = true;
       v.preload = 'auto';
-      v.src = '/videos/hero-logo.mp4';
+      v.src = small ? '/videos/hero-logo-sm.mp4' : '/videos/hero-logo.mp4';
       v.load();
       // Safari can reject a play() issued before any data arrives; try again
       // once it can play, and on the first touch if autoplay was refused.
@@ -80,6 +88,8 @@ export function BrandVideo({
       else setTimeout(attach, 400);
     };
 
+    if (eager) { attach(); return; }
+
     const io = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
       io.disconnect();
@@ -89,7 +99,7 @@ export function BrandVideo({
     io.observe(v);
 
     return () => io.disconnect();
-  }, [still]);
+  }, [still, small, eager]);
 
   return (
     // iPhone web views ignore overflow-hidden + border-radius on a <video>
@@ -101,7 +111,7 @@ export function BrandVideo({
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src="/videos/hero-logo-poster.jpg"
+        src={small ? '/videos/hero-logo-poster-sm.webp' : '/videos/hero-logo-poster.jpg'}
         alt={ariaHidden ? '' : 'Warfare Fitness'}
         aria-hidden={ariaHidden || undefined}
         className="absolute inset-0 w-full h-full object-cover"

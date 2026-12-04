@@ -34,7 +34,7 @@ export function AuthBrandMark({
   return (
     <Link href="/" className="flex flex-col items-center mb-8">
       <div className="relative w-32 h-32 mb-4">
-        <BrandVideo className="relative w-full h-full rounded-2xl object-cover shadow-glow-accent" />
+        <BrandVideo small eager={eager} className="relative w-full h-full rounded-2xl object-cover shadow-glow-accent" />
       </div>
       <h1 className="text-2xl font-black text-white tracking-tight text-center">{title}</h1>
       {subtitle && <p className="text-text-secondary text-sm mt-1 text-center">{subtitle}</p>}
