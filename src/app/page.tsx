@@ -19,7 +19,7 @@ import type { Metadata } from 'next';
 import { PLAY_STORE_URL } from '@/lib/storeLinks';
 
 const HOME_TITLE = 'Warfare Fitness: Workout App, Training Plans & Nutrition';
-const HOME_DESC = '14 structured training programs (fat loss, muscle, strength, calisthenics, endurance) with every session written out. Home or gym, beginner to advanced. Try it free for 7 days, no card.';
+const HOME_DESC = '14 structured training programs (fat loss, muscle, strength, calisthenics, endurance) with every session written out. Home or gym, beginner to advanced. Try it free for 7 days.';
 export const metadata: Metadata = {
   title: HOME_TITLE,
   description: HOME_DESC,

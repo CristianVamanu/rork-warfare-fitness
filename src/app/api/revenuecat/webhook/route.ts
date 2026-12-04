@@ -15,7 +15,7 @@ import { timingSafeEqual } from 'crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { setSubscriptionStatus } from '@/lib/stripeMembership';
-import { membershipChangeFor, type RevenueCatEvent } from '@/lib/revenuecat';
+import { membershipChangeFor, transferFor, type RevenueCatEvent } from '@/lib/revenuecat';
 import { recordStoreEvent, type RcMoneyEvent } from '@/lib/finance/sync';
 import { grantReferralReward, applyPendingPlayDays, revenueCatDeferrer, playMonthlyCents } from '@/lib/referralReward';
 import { getStripe } from '@/lib/stripe';
@@ -41,6 +41,41 @@ export async function POST(req: NextRequest) {
   {
     const fapp = getAdminApp(); const fdb = fapp ? getAdminDb(fapp) : null;
     if (fdb) await recordStoreEvent(fdb, body.event as RcMoneyEvent);
+  }
+
+  // A subscription that moved between accounts. The event carries no expiry,
+  // so the new owner's is read from RevenueCat; without the secret key (or an
+  // active entitlement there) nothing is granted, and the next renewal event
+  // grants it as before. The account it left loses its store membership.
+  const transfer = transferFor(event);
+  if (transfer) {
+    const tapp = getAdminApp(); const tdb = tapp ? getAdminDb(tapp) : null;
+    if (!tdb) return NextResponse.json({ error: 'server not configured' }, { status: 500 });
+    const entitlement = process.env.REVENUECAT_ENTITLEMENT || 'warfare_fitness_pro';
+    const secret = process.env.REVENUECAT_SECRET_KEY;
+    const store = (event as { store?: string }).store === 'APP_STORE' ? 'app_store' : 'play_store';
+    const transferPlanId = process.env.REVENUECAT_PLAN_ID || undefined;
+    for (const uid of transfer.from) {
+      const snap = await tdb.collection('users').doc(uid).get();
+      const m = snap.data()?.membership as { source?: string; status?: string } | undefined;
+      if (snap.exists && m?.status === 'active' && m.source === 'google_play') {
+        await setSubscriptionStatus(tdb, uid, 'membership', 'none', undefined, undefined, undefined, undefined, undefined, undefined, transfer.eventCreated, 'RevenueCat webhook');
+      }
+    }
+    for (const uid of transfer.to) {
+      if (!secret || !(await tdb.collection('users').doc(uid).get()).exists) continue;
+      try {
+        const r = await fetch(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(uid)}`, { headers: { Authorization: `Bearer ${secret}` } });
+        if (!r.ok) continue;
+        const ent = ((await r.json()) as { subscriber?: { entitlements?: Record<string, { expires_date?: string | null; product_identifier?: string }> } }).subscriber?.entitlements?.[entitlement];
+        const exp = ent?.expires_date ? Date.parse(ent.expires_date) : NaN;
+        if (!Number.isFinite(exp) || exp <= Date.now()) continue;
+        await setSubscriptionStatus(tdb, uid, 'membership', 'active', new Date(exp), transferPlanId, transferPlanId ? (store === 'app_store' ? 'App Store' : 'Google Play') : undefined,
+          undefined, undefined, undefined, transfer.eventCreated, 'RevenueCat webhook');
+        await tdb.collection('users').doc(uid).set({ membership: { source: 'google_play', store, storeProductId: ent?.product_identifier ?? '' } }, { merge: true });
+      } catch (err) { console.error('[RevenueCat webhook] transfer grant failed', err); }
+    }
+    return NextResponse.json({ ok: true, transfer: { from: transfer.from.length, to: transfer.to.length } });
   }
 
   const change = membershipChangeFor(event, process.env.REVENUECAT_ENTITLEMENT || 'warfare_fitness_pro');

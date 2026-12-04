@@ -160,7 +160,7 @@ export function RevealOffer(p: RevealOfferProps) {
   const trialDays = pkg?.trial ? Number(/^(\d+)-day$/.exec(pkg.trial)?.[1] ?? 0) : 0;
   const offer = sellsInStore ? storeOffer(pkg, trialDays) : offerWords(cfg, period ? { price: period.price, months: period.months } : null);
   const freeDays = sellsInStore ? trialDays : (cfg?.trialDays ?? 7);
-  const hasTrial = sellsInStore ? !!pkg?.trial : offer.kind === 'free-trial';
+  const hasTrial = sellsInStore ? !!pkg?.trial : (offer.kind === 'free-trial' || offer.kind === 'card-trial');
   const first = firstName(p.name);
   const label = athleteLabel(p.goal, p.trainingFor);
   const showing = p.matchState === 'ready' && !!p.match;
@@ -191,7 +191,7 @@ export function RevealOffer(p: RevealOfferProps) {
   const planPicker = loaded && offer.kind !== 'none' && plan && period ? (
     <div>
               <p className="wf-readout text-[10px] font-bold text-accent">
-                {hasTrial ? (freeDays > 0 ? `After your ${freeDays} free days${sellsInStore ? '' : ', if you stay'}` : 'After your free trial') : 'Choose your plan'}
+                {hasTrial ? (freeDays > 0 ? `After your ${freeDays} free days${offer.kind === 'free-trial' ? ', if you stay' : ''}` : 'After your free trial') : 'Choose your plan'}
               </p>
               <div className="mt-3 space-y-2" role="radiogroup" aria-label="Plan">
                 {plans.map((pl) => {
@@ -235,6 +235,8 @@ export function RevealOffer(p: RevealOfferProps) {
                   ? (hasTrial
                     ? <><b className="text-white">Nothing to pay today.</b> {pkg?.price} {pkg?.period === 'year' ? 'a year' : 'a month'} starts after your free trial unless you cancel. {storeName() === 'Google Play' ? 'Google Play' : 'Apple'} asks you to confirm first.</>
                     : <>Paid through {storeName()}. Cancel anytime in your subscriptions.</>)
+                  : offer.kind === 'card-trial'
+                  ? <><b className="text-white">Nothing to pay today.</b> A card is needed to start. {money(period.price)} {period.months === 1 ? 'a month' : period.months === 12 ? 'a year' : `every ${period.months} months`} starts after your {freeDays} free days unless you cancel.</>
                   : offer.kind === 'free-trial'
                   ? <><b className="text-white">Nothing to pay today and no card needed.</b> You only choose and pay if you decide to stay.</>
                   : offer.kind === 'paid-trial'

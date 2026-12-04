@@ -779,7 +779,7 @@ export default function LandingPage({
         </section>
       )}
 
-      <WxTrial trialDays={trialDays} ctaLabel={primaryCtaLabel} note={noCardTrial ? 'No credit card required. Cancel anytime.' : (paidTrialDisclosure || 'Cancel anytime.')} />
+      <WxTrial trialDays={trialDays} ctaLabel={primaryCtaLabel} noCard={noCardTrial} note={noCardTrial ? 'No credit card required. Cancel anytime.' : (paidTrialDisclosure || 'Cancel anytime.')} />
 
       {/* FAQ — kills objections right before the final ask */}
       <section id="faq" className="wx-faq max-w-2xl lg:max-w-4xl mx-auto px-5 pb-16 pt-10">

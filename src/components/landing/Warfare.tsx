@@ -367,7 +367,7 @@ export function WxWhy({ ctaLabel }: { ctaLabel: string }) {
 }
 
 /** "Start your 7-day free trial": what you get, the button, the trust row. */
-export function WxTrial({ trialDays, ctaLabel, note }: { trialDays: number; ctaLabel: string; note: string }) {
+export function WxTrial({ trialDays, ctaLabel, note, noCard = false }: { trialDays: number; ctaLabel: string; note: string; /** True only when the trial as configured takes no card. */ noCard?: boolean }) {
   return (
     <section className="wx-trial" aria-labelledby="wx-trial-h">
       <h2 id="wx-trial-h" className="wx-h3">{trialDays > 0 ? <>Start your<br /><span className="wx-o">{trialDays}-day free trial</span></> : <>Start <span className="wx-o">today</span></>}</h2>
@@ -382,7 +382,7 @@ export function WxTrial({ trialDays, ctaLabel, note }: { trialDays: number; ctaL
       <p className="wx-trial-note">{note}</p>
       <ul className="wx-trust3">
         <li><ShieldCheck aria-hidden /><span>Secure checkout</span></li>
-        <li><Check aria-hidden /><span>{trialDays > 0 ? 'No card for the trial' : 'No lock-in'}</span></li>
+        <li><Check aria-hidden /><span>{trialDays > 0 && noCard ? 'No card for the trial' : trialDays > 0 ? 'Nothing charged in the trial' : 'No lock-in'}</span></li>
         <li><CalendarCheck aria-hidden /><span>Cancel anytime</span></li>
       </ul>
     </section>
