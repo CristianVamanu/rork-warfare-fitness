@@ -193,9 +193,8 @@ service cloud.firestore {
     // Set once by onboarding inside the iPhone/Android app, where the store
     // runs the trial (lib/membership signedUpInStoreApp).
     function storeAppSignup() {
-      // iPhone only (lib/membership STORE_TRIAL_PLATFORMS): Android accounts keep
-      // the website's trial and preview until Google Play billing works.
-      return resource.data.get('signupPlatform', '') == 'ios';
+      // lib/membership STORE_TRIAL_PLATFORMS.
+      return resource.data.get('signupPlatform', '') in ['ios', 'android'];
     }
 
     // signupPlatform may be written once, to 'ios' or 'android', and never

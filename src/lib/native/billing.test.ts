@@ -21,11 +21,11 @@ describe('store onboarding by platform', () => {
     expect(b.storeOnboardingEnabled()).toBe(true);
     expect(b.storeSignupMarker()).toEqual({ signupPlatform: 'ios' });
   });
-  it('Android: onboarding as before, no marker, Membership still sells through Play', async () => {
+  it('Android: same flow as iPhone, sold through Google Play', async () => {
     set('android');
     const b = await load();
-    expect(b.storeOnboardingEnabled()).toBe(false);
-    expect(b.storeSignupMarker()).toEqual({});
+    expect(b.storeOnboardingEnabled()).toBe(true);
+    expect(b.storeSignupMarker()).toEqual({ signupPlatform: 'android' });
     expect(b.nativeBillingBlocked()).toBe(true); // no Stripe inside the app, as before
   });
   it('website: unchanged', async () => {
