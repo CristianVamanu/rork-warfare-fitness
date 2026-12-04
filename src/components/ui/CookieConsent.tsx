@@ -64,7 +64,7 @@ export function CookieConsent() {
   // content a new visitor came to see. Reject and Accept stay side by side at
   // the same size, so declining is exactly as easy as accepting.
   return (
-    <div className="fixed bottom-0 inset-x-0 z-[100] px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
+    <div data-cookie-bar className="fixed bottom-0 inset-x-0 z-[100] px-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
       <div className="max-w-lg md:max-w-2xl mx-auto bg-surface-elevated/95 backdrop-blur-md border border-white/10 rounded-xl shadow-xl pl-3 pr-2 py-2 flex items-center gap-2">
         <p className="text-[11px] leading-snug text-text-secondary flex-1 min-w-0">
           Essential cookies only, plus optional analytics.{' '}

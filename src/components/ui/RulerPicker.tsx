@@ -72,19 +72,26 @@ export function RulerPicker({ value, min, max, step = 1, onChange, format, unit,
     last.current = next;
     onChange(next);
   };
+  // Tall marks fall on round values (20, 30, 40…), whatever the ruler starts
+  // on: an age ruler starting at 13 was labelled 13, 23, 33.
+  const unitsIn = (i: number) => Math.round(valueAt(i) / step);
+  const tall = (i: number) => unitsIn(i) % major === 0;
+  const mid = (i: number) => unitsIn(i) % (major / 2) === 0;
   const shown = value === null ? '–' : (format ? format(value) : String(value));
 
   return (
-    // One panel: the figure, the ruler under it, the unit under the needle.
-    <div className="rounded-[24px] border border-accent/20 bg-surface/70 pt-6 pb-4 overflow-hidden">
-      <div className="flex items-center justify-center gap-4 px-4">
-        <button type="button" onClick={() => nudge(-1)} aria-label={`${label}: one less`} className="w-10 h-10 rounded-full border border-white/15 text-text-secondary flex items-center justify-center active:scale-95 flex-shrink-0"><Minus className="w-4 h-4" /></button>
-        <p className="min-w-[9rem] text-center leading-none" aria-hidden>
-          <span className="text-[64px] font-black text-white tabular-nums tracking-tight">{shown}</span>
+    <div>
+      {/* The figure, with a step either side for the exact number. */}
+      <div className="flex items-center justify-between gap-2">
+        <button type="button" onClick={() => nudge(-1)} aria-label={`${label}: one less`} className="w-11 h-11 rounded-full bg-white/[0.06] border border-white/10 text-white/80 flex items-center justify-center active:scale-95 flex-shrink-0"><Minus className="w-4 h-4" /></button>
+        <p className="text-center leading-none whitespace-nowrap" aria-hidden>
+          <span className="text-[64px] font-extrabold text-white tabular-nums tracking-tight">{shown}</span>
+          {unit && <span className="text-[22px] font-semibold text-[#929292] ml-2">{unit}</span>}
         </p>
-        <button type="button" onClick={() => nudge(1)} aria-label={`${label}: one more`} className="w-10 h-10 rounded-full border border-white/15 text-text-secondary flex items-center justify-center active:scale-95 flex-shrink-0"><Plus className="w-4 h-4" /></button>
+        <button type="button" onClick={() => nudge(1)} aria-label={`${label}: one more`} className="w-11 h-11 rounded-full bg-white/[0.06] border border-white/10 text-white/80 flex items-center justify-center active:scale-95 flex-shrink-0"><Plus className="w-4 h-4" /></button>
       </div>
-      <div className="relative mt-4 h-[84px] select-none">
+      {/* The ruler runs edge to edge of the screen, under a fixed needle. */}
+      <div className="relative mt-6 h-[78px] -mx-5 select-none">
         <div
           ref={ref}
           data-testid={testId}
@@ -92,24 +99,23 @@ export function RulerPicker({ value, min, max, step = 1, onChange, format, unit,
           aria-valuemin={min} aria-valuemax={max} aria-valuenow={value ?? undefined} aria-valuetext={value === null ? undefined : `${shown}${unit ? ` ${unit}` : ''}`}
           onKeyDown={(e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') { e.preventDefault(); nudge(-1); } if (e.key === 'ArrowRight' || e.key === 'ArrowUp') { e.preventDefault(); nudge(1); } }}
           className="no-scrollbar absolute inset-0 overflow-x-auto overflow-y-hidden overscroll-x-contain focus:outline-none"
-          style={{ scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch', maskImage: 'linear-gradient(to right, transparent, #000 14%, #000 86%, transparent)', WebkitMaskImage: 'linear-gradient(to right, transparent, #000 14%, #000 86%, transparent)' }}
+          style={{ scrollSnapType: 'x mandatory', WebkitOverflowScrolling: 'touch', maskImage: 'linear-gradient(to right, transparent, #000 12%, #000 88%, transparent)', WebkitMaskImage: 'linear-gradient(to right, transparent, #000 12%, #000 88%, transparent)' }}
         >
           {/* Half a screen of padding each side, so the first and last marks can reach the needle. */}
           <div className="flex items-start h-full" style={{ width: 'max-content', paddingLeft: 'calc(50% - 0.5px)', paddingRight: 'calc(50% - 0.5px)' }}>
             {Array.from({ length: count }, (_, i) => (
-              <span key={i} style={{ width: TICK, scrollSnapAlign: 'center', marginLeft: i === 0 ? -TICK / 2 : 0, marginRight: i === count - 1 ? -TICK / 2 : 0 }} className="relative flex-shrink-0 flex justify-center pt-7">
-                {i % major === 0 && (
-                  <span className="absolute top-0 left-1/2 -translate-x-1/2 text-[13px] font-bold text-text-secondary tabular-nums whitespace-nowrap">{(tickLabel ?? String)(valueAt(i))}</span>
+              <span key={i} style={{ width: TICK, scrollSnapAlign: 'center', marginLeft: i === 0 ? -TICK / 2 : 0, marginRight: i === count - 1 ? -TICK / 2 : 0 }} className="relative flex-shrink-0 h-full flex justify-center items-start pt-[6px]">
+                <span className={`w-px rounded-full ${tall(i) ? 'h-8 bg-white/55' : mid(i) ? 'h-6 bg-white/35' : 'h-4 bg-white/20'}`} />
+                {tall(i) && (
+                  <span className="absolute bottom-0 left-1/2 -translate-x-1/2 text-[13px] font-medium text-[#929292] tabular-nums whitespace-nowrap">{(tickLabel ?? String)(valueAt(i))}</span>
                 )}
-                <span className={`w-px rounded-full ${i % major === 0 ? 'h-9 bg-white/60' : i % (major / 2) === 0 ? 'h-6 bg-white/35' : 'h-4 bg-white/20'}`} />
               </span>
             ))}
           </div>
         </div>
         {/* The needle. */}
-        <span aria-hidden className="pointer-events-none absolute left-1/2 top-6 -translate-x-1/2 w-[3px] h-12 rounded-full bg-accent shadow-glow-sm" />
+        <span aria-hidden className="pointer-events-none absolute left-1/2 top-0 -translate-x-1/2 w-[3px] h-[46px] rounded-full bg-accent" />
       </div>
-      {unit && <p className="text-center text-xs font-bold text-text-secondary uppercase tracking-wider mt-1" data-unit>{unit}</p>}
     </div>
   );
 }

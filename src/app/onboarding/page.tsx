@@ -8,7 +8,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Flame, Dumbbell, RefreshCw, Zap, Shield,
   ChevronRight, ChevronLeft, Loader2, CheckCircle,
-  User, TrendingDown, TrendingUp, PartyPopper, Check, AlertTriangle,
+  User, X, Home, Ban, TrendingDown, TrendingUp, PartyPopper, Check, AlertTriangle,
 } from 'lucide-react';
 import { getIdToken, type User as FirebaseUser } from 'firebase/auth';
 import { useAuth } from '@/contexts/AuthContext';
@@ -34,6 +34,7 @@ import {
   isTrainingFor, isBlocker, isPriority, isBodyType, cleanProblemAreas, intelBreakFor, intakePercent,
   type TrainingFor, type Blocker, type Priority, type BodyType, type ProblemArea, type OfferWords,
 } from '@/lib/onboardingIntake';
+import { athleteLabel, firstName, shortProgramName } from '@/lib/onboardingIntake';
 import { RevealOffer } from './RevealOffer';
 import { buyPackage, preloadPackages, type StorePackage } from '@/lib/native/purchases';
 import { storeSignupMarker, storeOnboardingEnabled } from '@/lib/native/billing';
@@ -78,7 +79,7 @@ type StepId = 'name' | 'body' | 'you' | 'goal' | 'areas' | 'experience' | 'days'
 // then the offer, which is where the email and password are asked. The email
 // used to be its own screen before the offer; it was the biggest drop-off in
 // the quiz and is now asked once, beside the password.
-const STEPS_ANON: StepId[] = ['name', 'goal', 'experience', 'you', 'height', 'weight', 'goalweight', 'days', 'equipment', 'break', 'analysing'];
+const STEPS_ANON: StepId[] = ['name', 'goal', 'experience', 'you', 'height', 'weight', 'goalweight', 'days', 'equipment', 'analysing'];
 // Already signed in (resuming an unfinished quiz): no email step, and the
 // program is generated from the last screen exactly as before.
 const STEPS_AUTHED: StepId[] = ['goal', 'you', 'experience', 'days', 'equipment', 'break', 'height', 'weight', 'goalweight'];
@@ -250,6 +251,8 @@ function OnboardingPageInner() {
   // the email step and before any account exists. A reload lands back on
   // the email step with every answer intact.
   const [phase, setPhase] = useState<'quiz' | 'reveal'>('quiz');
+  // The result is announced on a screen of its own first; the offer follows.
+  const [introSeen, setIntroSeen] = useState(false);
   // What the reveal's button asked for. Read after the account is created
   // so the person goes straight to the checkout they pressed, not the
   // dashboard.
@@ -1324,10 +1327,40 @@ function OnboardingPageInner() {
 
   if (authLoading || needsAccount === null) return <BrandSplash />;
 
+  if (phase === 'reveal' && needsAccount && !introSeen && !error) {
+    const short = previewProgram ? shortProgramName(previewProgram.name) : athleteLabel(goal, trainingFor);
+    const first = firstName(name);
+    return (
+      <div data-onb-focus className="onb-shell relative isolate h-[100dvh] flex flex-col overflow-hidden">
+        <OnbBackdrop />
+        {/* The athlete, top right, fading into the black behind the words. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={sex === 'female' ? '/home/hero-female-signature.webp' : '/home/hero-male-signature.webp'} alt="" aria-hidden className="onb-athlete" />
+        <div className="relative flex-shrink-0 px-5 pt-[max(1rem,env(safe-area-inset-top))] max-w-lg mx-auto w-full">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/logo-wf.webp" alt="Warfare Fitness" width={920} height={155} className="w-auto h-6" />
+        </div>
+        <div className="relative flex-1 min-h-0 flex flex-col justify-end px-5 pb-6 max-w-lg mx-auto w-full wf-rise">
+          <h1 className="text-[38px] leading-[1.08] font-extrabold tracking-tight text-white" data-testid="intro-headline">
+            {first ? `${first},` : 'You are in.'}<br />
+            {first ? 'you\u2019re ' : 'You\u2019re '}{/^[aeiou]/i.test(short) ? 'an' : 'a'}<br />
+            <span className="text-accent">{short}</span><br />athlete.
+          </h1>
+          <p className="mt-4 pl-3 border-l border-white/30 text-[15px] leading-snug text-[#b5b5b5] max-w-[16rem]">
+            {previewProgram ? `${previewProgram.name} is matched to your answers. Let\u2019s get you started.` : 'Your program is matched to your answers. Let\u2019s get you started.'}
+          </p>
+        </div>
+        <div className="onb-cta relative flex-shrink-0 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] max-w-lg mx-auto w-full">
+          <Button fullWidth size="lg" onClick={() => setIntroSeen(true)}>Continue <ChevronRight className="w-4 h-4" /></Button>
+        </div>
+      </div>
+    );
+  }
+
   if (phase === 'reveal' && needsAccount) {
     return (
-      <div data-onb-focus className="relative isolate min-h-screen bg-background overflow-x-hidden">
-        <div aria-hidden className="wf-field" />
+      <div data-onb-focus className="onb-shell relative isolate min-h-screen overflow-x-hidden">
+        <OnbBackdrop fixed />
         <div className="relative mx-auto w-full max-w-lg px-4 pt-2">
           <button
             onClick={() => {
@@ -1389,61 +1422,32 @@ function OnboardingPageInner() {
   const counted = asking.includes(stepId) ? { at: asking.indexOf(stepId) + 1, of: asking.length } : null;
 
   return (
-    <div data-onb-focus className="relative isolate min-h-[100dvh] bg-background flex flex-col overflow-hidden">
-      {/* Same treatment as the login screen — full-bleed and dimmed rather
-          than a masked patch, which showed its own edge on a black page.
-          `isolate` on the parent plus -z-10 here puts this behind every
-          sibling without needing to lift each one onto its own z-index; the
-          new stacking context also keeps it above the parent's background
-          rather than disappearing behind it. */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div
-          className="absolute inset-0 opacity-[0.035]"
-          style={{
-            backgroundImage:
-              'linear-gradient(to right, white 1px, transparent 1px), linear-gradient(to bottom, white 1px, transparent 1px)',
-            backgroundSize: '56px 56px',
-          }}
-        />
-        <div className="absolute inset-0 bg-background/40" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_50%_35%,transparent_0%,rgba(0,0,0,0.55)_100%)]" />
-        <div className="absolute left-1/2 top-[30%] -translate-x-1/2 -translate-y-1/2 w-[480px] h-[480px] rounded-full bg-accent/[0.06] blur-3xl" />
-      </div>
-      {/* Header */}
-      <div className="px-4 pt-4 pb-4 max-w-lg mx-auto w-full">
-        <div className="flex items-center justify-between mb-4">
+    <div data-onb-focus className="onb-shell relative isolate h-[100dvh] flex flex-col overflow-hidden">
+      {/* One screen, three bands: the bar, the question, the button. The
+          screen never grows past the phone, so the button is always at the
+          bottom and only a long list of options scrolls, inside the middle. */}
+      <OnbBackdrop />
+      {/* Bar: back, how far through, which question of how many. */}
+      <div className="flex-shrink-0 px-5 pt-[max(0.75rem,env(safe-area-inset-top))] max-w-lg mx-auto w-full">
+        <div className="flex items-center gap-3 h-11">
           {step === 0 ? (
-            <Link
-              href="/"
-              className="p-2 rounded-xl text-text-secondary hover:text-white hover:bg-white/5 transition-colors"
-              title="Back to homepage"
-            >
-              <ChevronLeft className="w-5 h-5" />
+            <Link href="/" className="-ml-2 w-10 h-10 flex items-center justify-center rounded-full text-white/80 hover:text-white" title="Back to homepage" aria-label="Back to homepage">
+              <ChevronLeft className="w-6 h-6" />
             </Link>
           ) : (
-            <button
-              onClick={() => go(-1)}
-              disabled={isGenerating}
-              className="p-2 rounded-xl text-text-secondary hover:text-white hover:bg-white/5 transition-colors disabled:opacity-40"
-            >
-              <ChevronLeft className="w-5 h-5" />
+            <button onClick={() => go(-1)} disabled={isGenerating} aria-label="Back" className="-ml-2 w-10 h-10 flex items-center justify-center rounded-full text-white/80 hover:text-white disabled:opacity-40">
+              <ChevronLeft className="w-6 h-6" />
             </button>
           )}
-          {/* What this screen asks and how far through it is, in one line. */}
-          <span className="text-sm font-black text-white">
-            {STEP_TITLE[stepId]}{counted ? <span className="text-text-tertiary font-bold tabular-nums"> ({counted.at}/{counted.of})</span> : null}
-          </span>
-          <span className="w-9" aria-hidden />
-        </div>
-        {/* One bar with a percentage: "how far into the intake", not "which
-            of N screens". Never reaches 100 before the reveal. */}
-        <div className="h-1 rounded-full bg-white/10 overflow-hidden">
-          <div className="h-full rounded-full bg-gradient-accent transition-[width] duration-500" style={{ width: `${percent}%` }} />
+          <div className="flex-1 h-[3px] rounded-full bg-white/10 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)} aria-label={STEP_TITLE[stepId]}>
+            <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${percent}%` }} />
+          </div>
+          <span className="min-w-[2.75rem] text-right text-[13px] font-semibold text-[#929292] tabular-nums">{counted ? `${counted.at} / ${counted.of}` : ''}</span>
         </div>
       </div>
 
       {/* Content */}
-      <div className="flex-1 flex flex-col px-4 pt-2 max-w-lg mx-auto w-full overflow-hidden">
+      <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar flex flex-col px-5 pt-4 pb-2 max-w-lg mx-auto w-full">
         {/* key={step} remounts on every step change, which is what replays
             the CSS animation. See .wf-step for why this is no longer
             framer-motion. */}
@@ -1452,7 +1456,7 @@ function OnboardingPageInner() {
             A friend invited you. Subscribe after your trial and you both get a month free.
           </p>
         )}
-        <div key={step} className={`wf-step space-y-4 ${stepId === 'height' || stepId === 'weight' || stepId === 'goalweight' || stepId === 'you' || stepId === 'equipment' ? 'my-auto pb-6' : ''}`}>
+        <div key={step} className="wf-step flex-1 flex flex-col">
             {stepId === 'name' && <StepName name={name} onName={setName} onEnter={() => { if (name.trim().length >= 2) go(1); }} />}
             {stepId === 'body' && (
               <StepChoice
@@ -1553,7 +1557,7 @@ function OnboardingPageInner() {
       )}
 
       {/* CTA */}
-      <div className="px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] max-w-lg mx-auto w-full">
+      <div className="onb-cta flex-shrink-0 px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] max-w-lg mx-auto w-full">
         {stepId === 'analysing' ? null : stepId === 'email' ? (
           <Button
             fullWidth
@@ -1583,7 +1587,7 @@ function OnboardingPageInner() {
           // Continue under them was a button that looked tappable and did
           // nothing. It appears only once there is something to continue with.
           TAP_STEPS.has(stepId) && !canAdvance ? (
-            <p className="text-center text-sm text-text-tertiary py-3.5">Tap an option to continue</p>
+            <p className="text-center text-sm text-[#929292] h-[52px] flex items-center justify-center">Tap an option to continue</p>
           ) : (
             <Button
               fullWidth
@@ -1617,11 +1621,50 @@ function OnboardingPageInner() {
             )}
           </Button>
         )}
-        <p className="text-[10px] text-text-tertiary leading-relaxed text-center mt-4">
-          Some programs are inspired by military training. Not affiliated with any armed force or government.
-        </p>
+        {/* Said once, on the first screen; the offer page says it again. */}
+        {step === 0 && (
+          <p className="text-[10px] text-text-tertiary leading-relaxed text-center mt-3">
+            Some programs are inspired by military training. Not affiliated with any armed force or government.
+          </p>
+        )}
       </div>
     </div>
+  );
+}
+
+/**
+ * The backdrop behind every onboarding screen: black, with two smoke-dark
+ * folds on the right, each edged by one thin orange line. Drawn as a vector
+ * so it is sharp on every phone and costs no download.
+ */
+function OnbBackdrop({ fixed }: { fixed?: boolean }) {
+  return (
+    <svg aria-hidden viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" className={`${fixed ? 'fixed' : 'absolute'} inset-0 w-full h-full -z-10 pointer-events-none`}>
+      <defs>
+        <linearGradient id="onb-fold" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#1d1d1d" /><stop offset="0.6" stopColor="#101010" /><stop offset="1" stopColor="#080808" />
+        </linearGradient>
+        <linearGradient id="onb-line" x1="0" y1="1" x2="1" y2="0">
+          <stop offset="0" stopColor="rgb(var(--accent-rgb))" stopOpacity="0" />
+          <stop offset="0.45" stopColor="rgb(var(--accent-rgb))" stopOpacity="0.95" />
+          <stop offset="1" stopColor="rgb(var(--accent-rgb))" stopOpacity="0.15" />
+        </linearGradient>
+        <filter id="onb-glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="7" /></filter>
+        <radialGradient id="onb-warm" cx="0.95" cy="0.7" r="0.6">
+          <stop offset="0" stopColor="rgb(var(--accent-rgb))" stopOpacity="0.16" /><stop offset="1" stopColor="rgb(var(--accent-rgb))" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <rect width="390" height="844" fill="#080808" />
+      <rect width="390" height="844" fill="url(#onb-warm)" />
+      {/* Upper fold */}
+      <path d="M390 60 C 300 130, 250 250, 330 360 C 360 400, 380 420, 390 430 Z" fill="url(#onb-fold)" opacity="0.9" />
+      <path d="M390 60 C 300 130, 250 250, 330 360 C 360 400, 380 420, 390 430" fill="none" stroke="url(#onb-line)" strokeWidth="1" opacity="0.5" />
+      {/* Lower fold, sweeping up from the bottom left */}
+      <path d="M-10 800 C 90 700, 250 690, 330 560 C 360 510, 380 470, 400 440 L 400 860 L -10 860 Z" fill="url(#onb-fold)" opacity="0.95" />
+      <path d="M-10 800 C 90 700, 250 690, 330 560 C 360 510, 380 470, 400 440" fill="none" stroke="rgb(var(--accent-rgb))" strokeWidth="5" opacity="0.5" filter="url(#onb-glow)" />
+      <path d="M-10 800 C 90 700, 250 690, 330 560 C 360 510, 380 470, 400 440" fill="none" stroke="url(#onb-line)" strokeWidth="1.4" />
+      <path d="M120 860 C 220 800, 320 760, 400 640" fill="none" stroke="url(#onb-line)" strokeWidth="1" opacity="0.45" />
+    </svg>
   );
 }
 
@@ -1635,8 +1678,8 @@ function StepChoice<T extends string>({ title, sub, choices, selected, onSelect 
 }) {
   return (
     <div>
-      <h1 className="text-[26px] font-black text-white mb-1.5 text-center text-balance">{title}</h1>
-      <p className="text-text-secondary text-sm mb-5 text-center text-balance">{sub}</p>
+      <h1 className="onb-h1">{title}</h1>
+      <p className="onb-sub">{sub}</p>
       <div className="space-y-3">
         {choices.map((c) => (
           <OptionTile key={c.value} label={c.label} sub={c.sub} selected={selected === c.value} onClick={() => onSelect(c.value)} />
@@ -1660,13 +1703,21 @@ const STEP_TITLE: Record<StepId, string> = {
 function StepName({ name, onName, onEnter }: { name: string; onName: (v: string) => void; onEnter: () => void }) {
   return (
     <div>
-      <p className="text-sm text-text-secondary text-center mt-4">Let&apos;s get started.</p>
-      <h1 className="text-[26px] font-black text-white mt-1 mb-6 text-center">What should we call you?</h1>
-      <input
-        type="text" value={name} onChange={(e) => onName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') onEnter(); }}
-        placeholder="First name" autoComplete="given-name" autoCapitalize="words" enterKeyHint="next" aria-label="First name"
-        className="w-full bg-surface border border-white/10 rounded-xl px-4 py-3.5 text-white text-base placeholder:text-text-tertiary focus:outline-none focus:border-accent/50"
-      />
+      <h1 className="onb-h1">What&apos;s your first name?</h1>
+      <p className="onb-sub">Let&apos;s get started.</p>
+      <div className="relative">
+        <User aria-hidden className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/70" />
+        <input
+          type="text" value={name} onChange={(e) => onName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') onEnter(); }}
+          placeholder="First name" autoComplete="given-name" autoCapitalize="words" enterKeyHint="next" aria-label="First name"
+          className="onb-input w-full h-[58px] pl-12 pr-12 text-white text-[17px] placeholder:text-[#6b6b6b] focus:outline-none"
+        />
+        {name !== '' && (
+          <button type="button" onClick={() => onName('')} aria-label="Clear name" className="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-white/15 text-white flex items-center justify-center">
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -1675,9 +1726,9 @@ function StepName({ name, onName, onEnter }: { name: string; onName: (v: string)
 function StepShowcase() {
   const points = ['Every set logged against the last time you did it.', 'Personal records and a strength score that moves as you do.', 'Streaks, and a weekly report on what went well and what is next.'];
   return (
-    <div>
+    <div className="my-auto">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/showcase/02.webp" alt="" className="mx-auto w-auto max-h-[38vh] rounded-2xl border border-white/10" loading="eager" />
+      <img src="/showcase/02.webp" alt="" className="mx-auto w-auto max-h-[36dvh] rounded-2xl border border-white/10" loading="eager" />
       <h1 className="text-2xl font-black text-white mt-5 text-center text-balance">See yourself get stronger</h1>
       <ul className="mt-4 space-y-3">
         {points.map((t) => (
@@ -1728,8 +1779,8 @@ function StepAnalysing() {
     return () => clearInterval(t);
   }, []);
   return (
-    <div className="pt-8">
-      <h1 className="text-2xl font-black text-white text-balance" aria-live="polite">Almost there. We&apos;re matching your program.</h1>
+    <div className="my-auto pb-10">
+      <h1 className="onb-h1" aria-live="polite">Almost there. We&apos;re matching your program.</h1>
       <div className="mt-7 space-y-5">
         {stages.map((label, i) => {
           const pct = Math.round(Math.max(0, Math.min(100, p - i * 100)));
@@ -1831,23 +1882,25 @@ function OptionTile({
     );
   }
 
+  // The quiz card: compact, charcoal, one orange edge when picked. No picture
+  // behind it; five of these have to fit a phone without scrolling.
   return (
-    <button onClick={onClick} style={artStyle} className={`${base} p-4 flex items-center gap-4 ${art ? 'min-h-[84px]' : ''}`}>
+    <button onClick={onClick} aria-pressed={selected} className={`onb-card ${selected ? 'is-on' : ''} w-full text-left px-4 min-h-[66px] py-2.5 flex items-center gap-3.5 active:scale-[.99] transition-transform`}>
       {Icon && (
-        <div className={`w-11 h-11 rounded-full flex items-center justify-center flex-shrink-0 ${selected ? 'bg-accent text-black' : 'wf-round text-accent'}`}>
+        <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${selected ? 'bg-accent text-black' : 'bg-white/[0.06] text-white'}`}>
           <Icon className="w-5 h-5" />
         </div>
       )}
-      <div className={`flex-1 min-w-0 ${art ? '[text-shadow:0_1px_8px_rgba(0,0,0,0.95)]' : ''}`}>
-        <p className={`font-bold text-white ${art ? 'text-[15px]' : 'text-sm'}`}>{label}</p>
-        {sub && <p className={`text-xs mt-0.5 ${art ? 'text-white/75 max-w-[78%]' : 'text-text-secondary'}`}>{sub}</p>}
+      <div className="flex-1 min-w-0">
+        <p className="font-bold text-white text-[15px] leading-tight">{label}</p>
+        {sub && <p className="text-[12.5px] mt-0.5 text-[#929292] leading-snug">{sub}</p>}
       </div>
       {selected ? (
         <div className="w-6 h-6 rounded-full bg-accent flex items-center justify-center flex-shrink-0">
-          <CheckCircle className="w-4 h-4 text-black" strokeWidth={3} />
+          <Check className="w-4 h-4 text-black" strokeWidth={3} />
         </div>
       ) : (
-        <div className="w-6 h-6 rounded-full border-2 border-white/25 bg-black/40 flex-shrink-0" />
+        <div className="w-6 h-6 rounded-full border-2 border-white/25 flex-shrink-0" />
       )}
     </button>
   );
@@ -1872,20 +1925,19 @@ function StepYou({ sex, onSex, age, onAge, showSexPicker, showAgeInput, onDone }
   // matcher (sex excludes the wrong programs, age the wrong brackets) and
   // the calorie targets, so they are asked before anything else that does.
   return (
-    <div>
-      <h1 className="text-[26px] font-black text-white mb-1.5 text-center">{showSexPicker ? 'Who is training?' : 'How old are you?'}</h1>
-      <p className="text-text-secondary text-sm mb-5 text-center">
+    <div className="flex-1 flex flex-col">
+      <h1 className="onb-h1">{showSexPicker ? 'Who is training?' : 'How old are you?'}</h1>
+      <p className="onb-sub">
         {showSexPicker ? 'Programs and calorie targets differ. Two seconds.' : 'Age sets the recovery and the standard you are measured against.'}
       </p>
       {showSexPicker && (
-        <div className="grid grid-cols-2 gap-3 mb-4">
+        <div className="grid grid-cols-2 gap-3">
           {SEX_OPTIONS.map(({ value, label, icon: Icon }) => (
             <button
               key={value}
               onClick={() => { onSex(value); if (!showAgeInput) onDone(); }}
-              className={`px-4 py-3.5 flex items-center justify-center gap-2 rounded-2xl border transition-all ${
-                sex === value ? 'border-accent bg-accent/10' : 'border-white/10 bg-surface-elevated hover:border-white/20'
-              }`}
+              aria-pressed={sex === value}
+              className={`onb-card ${sex === value ? 'is-on' : ''} h-[58px] px-4 flex items-center justify-center gap-2`}
             >
               <Icon className={`w-5 h-5 ${sex === value ? 'text-accent' : 'text-text-secondary'}`} />
               <p className="text-base font-bold text-white">{label}</p>
@@ -1894,8 +1946,8 @@ function StepYou({ sex, onSex, age, onAge, showSexPicker, showAgeInput, onDone }
         </div>
       )}
       {showAgeInput && (
-        <div className="mt-4">
-          <p className="text-xs font-medium text-text-secondary mb-2 text-center">Your age</p>
+        <div className="my-auto py-4">
+          <p className="text-[13px] font-semibold text-[#929292] mb-1 text-center">Your age</p>
           <RulerPicker label="Age" testId="ruler-age" value={Number.isFinite(ageNow) ? ageNow : null} min={MIN_AGE} max={90} onChange={(v) => onAge(String(v))} />
         </div>
       )}
@@ -1906,10 +1958,10 @@ function StepYou({ sex, onSex, age, onAge, showSexPicker, showAgeInput, onDone }
 function StepGoal({ selected, onSelect }: { selected: FitnessGoal | null; onSelect: (v: FitnessGoal) => void }) {
   return (
     <div>
-      <h1 className="text-[26px] font-black text-white mb-1.5 text-center text-balance">What&apos;s your goal?</h1>
-      <p className="text-text-secondary text-sm mb-5 text-center text-balance">This determines your program structure and intensity.</p>
+      <h1 className="onb-h1">What&apos;s your goal?</h1>
+      <p className="onb-sub">This determines your program structure and intensity.</p>
       {/* Five even rows, each a picture card like the ones on Home. */}
-      <div className="space-y-3">
+      <div className="space-y-2.5">
         {GOALS.map(({ value, label, sub, icon: Icon, art }) => (
           <div key={value}>
             <OptionTile
@@ -1930,8 +1982,8 @@ function StepGoal({ selected, onSelect }: { selected: FitnessGoal | null; onSele
 function StepExperience({ selected, onSelect }: { selected: ExperienceLevel | null; onSelect: (v: ExperienceLevel) => void }) {
   return (
     <div>
-      <h1 className="text-[26px] font-black text-white mb-1.5 text-center text-balance">Training experience</h1>
-      <p className="text-text-secondary text-sm mb-5 text-center text-balance">Be honest — this shapes your rep schemes and exercise complexity.</p>
+      <h1 className="onb-h1">Training experience</h1>
+      <p className="onb-sub">Be honest — this shapes your rep schemes and exercise complexity.</p>
       <div className="space-y-3">
         {EXPERIENCE.map(({ value, label, sub }) => (
           <OptionTile
@@ -1950,9 +2002,9 @@ function StepExperience({ selected, onSelect }: { selected: ExperienceLevel | nu
 function StepDays({ selected, onSelect }: { selected: number | null; onSelect: (v: number) => void }) {
   return (
     <div>
-      <h1 className="text-[26px] font-black text-white mb-1.5 text-center text-balance">How often do you want to train?</h1>
-      <p className="text-text-secondary text-sm mb-5 text-center text-balance">A number you can keep to beats one you cannot.</p>
-      <div className="space-y-3">
+      <h1 className="onb-h1">How often do you want to train?</h1>
+      <p className="onb-sub">A number you can keep to beats one you cannot.</p>
+      <div className="space-y-2.5">
         {DAYS.map((d) => (
           <div key={d} className="relative">
             <OptionTile label={`${d} days per week`} sub={`${7 - d} rest day${7 - d === 1 ? '' : 's'}`} selected={selected === d} onClick={() => onSelect(d)} />
@@ -1967,8 +2019,8 @@ function StepDays({ selected, onSelect }: { selected: number | null; onSelect: (
 function StepAreas({ selected, onToggle }: { selected: ProblemArea[]; onToggle: (v: ProblemArea) => void }) {
   return (
     <div>
-      <h1 className="text-2xl font-black text-white mb-1 text-center">Which areas do you want to work on most?</h1>
-      <p className="text-text-secondary text-sm mb-5 text-center">Choose all that apply.</p>
+      <h1 className="onb-h1">Which areas do you want to work on most?</h1>
+      <p className="onb-sub">Choose all that apply.</p>
       <div className="grid grid-cols-2 gap-2.5">
         {PROBLEM_AREAS.map((a) => {
           const on = selected.includes(a.value);
@@ -1984,21 +2036,21 @@ function StepAreas({ selected, onToggle }: { selected: ProblemArea[]; onToggle: 
   );
 }
 
-const TRAIN_PLACES: { value: EquipmentType; label: string; sub: string }[] = [
-  { value: 'full-gym', label: 'Full gym', sub: 'Barbells, racks, cables and machines' },
-  { value: 'home', label: 'Home gym', sub: 'Dumbbells or kettlebells, maybe a bench' },
-  { value: 'minimal', label: 'No equipment', sub: 'Bodyweight only, anywhere' },
+const TRAIN_PLACES: { value: EquipmentType; label: string; sub: string; icon: React.ElementType }[] = [
+  { value: 'full-gym', label: 'Full gym', sub: 'Barbells, racks, cables', icon: Dumbbell },
+  { value: 'home', label: 'Home gym', sub: 'Dumbbells, kettlebells', icon: Home },
+  { value: 'minimal', label: 'No equipment', sub: 'Bodyweight only', icon: Ban },
 ];
 
 /** Where they train. Three answers, one tap; it decides which programs they can be given. */
 function StepEquipment({ selected, onSelect }: { selected: EquipmentType | null; onSelect: (v: EquipmentType) => void }) {
   return (
     <div>
-      <h1 className="text-[26px] font-black text-white mb-1.5 text-center">Where do you train?</h1>
-      <p className="text-text-secondary text-sm mb-5 text-center text-balance">Your program only uses what you have. You can change this later in Settings.</p>
-      <div className="space-y-3">
+      <h1 className="onb-h1">Where do you train?</h1>
+      <p className="onb-sub">Your program only uses what you have.</p>
+      <div className="space-y-2.5">
         {TRAIN_PLACES.map((o) => (
-          <OptionTile key={o.value} selected={selected === o.value} onClick={() => onSelect(o.value)} label={o.label} sub={o.sub} />
+          <OptionTile key={o.value} icon={o.icon} selected={selected === o.value} onClick={() => onSelect(o.value)} label={o.label} sub={o.sub} />
         ))}
       </div>
     </div>
@@ -2008,10 +2060,10 @@ function StepEquipment({ selected, onSelect }: { selected: EquipmentType | null;
 /** Two-way unit switch above a ruler. */
 function UnitSwitch<T extends string>({ value, options, onChange, label }: { value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; label: string }) {
   return (
-    <div className="flex rounded-full border border-white/10 overflow-hidden p-0.5" role="group" aria-label={label}>
+    <div className="flex gap-2" role="group" aria-label={label}>
       {options.map(([u, text]) => (
         <button key={u} type="button" aria-pressed={value === u} onClick={() => { if (u !== value) onChange(u); }}
-          className={`px-5 h-9 rounded-full text-sm font-bold transition-colors ${value === u ? 'bg-accent text-black' : 'text-text-tertiary'}`}>{text}</button>
+          className={`min-w-[72px] h-10 px-5 rounded-full text-sm font-bold transition-colors ${value === u ? 'bg-accent text-black' : 'bg-white/[0.06] border border-white/10 text-[#929292]'}`}>{text}</button>
       ))}
     </div>
   );
@@ -2113,14 +2165,14 @@ function StepBiometrics({
     : null;
 
   return (
-    <div>
-      <h1 className="text-[26px] font-black text-white mb-1.5 text-center">
+    <div className="flex-1 flex flex-col">
+      <h1 className="onb-h1">
         {part === 'height' ? 'How tall are you?' : part === 'weight' ? 'What do you weigh?' : 'What weight are you aiming for?'}
       </h1>
-      <p className="text-text-secondary text-sm mb-5 text-center text-balance">
-        {part === 'height' ? 'Slide the ruler. You can change it later.'
-          : part === 'weight' ? 'Your starting point. Only you see it.'
-          : 'We use it to estimate your timeline.'}
+      <p className="onb-sub">
+        {part === 'height' ? 'Slide to set your height.'
+          : part === 'weight' ? 'Slide to set your weight.'
+          : 'Slide to set your goal weight.'}
       </p>
 
       {part === 'height' && (!sexAgeAnswered || showSexAge) && (<>
@@ -2169,38 +2221,39 @@ function StepBiometrics({
       </>)}
 
       {/* Height: slide the ruler. Stored in cm whatever is shown. */}
-      {part === 'height' && <div>
-        <div className="flex justify-center mb-4">
-          <UnitSwitch value={heightUnit} options={[['ftin', 'ft / in'], ['cm', 'cm']]} onChange={onHeightUnit} label="Height unit" />
-        </div>
+      {/* Height. Stored in cm whatever is shown. */}
+      {part === 'height' && <div className="my-auto py-4">
         {heightUnit === 'cm' ? (
           <RulerPicker label="Height" testId="ruler-height" unit="cm" min={120} max={220} value={hCm === null ? null : Math.round(hCm)} onChange={(v) => onHeight(String(v))} />
         ) : (
-          <RulerPicker label="Height" testId="ruler-height" unit="ft / in" min={48} max={87} major={12} value={hCm === null ? null : Math.round(hCm / 2.54)}
+          <RulerPicker label="Height" testId="ruler-height" min={48} max={87} major={12} value={hCm === null ? null : Math.round(hCm / 2.54)}
             format={(v) => `${Math.floor(v / 12)}'${v % 12}"`} tickLabel={(v) => `${v / 12}'`} onChange={(v) => onHeight(String(Math.round(v * 2.54 * 10) / 10))} />
         )}
+        <div className="flex justify-center mt-6">
+          <UnitSwitch value={heightUnit} options={[['cm', 'cm'], ['ftin', 'ft / in']]} onChange={onHeightUnit} label="Height unit" />
+        </div>
       </div>}
 
       {/* Weight. Stored in kg whatever is shown. */}
-      {part === 'weight' && <div>
-        <div className="flex justify-center mb-4">
-          <UnitSwitch value={weightUnit} options={[['lbs', 'lb'], ['kg', 'kg']]} onChange={onWeightUnit} label="Weight unit" />
-        </div>
+      {part === 'weight' && <div className="my-auto py-4">
         {weightUnit === 'kg'
-          ? <RulerPicker label="Weight" testId="ruler-weight" unit="kg" min={35} max={200} step={0.5} major={20} value={wKg === null ? null : Math.round(wKg * 2) / 2} format={(v) => v.toFixed(1)} onChange={(v) => onWeight(String(v))} />
+          ? <RulerPicker label="Weight" testId="ruler-weight" unit="kg" min={35} max={200} step={0.5} major={10} value={wKg === null ? null : Math.round(wKg * 2) / 2} format={(v) => v.toFixed(1)} onChange={(v) => onWeight(String(v))} />
           : <RulerPicker label="Weight" testId="ruler-weight" unit="lb" min={80} max={440} value={wKg === null ? null : Math.round(kgToLbs(wKg))} onChange={(v) => onWeight(String(lbsToKg(v)))} />}
+        <div className="flex justify-center mt-6">
+          <UnitSwitch value={weightUnit} options={[['kg', 'kg'], ['lbs', 'lb']]} onChange={onWeightUnit} label="Weight unit" />
+        </div>
       </div>}
 
       {/* Goal weight — mandatory alongside current weight. Without it there's
           no timeline to estimate ("reach your goal in X months") and no way
           to match program duration to how long that goal actually takes. */}
-      {part === 'goalweight' && <div>
-        <div className="flex justify-center mb-4">
-          <UnitSwitch value={weightUnit} options={[['lbs', 'lb'], ['kg', 'kg']]} onChange={onWeightUnit} label="Weight unit" />
-        </div>
+      {part === 'goalweight' && <div className="my-auto py-4">
         {weightUnit === 'kg'
-          ? <RulerPicker label="Goal weight" testId="ruler-goal" unit="kg" min={35} max={200} step={0.5} major={20} value={tKg === null ? null : Math.round(tKg * 2) / 2} format={(v) => v.toFixed(1)} onChange={(v) => onTargetWeight(String(v))} />
+          ? <RulerPicker label="Goal weight" testId="ruler-goal" unit="kg" min={35} max={200} step={0.5} major={10} value={tKg === null ? null : Math.round(tKg * 2) / 2} format={(v) => v.toFixed(1)} onChange={(v) => onTargetWeight(String(v))} />
           : <RulerPicker label="Goal weight" testId="ruler-goal" unit="lb" min={80} max={440} value={tKg === null ? null : Math.round(kgToLbs(tKg))} onChange={(v) => onTargetWeight(String(lbsToKg(v)))} />}
+        <div className="flex justify-center mt-6">
+          <UnitSwitch value={weightUnit} options={[['kg', 'kg'], ['lbs', 'lb']]} onChange={onWeightUnit} label="Weight unit" />
+        </div>
         {/* The goal and the goal weight can contradict each other: "Lose
             fat" with a heavier target, or "Build muscle" with a lighter one.
             Calories follow the goal and the timeline follows the weight, so
@@ -2222,7 +2275,7 @@ function StepBiometrics({
           judgement is not worth a screen, and BMI cannot tell muscle from
           fat anyway. Appears only once both numbers are actually valid. */}
       {part === 'goalweight' && bmiReading && (
-        <div className="relative overflow-hidden rounded-2xl border border-accent/20 bg-surface/60 px-4 py-4 mt-4">
+        <div className="onb-tall-only relative overflow-hidden rounded-2xl border border-accent/20 bg-surface/60 px-4 py-4 mt-4">
           {/* The same faint grid the landing page uses, so a readout inside
               the product looks like it came from the same instrument. Static
               background-image on an element that already exists — no extra
