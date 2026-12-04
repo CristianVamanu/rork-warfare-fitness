@@ -10,6 +10,7 @@ import { z } from 'zod';
 import toast from 'react-hot-toast';
 import { Mail, Lock, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { signIn, signOut } from '@/lib/auth';
+import { StealthBackdrop } from '@/components/ui/StealthBackdrop';
 import { getUserDoc } from '@/lib/firestore';
 import { getTrustedDevice } from '@/lib/twoFactor';
 import { isMfaRequiredError, totpChallengeFrom, resolveTotpSignIn, mfaErrorMessage, type TotpChallenge } from '@/lib/mfa';
@@ -205,34 +206,19 @@ export default function LoginClient({
   };
 
   return (
+    <>
+    {/* Outside the animated wrapper: a transformed parent would trap the
+        fixed backdrop inside the form's own box instead of the screen. */}
+    <StealthBackdrop />
     <div className="wf-rise wfl">
-      {/* Stealth backdrop: covers the shared auth grid on this screen only. */}
-      <div aria-hidden="true" className="wfl-bg">
-        <div className="wfl-carbon" />
-        <div className="wfl-glow wfl-glow-top" />
-        <div className="wfl-glow wfl-glow-bottom" />
-        <span className="wfl-streak" style={{ top: '9%', left: '-12%', width: '58%' }} />
-        <span className="wfl-streak wfl-streak-thin" style={{ top: '15%', left: '-6%', width: '40%' }} />
-        <span className="wfl-streak" style={{ bottom: '10%', right: '-14%', width: '62%' }} />
-        <span className="wfl-streak wfl-streak-thin" style={{ bottom: '17%', right: '-8%', width: '38%' }} />
-        <span className="wfl-shard" style={{ top: '-8%', right: '-22%' }} />
-        <span className="wfl-shard" style={{ bottom: '-10%', left: '-24%' }} />
-        {/* The oversized W behind the panel. */}
-        <svg className="wfl-w" viewBox="0 0 200 120" fill="none">
-          <path d="M6 8h34l26 62 20-46h28l20 46 26-62h34L146 112h-28l-18-42-18 42H54L6 8Z" stroke="currentColor" strokeWidth="1.2" />
-          <path d="M40 8l32 76M160 8l-32 76" stroke="currentColor" strokeWidth="0.6" opacity=".6" />
-        </svg>
-      </div>
-
       <Link href="/" className="block mx-auto w-[230px] max-w-[70%]" aria-label={appName}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/logo-wf.webp" alt={appName} width={920} height={155} className="w-full h-auto" />
       </Link>
 
       <div className="text-center mt-9 mb-7">
-        <h1 className="text-[26px] leading-[1.1] font-black tracking-[0.04em] text-white uppercase">Welcome back,<br />Warrior</h1>
+        <h1 className="text-[26px] leading-[1.1] font-black tracking-[0.04em] text-white uppercase">Welcome back</h1>
         <span aria-hidden="true" className="wfl-rule" />
-        <p className="text-sm text-[#A9A9B2] mt-3">Discipline builds freedom.</p>
       </div>
 
       <div className="wfl-card">
@@ -323,27 +309,12 @@ export default function LoginClient({
 
       <style>{WFL_CSS}</style>
     </div>
+    </>
   );
 }
 
 /** Styles for this screen only (matte black, gunmetal, metallic gold). */
 const WFL_CSS = `
-.wfl{padding:calc(env(safe-area-inset-top) + 28px) 0 calc(env(safe-area-inset-bottom) + 28px)}
-.wfl-bg{position:fixed;inset:0;z-index:-1;overflow:hidden;background:#050505}
-.wfl-carbon{position:absolute;inset:0;opacity:.5;background-image:
-  linear-gradient(27deg,#0d0d0f 5px,transparent 5px),linear-gradient(207deg,#0d0d0f 5px,transparent 5px),
-  linear-gradient(27deg,#141416 5px,transparent 5px),linear-gradient(207deg,#141416 5px,transparent 5px);
-  background-size:10px 10px;background-position:0 5px,5px 0,0 10px,5px 5px;background-color:#070708}
-.wfl-glow{position:absolute;border-radius:50%;filter:blur(70px)}
-.wfl-glow-top{top:-140px;left:50%;transform:translateX(-50%);width:420px;height:300px;background:rgba(245,166,35,.13)}
-.wfl-glow-bottom{bottom:-180px;right:-120px;width:380px;height:320px;background:rgba(245,166,35,.10)}
-.wfl-streak{position:absolute;height:2px;transform:rotate(-38deg);transform-origin:center;
-  background:linear-gradient(90deg,transparent,rgba(245,166,35,.75) 45%,#FFD27A 55%,transparent);
-  box-shadow:0 0 12px rgba(245,166,35,.35)}
-.wfl-streak-thin{height:1px;opacity:.55;box-shadow:none}
-.wfl-shard{position:absolute;width:70%;aspect-ratio:1.6;transform:rotate(-38deg);
-  background:linear-gradient(180deg,rgba(255,255,255,.035),transparent 60%);border-top:1px solid rgba(245,166,35,.14)}
-.wfl-w{position:absolute;left:50%;top:52%;width:150%;max-width:760px;transform:translate(-50%,-50%);color:rgba(245,166,35,.07)}
 .wfl-rule{display:block;width:44px;height:2px;margin:14px auto 0;border-radius:2px;
   background:linear-gradient(90deg,#B9791A,#FFD27A,#B9791A);box-shadow:0 0 10px rgba(245,166,35,.5)}
 .wfl-card{position:relative;padding:22px 18px;border-radius:24px;
@@ -371,6 +342,6 @@ const WFL_CSS = `
 .wfl-btn:active{transform:scale(.985)}
 .wfl-btn:disabled{opacity:.6}
 .wfl-btn:focus-visible,.wfl a:focus-visible{outline:2px solid #FFD27A;outline-offset:3px}
-@media (max-height:640px){.wfl{padding-top:calc(env(safe-area-inset-top) + 12px)}.wfl .mt-9{margin-top:20px}}
+@media (max-height:640px){.wfl .mt-9{margin-top:20px}}
 @media (prefers-reduced-motion:reduce){.wfl-btn{transition:none}}
 `;

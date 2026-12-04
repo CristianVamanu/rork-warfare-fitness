@@ -34,7 +34,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
   if (user && !allowSignedIn) return null;
 
   return (
-    <div className="relative isolate min-h-screen bg-background flex items-center justify-center px-4 overflow-hidden">
+    <div className="relative isolate min-h-[100dvh] bg-background flex items-center justify-center px-4 overflow-hidden">
       {/* Grid texture behind the card.
           The first version radially masked the grid so it faded out before
           the card — but the mask's own ellipse edge was visible as a bright

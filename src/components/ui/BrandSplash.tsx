@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
+import { StealthBackdrop } from './StealthBackdrop';
 
 /**
  * Full-screen brand hold — the same burning-logo clip the landing page and
@@ -65,32 +66,18 @@ export function BrandSplash({ label = 'Loading', gated = false }: { label?: stri
   return (
     <div
       {...(gated ? { 'data-brand-splash': '' } : {})}
-      data-status-colour="#0A0A0A"
+      data-status-colour="#050505"
       className="wf-dark fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden"
       // Always the brand's dark look, whatever the member's theme: it follows
       // the app's dark launch screen, and a themed (light) splash in between
       // flashed a second, different screen on every open.
-      style={{ background: '#0A0A0A', ['--accent' as string]: '#F5A623', ['--accent-rgb' as string]: '245 166 35' }}
+      style={{ background: '#050505', ['--accent' as string]: '#F5A623', ['--accent-rgb' as string]: '245 166 35' }}
     >
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-        <div
-          className="absolute inset-0 opacity-[0.06]"
-          style={{
-            backgroundImage:
-              'linear-gradient(to right, white 1px, transparent 1px), linear-gradient(to bottom, white 1px, transparent 1px)',
-            backgroundSize: '48px 48px',
-            maskImage: 'radial-gradient(ellipse 70% 55% at 50% 45%, black 30%, transparent 100%)',
-            WebkitMaskImage: 'radial-gradient(ellipse 70% 55% at 50% 45%, black 30%, transparent 100%)',
-          }}
-        />
-        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[440px] h-[440px] rounded-full bg-accent/[0.10] blur-3xl" />
-      </div>
-      {/* The wordmark in the brand type (Barlow Condensed, as on the landing).
-          Text, not an image or a clip: nothing to download before it shows. */}
-      <div className="relative text-center select-none" style={{ fontFamily: "'Barlow Condensed', 'DM Sans', system-ui, sans-serif" }}>
-        <div className="text-white uppercase italic font-extrabold leading-[.85] tracking-[-0.01em] text-[64px]" style={{ textShadow: '0 0 34px rgb(var(--accent-rgb) / .35)' }}>Warfare</div>
-        <div className="mt-1 uppercase font-bold text-accent text-[17px] tracking-[0.62em] pl-[0.62em]">Fitness</div>
-      </div>
+      {/* The same ground and the same logo as the sign-in screen, so the
+          hand-over between the two is not a change of scene. */}
+      <StealthBackdrop />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/brand/logo-wf.webp" alt="Warfare Fitness" width={920} height={155} decoding="sync" fetchPriority="high" className="relative w-[230px] max-w-[70%] h-auto select-none" />
       {/* Sitting just under the wordmark. The track is faint;
           the fill is the brand accent with a soft glow so it reads on the
           dark ground without shouting. */}
