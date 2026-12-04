@@ -402,9 +402,9 @@ export default function ProgramDetailPage() {
               {nextIsLocked ? (
                 <div className="p-4 bg-surface border border-accent/30 rounded-2xl text-center">
                   <Lock className="w-6 h-6 text-accent mx-auto mb-1.5" />
-                  <p className="text-sm font-bold text-white">Free Trial Limit Reached</p>
+                  <p className="text-sm font-bold text-white">{dayLimit === 0 ? 'Members only' : 'Free Trial Limit Reached'}</p>
                   <p className="text-xs text-text-secondary mt-0.5 mb-3">
-                    Your trial covers the first {dayLimit} days of this program. Subscribe to keep training.
+                    {dayLimit === 0 ? 'Start your membership to train this program.' : `Your trial covers the first ${dayLimit} days of this program. Subscribe to keep training.`}
                   </p>
                   <Button size="sm" fullWidth onClick={() => router.push(nativeBillingBlocked() ? '/membership' : '/profile')}>
                     <Crown className="w-4 h-4" /> {nativeBillingBlocked() ? 'Membership info' : 'View Plans'}
@@ -744,7 +744,7 @@ export default function ProgramDetailPage() {
                                         : 'This program is included with an active membership. Subscribe to see the workouts.')
                                     : needsPurchase
                                       ? 'Buy this program to see the workouts.'
-                                      : `Your free trial covers the first ${dayLimit} days of this program. Subscribe to keep going from here.`}
+                                      : dayLimit === 0 ? 'Start your membership to open the workouts.' : `Your free trial covers the first ${dayLimit} days of this program. Subscribe to keep going from here.`}
                                 </p>
                                 {needsPurchase && !isMembershipLocked && !nativeBillingBlocked() ? (
                                   <Button size="sm" fullWidth loading={purchasing} onClick={(e) => { e.stopPropagation(); handleBuyProgram(); }}>

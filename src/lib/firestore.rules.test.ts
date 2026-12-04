@@ -1169,3 +1169,41 @@ describe('reports and blocking (lib/moderation)', () => {
     await assertFails(updateDoc(doc(asAlice(), 'users', BOB), { blockedUserIds: [ALICE] }));
   });
 });
+
+// ── Accounts made inside the store apps ─────────────────────────────────────
+
+describe('users/{uid} — store-app signups', () => {
+  const prog = (i: number) => ({ activeProgram: { programId: 'free1', programName: 'Free', lastCompletedDayIndex: i } });
+
+  beforeEach(async () => {
+    await seed(async (db) => {
+      await setDoc(doc(db, 'config', 'membership'), { enabled: true, trialDays: 7 });
+    });
+  });
+
+  it('onboarding may set signupPlatform once, to ios or android only', async () => {
+    await assertFails(updateDoc(doc(asAlice(), 'users', ALICE), { signupPlatform: 'web' }));
+    await assertSucceeds(updateDoc(doc(asAlice(), 'users', ALICE), { signupPlatform: 'ios', onboardingComplete: true }));
+  });
+
+  it('cannot change or remove it afterwards', async () => {
+    await seed(async (db) => { await updateDoc(doc(db, 'users', ALICE), { signupPlatform: 'ios' }); });
+    await assertFails(updateDoc(doc(asAlice(), 'users', ALICE), { signupPlatform: 'android' }));
+    await assertFails(updateDoc(doc(asAlice(), 'users', ALICE), { signupPlatform: deleteField() }));
+    // Unrelated writes still go through.
+    await assertSucceeds(updateDoc(doc(asAlice(), 'users', ALICE), { displayName: 'Alice B' }));
+  });
+
+  it('may be enrolled but cannot log program progress until a member', async () => {
+    await seed(async (db) => { await updateDoc(doc(db, 'users', ALICE), { signupPlatform: 'ios' }); });
+    await assertSucceeds(updateDoc(doc(asAlice(), 'users', ALICE), prog(-1)));
+    await assertFails(updateDoc(doc(asAlice(), 'users', ALICE), prog(0)));
+    await seed(async (db) => { await updateDoc(doc(db, 'users', ALICE), { membership: { status: 'active' } }); });
+    await assertSucceeds(updateDoc(doc(asAlice(), 'users', ALICE), prog(0)));
+  });
+
+  it('website accounts keep the free preview days', async () => {
+    await assertSucceeds(updateDoc(doc(asBob(), 'users', BOB), prog(6)));
+    await assertFails(updateDoc(doc(asBob(), 'users', BOB), prog(7)));
+  });
+});

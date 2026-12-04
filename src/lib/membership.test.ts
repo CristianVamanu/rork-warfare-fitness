@@ -117,3 +117,13 @@ describe('accounts made in the store apps', () => {
     expect(freeTrialEndsAt(cfg, threeDaysAgo, undefined)).not.toBeNull();
   });
 });
+
+describe('program preview for accounts made in the store apps', () => {
+  const cfg = { enabled: true, trialDays: 7 } as Parameters<typeof getProgramDayLimit>[0];
+  it('is closed until they subscribe; website accounts keep the preview', () => {
+    expect(getProgramDayLimit(cfg, { signupPlatform: 'ios' })).toBe(0);
+    expect(getProgramDayLimit(cfg, {})).toBe(7);
+    expect(getProgramDayLimit(cfg, { signupPlatform: 'ios', membership: { status: 'active' } } as Parameters<typeof getProgramDayLimit>[1])).toBe(Infinity);
+    expect(getProgramDayLimit(cfg, { signupPlatform: 'android', purchasedProgramIds: ['p1'] }, 'p1')).toBe(Infinity);
+  });
+});

@@ -184,7 +184,24 @@ service cloud.firestore {
         // started getting rejected partway through the program they'd
         // already paid for (mirrors getProgramDayLimit in lib/membership.ts).
         || resource.data.get('purchasedProgramIds', []).hasAny([request.resource.data.activeProgram.get('programId', '')])
-        || request.resource.data.activeProgram.get('lastCompletedDayIndex', -1) < trialDayLimit();
+        // An account made in the store apps has no free preview (mirrors
+        // getProgramDayLimit): it may be enrolled (index -1) but cannot log
+        // progress until the store subscription makes it a member.
+        || request.resource.data.activeProgram.get('lastCompletedDayIndex', -1) < (storeAppSignup() ? 0 : trialDayLimit());
+    }
+
+    // Set once by onboarding inside the iPhone/Android app, where the store
+    // runs the trial (lib/membership signedUpInStoreApp).
+    function storeAppSignup() {
+      return resource.data.get('signupPlatform', '') in ['ios', 'android'];
+    }
+
+    // signupPlatform may be written once, to 'ios' or 'android', and never
+    // changed or removed afterwards: removing it would hand the account the
+    // website's no-card trial and preview back.
+    function signupPlatformWriteAllowed() {
+      return !('signupPlatform' in request.resource.data.diff(resource.data).affectedKeys())
+        || (!('signupPlatform' in resource.data) && request.resource.data.signupPlatform in ['ios', 'android']);
     }
 
     // Mirrors isMembershipLocked in training/[id]/page.tsx — a program is
@@ -446,6 +463,7 @@ service cloud.firestore {
             ['role', 'membership', 'coaching', 'purchasedProgramIds', 'trainerId', 'banned', 'prBan', 'channelMute', 'trialUsedAt', 'twoFactorEnabled', 'twoFactorEmail', 'stripeCustomerId', 'communityStats', 'attribution']
           ) &&
           activeProgramWriteAllowed() &&
+          signupPlatformWriteAllowed() &&
           premiumEnrollAllowed() &&
           coachingEnrollAllowed() &&
           switchCounterSane() &&

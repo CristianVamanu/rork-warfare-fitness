@@ -98,7 +98,7 @@ export function freeTrialEndsAt(
  */
 export function getProgramDayLimit(
   config: MembershipConfig | null,
-  profile: Pick<UserProfile, 'membership' | 'coaching' | 'purchasedProgramIds'> | null | undefined,
+  profile: Pick<UserProfile, 'membership' | 'coaching' | 'purchasedProgramIds' | 'signupPlatform'> | null | undefined,
   programId?: string
 ): number {
   if (!config || !config.enabled) return Infinity;
@@ -112,6 +112,9 @@ export function getProgramDayLimit(
   // through the thing they'd already bought — and firestore.rules enforced
   // the same cap server-side, so their progress writes were rejected too.
   if (programId && profile?.purchasedProgramIds?.includes(programId)) return Infinity;
+  // An account made in the store apps has no free preview either: its
+  // sessions open with the store's trial or subscription (signedUpInStoreApp).
+  if (signedUpInStoreApp(profile?.signupPlatform)) return 0;
   const trialDays = config.trialDays ?? 0;
   return trialDays > 0 ? trialDays : Infinity;
 }

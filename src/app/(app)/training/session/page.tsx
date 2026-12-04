@@ -2216,9 +2216,9 @@ function WorkoutSessionPageInner() {
         <div className="w-16 h-16 rounded-2xl bg-accent-muted flex items-center justify-center mx-auto mb-4">
           <Lock className="w-8 h-8 text-accent" />
         </div>
-        <h1 className="text-xl font-black text-white mb-2">Free Trial Limit Reached</h1>
+        <h1 className="text-xl font-black text-white mb-2">{dayLimit === 0 ? 'Members only' : 'Free Trial Limit Reached'}</h1>
         <p className="text-text-secondary text-sm max-w-xs mb-6">
-          Your trial covers the first {dayLimit} days of this program. Subscribe to keep training from here.
+          {dayLimit === 0 ? 'Start your membership to train this program.' : `Your trial covers the first ${dayLimit} days of this program. Subscribe to keep training from here.`}
         </p>
         <Button onClick={() => router.push(nativeBillingBlocked() ? '/membership' : '/profile')}>
           <Crown className="w-4 h-4" /> {nativeBillingBlocked() ? 'Membership info' : 'View Plans'}
