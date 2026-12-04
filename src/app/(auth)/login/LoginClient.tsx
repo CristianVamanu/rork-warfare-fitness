@@ -10,6 +10,7 @@ import { z } from 'zod';
 import toast from 'react-hot-toast';
 import { Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import { signIn, signOut } from '@/lib/auth';
+import { useHydrated } from '@/lib/useHydrated';
 import { getUserDoc } from '@/lib/firestore';
 import { getTrustedDevice } from '@/lib/twoFactor';
 import { isMfaRequiredError, totpChallengeFrom, resolveTotpSignIn, mfaErrorMessage, type TotpChallenge } from '@/lib/mfa';
@@ -37,6 +38,7 @@ export default function LoginClient({
   initialLogoUrl: string | null;
 }) {
   const router = useRouter();
+  const hydrated = useHydrated();
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   // Native Firebase MFA: when the account has an authenticator app enrolled,
@@ -241,7 +243,7 @@ export default function LoginClient({
             </button>
           </form>
         ) : (
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <Input
             label="Email"
             type="email"
@@ -270,7 +272,7 @@ export default function LoginClient({
             </Link>
           </div>
 
-          <Button type="submit" fullWidth loading={loading} size="lg">
+          <Button type="submit" fullWidth loading={loading} size="lg" disabled={!hydrated}>
             Sign In
           </Button>
         </form>

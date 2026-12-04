@@ -2,6 +2,7 @@
 export const dynamic = 'force-dynamic';
 
 import { useState } from 'react';
+import { useHydrated } from '@/lib/useHydrated';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
@@ -34,6 +35,7 @@ const schema = z.object({
 type FormData = z.infer<typeof schema>;
 
 export default function RegisterPage() {
+  const hydrated = useHydrated();
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -81,7 +83,7 @@ export default function RegisterPage() {
       <AuthBrandMark title="Create Your Account" subtitle="Start your fitness journey" />
 
       <Card glass className="p-6">
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <Input
             label="Full Name"
             placeholder="John Doe"
@@ -193,7 +195,7 @@ export default function RegisterPage() {
             <p className="text-xs text-danger">{errors.acceptedTerms.message}</p>
           )}
 
-          <Button type="submit" fullWidth loading={loading} size="lg">
+          <Button type="submit" fullWidth loading={loading} size="lg" disabled={!hydrated}>
             Create Account
           </Button>
         </form>

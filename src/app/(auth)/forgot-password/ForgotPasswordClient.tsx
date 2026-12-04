@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useHydrated } from '@/lib/useHydrated';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { useForm } from 'react-hook-form';
@@ -27,6 +28,7 @@ export default function ForgotPasswordClient({
   initialAppName: string;
   initialLogoUrl: string | null;
 }) {
+  const hydrated = useHydrated();
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   // appName/logoUrl are no longer read here — AuthBrandMark carries the
@@ -66,7 +68,7 @@ export default function ForgotPasswordClient({
             </p>
           </motion.div>
         ) : (
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <Input
               label="Email"
               type="email"
@@ -75,7 +77,7 @@ export default function ForgotPasswordClient({
               error={errors.email?.message}
               {...register('email')}
             />
-            <Button type="submit" fullWidth loading={loading} size="lg">
+            <Button type="submit" fullWidth loading={loading} size="lg" disabled={!hydrated}>
               Send Reset Link
             </Button>
           </form>
