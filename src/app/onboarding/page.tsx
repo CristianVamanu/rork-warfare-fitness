@@ -1389,7 +1389,7 @@ function OnboardingPageInner() {
   const counted = asking.includes(stepId) ? { at: asking.indexOf(stepId) + 1, of: asking.length } : null;
 
   return (
-    <div data-onb-focus={step > 0 ? '' : undefined} className="relative isolate min-h-[100dvh] bg-background flex flex-col overflow-hidden">
+    <div data-onb-focus className="relative isolate min-h-[100dvh] bg-background flex flex-col overflow-hidden">
       {/* Same treatment as the login screen — full-bleed and dimmed rather
           than a masked patch, which showed its own edge on a black page.
           `isolate` on the parent plus -z-10 here puts this behind every
@@ -1452,7 +1452,7 @@ function OnboardingPageInner() {
             A friend invited you. Subscribe after your trial and you both get a month free.
           </p>
         )}
-        <div key={step} className={`wf-step space-y-4 ${stepId === 'height' || stepId === 'weight' || stepId === 'goalweight' || stepId === 'you' || stepId === 'equipment' || stepId === 'name' ? 'my-auto pb-6' : ''}`}>
+        <div key={step} className={`wf-step space-y-4 ${stepId === 'height' || stepId === 'weight' || stepId === 'goalweight' || stepId === 'you' || stepId === 'equipment' ? 'my-auto pb-6' : ''}`}>
             {stepId === 'name' && <StepName name={name} onName={setName} onEnter={() => { if (name.trim().length >= 2) go(1); }} />}
             {stepId === 'body' && (
               <StepChoice
@@ -1635,8 +1635,8 @@ function StepChoice<T extends string>({ title, sub, choices, selected, onSelect 
 }) {
   return (
     <div>
-      <h1 className="text-2xl font-black text-white mb-1">{title}</h1>
-      <p className="text-text-secondary text-sm mb-5">{sub}</p>
+      <h1 className="text-[26px] font-black text-white mb-1.5 text-center text-balance">{title}</h1>
+      <p className="text-text-secondary text-sm mb-5 text-center text-balance">{sub}</p>
       <div className="space-y-3">
         {choices.map((c) => (
           <OptionTile key={c.value} label={c.label} sub={c.sub} selected={selected === c.value} onClick={() => onSelect(c.value)} />
@@ -1660,8 +1660,8 @@ const STEP_TITLE: Record<StepId, string> = {
 function StepName({ name, onName, onEnter }: { name: string; onName: (v: string) => void; onEnter: () => void }) {
   return (
     <div>
-      <p className="text-sm text-text-secondary">Let&apos;s get started.</p>
-      <h1 className="text-2xl font-black text-white mt-1 mb-5">What should we call you?</h1>
+      <p className="text-sm text-text-secondary text-center mt-4">Let&apos;s get started.</p>
+      <h1 className="text-[26px] font-black text-white mt-1 mb-6 text-center">What should we call you?</h1>
       <input
         type="text" value={name} onChange={(e) => onName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') onEnter(); }}
         placeholder="First name" autoComplete="given-name" autoCapitalize="words" enterKeyHint="next" aria-label="First name"
@@ -1883,19 +1883,19 @@ function StepYou({ sex, onSex, age, onAge, showSexPicker, showAgeInput, onDone }
             <button
               key={value}
               onClick={() => { onSex(value); if (!showAgeInput) onDone(); }}
-              className={`p-5 text-center rounded-2xl border transition-all ${
+              className={`px-4 py-3.5 flex items-center justify-center gap-2 rounded-2xl border transition-all ${
                 sex === value ? 'border-accent bg-accent/10' : 'border-white/10 bg-surface-elevated hover:border-white/20'
               }`}
             >
-              <Icon className={`w-6 h-6 mx-auto mb-2 ${sex === value ? 'text-accent' : 'text-text-secondary'}`} />
+              <Icon className={`w-5 h-5 ${sex === value ? 'text-accent' : 'text-text-secondary'}`} />
               <p className="text-base font-bold text-white">{label}</p>
             </button>
           ))}
         </div>
       )}
       {showAgeInput && (
-        <div className="mt-6">
-          <p className="text-xs font-medium text-text-secondary mb-3 text-center">Your age</p>
+        <div className="mt-4">
+          <p className="text-xs font-medium text-text-secondary mb-2 text-center">Your age</p>
           <RulerPicker label="Age" testId="ruler-age" value={Number.isFinite(ageNow) ? ageNow : null} min={MIN_AGE} max={90} onChange={(v) => onAge(String(v))} />
         </div>
       )}
@@ -1906,8 +1906,8 @@ function StepYou({ sex, onSex, age, onAge, showSexPicker, showAgeInput, onDone }
 function StepGoal({ selected, onSelect }: { selected: FitnessGoal | null; onSelect: (v: FitnessGoal) => void }) {
   return (
     <div>
-      <h1 className="text-2xl font-black text-white mb-1">What&apos;s your goal?</h1>
-      <p className="text-text-secondary text-sm mb-5">This determines your program structure and intensity.</p>
+      <h1 className="text-[26px] font-black text-white mb-1.5 text-center text-balance">What&apos;s your goal?</h1>
+      <p className="text-text-secondary text-sm mb-5 text-center text-balance">This determines your program structure and intensity.</p>
       {/* Five even rows, each a picture card like the ones on Home. */}
       <div className="space-y-3">
         {GOALS.map(({ value, label, sub, icon: Icon, art }) => (
@@ -1930,8 +1930,8 @@ function StepGoal({ selected, onSelect }: { selected: FitnessGoal | null; onSele
 function StepExperience({ selected, onSelect }: { selected: ExperienceLevel | null; onSelect: (v: ExperienceLevel) => void }) {
   return (
     <div>
-      <h1 className="text-2xl font-black text-white mb-1">Training experience</h1>
-      <p className="text-text-secondary text-sm mb-5">Be honest — this shapes your rep schemes and exercise complexity.</p>
+      <h1 className="text-[26px] font-black text-white mb-1.5 text-center text-balance">Training experience</h1>
+      <p className="text-text-secondary text-sm mb-5 text-center text-balance">Be honest — this shapes your rep schemes and exercise complexity.</p>
       <div className="space-y-3">
         {EXPERIENCE.map(({ value, label, sub }) => (
           <OptionTile
@@ -1950,8 +1950,8 @@ function StepExperience({ selected, onSelect }: { selected: ExperienceLevel | nu
 function StepDays({ selected, onSelect }: { selected: number | null; onSelect: (v: number) => void }) {
   return (
     <div>
-      <h1 className="text-2xl font-black text-white mb-1">How often do you want to train?</h1>
-      <p className="text-text-secondary text-sm mb-5">A number you can keep to beats one you cannot.</p>
+      <h1 className="text-[26px] font-black text-white mb-1.5 text-center text-balance">How often do you want to train?</h1>
+      <p className="text-text-secondary text-sm mb-5 text-center text-balance">A number you can keep to beats one you cannot.</p>
       <div className="space-y-3">
         {DAYS.map((d) => (
           <div key={d} className="relative">

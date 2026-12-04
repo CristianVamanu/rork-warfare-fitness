@@ -20,7 +20,7 @@ export default async function OnboardingLayout({ children }: { children: React.R
   ]);
   return (
     <>
-      {/* Hidden by globals.css once the quiz is under way (data-onb-focus): the
+      {/* Hidden by globals.css while the quiz or the offer is on screen (data-onb-focus): the
           site menu there is dead space above a one-question screen. */}
       <div className="wf-onb-nav">
       <PublicNav

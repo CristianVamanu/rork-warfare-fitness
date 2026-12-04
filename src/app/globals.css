@@ -3371,6 +3371,7 @@ html main.wf-app-main:has(.ws-page) { padding-bottom: 0; }
 .ws-swap { animation: ws-swap .18s cubic-bezier(.22, 1, .36, 1) both; }
 @media (prefers-reduced-motion: reduce) { .ws-swap { animation: none; } }
 
-/* Onboarding: the site header steps aside once the quiz is under way and on
-   the offer, so each screen is the question and nothing else. */
+/* Onboarding: no site header over the quiz or the offer, so each
+   screen is the question and nothing else (the back arrow on the first
+   screen still leads to the home page). */
 body:has([data-onb-focus]) .wf-onb-nav { display: none; }
