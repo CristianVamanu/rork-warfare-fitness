@@ -4,7 +4,6 @@ export const dynamic = 'force-dynamic';
 import { useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
-import { BrandSplash } from '@/components/ui/BrandSplash';
 
 /**
  * Firebase's email-action handler must run for SIGNED-IN users too — email
@@ -30,7 +29,9 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
     }
   }, [user, loading, router, allowSignedIn]);
 
-  if (loading) return <BrandSplash />;
+  // No loading screen here: it showed for about a second and then swapped
+  // to the form, which read as a flash. The form renders straight away;
+  // someone who turns out to be signed in is sent on by the effect above.
   if (user && !allowSignedIn) return null;
 
   return (
