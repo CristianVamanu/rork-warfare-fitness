@@ -288,7 +288,7 @@ export function whyThisFits(a: {
  * reveal can never promise terms the checkout does not honour.
  */
 export interface OfferWords {
-  kind: 'paid-trial' | 'card-trial' | 'free-trial' | 'subscribe' | 'none';
+  kind: 'paid-trial' | 'card-trial' | 'free-trial' | 'subscribe' | 'store' | 'none';
   button: string;
   line: string;
   boxes: { title: string; body: string }[];

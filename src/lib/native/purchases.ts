@@ -43,6 +43,9 @@ function within<T>(p: Promise<T>, ms: number, step: string): Promise<T> {
   return Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej({ code: `timeout-${step}` }), ms))]);
 }
 
+/** uid '' = not signed in yet (onboarding, before the account exists): RevenueCat
+ *  runs anonymously, and the first call with the real uid logs in, which moves
+ *  the anonymous customer onto that account before anything is bought. */
 async function rc(uid: string) {
   step = 'plugin';
   const { Purchases, LOG_LEVEL } = await within(import('@revenuecat/purchases-capacitor'), 10000, 'plugin');
@@ -57,9 +60,9 @@ async function rc(uid: string) {
       }) as never);
     } catch { /* logging is best effort */ }
     step = 'configure';
-    await within(Purchases.configure({ apiKey: keyForPlatform(), appUserID: uid }), 10000, 'configure');
+    await within(Purchases.configure({ apiKey: keyForPlatform(), ...(uid ? { appUserID: uid } : {}) }), 10000, 'configure');
     configuredFor = uid;
-  } else if (configuredFor !== uid) {
+  } else if (uid && configuredFor !== uid) {
     step = 'login';
     await within(Purchases.logIn({ appUserID: uid }), 10000, 'login');
     configuredFor = uid;
@@ -72,9 +75,10 @@ async function rc(uid: string) {
   return { P: Purchases };
 }
 
-export interface StorePackage { id: string; title: string; price: string; period: string | null; /** e.g. "7-day" when Google Play offers a free trial on this plan */ trial: string | null; raw: unknown }
+export interface StorePackage { id: string; title: string; price: string; /** The same price as a number, in `currency`. */ amount: number | null; currency: string | null; period: string | null; /** e.g. "7-day" when Google Play offers a free trial on this plan */ trial: string | null; raw: unknown }
 
-/** The current offering's packages, priced by Google Play in the member's currency. */
+/** The current offering's packages, priced by the store in the member's currency.
+ *  Pass '' before the account exists (onboarding). */
 export function loadPackages(uid: string): Promise<StorePackage[]> {
   // One overall budget as well as the per-step ones: the member should see
   // a reason within seconds, not after every step has timed out in turn.
@@ -88,14 +92,28 @@ async function loadPackagesInner(uid: string): Promise<StorePackage[]> {
   const { P } = await rc(uid);
   step = 'offerings';
   const o = await within(P.getOfferings(), 15000, 'offerings');
-  return (o.current?.availablePackages ?? []).map((p) => ({
+  const available = o.current?.availablePackages ?? [];
+  // App Store: a free trial is once per Apple Account. Ask which products
+  // this person can no longer have it on, so no trial is promised that
+  // Apple's own sheet would then not offer. Unknown counts as eligible.
+  const used = new Set<string>();
+  if (nativePlatform() === 'ios' && available.length) {
+    try {
+      const el = await within(P.checkTrialOrIntroductoryPriceEligibility({ productIdentifiers: available.map((p) => p.product.identifier) }), 5000, 'eligibility');
+      for (const [id, v] of Object.entries(el)) if ((v as { status?: number })?.status === 1) used.add(id);
+    } catch { /* best effort: Apple's sheet is the final word */ }
+  }
+  return available.map((p) => ({
     id: p.identifier,
     title: p.product.title.replace(/\s*\(.*\)\s*$/, ''),
     price: p.product.priceString,
+    amount: typeof p.product.price === 'number' ? p.product.price : null,
+    currency: typeof p.product.currencyCode === 'string' ? p.product.currencyCode : null,
     trial: (() => {
       // Only what Google Play itself reports: no trial text unless the store has one.
       const ph = (p.product as { defaultOption?: { freePhase?: { billingPeriod?: { unit?: string; value?: number } } | null } | null }).defaultOption?.freePhase?.billingPeriod;
       // App Store: a free introductory offer on the product.
+      if (used.has(p.product.identifier)) return null;
       const intro = (p.product as { introPrice?: { price?: number; periodUnit?: string; periodNumberOfUnits?: number; cycles?: number } | null }).introPrice;
       if (intro && intro.price === 0 && intro.periodUnit && intro.periodNumberOfUnits) {
         const n = intro.periodNumberOfUnits * (intro.cycles || 1), u = intro.periodUnit.toLowerCase();

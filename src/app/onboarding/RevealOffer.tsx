@@ -1,6 +1,7 @@
 'use client';
 
 import { nativeBillingBlocked } from '@/lib/native/billing';
+import { inAppPurchasesEnabled, loadPackages, storeName, type StorePackage } from '@/lib/native/purchases';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Check, ChevronRight, Loader2, Eye, EyeOff, Sparkles, Lock } from 'lucide-react';
@@ -47,7 +48,39 @@ export interface RevealOfferProps {
   /** The plan clicked on the landing page, if any. Wins over the default pick. */
   preferredPlanId?: string | null;
   /** Called with the password; the parent creates the account and, when the offer says so, goes to checkout. */
-  onStart: (password: string, plan: { id: string; months: 1 | 3 | 6 | 12 } | null, offer: OfferWords) => void;
+  onStart: (password: string, plan: { id: string; months: 1 | 3 | 6 | 12 } | null, offer: OfferWords, storePackage?: StorePackage | null) => void;
+}
+
+/** The offer when the plan is sold by the App Store or Google Play: the store's price, and a trial only when the store offers one. */
+function storeOffer(pkg: StorePackage | null, trialDays: number): OfferWords {
+  if (!pkg) return { kind: 'none', button: 'Start training', line: '', boxes: [], checkout: false };
+  const price = `${pkg.price}${pkg.period === 'year' ? '/year' : pkg.period === 'month' ? '/month' : ''}`;
+  const subs = storeName() === 'Google Play' ? 'Google Play' : 'your Apple Account';
+  if (pkg.trial) {
+    const span = trialDays > 0 ? `${trialDays} days` : 'your trial';
+    return {
+      kind: 'store',
+      button: trialDays > 0 ? `Start ${trialDays} days free` : 'Start free trial',
+      line: `Free for ${span} · then ${price} · cancel anytime`,
+      boxes: [
+        { title: 'Today', body: 'Nothing charged. Your program loaded, day one ready.' },
+        { title: trialDays > 0 ? `Days 1–${trialDays}` : 'Your trial', body: `Train. Log. Cancel any time in ${subs}.` },
+        { title: trialDays > 0 ? `Day ${trialDays + 1}` : 'After it', body: `${price} begins unless you cancelled.` },
+      ],
+      checkout: true,
+    };
+  }
+  return {
+    kind: 'store',
+    button: `Subscribe · ${price}`,
+    line: `${price} · cancel anytime`,
+    boxes: [
+      { title: 'Today', body: 'Full access. Your program loaded, day one ready.' },
+      { title: 'Every session', body: 'Logged, progressed, counted.' },
+      { title: 'Any time', body: `Cancel in ${subs}.` },
+    ],
+    checkout: true,
+  };
 }
 
 export function RevealOffer(p: RevealOfferProps) {
@@ -64,6 +97,15 @@ export function RevealOffer(p: RevealOfferProps) {
   // line, so nobody who signed up this way had actually accepted anything.
   const [agreed, setAgreed] = useState(false);
   const [freePlanOn, setFreePlanOn] = useState(false);
+  // Inside the phone apps the same plan cards are sold through the App
+  // Store / Google Play, at the store's own price (see storeOffer below).
+  const sellsInStore = nativeBillingBlocked() && inAppPurchasesEnabled();
+  const [storePkgs, setStorePkgs] = useState<StorePackage[]>([]);
+  /** The store package that sells this plan: monthly plan ↔ monthly package, yearly ↔ yearly. */
+  const pkgIn = (list: StorePackage[], pl: MembershipPlan | null): StorePackage | null => {
+    const m = pl ? getPlanBillingPeriods(pl)[0]?.months : undefined;
+    return (m === 1 ? list.find((x) => x.period === 'month') : m === 12 ? list.find((x) => x.period === 'year') : undefined) ?? null;
+  };
 
   useEffect(() => {
     let alive = true;
@@ -71,13 +113,19 @@ export function RevealOffer(p: RevealOfferProps) {
       getMembershipConfig().catch(() => null),
       getMembershipPlans().catch(() => [] as MembershipPlan[]),
       getSystemConfig().catch(() => null),
-    ]).then(([c, plans, sys]) => {
+      // '' = no account yet; the store still prices the plans for this phone.
+      sellsInStore ? loadPackages('').catch(() => [] as StorePackage[]) : Promise.resolve([] as StorePackage[]),
+    ]).then(([c, plans, sys, pkgs]) => {
       if (!alive) return;
       setCfg(c);
-      // Inside the phone apps nothing is sold (Google Play payments policy):
-      // no plan, no price, no subscribe button. The button just creates the
-      // account and starts training.
-      const live = nativeBillingBlocked() ? [] : plans.filter((x) => x.active && planHasAnyPrice(x));
+      setStorePkgs(pkgs);
+      // Inside the phone apps only what the store sells is shown, never the
+      // website's checkout (store payment rules). No store plans loaded, or
+      // an app build without store billing: no plan, no price, and the
+      // button just creates the account and starts training.
+      const live = nativeBillingBlocked()
+        ? plans.filter((x) => x.active && planHasAnyPrice(x) && pkgIn(pkgs, x))
+        : plans.filter((x) => x.active && planHasAnyPrice(x));
       // Lead with the lowest price a person can start on, so the number on
       // this screen is never the yearly total by surprise. The yearly plan
       // is offered beside it as the saver, and a plan clicked on the landing
@@ -99,8 +147,14 @@ export function RevealOffer(p: RevealOfferProps) {
   const period = plan ? getPlanBillingPeriods(plan)[0] : undefined;
   const discount = getActiveDiscountPercent(cfg);
   // The plan's own currency, the same one Stripe charges in (plan-checkout).
-  const money = (major: number) => formatMoney(Math.round(major * 100), plan?.currency ?? 'USD');
-  const offer = offerWords(cfg, period ? { price: period.price, months: period.months } : null);
+  const pkg = sellsInStore ? pkgIn(storePkgs, plan) : null;
+  // In the apps every figure is the store's, in the store's currency.
+  const money = (major: number) => formatMoney(Math.round(major * 100), (sellsInStore ? storePkgs[0]?.currency : null) ?? plan?.currency ?? 'USD');
+  const priceOf = (pl: MembershipPlan, fallback: number) => (sellsInStore ? pkgIn(storePkgs, pl)?.amount : null) ?? fallback;
+  const trialDays = pkg?.trial ? Number(/^(\d+)-day$/.exec(pkg.trial)?.[1] ?? 0) : 0;
+  const offer = sellsInStore ? storeOffer(pkg, trialDays) : offerWords(cfg, period ? { price: period.price, months: period.months } : null);
+  const freeDays = sellsInStore ? trialDays : (cfg?.trialDays ?? 7);
+  const hasTrial = sellsInStore ? !!pkg?.trial : offer.kind === 'free-trial';
   const first = firstName(p.name);
   const label = athleteLabel(p.goal, p.trainingFor);
   const showing = p.matchState === 'ready' && !!p.match;
@@ -112,7 +166,7 @@ export function RevealOffer(p: RevealOfferProps) {
 
   function start() {
     if (!passwordOk || !agreed || p.busy) return;
-    p.onStart(password, plan && period ? { id: plan.id, months: period.months } : null, offer);
+    p.onStart(password, plan && period ? { id: plan.id, months: period.months } : null, offer, pkg);
   }
 
   function openPassword() {
@@ -127,7 +181,7 @@ export function RevealOffer(p: RevealOfferProps) {
   const planPicker = loaded && offer.kind !== 'none' && plan && period ? (
     <div>
               <p className="wf-readout text-[10px] font-bold text-accent">
-                {offer.kind === 'free-trial' ? `After your ${cfg?.trialDays ?? 7} free days, if you stay` : 'Choose your plan'}
+                {hasTrial ? (freeDays > 0 ? `After your ${freeDays} free days${sellsInStore ? '' : ', if you stay'}` : 'After your free trial') : 'Choose your plan'}
               </p>
               <div className="mt-3 space-y-2" role="radiogroup" aria-label="Plan">
                 {plans.map((pl) => {
@@ -135,8 +189,9 @@ export function RevealOffer(p: RevealOfferProps) {
                   if (!per) return null;
                   const on = pl.id === plan.id;
                   const monthlyBase = getPlanBillingPeriods(plans[0])[0];
-                  const perMonth = per.price / per.months;
-                  const saved = per.months > 1 && monthlyBase?.months === 1 ? monthlyBase.price * per.months - per.price : 0;
+                  const price = priceOf(pl, per.price);
+                  const perMonth = price / per.months;
+                  const saved = per.months > 1 && monthlyBase?.months === 1 ? priceOf(plans[0], monthlyBase.price) * per.months - price : 0;
                   return (
                     <button
                       key={pl.id} type="button" role="radio" aria-checked={on} onClick={() => setPlan(pl)}
@@ -154,11 +209,11 @@ export function RevealOffer(p: RevealOfferProps) {
                           {saved > 0 && <span className="px-2 py-0.5 rounded-full bg-accent text-black text-[10px] font-bold">Save {money(Math.round(saved))}</span>}
                         </span>
                         <span className="block text-[12px] text-text-secondary mt-1">
-                          {per.months === 1 ? 'Pay month by month. Cancel anytime.' : `One payment of ${money(per.price)} a year. Works out at ${money(perMonth)} a month.`}
+                          {per.months === 1 ? 'Pay month by month. Cancel anytime.' : `One payment of ${money(price)} a year. Works out at ${money(perMonth)} a month.`}
                         </span>
                       </span>
                       <span className="text-right flex-shrink-0">
-                        <span className="block text-lg font-black text-white tabular-nums leading-none">{money(per.price)}</span>
+                        <span className="block text-lg font-black text-white tabular-nums leading-none">{(sellsInStore ? pkgIn(storePkgs, pl)?.price : null) ?? money(price)}</span>
                         <span className="block text-[11px] text-text-tertiary mt-1">{per.months === 1 ? 'per month' : per.months === 12 ? 'per year' : `per ${per.months} months`}</span>
                       </span>
                     </button>
@@ -166,7 +221,11 @@ export function RevealOffer(p: RevealOfferProps) {
                 })}
               </div>
               <p className="text-[12px] text-text-secondary mt-3 text-center">
-                {offer.kind === 'free-trial'
+                {sellsInStore
+                  ? (hasTrial
+                    ? <><b className="text-white">Nothing to pay today.</b> {pkg?.price} {pkg?.period === 'year' ? 'a year' : 'a month'} starts after your free trial unless you cancel. {storeName() === 'Google Play' ? 'Google Play' : 'Apple'} asks you to confirm first.</>
+                    : <>Paid through {storeName()}. Cancel anytime in your subscriptions.</>)
+                  : offer.kind === 'free-trial'
                   ? <><b className="text-white">Nothing to pay today and no card needed.</b> You only choose and pay if you decide to stay.</>
                   : offer.kind === 'paid-trial'
                     ? <>Today you pay {money((cfg?.trialPriceCents ?? 100) / 100)}. The plan price starts after {cfg?.trialDays ?? 30} days.</>

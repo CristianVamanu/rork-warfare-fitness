@@ -35,6 +35,7 @@ import {
   type TrainingFor, type Blocker, type Priority, type BodyType, type ProblemArea, type OfferWords,
 } from '@/lib/onboardingIntake';
 import { RevealOffer } from './RevealOffer';
+import { buyPackage, type StorePackage } from '@/lib/native/purchases';
 
 // ─── Step data ────────────────────────────────────────────────────────────────
 
@@ -242,6 +243,9 @@ function OnboardingPageInner() {
   // so the person goes straight to the checkout they pressed, not the
   // dashboard.
   const pendingCheckoutRef = useRef<{ planId: string; months: 1 | 3 | 6 | 12 } | null>(null);
+  // The same thing inside the phone apps: the store package chosen on the
+  // reveal, bought through the App Store / Google Play once the account exists.
+  const pendingStoreRef = useRef<StorePackage | null>(null);
   // One account creation at a time: a second press while signUp is in
   // flight would call signUp again and fail with email-already-in-use for
   // the account the first press is still creating.
@@ -932,6 +936,20 @@ function OnboardingPageInner() {
       // below with the error shown, never a dead end.
       // A plan or coaching card clicked on the landing page wins over the
       // reveal's default choice: that is the price the person was shown.
+      const storePkg = pendingStoreRef.current;
+      if (storePkg) {
+        pendingStoreRef.current = null;
+        if (!completeTrackedRef.current) {
+          completeTrackedRef.current = true;
+          trackEvent('OnboardingComplete', { steps: TOTAL_STEPS, checkout: true });
+        }
+        // The store's own sheet ("7 days free, then …") opens here. Closing
+        // it is not an error: the account and program are ready either way,
+        // and Membership offers it again.
+        try { await buyPackage(activeUser.uid, storePkg); }
+        catch { setError('The purchase did not go through and you have not been charged. You can start it any time from Profile → Membership.'); }
+        return;
+      }
       const pending = pendingCheckoutRef.current;
       if (pending || preselectedCoachingPlanId) {
         if (!completeTrackedRef.current) {
@@ -1229,9 +1247,10 @@ function OnboardingPageInner() {
           busy={isGenerating}
           error={error}
           preferredPlanId={preselectedPlanId}
-          onStart={(pw: string, plan: { id: string; months: 1 | 3 | 6 | 12 } | null, offer: OfferWords) => {
+          onStart={(pw: string, plan: { id: string; months: 1 | 3 | 6 | 12 } | null, offer: OfferWords, storePackage?: StorePackage | null) => {
             setPassword(pw);
-            pendingCheckoutRef.current = offer.checkout && plan ? { planId: plan.id, months: plan.months } : null;
+            pendingStoreRef.current = offer.kind === 'store' ? storePackage ?? null : null;
+            pendingCheckoutRef.current = offer.kind !== 'store' && offer.checkout && plan ? { planId: plan.id, months: plan.months } : null;
             trackEvent('OnboardingStartPressed', { offer: offer.kind });
             void handleFinish(pw);
           }}
