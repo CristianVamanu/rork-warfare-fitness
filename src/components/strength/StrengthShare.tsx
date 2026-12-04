@@ -56,7 +56,9 @@ async function drawCard(canvas: HTMLCanvasElement, d: ShareData, format: Format)
   const glow = (x: number, y: number, r: number, a: number) => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(245,166,35,${a})`); g.addColorStop(1, 'rgba(245,166,35,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); };
   glow(w, 0, 900, 0.30); glow(0, h, 820, 0.20);
   const streak = (x: number, y: number, len: number) => { c.save(); c.translate(x, y); c.rotate((-38 * Math.PI) / 180); const g = c.createLinearGradient(0, 0, len, 0); g.addColorStop(0, 'rgba(245,166,35,0)'); g.addColorStop(0.5, '#F5A623'); g.addColorStop(1, '#FFC45A'); c.fillStyle = g; c.beginPath(); c.roundRect(0, -7, len, 14, 7); c.fill(); c.restore(); };
-  streak(-60, 190, 420); streak(w - 300, 230, 440); streak(-120, h - 60, 420);
+  // The bottom-left streak stays in the corner: it ends left of the stat
+  // boxes (x 72) and below them, so it never crosses a number.
+  streak(-60, 190, 420); streak(w - 300, 230, 440); streak(-80, h - 10, 180);
 
   c.textAlign = 'center'; c.textBaseline = 'alphabetic';
   const text = (s: string, y: number, font: string, color: string, maxW = w - 120) => { c.font = font; c.fillStyle = color; c.fillText(s, w / 2, y, maxW); };

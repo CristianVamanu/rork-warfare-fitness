@@ -9,6 +9,8 @@
  *  - Well short twice in a row at that weight, or four sessions stuck at
  *    it                                        → drop about 10% and build back.
  *  - Recovery (lighter) session                → never add weight.
+ *  - Low readiness on the watch, or long leg
+ *    cardio before a lower-body lift          → hold instead of adding.
  *  - Two weeks or more since the lift          → come back 10% lighter (15% after four weeks).
  *  - Rep range clearly changed (did 12s, now 5s) → convert through estimated 1RM.
  *
@@ -35,6 +37,10 @@ export interface SuggestOptions {
   step?: number;
   /** Days since the newest session in `sessions`. */
   daysSinceLast?: number;
+  /** Why today is a low-readiness day (from the watch), when it is one. */
+  lowReadiness?: string;
+  /** Long leg-heavy cardio done today or yesterday, e.g. "60 min run yesterday". */
+  legLoad?: string;
 }
 
 export interface Suggestion {
@@ -164,6 +170,13 @@ export function suggest(
   if (minReps >= targetReps) {
     const inc = increment(name, unit, opts.step) * (easy ? 2 : 1);
     const w = round(top + inc);
+    // The watch says go easy: the weight was earned, but today is not the
+    // day to add it. Leg cardio only holds back lower-body lifts.
+    const tired = opts.legLoad && LOWER.test(name) ? opts.legLoad : opts.lowReadiness;
+    if (tired) {
+      const line = tired.charAt(0).toUpperCase() + tired.slice(1);
+      return build(top, targetReps, 'hold', `${line}. Hold ${fmt(top)} ${u} today and add weight next time.`);
+    }
     const why = easy ? `All sets hit ${targetReps}+ reps with 3+ left in the tank.` : `All sets hit ${targetReps}+ reps last time.`;
     return build(w, targetReps, 'increase', `${why} Add ${fmt(w - top)} ${u}.`);
   }

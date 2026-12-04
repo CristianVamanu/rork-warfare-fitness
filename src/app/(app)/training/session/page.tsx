@@ -13,7 +13,7 @@ import { newWorkoutEventId, queueWorkout, dequeueWorkout, isOfflineError } from 
 import { calcWorkoutXP, xpToPowerLevel } from '@/lib/xp';
 import { lbsToKg } from '@/lib/utils';
 import { ExerciseProgressCard } from '@/components/workout/ExerciseProgressCard';
-import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -23,6 +23,8 @@ import {
 import { useAuth } from '@/contexts/AuthContext';
 import { resolveProgram, getExerciseHistory, getMembershipConfig, getExerciseVideos } from '@/lib/firestore';
 import { suggestFromHistory, planFor, memberStep } from '@/lib/progression';
+import { useHealthHistory } from '@/lib/useHealthHistory';
+import { trainingContext } from '@/lib/trainingContext';
 import { swapOptions } from '@/lib/exerciseSwap';
 import { getProgramDayForDow } from '@/lib/programs';
 import { getProgramDayLimit } from '@/lib/membership';
@@ -1686,10 +1688,21 @@ function WorkoutSessionPageInner() {
   // only fills in `suggestion` on sets still at their default weight of 0,
   // never touches weight/reps a user (or a restored session) has already set.
   const suggestionsFetched = useRef(false);
+  // Watch data (same 15-day window the home screen loads, so it is usually
+  // already in memory). The suggestions wait for it, but never longer than
+  // two seconds: a slow or failed read must not hold them back.
+  const { days: healthDays, loaded: healthLoaded } = useHealthHistory(user?.uid, 15);
+  const [healthWaitOver, setHealthWaitOver] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setHealthWaitOver(true), 2000);
+    return () => clearTimeout(t);
+  }, []);
+  const healthSettled = healthLoaded || healthWaitOver;
+  const watch = useMemo(() => trainingContext(healthDays), [healthDays]);
   useEffect(() => {
     // Wait for the profile: without it the unit falls back to kg and a
     // member on lbs would get suggestions rounded to kg plates.
-    if (!user || !profile || exStates.length === 0 || suggestionsFetched.current) return;
+    if (!user || !profile || !healthSettled || exStates.length === 0 || suggestionsFetched.current) return;
     suggestionsFetched.current = true;
 
     const unit = weightUnit === 'lbs' ? 'lbs' : 'kg';
@@ -1707,7 +1720,7 @@ function WorkoutSessionPageInner() {
 
       setExStates((prev) => prev.map((ex) => {
         const sessions = sessionsByName.get(ex.name);
-        const sug = sessions ? suggestFromHistory(ex.name, ex.targetReps, sessions, unit, { recovery: eased, step: memberStep(profile?.weightStep, unit) }) : null;
+        const sug = sessions ? suggestFromHistory(ex.name, ex.targetReps, sessions, unit, { recovery: eased, step: memberStep(profile?.weightStep, unit), ...watch }) : null;
         if (!sug) return ex;
         return {
           ...ex,
@@ -1718,7 +1731,7 @@ function WorkoutSessionPageInner() {
         };
       }));
     })();
-  }, [user, profile, exStates, weightUnit, eased]);
+  }, [user, profile, exStates, weightUnit, eased, healthSettled, watch]);
 
   const startedTrackedRef = useRef(false);
   useEffect(() => {
@@ -1898,7 +1911,7 @@ function WorkoutSessionPageInner() {
     const sessions = await getExerciseHistory(user.uid, clean, 6).catch(() => []);
     const target = exStates[idx];
     const swapUnit = weightUnit === 'lbs' ? 'lbs' : 'kg';
-    const sug = target ? suggestFromHistory(clean, target.targetReps, sessions, swapUnit, { recovery: eased, step: memberStep(profile?.weightStep, swapUnit) }) : null;
+    const sug = target ? suggestFromHistory(clean, target.targetReps, sessions, swapUnit, { recovery: eased, step: memberStep(profile?.weightStep, swapUnit), ...watch }) : null;
     if (!sug) return;
     setExStates((prev) => prev.map((ex, i) => (i !== idx || ex.name !== clean ? ex : {
       ...ex,
