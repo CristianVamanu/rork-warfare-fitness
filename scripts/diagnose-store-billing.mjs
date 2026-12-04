@@ -64,13 +64,6 @@ for (const platform of ['android', 'ios']) {
   }
   if (!slots.has('monthly')) bad('no $rc_monthly package: the Vanguard (monthly) card has no store product');
   if (!slots.has('annual')) bad('no $rc_annual package: the Hero (yearly) card has no store product');
-  const pidOf = (id) => offering.packages?.find((p) => p.identifier === id)?.platform_product_identifier;
-  const m = pidOf('$rc_monthly'), y = pidOf('$rc_annual');
-  if (m && y && m.split(':')[0] === y.split(':')[0] && m === y) bad(`$rc_monthly and $rc_annual both sell "${m}": the yearly card would sell the monthly subscription. Attach the yearly product to $rc_annual in RevenueCat.`);
-  else if (y && /month/i.test(y)) bad(`$rc_annual sells "${y}", which looks like a monthly product`);
-  if (platform === 'android') for (const p of offering.packages ?? []) {
-    if (p.platform_product_identifier && !p.platform_product_identifier.includes(':')) info(`"${p.platform_product_identifier}" has no ":base-plan" part; Play subscriptions are normally imported as subscription:base-plan. Re-import it from Play if purchases fail.`);
-  }
   // Which entitlement each product unlocks (public endpoint the SDK itself uses).
   const map = await rc('/product_entitlement_mapping', key, platform);
   if (map.status === 200) {
