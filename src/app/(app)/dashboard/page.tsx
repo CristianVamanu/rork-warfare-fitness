@@ -31,7 +31,6 @@ import { precachePage } from '@/lib/offlinePages';
 import { updateWidget } from '@/lib/native/widget';
 import { easeSummary, todaysEaseChoice } from '@/lib/recoveryEase';
 import { GetTheAppCard } from '@/components/dashboard/GetTheAppCard';
-import { IntakeFollowUp } from '@/components/dashboard/IntakeFollowUp';
 import { RipzHomeCard } from '@/components/dashboard/RipzHomeCard';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { FastingWidget } from '@/components/dashboard/FastingWidget';
@@ -500,7 +499,6 @@ export default function DashboardPage() {
         {/* Store buttons on the web once the listings are live; null in the apps. */}
         {/* Ripz: the 30-day challenge while one is running, free play otherwise. */}
         <RipzHomeCard />
-        <IntakeFollowUp />
         <GetTheAppCard />
 
         {/* The day's tip. Renders nothing when there is none. */}

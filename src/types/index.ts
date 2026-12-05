@@ -224,6 +224,8 @@ export interface UserProfile {
    * member is not greeted months into their membership.
    */
   welcomeVideoSeenAt?: unknown;
+  /** When this account finished or skipped the app tour (components/app/AppTour). */
+  appTourSeenAt?: unknown;
   displayName: string;
   email: string;
   photoURL: string | null;

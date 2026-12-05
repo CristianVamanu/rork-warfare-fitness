@@ -73,10 +73,10 @@ type StepId = 'name' | 'body' | 'you' | 'goal' | 'areas' | 'experience' | 'days'
 // Body type, problem areas, blocker and priority are no longer asked here.
 // None of them reaches the matcher (see the /api/public/match-program
 // payload), so they were four screens between a stranger and their program
-// that changed nothing about it. They are asked on the dashboard instead
-// (components/dashboard/IntakeFollowUp), one tap each, once the person is
-// inside. The step renderers stay so a draft or profile that already holds
-// an answer keeps it.
+// that changed nothing about it. (They were asked on the dashboard for a
+// while, in a "Sharpen your plan" card; that is gone too, since the answers
+// changed nothing in a written program.) The step renderers stay so a draft
+// or profile that already holds an answer keeps it.
 // The order a new visitor goes through: first name, then one question per
 // screen, a look at what tracking gives them, the "building" screen, and
 // then the offer, which is where the email and password are asked. The email

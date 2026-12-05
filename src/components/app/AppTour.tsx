@@ -5,10 +5,14 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useTheme } from '@/contexts/ThemeContext';
 import { THEMES } from '@/lib/themes';
 import { welcomeState, onWelcomeState } from '@/lib/welcomeGate';
+import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+import { useAuth } from '@/contexts/AuthContext';
+import { tourAlreadySeen } from '@/lib/appTourSeen';
 
 /**
- * Guided tour of the home screen. Runs once per device the first time a
- * member lands on the dashboard, and again whenever they pick "Take the tour"
+ * Guided tour of the home screen. Runs once per ACCOUNT the first time a
+ * member lands on the dashboard (lib/appTourSeen), and again whenever they pick "Take the tour"
  * in Profile (startAppTour). Each step spotlights one real element on the
  * page, found by its data-tour attribute, and explains it in a sentence. A
  * step whose element is not on screen (desktop layout, hidden card) is skipped.
@@ -71,10 +75,22 @@ export function AppTour({ ready }: { ready: boolean }) {
   const [dock, setDock] = useState(20);
   const { theme, setTheme } = useTheme();
 
+  const { user, profile } = useAuth();
+  // Read through refs inside the start loop, which outlives a render.
+  const seenRef = useRef(true);
+  const deviceDone = () => { try { return localStorage.getItem(DONE_KEY) === '1'; } catch { return true; } };
+  const seen = tourAlreadySeen({ accountSeen: !!profile?.appTourSeenAt, deviceDone: deviceDone(), createdAt: profile?.createdAt });
+  seenRef.current = seen;
+
+  const uid = user?.uid;
   const finish = useCallback(() => {
     setIndex(null);
     try { localStorage.setItem(DONE_KEY, '1'); } catch { /* private mode */ }
-  }, []);
+    // On the account, so it is once per person: not replayed on their other
+    // devices, and not skipped for a new account on a device someone else
+    // has already taken the tour on.
+    if (uid) void updateDoc(doc(db, 'users', uid), { appTourSeenAt: serverTimestamp() }).catch(() => {});
+  }, [uid]);
 
   // Start: first visit on this device, or an explicit request from Profile.
   useEffect(() => {
@@ -82,7 +98,7 @@ export function AppTour({ ready }: { ready: boolean }) {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
     const requested = () => { try { return sessionStorage.getItem(START_KEY) === '1'; } catch { return false; } };
-    const done = () => { try { return localStorage.getItem(DONE_KEY) === '1'; } catch { return true; } };
+    const done = () => seenRef.current;
     const tryStart = () => {
       if (cancelled) return;
       if (!requested() && done()) return;
@@ -104,7 +120,8 @@ export function AppTour({ ready }: { ready: boolean }) {
     const onEvent = () => { clearTimeout(timer); timer = setTimeout(tryStart, 50); };
     window.addEventListener(START_EVENT, onEvent);
     return () => { cancelled = true; clearTimeout(timer); window.removeEventListener(START_EVENT, onEvent); };
-  }, [ready, pathname, index]);
+  // `seen` too: the answer can change once the profile's details arrive.
+  }, [ready, pathname, index, seen]);
 
   // The welcome video opened while the tour was already running: step aside
   // without marking the tour done, so it starts again after Let's Go.
