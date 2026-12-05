@@ -17,11 +17,13 @@ import { verifyAuthedNotTfaPending } from '@/lib/verifyAdmin';
 import { rateLimit } from '@/lib/rateLimit';
 import { hasActiveSubscription } from '@/lib/membership';
 import { syncStoreMembership } from '@/lib/revenuecatSync';
+import { confirmedFromRecord } from '@/lib/confirmedMembership';
+import { subscriptionGrantsAccess } from '@/lib/membership';
 
-// The waiting screen re-checks every few seconds for under a minute; this
+// The waiting screen re-checks every three seconds for under a minute; this
 // allows that and stops anything faster from reaching RevenueCat.
 const WINDOW_MS = 60_000;
-const MAX_PER_WINDOW = 12;
+const MAX_PER_WINDOW = 24;
 
 export async function POST(req: NextRequest) {
   const auth = await verifyAuthedNotTfaPending(req);
@@ -42,8 +44,17 @@ export async function POST(req: NextRequest) {
   try {
     const r = await syncStoreMembership(db, uid);
     if (r.status === 'unconfirmed') console.warn(`[RevenueCat sync] ${uid}: not confirmed (${r.reason})`);
+    // With access, the record itself goes back too, so the app can unlock on
+    // this answer instead of waiting for its profile listener to deliver the
+    // same change (lib/confirmedMembership). Read after the sync, from the
+    // stored document: it is what the database rules will be checking.
+    let membership: ReturnType<typeof confirmedFromRecord> = null;
+    if (r.access) {
+      const stored = (await db.collection('users').doc(uid).get()).data()?.membership;
+      if (subscriptionGrantsAccess(stored)) membership = confirmedFromRecord(stored);
+    }
     // The reason is for the server log; the app only needs the outcome.
-    return NextResponse.json({ status: r.status, access: r.access, changed: r.changed });
+    return NextResponse.json({ status: r.status, access: r.access, changed: r.changed, ...(membership ? { membership } : {}) });
   } catch (err) {
     console.error('[RevenueCat sync] failed:', err instanceof Error ? err.message : err);
     return NextResponse.json({ status: 'unconfirmed', access: false, changed: false }, { status: 502 });

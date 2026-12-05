@@ -9,6 +9,7 @@ import { AppBackground } from '@/components/ui/AppBackground';
 import { AuthBrandMark } from '@/components/auth/AuthBrandMark';
 import { Button } from '@/components/ui/Button';
 import { rememberCheckoutIntent } from '@/lib/checkoutMode';
+import { setConfirmedMembership } from '@/lib/confirmedMembership';
 
 /**
  * Where Stripe sends the buyer after an embedded checkout. Confirms the
@@ -45,8 +46,10 @@ export function CompleteClient() {
         const res = await fetch(`/api/stripe/checkout-session?session_id=${encodeURIComponent(sessionId)}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        const data = await res.json().catch(() => ({})) as { status?: string; paymentStatus?: string; kind?: string | null };
+        const data = await res.json().catch(() => ({})) as { status?: string; paymentStatus?: string; kind?: string | null; confirmed?: { field?: string; record?: unknown } };
         if (!alive) return;
+        // Unlock on the server's own answer; the profile listener follows.
+        if (res.ok && data.confirmed?.record) setConfirmedMembership(user.uid, data.confirmed.record, data.confirmed.field === 'coaching' ? 'coaching' : 'membership');
         if (res.ok && data.status === 'complete') {
           router.replace(data.kind === 'coaching' ? '/dashboard?subscribed=coaching' : '/dashboard?subscribed=1');
           return;

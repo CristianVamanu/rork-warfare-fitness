@@ -18,7 +18,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getStripe } from '@/lib/stripe';
 import { verifyAuthed } from '@/lib/verifyAdmin';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
-import { grantFromCheckoutSession } from '@/lib/stripeMembership';
+import { grantFromCheckoutSession, fieldFromMetadata } from '@/lib/stripeMembership';
+import { confirmedFromRecord } from '@/lib/confirmedMembership';
+import { subscriptionGrantsAccess } from '@/lib/membership';
 
 export async function GET(req: NextRequest) {
   const authCheck = await verifyAuthed(req);
@@ -39,6 +41,9 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
     }
     let granted = false;
+    // The stored record, sent back so the app unlocks on this answer rather
+    // than waiting for its profile listener (lib/confirmedMembership).
+    let confirmed: { field: 'membership' | 'coaching'; record: NonNullable<ReturnType<typeof confirmedFromRecord>> } | null = null;
     if (session.status === 'complete') {
       const app = getAdminApp();
       if (app) {
@@ -48,6 +53,14 @@ export async function GET(req: NextRequest) {
           // The webhook still grants; this only lost the head start.
           console.error('[checkout-session] grant on return failed:', err instanceof Error ? err.message : err);
         }
+        if (session.metadata?.kind !== 'program_purchase') {
+          try {
+            const field = fieldFromMetadata(session.metadata);
+            const stored = (await getAdminDb(app).collection('users').doc(authCheck.uid).get()).data()?.[field];
+            const record = subscriptionGrantsAccess(stored) ? confirmedFromRecord(stored) : null;
+            if (record) confirmed = { field, record };
+          } catch { /* the app falls back to its listener */ }
+        }
       }
     }
     return NextResponse.json({
@@ -55,6 +68,7 @@ export async function GET(req: NextRequest) {
       paymentStatus: session.payment_status, // 'paid' | 'unpaid' | 'no_payment_required'
       kind: session.metadata?.kind ?? null,
       granted,
+      ...(confirmed ? { confirmed } : {}),
     });
   } catch (err) {
     const code = (err as { code?: string; statusCode?: number })?.statusCode;

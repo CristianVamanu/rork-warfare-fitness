@@ -64,6 +64,29 @@ describe('POST /api/revenuecat/sync', () => {
     expect(body).toEqual({ status: 'active', access: true, changed: true });
   });
 
+  it('with access, sends back the stored membership so the app can unlock on this answer', async () => {
+    verify.mockResolvedValue({ uid: 'me', emailVerified: true });
+    const exp = new Date(Date.now() + 86_400_000);
+    profile.current = { role: 'user', email: 'x@y.z', membership: { status: 'active', expiresAt: exp, source: 'google_play', store: 'app_store', inStoreTrial: true, lastEventCreated: 5 } };
+    const body = await (await call({ token: 't' })).json();
+    expect(body).toEqual({ status: 'active', access: true, changed: true, membership: { status: 'active', expiresAtMs: exp.getTime(), source: 'google_play', store: 'app_store', inStoreTrial: true } });
+  });
+
+  it('sends no membership when the stored record does not grant access (e.g. access comes from coaching)', async () => {
+    verify.mockResolvedValue({ uid: 'me', emailVerified: true });
+    profile.current = { membership: { status: 'none' }, coaching: { status: 'active' } };
+    const body = await (await call({ token: 't' })).json();
+    expect(body.membership).toBeUndefined();
+  });
+
+  it('sends no membership without access', async () => {
+    verify.mockResolvedValue({ uid: 'me', emailVerified: true });
+    sync.mockResolvedValue({ status: 'none', access: false, changed: false, action: 'keep', reason: 'x' });
+    profile.current = { membership: { status: 'active' } };
+    const body = await (await call({ token: 't' })).json();
+    expect(body).toEqual({ status: 'none', access: false, changed: false });
+  });
+
   it('when checked too often, answers from the record without asking RevenueCat', async () => {
     verify.mockResolvedValue({ uid: 'me', emailVerified: true });
     limit.mockResolvedValue({ allowed: false, remaining: 0, retryAfterSeconds: 30 });

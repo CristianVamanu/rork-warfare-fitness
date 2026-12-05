@@ -15,6 +15,7 @@ import { VerifyEmailNotice } from './VerifyEmailNotice';
 import type { MembershipConfig, MembershipPlan, PlanBillingPeriodMonths } from '@/types';
 import { clearSubscribedParam } from '@/lib/purchaseNotice';
 import { nativeBillingBlocked } from '@/lib/native/billing';
+import { confirmedGrantsFor } from '@/lib/confirmedMembership';
 import { NativeMembershipNotice } from './NativeMembershipNotice';
 
 // Pages that are always accessible regardless of membership — account
@@ -128,7 +129,9 @@ export function MembershipGuard({ pathname, children }: Props) {
     clearSubscribedParam();
   }, [pathname]);
 
-  const paidNow = hasActiveSubscription(profile);
+  // The server's own confirmation counts even before the profile has loaded
+  // (lib/confirmedMembership); once it has, the profile already carries it.
+  const paidNow = hasActiveSubscription(profile) || confirmedGrantsFor(user?.uid);
   useEffect(() => {
     // Membership arrived — the wait is over, and the marker must not linger
     // into a later session where it would mask a genuine lapse.
@@ -154,8 +157,17 @@ export function MembershipGuard({ pathname, children }: Props) {
   const stillInWindow = justPaidAt !== null && Date.now() - justPaidAt < CONFIRMING_TIMEOUT_MS;
   useEffect(() => {
     if (!waitingOnStore || !stillInWindow) return;
-    const t = setInterval(() => { void syncMembershipFromServer(); }, 6000);
-    return () => clearInterval(t);
+    // At once, then every three seconds, and again the moment the app comes
+    // back to the front (the store's sheet puts it in the background). A
+    // confirmed answer unlocks straight away (lib/confirmedMembership).
+    let busy = false;
+    const check = () => { if (busy) return; busy = true; void syncMembershipFromServer(6000).finally(() => { busy = false; }); };
+    check();
+    const t = setInterval(check, 3000);
+    const onShow = () => { if (document.visibilityState === 'visible') check(); };
+    document.addEventListener('visibilitychange', onShow);
+    window.addEventListener('focus', onShow);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', onShow); window.removeEventListener('focus', onShow); };
   }, [waitingOnStore, stillInWindow]);
 
   // Once per app session, and only where a store membership may be out of
@@ -194,7 +206,7 @@ export function MembershipGuard({ pathname, children }: Props) {
   // it can't tell is not a gate.
   const isStaff = profile?.role === 'admin' || profile?.role === 'trainer';
   const isFreePath = ALWAYS_FREE_PATHS.some((p) => pathname === p || pathname.startsWith(p + '/'));
-  const paying = hasActiveSubscription(profile);
+  const paying = paidNow;
 
   if (!loaded) {
     if (isStaff || paying || isFreePath) return <>{children}</>;
@@ -247,7 +259,7 @@ export function MembershipGuard({ pathname, children }: Props) {
   // Check if user has active membership
   // Active coaching is a higher-priced add-on tier, not an alternative to
   // membership — it grants at least everything a regular membership does.
-  const hasMembership = hasActiveSubscription(profile);
+  const hasMembership = paidNow;
 
   const trialDays = config?.trialDays ?? 0;
   const inTrialWindow = isInFreeTrial(config, profile?.createdAt, profile?.signupPlatform);

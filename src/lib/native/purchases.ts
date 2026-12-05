@@ -208,7 +208,14 @@ export async function buyPackage(uid: string, pkg: StorePackage): Promise<boolea
   // Ask the server to confirm with RevenueCat now, so access does not wait
   // on the webhook. Whatever it answers, the purchase itself succeeded; the
   // waiting screen (MembershipGuard) keeps checking if this was too early.
-  await syncMembershipFromServer(8000).catch(() => null);
+  // The first request after the store's sheet closes can be lost while the
+  // app returns to the front, so one quick second try before moving on.
+  const first = await syncMembershipFromServer(6000).catch(() => null);
+  if (!first?.access) {
+    await new Promise((ok) => setTimeout(ok, 700));
+    const second = await syncMembershipFromServer(6000).catch(() => null);
+    if (!second?.access) reportIssue('Store purchase: not confirmed by the server straight after buying', `platform ${nativePlatform()} · first ${first ? `${first.status}/${first.access}` : 'no answer'} · second ${second ? `${second.status}/${second.access}` : 'no answer'}`);
+  }
   return true;
 }
 

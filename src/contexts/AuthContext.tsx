@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState, useRef } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { doc, setDoc, updateDoc, serverTimestamp, onSnapshot, runTransaction, getDoc, getDocFromServer } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, serverTimestamp, onSnapshot, runTransaction, getDoc, getDocFromServer, disableNetwork, enableNetwork } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { getUserDoc, resolveTrainerId } from '@/lib/firestore';
 import { isPendingSignup, awaitSignupInFlight } from '@/lib/auth';
@@ -11,6 +11,8 @@ import { getTenant } from '@/lib/tenants';
 import { checkAndRunMigration } from '@/lib/migration';
 import type { UserProfile, Tenant } from '@/types';
 import { storeSignupMarker } from '@/lib/native/billing';
+import { hasActiveSubscription } from '@/lib/membership';
+import { confirmedMembership, onConfirmedMembership, clearConfirmedMembership, withConfirmed, type Confirmed } from '@/lib/confirmedMembership';
 
 interface AuthContextValue {
   user: User | null;
@@ -371,6 +373,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         profileUnsubRef.current?.();
         profileUnsubRef.current = null;
         setProfile(null);
+        clearConfirmedMembership();
         setProfileFromCache(true);
         setTenant(null);
       }
@@ -384,8 +387,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const trainerId = profile?.trainerId ?? null;
 
+  // A membership the server has just confirmed (lib/confirmedMembership) is
+  // used at once, without waiting for the profile listener to deliver the
+  // same change. The listener is then made to reconnect, because the usual
+  // reason it is behind is a connection the phone left dead.
+  const [confirmed, setConfirmed] = useState<Confirmed | null>(() => confirmedMembership());
+  useEffect(() => onConfirmedMembership(() => setConfirmed(confirmedMembership())), []);
+  const liveGrants = hasActiveSubscription(profile);
+  const shownProfile = withConfirmed(profile, user?.uid, confirmed, liveGrants);
+  useEffect(() => {
+    if (!confirmed) return;
+    if (!user || confirmed.uid !== user.uid) { clearConfirmedMembership(); return; }
+    if (liveGrants) {
+      // The listener has caught up. If it took long, say so: that is the
+      // "paid, but access took a minute" case, and this is its measurement.
+      const lag = Date.now() - confirmed.at;
+      if (lag > 8000) reportIssue(`Profile listener was ${Math.round(lag / 1000)}s behind the server after a payment`, `field=${confirmed.field} source=${confirmed.record.source ?? ''} store=${confirmed.record.store ?? ''}`);
+      clearConfirmedMembership();
+      return;
+    }
+    // Two seconds is ample for a healthy connection. Past that, drop it and
+    // open a new one; pending writes are kept and listeners resume.
+    const t = setTimeout(() => { void disableNetwork(db).then(() => enableNetwork(db)).catch(() => {}); }, 2000);
+    return () => clearTimeout(t);
+  }, [confirmed, liveGrants, user]);
+
   return (
-    <AuthContext.Provider value={{ user, profile, tenant, trainerId, loading, profileFromCache, refreshProfile }}>
+    <AuthContext.Provider value={{ user, profile: shownProfile, tenant, trainerId, loading, profileFromCache, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

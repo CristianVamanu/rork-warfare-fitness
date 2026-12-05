@@ -8,6 +8,7 @@
  */
 import { getIdToken } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
+import { setConfirmedMembership } from '@/lib/confirmedMembership';
 
 export interface StoreSync { status: 'active' | 'none' | 'unconfirmed'; access: boolean }
 
@@ -20,8 +21,11 @@ export async function syncMembershipFromServer(timeoutMs = 10_000): Promise<Stor
     const token = await getIdToken(user);
     const res = await fetch('/api/revenuecat/sync', { method: 'POST', headers: { Authorization: `Bearer ${token}` }, signal: ctrl.signal });
     if (!res.ok) return null;
-    const body = (await res.json()) as Partial<StoreSync>;
+    const body = (await res.json()) as Partial<StoreSync> & { membership?: unknown };
     if (body.status !== 'active' && body.status !== 'none' && body.status !== 'unconfirmed') return null;
+    // The server's confirmed record unlocks the app now; the profile listener
+    // catches up behind it. Only for the account that asked.
+    if (body.access === true && body.membership && auth.currentUser?.uid === user.uid) setConfirmedMembership(user.uid, body.membership);
     return { status: body.status, access: body.access === true };
   } catch { return null; } finally { clearTimeout(timer); }
 }
