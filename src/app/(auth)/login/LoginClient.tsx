@@ -211,7 +211,7 @@ export default function LoginClient({
 
   return (
     <div className="wf-rise">
-      <AuthLogoMark title={appName} subtitle="Train smarter. Get stronger." logoIsTitle />
+      <AuthLogoMark title={appName} logoIsTitle />
 
       {/* The fields sit in a thin gold-edged panel over the dark floor; the
           button stands below it by itself. */}
