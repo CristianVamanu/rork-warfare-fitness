@@ -5,6 +5,7 @@ import type { App } from 'firebase-admin/app';
 import type { Firestore } from 'firebase-admin/firestore';
 import { getStripe } from '@/lib/stripe';
 import { deleteR2Prefix } from '@/lib/r2';
+import { deleteExtraUserData, exportExtraUserData } from './accountDeletionExtras';
 
 /**
  * Collections that store docs keyed by `userId` (not by uid-as-doc-id) —
@@ -101,6 +102,7 @@ export interface DeletionSummary {
  */
 export async function deleteUserCompletely(app: App, db: Firestore, uid: string): Promise<DeletionSummary> {
   let firestoreDocsDeleted = 0;
+  let accountEmail: string | null = null;
 
   // Cancel every live Stripe subscription BEFORE wiping the user doc — once
   // deleted, the app has no record of any stripeSubscriptionId and no way
@@ -114,6 +116,7 @@ export async function deleteUserCompletely(app: App, db: Firestore, uid: string)
     const membershipSubId = userSnap.data()?.membership?.stripeSubscriptionId as string | undefined;
     const coachingSubId = userSnap.data()?.coaching?.stripeSubscriptionId as string | undefined;
     const email = await resolveAccountEmail(uid, userSnap.data()?.email as string | undefined);
+    accountEmail = email ?? null;
     const subIds = Array.from(new Set([membershipSubId, coachingSubId].filter((id): id is string => !!id)));
     if (subIds.length > 0) {
       const stripe = await getStripe();
@@ -160,6 +163,17 @@ export async function deleteUserCompletely(app: App, db: Firestore, uid: string)
 
   for (const collection of USER_FIELD_COLLECTIONS) {
     firestoreDocsDeleted += await deleteByQuery(db, collection, 'userId', uid);
+  }
+
+  // Strength ranks (public board rows carry name, photo and country),
+  // challenge entries, referral records, personal programs and the email
+  // log. None is keyed the way the sweeps here look for; see the module.
+  // Its own try: one of these failing must not leave the account half
+  // deleted with the sign-in still alive.
+  try {
+    firestoreDocsDeleted += await deleteExtraUserData(db, uid, accountEmail);
+  } catch (err) {
+    console.error(`[accountDeletion] extra data cleanup failed for ${uid}:`, err);
   }
 
   // Channel posts (channels/{channelId}/posts) and their replies
@@ -297,6 +311,10 @@ export async function exportUserData(db: Firestore, uid: string): Promise<Record
     const messages = await t.ref.collection('messages').get();
     return { id: t.id, ...t.data(), messages: messages.docs.map((m) => ({ id: m.id, ...m.data() })) };
   }));
+
+  // Strength data, challenge entries, personal programs and referral records.
+  try { Object.assign(result, await exportExtraUserData(db, uid)); }
+  catch (err) { console.error(`[accountDeletion] extra data export failed for ${uid}:`, err); }
 
   return result;
 }
