@@ -13,7 +13,7 @@ import {
   matchExercisesToVideos, getExerciseVideos, getSystemConfig, saveExerciseVideo,
 } from '@/lib/firestore';
 import { getMockProgram, absoluteDayNumber, phaseDayOccurrences, MOCK_PROGRAMS } from '@/lib/programs';
-import { lengthShort, ongoingProblem, storedWeeks } from '@/lib/programLength';
+import { lengthShort, ongoingProblem, storedWeeks, cycleWeeksOf } from '@/lib/programLength';
 import { parseDistance } from '@/lib/distance';
 import { uploadVideo, resolveStorageProvider } from '@/lib/uploadVideo';
 import { extractVideoThumbnail } from '@/lib/videoThumbnail';
@@ -296,9 +296,8 @@ function BuilderInner() {
   const phaseStartWeek = prog.phases.length > 0 ? (prog.phases[activePhase]?.startWeek ?? 1) : 1;
   const phaseEndWeek = prog.phases.length > 0
     ? (prog.phases[activePhase]?.endWeek ?? phaseStartWeek)
-    // An ongoing program has no last week: one week on screen, and the
-    // hint under the day says it repeats every week (no list of days).
-    : prog.ongoing ? 1 : Math.max(1, prog.weeks);
+    // (For an ongoing program prog.weeks is the cycle length.)
+    : Math.max(1, prog.weeks);
   const slotLen = activeSchedule.length || 7;
   const dayNumberFor = (slot: number) => absoluteDayNumber(phaseStartWeek, slot, slotLen);
   /** Every absolute day this one slot covers — a phase spanning 3 weeks repeats it 3 times. */
@@ -418,7 +417,7 @@ function BuilderInner() {
   // the seed version everywhere it's looked up.
   interface LoadedProgram {
     name: string; description: string; level: BProg['level']; goal: BProg['goal'];
-    weeks: number; ongoing?: boolean; daysPerWeek: number; visibility?: string; targetGender?: BProg['targetGender']; imageUrl?: string;
+    weeks: number; ongoing?: boolean; cycleWeeks?: number | null; daysPerWeek: number; visibility?: string; targetGender?: BProg['targetGender']; imageUrl?: string;
     suitableEquipment?: BProg['suitableEquipment']; priorityPick?: boolean;
     recommendedForGoals?: FitnessGoal[];
     ageBrackets?: AgeBracket[];
@@ -487,7 +486,9 @@ function BuilderInner() {
           description: program.description,
           level: program.level,
           goal: program.goal,
-          weeks: program.weeks,
+          // For an ongoing program the builder's `weeks` is the CYCLE length
+          // (the stored `weeks` is only a placeholder; see lib/programLength).
+          weeks: program.ongoing === true ? (cycleWeeksOf(program) ?? 1) : program.weeks,
           ongoing: program.ongoing === true,
           daysPerWeek: program.daysPerWeek,
           visibility: (program.visibility as 'public' | 'coaching') ?? 'public',
@@ -700,7 +701,7 @@ function BuilderInner() {
     // silently picks first-match/last-phase for overlapping or gapped
     // ranges, so bad ranges wouldn't crash anything but WOULD quietly train
     // users on the wrong week's schedule with no warning to anyone.
-    const ongoingIssue = ongoingProblem(prog);
+    const ongoingIssue = ongoingProblem({ ongoing: prog.ongoing, cycleWeeks: prog.weeks });
     if (ongoingIssue) { toast.error(ongoingIssue); return; }
     if (prog.phases.length > 0) {
       const sorted = [...prog.phases].sort((a, b) => a.startWeek - b.startWeek);
@@ -723,7 +724,9 @@ function BuilderInner() {
       }
       const lastEnd = sorted[sorted.length - 1].endWeek;
       if (lastEnd !== prog.weeks) {
-        toast.error(`Phases cover weeks 1–${lastEnd} but the program is ${prog.weeks} weeks — adjust the last phase or the program length`);
+        toast.error(prog.ongoing
+          ? `Phases cover weeks 1–${lastEnd} but the cycle is ${prog.weeks} weeks — adjust the last phase or the cycle length`
+          : `Phases cover weeks 1–${lastEnd} but the program is ${prog.weeks} weeks — adjust the last phase or the program length`);
         return;
       }
     }
@@ -755,6 +758,8 @@ function BuilderInner() {
         // code that predates the flag; nothing shows it (see lib/programLength).
         ongoing: prog.ongoing,
         weeks: storedWeeks(prog),
+        // How many weeks run before it starts again; null clears it on a fixed program.
+        cycleWeeks: prog.ongoing ? prog.weeks : null,
         schedule: prog.phases.length > 0 ? prog.phases[0].schedule : prog.schedule,
         // A 1-to-1 coaching program is never public, published or not: public
         // is what puts a program in front of the quiz matcher and the library.
@@ -1240,12 +1245,8 @@ function BuilderInner() {
             </p>
           </div>
           <div>
-            <label className="text-xs text-text-secondary mb-1 block">Duration (weeks)</label>
-            {prog.ongoing ? (
-              <div data-testid="duration-ongoing" className="w-full bg-surface border border-white/10 rounded-xl px-3 py-2.5 text-text-secondary text-sm">No end date</div>
-            ) : (
-              <NumField value={prog.weeks} min={1} max={52} onCommit={n => setProg(s => ({ ...s, weeks: n }))} />
-            )}
+            <label data-testid="weeks-label" className="text-xs text-text-secondary mb-1 block">{prog.ongoing ? 'Cycle length (weeks)' : 'Duration (weeks)'}</label>
+            <NumField value={prog.weeks} min={1} max={52} onCommit={n => setProg(s => ({ ...s, weeks: n }))} />
           </div>
           <div>
             <label className="text-xs text-text-secondary mb-1 block">Days per week</label>
@@ -1260,17 +1261,19 @@ function BuilderInner() {
               checked={prog.ongoing}
               onChange={e => {
                 const on = e.target.checked;
-                if (on && prog.phases.length > 0) { toast.error('Remove the phases first: an ongoing program repeats one week.'); return; }
-                setProg(s => ({ ...s, ongoing: on }));
+                // No phases: start as one repeating week (raise the cycle length to
+                // loop several). With phases: they become the cycle, length unchanged.
+                setProg(s => ({ ...s, ongoing: on, weeks: on && s.phases.length === 0 ? 1 : s.weeks }));
               }}
               className="mt-0.5 w-4 h-4 accent-[rgb(var(--accent-rgb))]"
             />
             <span>
               <span className="text-sm font-medium text-white block">Ongoing program (no end date)</span>
               <span className="text-[11px] text-text-tertiary leading-relaxed block mt-0.5">
-                The week below repeats for as long as the member stays on it. It never shows &quot;Day X of Y&quot; or
-                &quot;Program complete&quot;, and the weight suggestions keep building on what they log. It cannot be split
-                into phases, and &quot;Next in sequence&quot; is not used because it never finishes.
+                Runs for as long as the member stays on it: it never shows &quot;Day X of Y&quot; or &quot;Program
+                complete&quot;, and the weight suggestions keep building on what they log. Cycle length 1 repeats the one
+                week below. Set it to 2 or more and split it into phases to give the weeks different sessions: after
+                the last week it starts again at week 1. &quot;Next in sequence&quot; is not used because it never finishes.
               </span>
             </span>
           </label>
@@ -1304,7 +1307,7 @@ function BuilderInner() {
       <Card className="p-5">
         <div className="flex items-center justify-between mb-1">
           <h2 className="text-sm font-bold text-white">Weekly Schedule</h2>
-          {prog.phases.length === 0 && prog.weeks > 4 && !prog.ongoing && (
+          {prog.phases.length === 0 && (prog.ongoing ? prog.weeks >= 2 : prog.weeks > 4) && (
             <button onClick={addPhase} className="text-xs text-accent hover:underline flex items-center gap-1">
               <Plus className="w-3 h-3" /> Split into phases
             </button>
@@ -1313,9 +1316,13 @@ function BuilderInner() {
         <p className="text-xs text-text-tertiary mb-4">
           {prog.phases.length === 0
             ? prog.ongoing
-              ? 'This one 7-day template repeats every week with no end date.'
+              ? (prog.weeks > 1
+                  ? `This one 7-day template is used for all ${prog.weeks} weeks of the cycle, which then starts again. Split it into phases to give the weeks different sessions.`
+                  : 'This one 7-day template repeats every week with no end date.')
               : `This one 7-day template repeats for all ${prog.weeks} weeks. Split it into phases if exercises should change partway through (e.g. week 5 onward).`
-            : 'Each phase below has its own 7-day template for its week range — exercises can be completely different from one phase to the next.'}
+            : prog.ongoing
+              ? `Each phase below has its own 7-day template for its weeks of the ${prog.weeks}-week cycle. After week ${prog.weeks} the cycle starts again at week 1.`
+              : 'Each phase below has its own 7-day template for its week range — exercises can be completely different from one phase to the next.'}
         </p>
 
         {/* Phase tabs — only shown once a program has been split into phases */}
@@ -1413,8 +1420,8 @@ function BuilderInner() {
                 : ''}
               Day {dayNumberFor(activeDay)}
             </span>
-            {prog.ongoing && prog.phases.length === 0 && (
-              <span className="text-[11px] text-text-tertiary">repeats every week, with no end date</span>
+            {prog.ongoing && (
+              <span className="text-[11px] text-text-tertiary">{prog.weeks > 1 ? `then the ${prog.weeks}-week cycle starts again` : 'repeats every week, with no end date'}</span>
             )}
             {dayRepeatsFor(activeDay).length > 1 && (
               <span className="text-[11px] text-text-tertiary">

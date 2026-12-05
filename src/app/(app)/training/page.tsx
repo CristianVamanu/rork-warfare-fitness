@@ -350,9 +350,12 @@ export default function TrainingPage() {
                 </div>
                 {/* An ongoing program has no percentage: the ring shows the week instead. */}
                 {dayProgress?.ongoing ? (
-                  <Ring value={1} size={64} stroke={6}>
+                  // A cycle of several weeks fills the ring as the cycle goes; a single repeating week just shows its number.
+                  <Ring value={(dayProgress.cycleWeeks ?? 1) > 1 ? (dayProgress.weekInCycle ?? 1) / (dayProgress.cycleWeeks ?? 1) : 1} size={64} stroke={6}>
                     <span className="text-[9px] font-bold uppercase tracking-wider text-text-secondary leading-none block text-center">Week</span>
-                    <span className="text-[15px] font-black text-white tabular-nums leading-tight block text-center">{dayProgress.weekNumber ?? 1}</span>
+                    <span className="text-[15px] font-black text-white tabular-nums leading-tight block text-center">
+                      {(dayProgress.cycleWeeks ?? 1) > 1 ? <>{dayProgress.weekInCycle ?? 1}<span className="text-[10px] font-bold text-text-secondary">/{dayProgress.cycleWeeks}</span></> : (dayProgress.weekNumber ?? 1)}
+                    </span>
                   </Ring>
                 ) : (
                   <Ring value={pct / 100} size={64} stroke={6}>
@@ -361,7 +364,7 @@ export default function TrainingPage() {
                 )}
               </div>
               <div className="flex items-center gap-1.5 mt-3 flex-wrap">
-                <Badge variant="accent">{programFinished ? '🎉 Program complete' : dayProgress?.ongoing ? `Ongoing · Day ${dayProgress.dayNumber}` : `Day ${dayProgress?.dayNumber ?? 1} of ${dayProgress?.totalDays ?? activeProgram.totalWorkouts}`}</Badge>
+                <Badge variant="accent">{programFinished ? '🎉 Program complete' : dayProgress?.ongoing ? ((dayProgress.cycleWeeks ?? 1) > 1 ? `Cycle ${dayProgress.cycleNumber ?? 1} · Week ${dayProgress.weekInCycle ?? 1} of ${dayProgress.cycleWeeks}` : `Ongoing · Day ${dayProgress.dayNumber}`) : `Day ${dayProgress?.dayNumber ?? 1} of ${dayProgress?.totalDays ?? activeProgram.totalWorkouts}`}</Badge>
                 {!programFinished && (
                   <span className="inline-flex items-center h-6 px-2 rounded-full bg-white/6 text-[11px] font-semibold text-text-secondary tabular-nums">
                     {activeProgram.completedWorkouts} session{activeProgram.completedWorkouts !== 1 ? 's' : ''} done

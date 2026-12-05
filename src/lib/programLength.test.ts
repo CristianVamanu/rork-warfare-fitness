@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isOngoing, lengthLabel, lengthShort, lengthTerse, totalSessions, lengthAndDays, ongoingProblem, storedWeeks, ONGOING_STORED_WEEKS } from './programLength';
+import { isOngoing, lengthLabel, lengthShort, lengthTerse, totalSessions, lengthAndDays, ongoingProblem, storedWeeks, ONGOING_STORED_WEEKS, cycleWeeksOf, cyclePosition } from './programLength';
 
 describe('programLength', () => {
   it('reads a fixed-length program exactly as before', () => {
@@ -21,10 +21,28 @@ describe('programLength', () => {
     expect(isOngoing({ weeks: 8, ongoing: 'yes' as never })).toBe(false);
     expect(lengthLabel(null)).toBe('1 week'); expect(lengthLabel({ weeks: 0 })).toBe('1 week'); expect(totalSessions({})).toBe(1);
   });
-  it('refuses ongoing together with phases, and allows everything else', () => {
-    expect(ongoingProblem({ ongoing: true, phases: [{}] })).toMatch(/cannot have phases/);
-    expect(ongoingProblem({ ongoing: true, phases: [] })).toBeNull(); expect(ongoingProblem({ ongoing: true })).toBeNull();
-    expect(ongoingProblem({ ongoing: false, phases: [{}, {}] })).toBeNull(); expect(ongoingProblem({ phases: [{}] })).toBeNull();
+  it('accepts an ongoing program with a sensible cycle length, phases or not', () => {
+    expect(ongoingProblem({ ongoing: true, cycleWeeks: 1 })).toBeNull(); expect(ongoingProblem({ ongoing: true, cycleWeeks: 4 })).toBeNull();
+    expect(ongoingProblem({ ongoing: true, cycleWeeks: 52 })).toBeNull();
+    for (const bad of [0, 53, 2.5, NaN, undefined, null]) expect(ongoingProblem({ ongoing: true, cycleWeeks: bad as never })).toMatch(/between 1 and 52/);
+    expect(ongoingProblem({ ongoing: false, cycleWeeks: 0 })).toBeNull(); expect(ongoingProblem({})).toBeNull();
+  });
+  it('works out the cycle length, including for programs saved before cycles existed', () => {
+    expect(cycleWeeksOf({ ongoing: true, cycleWeeks: 4 })).toBe(4);
+    expect(cycleWeeksOf({ ongoing: true })).toBe(1);                                   // saved before cycles: one repeating week
+    expect(cycleWeeksOf({ ongoing: true, phases: [{ endWeek: 2 }, { endWeek: 4 }] })).toBe(4); // no number stored: the phases say
+    expect(cycleWeeksOf({ ongoing: true, cycleWeeks: 99 })).toBe(52);
+    expect(cycleWeeksOf({ ongoing: false, cycleWeeks: 4 })).toBeNull(); expect(cycleWeeksOf(null)).toBeNull();
+  });
+  it('places an absolute week in the cycle', () => {
+    expect([1, 2, 3, 4, 5, 8, 9].map((w) => cyclePosition(w, 4))).toEqual([
+      { cycle: 1, week: 1 }, { cycle: 1, week: 2 }, { cycle: 1, week: 3 }, { cycle: 1, week: 4 }, { cycle: 2, week: 1 }, { cycle: 2, week: 4 }, { cycle: 3, week: 1 }]);
+    expect(cyclePosition(7, 1)).toEqual({ cycle: 7, week: 1 });
+  });
+  it('names a repeating cycle in the length, and a single week plainly', () => {
+    expect(lengthLabel({ ongoing: true, cycleWeeks: 4, weeks: 52 })).toBe('Ongoing, 4-week cycle');
+    expect(lengthLabel({ ongoing: true, cycleWeeks: 1, weeks: 52 })).toBe('Ongoing');
+    expect(lengthAndDays({ ongoing: true, cycleWeeks: 3, weeks: 52, daysPerWeek: 5 })).toBe('Ongoing, 3-week cycle · 5 days a week');
   });
   it('stores the admin\'s week count for a fixed program and the placeholder for an ongoing one', () => {
     expect(storedWeeks({ weeks: 12 })).toBe(12); expect(storedWeeks({ weeks: 12, ongoing: false })).toBe(12);
@@ -54,5 +72,15 @@ describe('marketing copy for an ongoing program', () => {
     expect(fixed.sessionsLine).toBe(`${base.weeks * base.daysPerWeek} sessions`);
     expect(fixed.seoTitle).toContain(`${base.weeks}-Week`);
     expect(fixed.commitment).toContain(`for ${base.weeks} weeks`);
+  });
+  it('describes a repeating cycle, with its phases, without quoting the stored week count', () => {
+    const cyc = buildProgramMarketing({ ...base, ongoing: true, weeks: 52, cycleWeeks: 4, phases: [
+      { id: 'a', label: 'Base', startWeek: 1, endWeek: 2, schedule: base.schedule ?? [] },
+      { id: 'b', label: 'Peak', startWeek: 3, endWeek: 4, schedule: base.schedule ?? [] },
+    ] });
+    expect(everything(cyc)).not.toMatch(/52/);
+    expect(cyc.stats.find((s) => s.label === 'Length')?.value).toBe('4-week cycle');
+    expect(cyc.commitment).toContain('a 4-week cycle that repeats');
+    expect(cyc.phases).toEqual([{ label: 'Base', weeks: 'Weeks 1–2' }, { label: 'Peak', weeks: 'Weeks 3–4' }]);
   });
 });

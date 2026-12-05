@@ -80,6 +80,7 @@ async function loadCards() {
       goal: p.goal,
       weeks: p.weeks,
       ongoing: p.ongoing === true,
+      ...(p.ongoing === true && p.cycleWeeks ? { cycleWeeks: p.cycleWeeks } : {}),
       daysPerWeek: p.daysPerWeek,
       imageUrl: p.imageUrl ?? null,
       targetGender: p.targetGender ?? 'anyone',

@@ -1,4 +1,5 @@
 import type { Program, ProgramDay } from '@/types';
+import { cycleWeeksOf } from './programLength';
 
 /**
  * Sales copy for a program page, derived entirely from that program's own data.
@@ -216,6 +217,9 @@ export function buildProgramMarketing(p: Program, trialDisclosure?: string, memb
   const trainingDays = schedule.filter((d) => !d.isRest).length || p.daysPerWeek;
   const restDays = Math.max(0, 7 - trainingDays);
   const ongoing = p.ongoing === true;
+  // One repeating week, or a cycle of several that starts again.
+  const cycle = cycleWeeksOf(p) ?? 1;
+  const cycleWords = cycle > 1 ? `a ${cycle}-week cycle that repeats` : 'one week that repeats';
   // An ongoing program has no total: this is then just one week's sessions,
   // and every sentence below that would quote a length has its own wording.
   const totalSessions = ongoing ? p.daysPerWeek : p.weeks * p.daysPerWeek;
@@ -241,14 +245,16 @@ export function buildProgramMarketing(p: Program, trialDisclosure?: string, memb
   const commitment = paceWeeks
     ? `${totalSessions} sessions, written as ${p.daysPerWeek} a week. At your ${memberDays} a week that's about ${paceWeeks} weeks — the program moves session by session, not by the calendar.`
     : ongoing
-      ? `${p.daysPerWeek} sessions a week, one week that repeats. No end date: you run it for as long as it keeps working.`
+      ? `${p.daysPerWeek} sessions a week, ${cycleWords}. No end date: you run it for as long as it keeps working.`
       : `${p.daysPerWeek} sessions a week for ${p.weeks} weeks — ${totalSessions} in total.`;
 
   const faq: ProgramFaq[] = [
     {
       q: `How long is ${p.name}?`,
       a: ongoing
-        ? `It has no end date. One week of ${p.daysPerWeek} training days repeats, and the weights move up as you log them, for as long as you stay on it.`
+        ? (cycle > 1
+            ? `It has no end date. A ${cycle}-week cycle, training ${p.daysPerWeek} days a week, starts again each time it ends, and the weights move up as you log them.`
+            : `It has no end date. One week of ${p.daysPerWeek} training days repeats, and the weights move up as you log them, for as long as you stay on it.`)
         : `${p.weeks} weeks, training ${p.daysPerWeek} days a week — ${totalSessions} sessions in total.` +
           (phases.length ? ` It runs in ${phases.length} phases, each building on the one before it.` : ''),
     },
@@ -279,7 +285,7 @@ export function buildProgramMarketing(p: Program, trialDisclosure?: string, memb
     seoDescription:
       (ongoing
         ? `${p.name}: an ongoing ${goalLabel.toLowerCase()} program, ${p.daysPerWeek} days a week. ` +
-          `${LEVEL_LABEL[p.level]} level, one repeating week with progression built in. Start free.`
+          `${LEVEL_LABEL[p.level]} level, ${cycle > 1 ? `a repeating ${cycle}-week cycle` : 'one repeating week'} with progression built in. Start free.`
         : `${p.name}: a ${p.weeks}-week ${goalLabel.toLowerCase()} program, ${p.daysPerWeek} days a week. ` +
           `${LEVEL_LABEL[p.level]} level, ${totalSessions} coached sessions with progression built in. Start free.`),
     headline: p.name,
@@ -290,7 +296,7 @@ export function buildProgramMarketing(p: Program, trialDisclosure?: string, memb
         ? `No end date. ${p.daysPerWeek} days a week. Every session written, ordered and progressed for you.`
         : `${p.weeks} weeks. ${p.daysPerWeek} days a week. ${totalSessions} sessions, each one written, ordered and progressed for you.`,
     stats: [
-      { label: 'Length', value: ongoing ? 'Ongoing' : `${p.weeks} weeks` },
+      { label: 'Length', value: ongoing ? (cycle > 1 ? `${cycle}-week cycle` : 'Ongoing') : `${p.weeks} weeks` },
       { label: 'Frequency', value: `${p.daysPerWeek}×/week` },
       { label: 'Sessions', value: ongoing ? `${p.daysPerWeek}/week` : `${totalSessions}` },
       { label: 'Level', value: LEVEL_LABEL[p.level] },

@@ -923,9 +923,15 @@ export interface Program {
    * No end date: the one weekly template repeats for as long as the member
    * stays on it. It never completes and shows no "Day X of Y". `weeks` still
    * holds a number for older code but is not a length; read the length
-   * through lib/programLength. Not combined with `phases`.
+   * through lib/programLength.
    */
   ongoing?: boolean;
+  /**
+   * Ongoing programs only: how many weeks run before it starts again at
+   * week 1. 1 (or unset) is one repeating week; more is a repeating cycle
+   * whose weeks are laid out with `phases` covering 1..cycleWeeks.
+   */
+  cycleWeeks?: number | null;
   daysPerWeek: number;
   exercises: Exercise[];  // flat fallback list used by session page
   schedule?: ProgramDay[]; // 7-element Mon–Sun weekly pattern (index 0 = Monday); phases[0]'s schedule when phases are used

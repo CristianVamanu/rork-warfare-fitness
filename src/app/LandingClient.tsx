@@ -94,6 +94,7 @@ interface PublicProgram {
   goal: string;
   weeks: number;
   ongoing?: boolean;
+  cycleWeeks?: number | null;
   daysPerWeek: number;
   imageUrl: string | null;
   targetGender: string;

@@ -326,3 +326,47 @@ describe('ongoing programs — one week that repeats with no end', () => {
     expect(best?.id).toBe('og');
   });
 });
+
+describe('ongoing programs — a cycle of several weeks that starts again', () => {
+  const d = (label: string) => ({ label, isRest: false, exercises: [{ id: label, name: label, sets: 3, reps: 8 }] });
+  const r = { label: 'Rest', isRest: true, exercises: [] };
+  const wk = (tag: string) => [d(`${tag} A`), d(`${tag} B`), r, d(`${tag} C`), r, r, r];
+  // Four weeks: weeks 1–2 "Base", week 3 "Build", week 4 "Peak". Then back to week 1.
+  const cyc = {
+    ...standard, ongoing: true, weeks: 52, cycleWeeks: 4, schedule: wk('Base'),
+    phases: [
+      { id: 'p1', label: 'Base', startWeek: 1, endWeek: 2, schedule: wk('Base') },
+      { id: 'p2', label: 'Build', startWeek: 3, endWeek: 3, schedule: wk('Build') },
+      { id: 'p3', label: 'Peak', startWeek: 4, endWeek: 4, schedule: wk('Peak') },
+    ],
+  } as unknown as typeof standard;
+  const firstOfWeek = (week: number) => getNextSession(cyc, (week - 1) * 7 - 1)?.day.label;
+
+  it('runs each week of the cycle, then starts again at week 1', () => {
+    expect([1, 2, 3, 4].map(firstOfWeek)).toEqual(['Base A', 'Base A', 'Build A', 'Peak A']);
+    expect([5, 6, 7, 8, 9].map(firstOfWeek)).toEqual(['Base A', 'Base A', 'Build A', 'Peak A', 'Base A']);
+    expect(firstOfWeek(4 * 30 + 3)).toBe('Build A'); // 30 cycles later, week 3 is still week 3
+  });
+
+  it('reports the cycle and the week within it, and never finishes', () => {
+    const at = (slot: number) => getProgramDayProgress(cyc, { completedWorkouts: 3, totalWorkouts: 0 }, slot);
+    expect(at(0)).toMatchObject({ finished: false, ongoing: true, cycleWeeks: 4, cycleNumber: 1, weekInCycle: 1, weekNumber: 1 });
+    expect(at(27)).toMatchObject({ cycleNumber: 1, weekInCycle: 4, finished: false });
+    expect(at(28)).toMatchObject({ cycleNumber: 2, weekInCycle: 1, weekNumber: 5, finished: false, totalDays: 0, pct: 0 });
+    expect(at(7 * 4 * 12 + 9)).toMatchObject({ cycleNumber: 13, weekInCycle: 2, finished: false });
+  });
+
+  it('counts sessions correctly across cycles and has no total', () => {
+    expect(getTotalTrainingDays(cyc)).toBe(0);
+    expect(countTrainingSlotsThrough(cyc, 27)).toBe(12); // four weeks of three sessions
+    expect(countTrainingSlotsThrough(cyc, 55)).toBe(24); // two full cycles
+  });
+
+  it('leaves a one-week ongoing program and a fixed phased program as they were', () => {
+    const single = { ...standard, ongoing: true, weeks: 52 };
+    expect(getProgramDayProgress(single, { completedWorkouts: 0, totalWorkouts: 0 }, 30)).toMatchObject({ cycleWeeks: 1, cycleNumber: 5, weekInCycle: 1, weekNumber: 5 });
+    // The same phases on a FIXED program do not wrap: past the last phase it keeps the last one.
+    const fixedPhased = { ...cyc, ongoing: false, weeks: 4 } as unknown as typeof standard;
+    expect(getNextSession(fixedPhased, 27)?.day.label).toBe('Peak A');
+  });
+});

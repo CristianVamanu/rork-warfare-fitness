@@ -24,7 +24,7 @@ export function FreePlanClient({
   headline: string;
   subheadline: string;
   days: number;
-  program: { id: string; name: string; description: string; weeks: number; ongoing?: boolean; daysPerWeek: number; level: string; imageUrl: string | null };
+  program: { id: string; name: string; description: string; weeks: number; ongoing?: boolean; cycleWeeks?: number | null; daysPerWeek: number; level: string; imageUrl: string | null };
   /** The other programs on offer, for the picker under the form. */
   others: { id: string; name: string; path: string }[];
 }) {

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { isOngoing, lengthAndDays } from '@/lib/programLength';
+import { isOngoing, lengthAndDays, cycleWeeksOf } from '@/lib/programLength';
 import { Anchor, Mountain, Compass, Shield, Swords, Footprints, Waves, LifeBuoy, Dumbbell } from 'lucide-react';
 
 /**
@@ -38,6 +38,7 @@ export interface ProgramCardData {
   goal: string;
   weeks: number;
   ongoing?: boolean;
+  cycleWeeks?: number | null;
   daysPerWeek: number;
   imageUrl?: string | null;
 }
@@ -57,7 +58,7 @@ export function ProgramCard({ p, wide = false }: { p: ProgramCardData; wide?: bo
   const badge = PROGRAM_BADGE[p.id];
   const level = p.level.charAt(0).toUpperCase() + p.level.slice(1);
   const stats: [string, string][] = [
-    ['Duration', isOngoing(p) ? 'Ongoing, one repeating week' : `${p.weeks} weeks, ${p.weeks >= 8 ? 'phased' : 'one block'}`],
+    ['Duration', isOngoing(p) ? ((cycleWeeksOf(p) ?? 1) > 1 ? `Ongoing, a ${cycleWeeksOf(p)}-week cycle` : 'Ongoing, one repeating week') : `${p.weeks} weeks, ${p.weeks >= 8 ? 'phased' : 'one block'}`],
     ['Sessions', `${p.daysPerWeek} a week, rest days kept`],
     ['Total', isOngoing(p) ? `No end date, ${level.toLowerCase()}` : `${p.weeks * p.daysPerWeek} workouts, ${level.toLowerCase()}`],
   ];

@@ -583,7 +583,9 @@ export default function DashboardPage() {
                       {programDone
                         ? 'Complete'
                         : dayProgress?.ongoing
-                          ? `Week ${dayProgress.weekNumber ?? 1} · Day ${dayProgress.dayNumber}`
+                          ? ((dayProgress.cycleWeeks ?? 1) > 1
+                              ? `Cycle ${dayProgress.cycleNumber ?? 1} · Week ${dayProgress.weekInCycle ?? 1}/${dayProgress.cycleWeeks}`
+                              : `Week ${dayProgress.weekNumber ?? 1} · Day ${dayProgress.dayNumber}`)
                         : dayProgress?.totalDays
                           ? `Day ${dayProgress.dayNumber} / ${dayProgress.totalDays}`
                           : `Day ${completedWorkouts + 1}`}
@@ -701,7 +703,7 @@ export default function DashboardPage() {
                   {/* A program with no end has no bar to fill: say where they are instead. */}
                   {dayProgress?.ongoing && (
                     <p className="text-xs text-text-tertiary mb-3">
-                      Ongoing program · week {dayProgress.weekNumber ?? 1} · {completedWorkouts} session{completedWorkouts === 1 ? '' : 's'} done
+                      Ongoing program · {(dayProgress.cycleWeeks ?? 1) > 1 ? `cycle ${dayProgress.cycleNumber ?? 1}, week ${dayProgress.weekInCycle ?? 1} of ${dayProgress.cycleWeeks}` : `week ${dayProgress.weekNumber ?? 1}`} · {completedWorkouts} session{completedWorkouts === 1 ? '' : 's'} done
                     </p>
                   )}
                   {!dayProgress?.ongoing && (

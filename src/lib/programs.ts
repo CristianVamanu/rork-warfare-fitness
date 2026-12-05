@@ -4,6 +4,7 @@
  */
 
 import type { FitnessGoal, Program, ProgramDay } from '@/types';
+import { cycleWeeksOf, cyclePosition } from './programLength';
 import { programSessionMinutes, sessionLengthPenalty } from './sessionFit';
 import { ageBracketFor } from '@/lib/ageBracket';
 
@@ -1774,6 +1775,10 @@ export function stripWeekdayPrefix(label: string): string {
 export function getScheduleForWeek(program: Program, weekNumber: number): ProgramDay[] | undefined {
   if (program.phases && program.phases.length > 0) {
     const sorted = [...program.phases].sort((a, b) => a.startWeek - b.startWeek);
+    // An ongoing program's phases are the weeks of a cycle: after the last
+    // week it starts again at week 1, so week 5 of a four-week cycle is week 1.
+    const cycle = cycleWeeksOf(program);
+    if (cycle) weekNumber = cyclePosition(weekNumber, cycle).week;
     const match = sorted.find((p) => weekNumber >= p.startWeek && weekNumber <= p.endWeek);
     return (match ?? sorted[sorted.length - 1]).schedule;
   }
@@ -1838,7 +1843,7 @@ export function getProgramDayProgress(
   program: Program | null | undefined,
   enrollment: { completedWorkouts: number; totalWorkouts: number },
   nextSlotIndex: number,
-): { dayNumber: number; daysDone: number; totalDays: number; pct: number; finished: boolean; ongoing?: boolean; weekNumber?: number } {
+): { dayNumber: number; daysDone: number; totalDays: number; pct: number; finished: boolean; ongoing?: boolean; weekNumber?: number; cycleWeeks?: number; cycleNumber?: number; weekInCycle?: number } {
   const totalSessions = Math.max(0, enrollment.totalWorkouts || 0);
   const sessionsDone = Math.max(0, enrollment.completedWorkouts || 0);
   const scheduleLen = program ? (getScheduleForWeek(program, 1)?.length ?? 0) : 0;
@@ -1848,7 +1853,11 @@ export function getProgramDayProgress(
   if (program?.ongoing === true) {
     const done = scheduleLen > 0 ? Math.max(0, nextSlotIndex) : sessionsDone;
     const perWeek = scheduleLen > 0 ? scheduleLen : Math.max(1, program.daysPerWeek || 1);
-    return { dayNumber: done + 1, daysDone: done, totalDays: 0, pct: 0, finished: false, ongoing: true, weekNumber: Math.floor(done / perWeek) + 1 };
+    const weekNumber = Math.floor(done / perWeek) + 1;
+    // Where that week sits in the cycle (a one-week cycle is just "week N").
+    const cycleWeeks = cycleWeeksOf(program) ?? 1;
+    const pos = cyclePosition(weekNumber, cycleWeeks);
+    return { dayNumber: done + 1, daysDone: done, totalDays: 0, pct: 0, finished: false, ongoing: true, weekNumber, cycleWeeks, cycleNumber: pos.cycle, weekInCycle: pos.week };
   }
   const totalDays = program && scheduleLen > 0
     ? Math.max(1, program.weeks || 1) * scheduleLen

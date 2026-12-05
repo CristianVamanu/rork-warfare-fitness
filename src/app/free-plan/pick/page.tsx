@@ -31,7 +31,7 @@ async function load() {
   const plan = freePlanConfig(cfg as { freePlan?: Record<string, unknown> } | null);
   if (!plan.enabled) return null;
 
-  type Card = Pick<Program, 'id' | 'name' | 'description' | 'weeks' | 'ongoing' | 'daysPerWeek' | 'level' | 'imageUrl'>;
+  type Card = Pick<Program, 'id' | 'name' | 'description' | 'weeks' | 'ongoing' | 'cycleWeeks' | 'daysPerWeek' | 'level' | 'imageUrl'>;
   const byId = new Map<string, Card>();
   const app = getAdminApp();
   if (app) {

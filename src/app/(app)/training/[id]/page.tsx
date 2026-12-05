@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { resolveProgram, peekResolvedProgram, enrollInProgram, getMembershipConfig, getAllProgramProgress, skipRestDay } from '@/lib/firestore';
 import { getMockProgram, stripWeekdayPrefix, getScheduleForWeek, getNextSession, getProgramDayProgress } from '@/lib/programs';
-import { isOngoing, lengthLabel } from '@/lib/programLength';
+import { isOngoing, lengthLabel, cycleWeeksOf, cyclePosition } from '@/lib/programLength';
 import { getProgramDayLimit, hasActiveSubscription } from '@/lib/membership';
 import { useFeatureAccess } from '@/lib/useFeatureAccess';
 import { PaywallGate } from '@/components/ui/PaywallGate';
@@ -150,7 +150,11 @@ export default function ProgramDetailPage() {
   // An ongoing program has no fixed number of weeks: list the week the member
   // is on (it is the same template every week) rather than a year of copies.
   const ongoing = isOngoing(program);
-  const totalWeeks = ongoing ? currentWeek + 1 : Math.max(program?.weeks || 1, currentWeek + 1);
+  // A repeating cycle lists the weeks of the cycle the member is in.
+  const cycleLen = cycleWeeksOf(program) ?? 1;
+  const cycleNow = cyclePosition(currentWeek + 1, cycleLen);
+  const cycleFirstWeek = (cycleNow.cycle - 1) * cycleLen + 1; // absolute week the current cycle began
+  const totalWeeks = ongoing ? cycleFirstWeek + cycleLen - 1 : Math.max(program?.weeks || 1, currentWeek + 1);
   const nextIsLocked = isEnrolled && nextAbsIdx >= dayLimit;
   const dayProgress = isEnrolled && activeProgram ? getProgramDayProgress(program, activeProgram, nextAbsIdx) : null;
 
@@ -161,7 +165,7 @@ export default function ProgramDetailPage() {
   // getScheduleForWeek, same as before.
   const allWeeks: { week: number; days: ProgramDay[] }[] = program
     ? Array.from({ length: totalWeeks }, (_, w) => ({ week: w + 1, days: getScheduleForWeek(program, w + 1) ?? [] }))
-        .filter(({ week }) => !ongoing || week === currentWeek + 1)
+        .filter(({ week }) => !ongoing || week >= cycleFirstWeek)
     : [];
   const todayDay: ProgramDay | null = nextSession?.day ?? null;
   const isRestToday = isEnrolled && (nextSession?.isRestToday ?? false);
@@ -370,7 +374,7 @@ export default function ProgramDetailPage() {
                       : workedOutToday
                         ? `✓ Day ${Math.max(1, dayProgress.daysDone)} complete · ${completedWorkouts} session${completedWorkouts !== 1 ? 's' : ''}`
                         : dayProgress.ongoing
-                          ? `Week ${dayProgress.weekNumber ?? 1} · Day ${dayProgress.dayNumber} · ${completedWorkouts} session${completedWorkouts !== 1 ? 's' : ''} done`
+                          ? `${cycleLen > 1 ? `Cycle ${cycleNow.cycle} · Week ${cycleNow.week} of ${cycleLen}` : `Week ${dayProgress.weekNumber ?? 1} · Day ${dayProgress.dayNumber}`} · ${completedWorkouts} session${completedWorkouts !== 1 ? 's' : ''} done`
                           : `Day ${dayProgress.dayNumber} of ${dayProgress.totalDays} · ${completedWorkouts} session${completedWorkouts !== 1 ? 's' : ''} done`}
                   </span>
                   <span className="text-text-tertiary tabular-nums">
@@ -550,7 +554,7 @@ export default function ProgramDetailPage() {
           <div className="wf-rise" style={{ animationDelay: `${0.1}s` }}>
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-base font-bold text-white">
-                {isEnrolled ? (ongoing ? `This Week — Week ${currentWeek + 1}` : `Full Program — ${totalWeeks} Weeks`) : 'Weekly Schedule'}
+                {isEnrolled ? (ongoing ? (cycleLen > 1 ? `This Cycle — ${cycleLen} Weeks` : `This Week — Week ${currentWeek + 1}`) : `Full Program — ${totalWeeks} Weeks`) : 'Weekly Schedule'}
               </h2>
               {isEnrolled && (
                 <button
@@ -578,7 +582,8 @@ export default function ProgramDetailPage() {
                       of identical rows. */}
                   <div className="flex items-center gap-3 mb-3 px-1">
                     <span className={`text-[11px] font-black uppercase tracking-[0.18em] ${isCurrentWeek ? 'text-accent' : 'text-text-tertiary'}`}>
-                      Week {week}
+                      {/* In a repeating cycle the label is the week WITHIN the cycle. */}
+                      Week {ongoing && cycleLen > 1 ? week - cycleFirstWeek + 1 : week}
                     </span>
                     {isCurrentWeek && (
                       <span className="inline-flex items-center gap-1.5 h-5 px-2 rounded-full bg-accent/12 border border-accent/30 text-[10px] font-extrabold text-accent uppercase tracking-wider">

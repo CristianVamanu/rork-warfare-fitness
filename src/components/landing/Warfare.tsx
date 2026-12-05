@@ -302,7 +302,7 @@ export function WxGuarantee({ trialDays, noCard }: { trialDays: number; noCard: 
   );
 }
 
-export interface WxProgram { id: string; name: string; description: string; level: string; weeks: number; ongoing?: boolean; daysPerWeek: number; imageUrl: string | null }
+export interface WxProgram { id: string; name: string; description: string; level: string; weeks: number; ongoing?: boolean; cycleWeeks?: number | null; daysPerWeek: number; imageUrl: string | null }
 
 /** The first full sentence, or a clean cut near 120 characters. */
 const shortDesc = (d: string) => { const s = d.match(/^.{20,140}?[.!?](\s|$)/)?.[0]?.trim(); return s ?? (d.length > 120 ? d.slice(0, d.lastIndexOf(' ', 120)) + '…' : d); };

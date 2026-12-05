@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { lengthLabel } from '@/lib/programLength';
+import { lengthLabel, cycleWeeksOf } from '@/lib/programLength';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Dumbbell, Check, Lock, Users } from 'lucide-react';
@@ -241,7 +241,7 @@ export default async function ProgramPage({
             <section className="py-10 border-t border-white/8">
               <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">How it&apos;s built</h2>
               <p className="text-text-secondary mt-3">
-                {m.phases.length} phases across {program.weeks} weeks. Each one escalates on the last —
+                {m.phases.length} phases across {program.ongoing === true ? `a ${cycleWeeksOf(program) ?? 1}-week cycle that repeats` : `${program.weeks} weeks`}. Each one escalates on the last —
                 volume, intensity and complexity all move, and the deloads are planned rather than forced on you.
               </p>
               <ol className="mt-7 relative border-l border-white/10 ml-3">
