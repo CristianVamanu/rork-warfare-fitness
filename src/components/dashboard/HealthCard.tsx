@@ -14,11 +14,12 @@ import { Watch } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Card } from '@/components/ui/Card';
 import {
-  isNativeApp, nativePlatform, lastHealthDiag, checkHealthAuth, requestHealthAuth, syncHealth, openHealthSettings,
+  isNativeApp, nativePlatform, lastHealthDiag, checkHealthAuth, requestHealthAuth, openHealthSettings,
   healthAvailability, openHealthConnectInstall,
   type HealthAuthState, type HealthDaySummary,
 } from '@/lib/native/health';
-import { useHealthHistory, syncWindow, markBackfilled } from '@/lib/useHealthHistory';
+import { useHealthHistory } from '@/lib/useHealthHistory';
+import { runHealthSync, healthLastSyncAt, resetHealthSyncClock, healthLastToday, HEALTH_RESYNC_MS } from '@/lib/healthAutoSync';
 import { dayKey } from '@/lib/healthTrends';
 import { HUD } from '@/components/hud/HudCharts';
 import { WatchHud, type LighterOffer } from '@/components/hud/WatchHud';
@@ -30,8 +31,8 @@ import type { AppSession } from '@/lib/trainingMinutes';
 // and numbers straight away, and the phone is only re-read every few minutes.
 let lastAuth: HealthAuthState | 'unknown' = 'unknown';
 let lastToday: HealthDaySummary | null = null;
-let lastSyncAt = 0;
-const RESYNC_MS = 2 * 60_000;
+// The clock and the run itself are shared with the app-wide sync (lib/healthAutoSync).
+const RESYNC_MS = HEALTH_RESYNC_MS;
 
 export function HealthCard({ lighter }: { lighter?: LighterOffer | null } = {}) {
   const { user } = useAuth();
@@ -69,11 +70,8 @@ export function HealthCard({ lighter }: { lighter?: LighterOffer | null } = {}) 
     if (!user) return;
     setBusy(true); setError('');
     try {
-      const n = syncWindow();
-      const t = await syncHealth(user, n);
-      if (n > 3) markBackfilled();
+      const t = await runHealthSync(user);
       if (t) setToday(t);
-      lastSyncAt = Date.now();
       await reload();
     } catch (e) {
       setError((e as Error)?.message || 'Sync failed');
@@ -94,7 +92,9 @@ export function HealthCard({ lighter }: { lighter?: LighterOffer | null } = {}) 
       setAuth(state);
       if (state === 'granted' || state === 'partial') {
         // Re-read the phone at most every 2 minutes; Sync now forces it.
-        if (!cancelled && Date.now() - lastSyncAt > RESYNC_MS) await sync();
+        if (!cancelled && Date.now() - healthLastSyncAt() > RESYNC_MS) await sync();
+        // The app-wide sync may have read the phone before Home opened: show that day at once.
+        else if (!cancelled && healthLastToday()) setToday(healthLastToday());
       }
     })();
     return () => { cancelled = true; };
@@ -107,11 +107,11 @@ export function HealthCard({ lighter }: { lighter?: LighterOffer | null } = {}) 
     if (!native || !user || (auth !== 'granted' && auth !== 'partial')) return;
     let running = false;
     const tick = async () => {
-      if (running || document.visibilityState !== 'visible' || Date.now() - lastSyncAt < RESYNC_MS) return;
+      if (running || document.visibilityState !== 'visible' || Date.now() - healthLastSyncAt() < RESYNC_MS) return;
       running = true;
       try { await sync(); } finally { running = false; }
     };
-    const onVisible = () => { if (document.visibilityState === 'visible' && Date.now() - lastSyncAt > 30_000) { lastSyncAt = 0; tick(); } };
+    const onVisible = () => { if (document.visibilityState === 'visible' && Date.now() - healthLastSyncAt() > 30_000) { resetHealthSyncClock(); tick(); } };
     const id = setInterval(tick, 30_000);
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);

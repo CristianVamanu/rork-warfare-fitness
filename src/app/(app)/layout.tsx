@@ -22,6 +22,7 @@ import { AppBackground } from '@/components/ui/AppBackground';
 import { ChatDrawer } from '@/components/chat/ChatDrawer';
 import { NativePushListener } from '@/components/app/NativePushListener';
 import { AppTour } from '@/components/app/AppTour';
+import { HealthAutoSync } from '@/components/app/HealthAutoSync';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, profile, loading } = useAuth();
@@ -185,6 +186,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <SetPasswordPrompt />
       <RateAppPrompt />
       <AppTour ready={!!profile} />
+      {/* Health data is read on opening the app from any screen, not only Home (phone apps only). */}
+      <HealthAutoSync />
       {/* The workout session has its own fixed action bar; the nav's raised
           centre button would sit on top of it. */}
       {/* Channel and challenge rooms are chat screens: their message bar takes the nav's place. */}
