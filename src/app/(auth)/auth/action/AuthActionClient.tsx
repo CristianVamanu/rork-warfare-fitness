@@ -16,7 +16,7 @@ import { auth } from '@/lib/firebase';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
-import { AuthBrandMark } from '@/components/auth/AuthBrandMark';
+import { AuthLogoMark } from '@/components/auth/AuthLogoMark';
 
 /**
  * Handles Firebase Auth's email action links on OUR domain.
@@ -171,7 +171,7 @@ export default function AuthActionClient() {
 
   return (
     <div className="wf-rise">
-      <AuthBrandMark title={title} subtitle={email ?? undefined} />
+      <AuthLogoMark title={title} subtitle={email ?? undefined} />
 
       <Card glass className="p-6">
         {phase === 'checking' && (

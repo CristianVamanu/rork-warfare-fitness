@@ -13,7 +13,7 @@ import { resetPassword } from '@/lib/auth';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
-import { AuthBrandMark } from '@/components/auth/AuthBrandMark';
+import { AuthLogoMark } from '@/components/auth/AuthLogoMark';
 
 const schema = z.object({
   email: z.string().email('Invalid email'),
@@ -52,7 +52,7 @@ export default function ForgotPasswordClient({
 
   return (
     <div className="wf-rise">
-      <AuthBrandMark title="Reset Password" subtitle="We'll send you a reset link" />
+      <AuthLogoMark title="Reset Password" subtitle="We'll send you a reset link" />
 
       <Card glass className="p-6">
         {sent ? (

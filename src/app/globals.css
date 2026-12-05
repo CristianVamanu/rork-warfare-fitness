@@ -3399,3 +3399,15 @@ html main.wf-app-main:has(.ws-page) { padding-bottom: 0; }
 /* While the cookie bar is up it sits over the bottom of the screen: lift the
    button clear of it instead of leaving it underneath. */
 body:has([data-cookie-bar]) .onb-cta { padding-bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
+
+/* Auth pages: the brand stands clear above the form, leaving the lit
+   platform in the photograph visible between them. */
+.auth-brand { margin-bottom: clamp(1.75rem, 12dvh, 6.5rem); }
+/* The fields' panel: smoked glass with a thin gold edge. */
+.auth-panel {
+  border-radius: 24px;
+  background: linear-gradient(180deg, rgba(14,14,14,0.78) 0%, rgba(6,6,6,0.86) 100%);
+  border: 1px solid rgb(var(--accent-rgb) / 0.38);
+  box-shadow: 0 24px 60px -24px rgba(0,0,0,0.95), inset 0 1px 0 rgba(255,255,255,0.05);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}

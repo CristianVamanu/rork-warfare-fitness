@@ -8,7 +8,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import toast from 'react-hot-toast';
-import { Mail, Lock, Eye, EyeOff } from 'lucide-react';
+import { Mail, Lock, Eye, EyeOff, ChevronRight } from 'lucide-react';
 import { signIn, signOut } from '@/lib/auth';
 import { useHydrated } from '@/lib/useHydrated';
 import { getUserDoc } from '@/lib/firestore';
@@ -19,7 +19,7 @@ import { consumeCheckoutIntent } from '@/lib/checkoutMode';
 import type { User } from 'firebase/auth';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { AuthBrandMark } from '@/components/auth/AuthBrandMark';
+import { AuthLogoMark } from '@/components/auth/AuthLogoMark';
 
 const schema = z.object({
   email: z.string().email('Invalid email'),
@@ -211,12 +211,13 @@ export default function LoginClient({
 
   return (
     <div className="wf-rise">
-      <AuthBrandMark title={appName} subtitle="Welcome back" eager />
+      <AuthLogoMark title={appName} subtitle="Train smarter. Get stronger." logoIsTitle />
 
-      {/* The same glowing card the Home screen is built from. */}
-      <div className="rounded-[22px] p-6" style={{ border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: '0 0 34px -10px rgb(var(--accent-rgb) / .45), var(--hc-card-shadow)' }}>
+      {/* The fields sit in a thin gold-edged panel over the dark floor; the
+          button stands below it by itself. */}
+      <div>
         {totpChallenge ? (
-          <form onSubmit={(e) => { e.preventDefault(); finishTotp(); }} className="space-y-4">
+          <form onSubmit={(e) => { e.preventDefault(); finishTotp(); }} className="auth-panel p-5 space-y-4">
             <div>
               <h2 className="text-lg font-bold text-white">Enter your authenticator code</h2>
               <p className="text-sm text-text-secondary mt-1">Open your authenticator app and enter the 6-digit code for {appName}.</p>
@@ -243,9 +244,10 @@ export default function LoginClient({
             </button>
           </form>
         ) : (
-        <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form method="post" onSubmit={handleSubmit(onSubmit)}>
+          <div className="auth-panel p-4 space-y-3">
           <Input
-            label="Email"
+            aria-label="Email"
             type="email"
             placeholder="you@example.com"
             leftIcon={<Mail className="w-4 h-4" />}
@@ -253,9 +255,9 @@ export default function LoginClient({
             {...register('email')}
           />
           <Input
-            label="Password"
+            aria-label="Password"
             type={showPassword ? 'text' : 'password'}
-            placeholder="••••••••"
+            placeholder="Password"
             leftIcon={<Lock className="w-4 h-4" />}
             rightIcon={
               <button type="button" onClick={() => setShowPassword(!showPassword)}>
@@ -266,20 +268,23 @@ export default function LoginClient({
             {...register('password')}
           />
 
-          <div className="flex justify-end">
-            <Link href="/forgot-password" className="text-xs text-accent hover:underline">
+          <div className="flex justify-end pr-1">
+            <Link href="/forgot-password" className="text-[13px] font-medium text-accent [@media(hover:hover)]:hover:underline active:opacity-60">
               Forgot password?
             </Link>
           </div>
+          </div>
 
-          <Button type="submit" fullWidth loading={loading} size="lg" disabled={!hydrated}>
-            Sign In
+          <Button type="submit" fullWidth loading={loading} size="lg" disabled={!hydrated} className="mt-5">
+            Sign In <ChevronRight className="w-4 h-4" />
           </Button>
         </form>
         )}
       </div>
 
-      <p className="text-center text-sm text-text-secondary mt-6">
+      <p className="flex items-center gap-4 text-sm text-white/75 mt-7 [text-shadow:0_1px_10px_rgba(0,0,0,0.9)]">
+        <span aria-hidden className="flex-1 h-px bg-white/20" />
+        <span>
         New here?{' '}
         {/* Underline only for a real pointer: on a phone the first touch
             "sticks" as a hover, which drew the underline and nothing else,
@@ -287,6 +292,8 @@ export default function LoginClient({
         <Link href="/onboarding" prefetch className="text-accent font-medium [@media(hover:hover)]:hover:underline active:opacity-60">
           Create account
         </Link>
+        </span>
+        <span aria-hidden className="flex-1 h-px bg-white/20" />
       </p>
     </div>
   );

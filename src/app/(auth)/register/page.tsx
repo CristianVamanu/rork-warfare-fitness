@@ -16,7 +16,7 @@ import { authErrorMessage } from '@/lib/authErrors';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
-import { AuthBrandMark } from '@/components/auth/AuthBrandMark';
+import { AuthLogoMark } from '@/components/auth/AuthLogoMark';
 
 const schema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters'),
@@ -80,7 +80,7 @@ export default function RegisterPage() {
       {/* Was a 16×16 gold square with a hardcoded "W" in it — the only place
           in the app that assumed the brand's initial, and visibly smaller and
           plainer than the mark on every other auth screen. */}
-      <AuthBrandMark title="Create Your Account" subtitle="Start your fitness journey" />
+      <AuthLogoMark title="Create Your Account" subtitle="Start your fitness journey" />
 
       <Card glass className="p-6">
         <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
