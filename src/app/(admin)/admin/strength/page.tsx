@@ -26,7 +26,9 @@ interface Overview {
   flags: Array<{ id: string; uid: string; name?: string; exerciseId: string; kind: string; detail: string; score: number; at: number }>;
   versions: Array<{ version: number; note: string; publishedAt: string | null }>;
   demos: Record<string, { videoUrl: string; name: string } | null>;
+  rerate: RerateState | null;
 }
+interface RerateState { version: number; done: boolean; users: number; ratings: number; changed: number }
 interface Preview { ratings: number; changed: number; before: number[]; after: number[]; truncated: boolean }
 
 const STATUS: Record<string, string> = { seed: 'Starting standard (under the experimental threshold)', experimental: 'Experimental', provisional: 'Provisional', eligible: 'Enough data to calibrate' };
@@ -54,6 +56,19 @@ export default function AdminStrengthPage() {
     try { const r = await strengthCall<Record<string, unknown>>('/api/admin/strength', { method: 'POST', body: JSON.stringify(body) }); return r; }
     catch (e) { toast.error((e as Error).message); return null; }
     finally { setBusy(''); }
+  };
+  /** Publish and rollback re-rate members in steps; keep going until every member is done. */
+  const finishRerate = async (first: RerateState | undefined) => {
+    let r = first;
+    while (r && !r.done) {
+      setBusy('rerate');
+      toast.loading(`Re-rating members: ${r.users} done`, { id: 'rerate' });
+      const next = await post('rerate', { action: 'rerate' });
+      if (!next) { toast.dismiss('rerate'); return false; }
+      r = next.result as RerateState;
+    }
+    toast.dismiss('rerate');
+    return true;
   };
   const edit = (fn: (c: StrengthConfig) => void) => { if (!cfg) return; const c = structuredClone(cfg); fn(c); setCfg(c); setPreview(null); };
   const dirty = !!data && !!cfg && JSON.stringify(cfg) !== JSON.stringify(data.config);
@@ -196,13 +211,21 @@ export default function AdminStrengthPage() {
       </section>
       </>)}
 
+      {data.rerate && (
+        <Card className="p-4 border-accent/40">
+          <p className="text-sm font-bold text-white">Re-rating for version {data.rerate.version} is not finished</p>
+          <p className="text-xs text-text-secondary mt-1">{data.rerate.users} members done so far. Members not reached yet still show their rating under the previous standard.</p>
+          <Button size="sm" className="mt-3" loading={busy === 'rerate'} onClick={async () => { if (await finishRerate(data.rerate!)) toast.success('Re-rating finished'); void load(); }}>Resume</Button>
+        </Card>
+      )}
+
       {dirty && tab === 'standards' && (
         <Card className="p-4 border-accent/40 sticky bottom-4">
           <p className="text-sm font-bold text-white">Unpublished changes</p>
           {preview?.problems.length ? <ul className="text-xs text-danger mt-1 list-disc pl-4">{preview.problems.map((p) => <li key={p}>{p}</li>)}</ul> : null}
           {preview?.preview && (
             <div className="mt-2 text-xs text-text-secondary">
-              <p>{preview.preview.changed} of {preview.preview.ratings} current ratings would change{preview.preview.truncated ? ' (first 3,000 checked)' : ''}. Past sets keep the version they were rated with.</p>
+              <p>{preview.preview.changed} of {preview.preview.ratings} current ratings would change. Past sets keep the version they were rated with.</p>
               <p className="mt-1 tabular-nums">{cfg.ranks.map((r, i) => `${r.name} ${preview.preview!.before[i]}→${preview.preview!.after[i]}`).join(' · ')}</p>
             </div>
           )}
@@ -210,7 +233,7 @@ export default function AdminStrengthPage() {
           <div className="flex gap-2 mt-3">
             <Button size="sm" variant="ghost" onClick={() => { setCfg(structuredClone(data.config)); setPreview(null); }}>Discard</Button>
             <Button size="sm" variant="ghost" loading={busy === 'preview'} onClick={async () => { const r = await post('preview', { action: 'preview', config: cfg }); if (r) setPreview(r as never); }}>Preview</Button>
-            <Button size="sm" loading={busy === 'publish'} disabled={!preview?.preview || !note.trim()} onClick={async () => { const r = await post('publish', { action: 'publish', config: cfg, note }); if (r) { toast.success(`Version ${r.version} published`); setNote(''); void load(); } }}>Publish new version</Button>
+            <Button size="sm" loading={busy === 'publish'} disabled={!preview?.preview || !note.trim()} onClick={async () => { const r = await post('publish', { action: 'publish', config: cfg, note }); if (r) { const ok = await finishRerate(r.result as RerateState); toast.success(ok ? `Version ${r.version} published` : `Version ${r.version} published. Re-rating stopped part-way: resume it from this page.`); setNote(''); void load(); } }}>Publish new version</Button>
           </div>
           {!preview?.preview && <p className="text-[11px] text-text-tertiary mt-2">Preview first: it checks the standards are consistent (a heavier lift never scores lower) and shows who moves.</p>}
         </Card>
@@ -225,7 +248,7 @@ export default function AdminStrengthPage() {
             <div key={v.version} className="flex items-center gap-3 text-sm">
               <span className="font-black text-white w-8">v{v.version}</span>
               <span className="flex-1 min-w-0 text-text-secondary truncate">{v.note || 'No note'}{v.publishedAt ? ` · ${String(v.publishedAt).slice(0, 10)}` : ''}</span>
-              {v.version !== data.config.version && <Button size="sm" variant="ghost" loading={busy === 'rb' + v.version} onClick={async () => { if (!window.confirm(`Republish version ${v.version} as a new version? Current ratings are re-rated.`)) return; const r = await post('rb' + v.version, { action: 'rollback', version: v.version }); if (r) { toast.success('Rolled back'); void load(); } }}>Roll back to this</Button>}
+              {v.version !== data.config.version && <Button size="sm" variant="ghost" loading={busy === 'rb' + v.version} onClick={async () => { if (!window.confirm(`Republish version ${v.version} as a new version? Current ratings are re-rated.`)) return; const r = await post('rb' + v.version, { action: 'rollback', version: v.version }); if (r) { const ok = await finishRerate(r.result as RerateState); toast.success(ok ? 'Rolled back' : 'Rolled back. Re-rating stopped part-way: resume it from this page.'); void load(); } }}>Roll back to this</Button>}
             </div>
           ))}
         </Card>

@@ -8,6 +8,8 @@ export const dynamic = 'force-dynamic';
  *   preview  { config }             what the member base would look like under an edited config
  *   publish  { config, note }       validates, stores as a new version, re-rates current rankings
  *   rollback { version }            republishes an earlier version as a new one
+ *   rerate                          continues re-rating members under the published config (publish and
+ *                                   rollback start it; a large member base takes several calls)
  *   flag     { id, resolve, clear } closes a flag; clear also puts the rating back on the boards
  *   suspend  { uid, exerciseId, suspended }
  */
@@ -16,44 +18,8 @@ import type { Firestore } from 'firebase-admin/firestore';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { verifyAdmin } from '@/lib/verifyAdmin';
 import { getStrengthConfig, clearStrengthConfigCache, readProfile, rebuildUserBoards } from '@/lib/strength/server';
-import { validateConfig, scoreSet, rankIndex, overallIndex, type StrengthConfig } from '@/lib/strength/engine';
-
-const MAX = 3000;
-
-/** Re-rates each stored best set under a config. Stored sets (strengthSets) are never touched. */
-async function rerate(db: Firestore, cfg: StrengthConfig, write: boolean) {
-  const snap = await db.collection('strengthRatings').limit(MAX).get();
-  const before = new Array(cfg.ranks.length).fill(0), after = new Array(cfg.ranks.length).fill(0);
-  const byUser = new Map<string, Record<string, number>>();
-  let changed = 0;
-  for (const d of snap.docs) {
-    const r = d.data();
-    if (r.exerciseId === 'overall' || !r.best) continue;
-    const model = cfg.exercises[r.exerciseId];
-    const sexSnap = byUser.has(r.uid) ? null : await db.collection('strengthProfiles').doc(r.uid).get();
-    if (sexSnap) byUser.set(r.uid, { __sex: sexSnap.data()?.sex === 'female' ? 1 : 0 });
-    const sex = byUser.get(r.uid)!.__sex ? 'female' : 'male';
-    before[Math.min(before.length - 1, rankIndex(r.best.score, cfg.ranks))]++;
-    const res = model ? scoreSet(model, sex, r.best.bodyweightKg ?? undefined, { weightKg: r.best.weightKg ?? 0, reps: r.best.reps ?? 1 }, cfg) : null;
-    const score = res && res.ok ? res.score : r.best.score;
-    after[rankIndex(score, cfg.ranks)]++;
-    byUser.get(r.uid)![r.exerciseId] = score;
-    if (score !== r.best.score) {
-      changed++;
-      if (write) await d.ref.update({ best: { ...r.best, score, version: cfg.version, previous: { score: r.best.score, version: r.best.version ?? null } } });
-    }
-  }
-  if (write) for (const [uid, m] of byUser) {
-    const { __sex: _s, ...bests } = m; void _s;
-    const p = await readProfile(db, uid);
-    const next = { ...p, bests: { ...p.bests, ...bests } };
-    next.overall = overallIndex(next.bests, cfg);
-    await db.collection('strengthProfiles').doc(uid).set({ bests: next.bests, overall: next.overall }, { merge: true });
-    if (next.overall) await db.collection('strengthRatings').doc(`${uid}_overall`).set({ uid, exerciseId: 'overall', best: { score: next.overall, e1rmKg: null, at: Date.now(), version: cfg.version } }, { merge: true });
-    await rebuildUserBoards(db, next);
-  }
-  return { ratings: snap.size, changed, before, after, truncated: snap.size >= MAX };
-}
+import { validateConfig, type StrengthConfig } from '@/lib/strength/engine';
+import { ratingsOverview, previewRerate, stepRerate, readRerateState } from '@/lib/strength/adminRerate';
 
 export async function GET(req: NextRequest) {
   const check = await verifyAdmin(req);
@@ -62,23 +28,16 @@ export async function GET(req: NextRequest) {
   if (!app) return NextResponse.json({ error: 'Firebase Admin not configured' }, { status: 500 });
   const db = getAdminDb(app);
   const cfg = await getStrengthConfig(db, true);
-  const [stats, lifters, ratings, flags, versions, recent] = await Promise.all([
+  const [stats, lifters, overview, flags, versions, recent, rerate] = await Promise.all([
     db.collection('strengthStats').doc('global').get(),
     db.collection('strengthProfiles').where('sets', '>', 0).count().get(),
-    db.collection('strengthRatings').limit(MAX).get(),
+    ratingsOverview(db, cfg),
     db.collection('strengthFlags').where('resolved', '==', false).limit(100).get(),
     db.collection('strengthConfigVersions').orderBy('version', 'desc').limit(20).get(),
     db.collection('strengthProfiles').where('public', '==', true).count().get(),
+    readRerateState(db),
   ]);
-  const dist = new Array(cfg.ranks.length).fill(0);
-  const perLift: Record<string, { lifters: number; scores: number[]; bw: number[] }> = {};
-  for (const d of ratings.docs) {
-    const r = d.data();
-    if (r.exerciseId === 'overall' || !r.best) continue;
-    dist[rankIndex(r.best.score, cfg.ranks)]++;
-    const p = (perLift[r.exerciseId] ??= { lifters: 0, scores: [], bw: [] });
-    p.lifters++; p.scores.push(r.best.score); if (r.best.bodyweightKg) p.bw.push(r.best.bodyweightKg);
-  }
+  const dist = overview.distribution, perLift = overview.perLift;
   const quant = (a: number[], q: number) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
   const sets = (stats.data()?.sets ?? {}) as Record<string, number>;
   return NextResponse.json({
@@ -91,6 +50,8 @@ export async function GET(req: NextRequest) {
         score: { p10: quant(p.scores, .1), p50: quant(p.scores, .5), p90: quant(p.scores, .9) }, bodyweight: { p10: quant(p.bw, .1), p50: quant(p.bw, .5), p90: quant(p.bw, .9) } };
     }),
     distribution: dist,
+    // A re-rate that has not reached every member yet (see the rerate action).
+    rerate: rerate && rerate.version === cfg.version && !rerate.done ? rerate : null,
     flags: flags.docs.map((d) => ({ id: d.id, ...d.data() })),
     demos: ((await db.collection('strengthConfig').doc('demos').get()).data() ?? {}) as Record<string, { videoUrl: string; name: string } | null>,
     versions: versions.docs.map((d) => { const v = d.data(); return { version: v.version, note: v.note ?? '', publishedAt: v.publishedAt ?? null, by: v.by ?? null }; }),
@@ -111,7 +72,7 @@ export async function POST(req: NextRequest) {
     const cfg = body.config as StrengthConfig;
     if (!cfg || typeof cfg !== 'object' || !cfg.exercises || !cfg.ranks) return NextResponse.json({ error: 'Missing config' }, { status: 400 });
     const problems = validateConfig(cfg);
-    if (body.action === 'preview') return NextResponse.json({ problems, preview: problems.length ? null : await rerate(db, cfg, false) });
+    if (body.action === 'preview') return NextResponse.json({ problems, preview: problems.length ? null : await previewRerate(db, cfg) });
     if (problems.length) return NextResponse.json({ error: 'Config is not valid', problems }, { status: 400 });
     const version = current.version + 1;
     const next: StrengthConfig = { ...cfg, version, calibratedAt: new Date().toISOString().slice(0, 10), note: String(body.note ?? cfg.note ?? '').slice(0, 300) };
@@ -120,8 +81,8 @@ export async function POST(req: NextRequest) {
     await db.collection('strengthConfigVersions').doc(String(version)).set({ version, config: next, note: next.note, publishedAt: new Date().toISOString(), by: check.uid });
     await db.collection('strengthConfig').doc('current').set({ config: next });
     clearStrengthConfigCache();
-    const result = await rerate(db, next, true);
-    await audit('publish', { version, note: next.note, changed: result.changed });
+    const result = await stepRerate(db, next, true);
+    await audit('publish', { version, note: next.note, changed: result.changed, done: result.done });
     return NextResponse.json({ version, result });
   }
   if (body.action === 'rollback') {
@@ -133,9 +94,14 @@ export async function POST(req: NextRequest) {
     await db.collection('strengthConfigVersions').doc(String(version)).set({ version, config: next, note: next.note, publishedAt: new Date().toISOString(), by: check.uid });
     await db.collection('strengthConfig').doc('current').set({ config: next });
     clearStrengthConfigCache();
-    const result = await rerate(db, next, true);
+    const result = await stepRerate(db, next, true);
     await audit('rollback', { to: old.version, version });
     return NextResponse.json({ version, result });
+  }
+  if (body.action === 'rerate') {
+    const result = await stepRerate(db, current, false);
+    if (result.done) await audit('rerate', { version: current.version, users: result.users, changed: result.changed });
+    return NextResponse.json({ version: current.version, result });
   }
   if (body.action === 'flag' && typeof body.id === 'string') {
     const ref = db.collection('strengthFlags').doc(body.id);
