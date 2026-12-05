@@ -1470,7 +1470,7 @@ function OnboardingPageInner() {
           <div className="flex-1 h-[3px] rounded-full bg-white/10 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)} aria-label={STEP_TITLE[stepId]}>
             <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${percent}%` }} />
           </div>
-          <span className="min-w-[2.75rem] text-right text-[13px] font-semibold text-[#929292] tabular-nums">{counted ? `${counted.at} / ${counted.of}` : ''}</span>
+          <span className="min-w-[2.75rem] text-right text-[13px] font-semibold text-text-secondary tabular-nums">{counted ? `${counted.at} / ${counted.of}` : ''}</span>
         </div>
       </div>
 
@@ -1618,7 +1618,7 @@ function OnboardingPageInner() {
           </Button>
         ) : step < TOTAL_STEPS - 1 ? (
           TAP_STEPS.has(stepId) && !canAdvance ? (
-            <p className="text-center text-sm text-[#929292] h-[52px] flex items-center justify-center">Tap an option to continue</p>
+            <p className="text-center text-sm text-text-secondary h-[52px] flex items-center justify-center">Tap an option to continue</p>
           ) : (
             <Button
               fullWidth
@@ -1706,7 +1706,7 @@ function ProgramChooser({ options, selected, onSelect, reasonsFor, notesFor, vv,
 
       <div className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-5 pt-2 pb-3 max-w-lg mx-auto w-full" data-testid="program-brief">
         {options.length === 0 || !selected ? (
-          <div className="h-full flex items-center justify-center gap-3 text-[#929292]">
+          <div className="h-full flex items-center justify-center gap-3 text-text-secondary">
             <Loader2 className="w-5 h-5 text-accent animate-spin" /> <span className="text-[15px]">Matching you to a program…</span>
           </div>
         ) : (
@@ -1725,7 +1725,7 @@ function ProgramChooser({ options, selected, onSelect, reasonsFor, notesFor, vv,
                       <div className="flex-1 min-w-0">
                         {o.id === recommendedId && <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-accent mb-1">Recommended for you</p>}
                         <p className="text-[16px] font-extrabold text-white leading-tight">{o.name}</p>
-                        <p className="text-[12.5px] text-[#929292] mt-1 leading-snug">{figures.join(' · ')}</p>
+                        <p className="text-[12.5px] text-text-secondary mt-1 leading-snug">{figures.join(' · ')}</p>
                         {o.misfit && <p className="text-[12px] font-semibold text-amber-300 mt-1">{o.misfit}</p>}
                       </div>
                       {on ? (
@@ -1734,18 +1734,18 @@ function ProgramChooser({ options, selected, onSelect, reasonsFor, notesFor, vv,
                         <span className="mt-0.5 w-6 h-6 rounded-full border-2 border-white/25 flex-shrink-0" />
                       )}
                     </button>
-                    <button type="button" aria-expanded={open} onClick={() => setOpenId(open ? null : o.id)} className="w-full px-4 pb-2.5 flex items-center gap-1 text-[12.5px] font-semibold text-[#b5b5b5]">
+                    <button type="button" aria-expanded={open} onClick={() => setOpenId(open ? null : o.id)} className="w-full px-4 pb-2.5 flex items-center gap-1 text-[12.5px] font-semibold text-text-secondary">
                       {open ? 'Hide details' : 'Details'} <ChevronRight className={`w-3.5 h-3.5 transition-transform ${open ? 'rotate-90' : ''}`} />
                     </button>
                     {open && (
                       <div className="px-4 pb-4 border-t border-white/[0.06] pt-3">
-                        {o.marketing?.hook && <p className="text-[13.5px] leading-snug text-[#c4c4c4]">{o.marketing.hook}</p>}
+                        {o.marketing?.hook && <p className="text-[13.5px] leading-snug text-text-secondary">{o.marketing.hook}</p>}
                         {lines.length > 0 && (
                           <ul className="space-y-1.5 mt-3">
                             {lines.map((r) => (
                               <li key={r} className="flex items-start gap-2.5">
                                 <span className="mt-0.5 w-[18px] h-[18px] rounded-full bg-accent flex items-center justify-center flex-shrink-0"><Check className="w-3 h-3 text-black" strokeWidth={3.5} /></span>
-                                <span className="text-[13px] leading-snug text-[#c4c4c4]">{r}</span>
+                                <span className="text-[13px] leading-snug text-text-secondary">{r}</span>
                               </li>
                             ))}
                           </ul>
@@ -1756,7 +1756,7 @@ function ProgramChooser({ options, selected, onSelect, reasonsFor, notesFor, vv,
                               <div key={`${ph.label}-${i}`} className="flex items-center gap-3 px-3 py-2">
                                 <span className="w-5 h-5 rounded-full bg-white/[0.06] text-[11px] font-bold text-accent flex items-center justify-center flex-shrink-0">{i + 1}</span>
                                 <span className="flex-1 min-w-0 text-[13px] font-semibold text-white truncate">{ph.label}</span>
-                                <span className="text-[12px] text-[#929292] tabular-nums flex-shrink-0">{ph.weeks}</span>
+                                <span className="text-[12px] text-text-secondary tabular-nums flex-shrink-0">{ph.weeks}</span>
                               </div>
                             ))}
                           </div>
@@ -1793,7 +1793,7 @@ function OnbBackdrop({ fixed }: { fixed?: boolean }) {
     <svg aria-hidden viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" className={`${fixed ? 'fixed' : 'absolute'} inset-0 w-full h-full -z-10 pointer-events-none`}>
       <defs>
         <linearGradient id="onb-fold" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#1d1d1d" /><stop offset="0.6" stopColor="#101010" /><stop offset="1" stopColor="#080808" />
+          <stop offset="0" stopColor="var(--onb-fold-a)" /><stop offset="0.6" stopColor="var(--onb-fold-b)" /><stop offset="1" stopColor="var(--onb-bg)" />
         </linearGradient>
         <linearGradient id="onb-line" x1="0" y1="1" x2="1" y2="0">
           <stop offset="0" stopColor="rgb(var(--accent-rgb))" stopOpacity="0" />
@@ -1804,7 +1804,7 @@ function OnbBackdrop({ fixed }: { fixed?: boolean }) {
           <stop offset="0" stopColor="rgb(var(--accent-rgb))" stopOpacity="0.16" /><stop offset="1" stopColor="rgb(var(--accent-rgb))" stopOpacity="0" />
         </radialGradient>
       </defs>
-      <rect width="390" height="844" fill="#080808" />
+      <rect width="390" height="844" fill="var(--onb-bg)" />
       <rect width="390" height="844" fill="url(#onb-warm)" />
       {/* Upper fold */}
       <path d="M390 60 C 300 130, 250 250, 330 360 C 360 400, 380 420, 390 430 Z" fill="url(#onb-fold)" opacity="0.9" />
@@ -1863,7 +1863,7 @@ function StepName({ name, onName, onEnter }: { name: string; onName: (v: string)
         <input
           type="text" value={name} onChange={(e) => onName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') onEnter(); }}
           placeholder="First name" autoComplete="given-name" autoCapitalize="words" enterKeyHint="next" aria-label="First name"
-          className="onb-input w-full h-[58px] pl-12 pr-12 text-white text-[17px] placeholder:text-[#6b6b6b] focus:outline-none"
+          className="onb-input w-full h-[58px] pl-12 pr-12 text-white text-[17px] placeholder:text-text-tertiary focus:outline-none"
         />
         {name !== '' && (
           <button type="button" onClick={() => onName('')} aria-label="Clear name" className="absolute right-3 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-white/15 text-white flex items-center justify-center">
@@ -2046,7 +2046,7 @@ function OptionTile({
       )}
       <div className="flex-1 min-w-0">
         <p className="font-bold text-white text-[15px] leading-tight">{label}</p>
-        {sub && <p className="text-[12.5px] mt-0.5 text-[#929292] leading-snug">{sub}</p>}
+        {sub && <p className="text-[12.5px] mt-0.5 text-text-secondary leading-snug">{sub}</p>}
       </div>
       {selected ? (
         <div className="w-6 h-6 rounded-full bg-accent flex items-center justify-center flex-shrink-0">
@@ -2100,7 +2100,7 @@ function StepYou({ sex, onSex, age, onAge, showSexPicker, showAgeInput, onDone }
       )}
       {showAgeInput && (
         <div className="my-auto py-4">
-          <p className="text-[13px] font-semibold text-[#929292] mb-1 text-center">Your age</p>
+          <p className="text-[13px] font-semibold text-text-secondary mb-1 text-center">Your age</p>
           <RulerPicker label="Age" testId="ruler-age" value={Number.isFinite(ageNow) ? ageNow : null} min={MIN_AGE} max={90} onChange={(v) => onAge(String(v))} />
         </div>
       )}
@@ -2239,7 +2239,7 @@ function StepProtect({ selected, onChange }: { selected: AreaId[] | null; onChan
           ? <span className="w-5 h-5 rounded-full bg-accent flex items-center justify-center flex-shrink-0"><Check className="w-3.5 h-3.5 text-black" strokeWidth={3} /></span>
           : <span className="w-5 h-5 rounded-full border-2 border-white/25 flex-shrink-0" />}
       </button>
-      <p className="text-[11.5px] leading-snug text-[#7d7d7d] mt-3">This is not medical advice. If something hurts, see a doctor or physiotherapist before you train it.</p>
+      <p className="text-[11.5px] leading-snug text-text-tertiary mt-3">This is not medical advice. If something hurts, see a doctor or physiotherapist before you train it.</p>
     </div>
   );
 }
@@ -2267,7 +2267,7 @@ function UnitSwitch<T extends string>({ value, options, onChange, label }: { val
     <div className="flex gap-2" role="group" aria-label={label}>
       {options.map(([u, text]) => (
         <button key={u} type="button" aria-pressed={value === u} onClick={() => { if (u !== value) onChange(u); }}
-          className={`min-w-[72px] h-10 px-5 rounded-full text-sm font-bold transition-colors ${value === u ? 'bg-accent text-black' : 'bg-white/[0.06] border border-white/10 text-[#929292]'}`}>{text}</button>
+          className={`min-w-[72px] h-10 px-5 rounded-full text-sm font-bold transition-colors ${value === u ? 'bg-accent text-black' : 'bg-white/[0.06] border border-white/10 text-text-secondary'}`}>{text}</button>
       ))}
     </div>
   );

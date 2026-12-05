@@ -68,7 +68,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (loading) return;
     if (!user) {
-      router.replace('/login');
+      // In the phone apps a signed-out person gets the introduction, which
+      // says what the app is and leads to sign-up or sign-in. On the web the
+      // landing page does that job, so the browser goes to the sign-in form.
+      const inApp = typeof navigator !== 'undefined' && navigator.userAgent.includes('WarfareFitnessNative');
+      router.replace(inApp ? '/welcome' : '/login');
       return;
     }
     // Redirect new users to onboarding when flag is explicitly false. /onboarding

@@ -107,7 +107,7 @@ export function RulerPicker({ value, min, max, step = 1, onChange, format, unit,
         <button type="button" onClick={() => nudge(-1)} aria-label={`${label}: one less`} className="w-11 h-11 rounded-full bg-white/[0.06] border border-white/10 text-white/80 flex items-center justify-center active:scale-95 flex-shrink-0"><Minus className="w-4 h-4" /></button>
         <p className="text-center leading-none whitespace-nowrap" aria-hidden>
           <span className="text-[64px] font-extrabold text-white tabular-nums tracking-tight">{shown}</span>
-          {unit && <span className="text-[22px] font-semibold text-[#929292] ml-2">{unit}</span>}
+          {unit && <span className="text-[22px] font-semibold text-text-secondary ml-2">{unit}</span>}
         </p>
         <button type="button" onClick={() => nudge(1)} aria-label={`${label}: one more`} className="w-11 h-11 rounded-full bg-white/[0.06] border border-white/10 text-white/80 flex items-center justify-center active:scale-95 flex-shrink-0"><Plus className="w-4 h-4" /></button>
       </div>
@@ -126,9 +126,9 @@ export function RulerPicker({ value, min, max, step = 1, onChange, format, unit,
           <div className="flex items-start h-full" style={{ width: 'max-content', paddingLeft: 'calc(50% - 0.5px)', paddingRight: 'calc(50% - 0.5px)' }}>
             {Array.from({ length: count }, (_, i) => (
               <span key={i} style={{ width: TICK, scrollSnapAlign: 'center', marginLeft: i === 0 ? -TICK / 2 : 0, marginRight: i === count - 1 ? -TICK / 2 : 0 }} className="relative flex-shrink-0 h-full flex justify-center items-start pt-[6px]">
-                <span className={`w-px rounded-full ${tall(i) ? 'h-8 bg-white/55' : mid(i) ? 'h-6 bg-white/35' : 'h-4 bg-white/20'}`} />
+                <span className={`w-px rounded-full ${tall(i) ? 'h-8 onb-tick-3' : mid(i) ? 'h-6 onb-tick-2' : 'h-4 onb-tick-1'}`} />
                 {tall(i) && (
-                  <span className="absolute bottom-0 left-1/2 -translate-x-1/2 text-[13px] font-medium text-[#929292] tabular-nums whitespace-nowrap">{(tickLabel ?? String)(valueAt(i))}</span>
+                  <span className="absolute bottom-0 left-1/2 -translate-x-1/2 text-[13px] font-medium text-text-secondary tabular-nums whitespace-nowrap">{(tickLabel ?? String)(valueAt(i))}</span>
                 )}
               </span>
             ))}

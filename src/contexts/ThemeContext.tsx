@@ -38,6 +38,8 @@ interface ThemeContextValue {
   toggleTheme: () => void;
   /** Set by AppThemeScope. Not for pages. */
   setInAppShell: (v: boolean) => void;
+  /** Set by PublicLightScope. Not for pages. */
+  setPublicLight: (v: boolean) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
@@ -45,7 +47,11 @@ const ThemeContext = createContext<ThemeContextValue>({
   setTheme: () => {},
   toggleTheme: () => {},
   setInAppShell: () => {},
+  setPublicLight: () => {},
 });
+
+/** The light theme the public intro and quiz wear. */
+const PUBLIC_LIGHT_THEME: ThemeId = 'signature';
 
 function applyTheme(t: ThemeId) {
   const d = document.documentElement;
@@ -62,6 +68,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     try { return normalizeTheme(localStorage.getItem('theme')) ?? DEFAULT_THEME; } catch { return DEFAULT_THEME; }
   });
   const [inAppShell, setInAppShell] = useState(false);
+  // The intro and the sign-up quiz are public pages that wear the app's light
+  // look (PublicLightScope), so a new member's first screens match the app
+  // they land in. Every other public page stays dark.
+  const [publicLight, setPublicLight] = useState(false);
   const { user, loading } = useAuth();
   const signedIn = !!user;
 
@@ -94,12 +104,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   // already set the right class for this load, and writing 'dark' here
   // before the session is known would strip it and flash.
   useEffect(() => {
+    if (publicLight && !inAppShell) { applyTheme(PUBLIC_LIGHT_THEME); return; }
     const t = resolveTheme({ preference, signedIn, inAppShell, authResolved: !loading });
     if (!t) return;
     // Public pages keep the site's own dark look: no theme attribute at all.
     if (!signedIn || !inAppShell) { document.documentElement.removeAttribute('data-theme'); document.documentElement.classList.remove('light'); return; }
     applyTheme(t);
-  }, [preference, signedIn, inAppShell, loading]);
+  }, [preference, signedIn, inAppShell, loading, publicLight]);
 
   // The account's saved theme is the authority; localStorage only makes the
   // first paint right before Firestore answers.
@@ -113,7 +124,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, [preference, setTheme]);
 
   return (
-    <ThemeContext.Provider value={{ theme: preference, setTheme, toggleTheme, setInAppShell }}>
+    <ThemeContext.Provider value={{ theme: preference, setTheme, toggleTheme, setInAppShell, setPublicLight }}>
       {children}
     </ThemeContext.Provider>
   );
@@ -132,6 +143,20 @@ export function AppThemeScope() {
     setInAppShell(true);
     return () => setInAppShell(false);
   }, [setInAppShell]);
+  return null;
+}
+
+/**
+ * Mounted by the intro and the onboarding quiz: while it is on screen the
+ * page wears the app's light theme, whoever is looking. Unmounting hands the
+ * decision back to the usual rule (dark for public pages).
+ */
+export function PublicLightScope() {
+  const { setPublicLight } = useContext(ThemeContext);
+  useEffect(() => {
+    setPublicLight(true);
+    return () => setPublicLight(false);
+  }, [setPublicLight]);
   return null;
 }
 

@@ -1,5 +1,7 @@
+import { PublicLightScope } from '@/contexts/ThemeContext';
+
 /**
- * Onboarding has no site header.
+ * Onboarding has no site header, and wears the app's light theme.
  *
  * It used to render the public menu above the quiz, which meant this layout
  * fetched the program list and the branding from the database before the
@@ -10,5 +12,10 @@
  * quiz is the back arrow on its first screen.
  */
 export default function OnboardingLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  return (
+    <>
+      <PublicLightScope />
+      {children}
+    </>
+  );
 }
