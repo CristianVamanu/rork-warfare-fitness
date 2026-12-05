@@ -867,6 +867,32 @@ export function marketingEmailHtml(opts: {
 }
 
 /** A message from the admin to one member. No unsubscribe line: it is a letter, not a campaign. */
+/**
+ * The daily error digest, sent to admins only. Same layout as every other
+ * email; the three columns are the message, how often, and where it was last
+ * seen. Errors arrive from the browser, so every cell is escaped.
+ */
+export function errorDigestEmailHtml(opts: {
+  brand: EmailBrand; appUrl: string; totalHits: number;
+  errors: { message: string; count: number; lastUrl?: string | null }[];
+}): string {
+  const { brand, appUrl, errors, totalHits } = opts, n = errors.length;
+  const cell = `padding:10px 0;border-bottom:1px solid ${E.line};vertical-align:top;`;
+  const rows = errors.map((e) => `
+      <tr>
+        <td style="${cell}font-size:13px;line-height:1.45;color:${E.ink};">${escapeHtml(e.message).slice(0, 200)}
+          <div style="margin-top:3px;font-size:11px;color:${E.mute};word-break:break-all;">${escapeHtml(e.lastUrl ?? '—')}</div></td>
+        <td align="right" style="${cell}padding-left:12px;font-size:13px;font-weight:800;color:${E.amber};white-space:nowrap;">${e.count}×</td>
+      </tr>`).join('');
+  return shell(brand, `
+    <div style="font-size:11px;font-weight:700;letter-spacing:0.2em;color:${E.amber};text-transform:uppercase;">Error digest</div>
+    <h1 style="margin:8px 0 6px;font-size:22px;line-height:1.2;font-weight:900;color:${E.ink};">${n} unresolved error${n === 1 ? '' : 's'} in the last 24h</h1>
+    <p style="margin:0 0 14px;font-size:13px;line-height:1.5;color:${E.mute};">${totalHits} total occurrence${totalHits === 1 ? '' : 's'}. Most frequent first.</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid ${E.line};">${rows}</table>
+    ${button('Open the Errors list', appUrl.replace(/\/+$/, '') + '/admin')}
+  `, `${n} unresolved error${n === 1 ? '' : 's'}, ${totalHits} occurrence${totalHits === 1 ? '' : 's'}.`);
+}
+
 export function directEmailHtml(opts: { brand: EmailBrand; paragraphs: string[]; name?: string }): string {
   const { brand, paragraphs, name } = opts;
   const body = `

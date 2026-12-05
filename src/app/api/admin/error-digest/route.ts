@@ -22,11 +22,7 @@ import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { resolveAccountEmail } from '@/lib/accountEmail';
 import { verifyAdmin } from '@/lib/verifyAdmin';
 import { timingSafeEqualString } from '@/lib/crypto';
-import { sendEmail } from '@/lib/email';
-
-function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
-}
+import { sendEmail, errorDigestEmailHtml } from '@/lib/email';
 
 export async function POST(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET;
@@ -81,25 +77,10 @@ export async function POST(req: NextRequest) {
     }
 
     const totalHits = recent.reduce((n, e) => n + e.count, 0);
-    const rows = recent.map((e) => `
-      <tr>
-        <td style="padding:8px 10px;border-bottom:1px solid #222;color:#fff;font-size:13px;">${escapeHtml(e.message).slice(0, 200)}</td>
-        <td style="padding:8px 10px;border-bottom:1px solid #222;color:#F5A623;font-size:13px;text-align:right;white-space:nowrap;">${e.count}×</td>
-        <td style="padding:8px 10px;border-bottom:1px solid #222;color:#888;font-size:12px;">${escapeHtml(e.lastUrl ?? '—')}</td>
-      </tr>`).join('');
-
-    const html = `
-      <div style="background:#0a0a0a;padding:32px 16px;font-family:-apple-system,Segoe UI,sans-serif;">
-        <div style="max-width:640px;margin:0 auto;background:#111;border:1px solid rgba(255,255,255,0.08);border-radius:16px;padding:28px;">
-          <p style="margin:0 0 6px;font-size:13px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:#F5A623;">${escapeHtml(appName)}</p>
-          <h2 style="margin:0 0 4px;color:#fff;font-size:18px;">${recent.length} unresolved error${recent.length === 1 ? '' : 's'} in the last 24h</h2>
-          <p style="margin:0 0 18px;color:#888;font-size:13px;">${totalHits} total occurrence${totalHits === 1 ? '' : 's'}. Most frequent first.</p>
-          <table style="width:100%;border-collapse:collapse;">${rows}</table>
-          <p style="margin:20px 0 0;font-size:12px;color:#666;">
-            Resolve them from the admin panel, or with a POST to ${escapeHtml(appUrl)}/api/admin/errors.
-          </p>
-        </div>
-      </div>`;
+    const html = errorDigestEmailHtml({
+      brand: { name: appName, logoUrl: (cfgSnap.data()?.logoUrl as string) || null }, appUrl, totalHits,
+      errors: recent.map((e) => ({ message: e.message, count: e.count, lastUrl: e.lastUrl })),
+    });
 
     let sent = 0;
     for (const to of recipients) {
