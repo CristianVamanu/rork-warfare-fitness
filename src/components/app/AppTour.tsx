@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { usePathname, useRouter } from 'next/navigation';
 import { useTheme } from '@/contexts/ThemeContext';
 import { THEMES } from '@/lib/themes';
+import { welcomeState, onWelcomeState } from '@/lib/welcomeGate';
 
 /**
  * Guided tour of the home screen. Runs once per device the first time a
@@ -33,7 +34,7 @@ const STEPS: Step[] = [
   { target: '[data-tour="quick"]', title: 'Quick log', body: 'Today’s challenge on the left. Add protein and water on the right without leaving home.' },
   { target: '[data-tour="nav-training"]', title: 'Training', body: 'Your program, the exercise library and every way to start a workout.' },
   { target: '[data-tour="nav-progress"]', title: 'Progress', body: 'Your stats, personal records and body measurements over time.' },
-  { target: '[data-tour="nav-community"]', title: 'Community', body: 'Challenges, leaderboards and chat with other members.' },
+  { target: '[data-tour="nav-community"]', title: 'Community', body: 'Channels, challenges and the PR wall with other members.' },
   { target: '[data-tour="nav-profile"]', title: 'Profile', body: 'Your level, achievements, quests and support. The tour lives here too.' },
   { title: 'You’re set', body: 'Start today’s workout whenever you’re ready.' },
 ];
@@ -44,6 +45,11 @@ export function startAppTour(router: { push: (href: string) => void }, pathname:
   if (pathname === '/dashboard') window.dispatchEvent(new Event(START_EVENT));
   else router.push('/dashboard');
 }
+
+/** A payment made in the last two minutes (the marker checkout and the store purchase leave). */
+const justPaid = (): boolean => {
+  try { const at = Number(sessionStorage.getItem('wf:justPaidAt')); return at > 0 && Date.now() - at < 120_000; } catch { return false; }
+};
 
 const visibleEl = (sel?: string): HTMLElement | null => {
   if (!sel) return null;
@@ -80,8 +86,15 @@ export function AppTour({ ready }: { ready: boolean }) {
     const tryStart = () => {
       if (cancelled) return;
       if (!requested() && done()) return;
-      // Never open over another dialog (welcome video, rating prompt, paywall),
-      // and wait until the home cards have actually rendered.
+      // The welcome video goes first: the tour waits until it has been
+      // closed, or until it is known that there is none to show.
+      // 'waiting' (a video exists but this account has no access yet) only
+      // holds the tour just after a payment, while the membership is on its
+      // way; someone browsing without a membership is not kept waiting.
+      const w = welcomeState();
+      if (w === 'checking' || w === 'open' || (w === 'waiting' && justPaid())) { timer = setTimeout(tryStart, 600); return; }
+      // Never open over another dialog (rating prompt, paywall), and wait
+      // until the home cards have actually rendered.
       if (document.querySelector('[role="dialog"]') || !visibleEl('[data-tour="week"]')) { timer = setTimeout(tryStart, 1200); return; }
       try { sessionStorage.removeItem(START_KEY); } catch { /* ignore */ }
       window.scrollTo({ top: 0 });
@@ -92,6 +105,15 @@ export function AppTour({ ready }: { ready: boolean }) {
     window.addEventListener(START_EVENT, onEvent);
     return () => { cancelled = true; clearTimeout(timer); window.removeEventListener(START_EVENT, onEvent); };
   }, [ready, pathname, index]);
+
+  // The welcome video opened while the tour was already running: step aside
+  // without marking the tour done, so it starts again after Let's Go.
+  useEffect(() => {
+    if (index === null) return;
+    const check = () => { if (welcomeState() === 'open') setIndex(null); };
+    check();
+    return onWelcomeState(check);
+  }, [index]);
 
   // Leaving the dashboard mid-tour ends it quietly (it can be retaken).
   useEffect(() => { if (index !== null && pathname !== '/dashboard') finish(); }, [pathname, index, finish]);

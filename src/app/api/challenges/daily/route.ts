@@ -6,6 +6,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { verifyAuthedNotTfaPending } from '@/lib/verifyAdmin';
 import { rateLimit } from '@/lib/rateLimit';
+import { verifyFeatureAccess } from '@/lib/verifyFeatureAccess';
 import { dailyView, logTask, undoToday, isDateKey, totalDays, hasLevels, isDailyLevel, levelUpOffer, finishTier, tierRank, LEVEL_TIER, type DailyView, type LevelTier } from '@/lib/challengeDaily';
 import { isOpen, payFinish } from '@/lib/challengesServer';
 import type { Challenge, DailyRecord } from '@/types';
@@ -41,6 +42,12 @@ export async function POST(req: NextRequest) {
   const today = body?.today;
   if (!challengeId || (action !== 'start' && action !== 'task' && action !== 'restart' && action !== 'undo' && action !== 'levelup' && action !== 'quit')) return NextResponse.json({ error: 'Bad request' }, { status: 400 });
   if (!isDateKey(today)) return NextResponse.json({ error: 'Bad date' }, { status: 400 });
+  // Challenges are part of membership (the 'community' gate the screens
+  // apply). Leaving stays open to everyone, so a lapsed member can still get out.
+  if (action !== 'quit') {
+    const access = await verifyFeatureAccess(app, check.uid, 'community', { taste: false });
+    if (!access.allowed) return NextResponse.json({ error: access.error }, { status: access.status });
+  }
   const drift = Math.abs(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10)) - Date.now());
   if (drift > 2 * 86_400_000) return NextResponse.json({ error: 'Check the date on your phone.' }, { status: 400 });
 

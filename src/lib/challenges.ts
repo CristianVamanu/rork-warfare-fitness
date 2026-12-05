@@ -12,14 +12,14 @@
 import {
   doc, collection, addDoc, setDoc, getDoc, getDocs, updateDoc, deleteDoc,
   query, where, orderBy, limit, onSnapshot, serverTimestamp, increment,
-  arrayUnion, arrayRemove, deleteField, type UpdateData, type DocumentData,
+  deleteField, type UpdateData, type DocumentData,
 } from 'firebase/firestore';
 import { getIdToken } from 'firebase/auth';
 import { db, auth } from './firebase';
 import { getSystemConfig } from './firestore';
 import { extractVideoThumbnail } from './videoThumbnail';
 import { uploadUserContent, resolveStorageProvider } from './uploadVideo';
-import type { Challenge, ChallengeEntry, ChallengePost, ChallengeResultType, PostMedia } from '@/types';
+import type { Challenge, ChallengeEntry, PostMedia } from '@/types';
 
 /** Firestore rejects `undefined` values; every write below strips them. */
 function clean<T extends object>(o: T): Partial<T> {
@@ -104,15 +104,6 @@ export function subscribeEntries(challengeId: string, onUpdate: (list: Challenge
   );
 }
 
-export function subscribeChallengePosts(challengeId: string, onUpdate: (posts: ChallengePost[]) => void, onError?: (e: Error) => void) {
-  const q = query(collection(db, 'challenges', challengeId, 'posts'), orderBy('createdAt', 'desc'), limit(100));
-  return onSnapshot(
-    q,
-    (snap) => onUpdate(snap.docs.map((d) => ({ id: d.id, challengeId, ...d.data() }) as ChallengePost)),
-    (err) => onError?.(err),
-  );
-}
-
 // ── Members ──────────────────────────────────────────────────────────────
 
 export async function enterChallenge(challengeId: string, user: { uid: string; displayName: string; photoURL?: string | null }) {
@@ -166,35 +157,6 @@ export async function submitChallengeResult(
 export async function countPendingReviews(challengeId: string): Promise<number> {
   const snap = await getDocs(query(collection(db, 'challenges', challengeId, 'entries'), where('status', '==', 'submitted')));
   return snap.size;
-}
-
-export async function createChallengePost(
-  challengeId: string,
-  user: { uid: string; displayName: string; photoURL?: string | null; isAdmin?: boolean },
-  input: { content: string; media?: PostMedia[] },
-) {
-  const media = cleanMedia(input.media);
-  return addDoc(collection(db, 'challenges', challengeId, 'posts'), clean({
-    challengeId,
-    userId: user.uid,
-    userDisplayName: user.displayName,
-    userPhotoURL: user.photoURL ?? undefined,
-    ...(user.isAdmin ? { userIsAdmin: true } : {}),
-    content: input.content.trim(),
-    ...(media?.length ? { media } : {}),
-    likes: [],
-    createdAt: serverTimestamp(),
-  }));
-}
-
-export async function likeChallengePost(challengeId: string, postId: string, uid: string, liked: boolean) {
-  await updateDoc(doc(db, 'challenges', challengeId, 'posts', postId), {
-    likes: liked ? arrayUnion(uid) : arrayRemove(uid),
-  });
-}
-
-export async function deleteChallengePost(challengeId: string, postId: string) {
-  await deleteDoc(doc(db, 'challenges', challengeId, 'posts', postId));
 }
 
 // ── Admin ────────────────────────────────────────────────────────────────

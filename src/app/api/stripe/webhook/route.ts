@@ -10,6 +10,7 @@ import { resolveAccountEmail } from '@/lib/accountEmail';
 import { sendEmail, paymentFailedEmailHtml, trialChargeReminderEmailHtml } from '@/lib/email';
 import { describeUpcomingCharge, trialReminderSubject } from '@/lib/trialReminder';
 import type Stripe from 'stripe';
+import { subscriptionGrantsAccess } from '@/lib/membership';
 import { mirrorStripeEvent } from '@/lib/finance/sync';
 import { partnerFromMetadata, lockAttribution, recordInvoiceCommission, recordClawback, chargeDetails } from '@/lib/partnersServer';
 
@@ -182,6 +183,17 @@ export async function POST(req: NextRequest) {
         const expiresAt = subscriptionPeriodEnd(sub);
         const planId = sub.metadata?.planId;
         const planName = sub.metadata?.planName;
+        // News that THIS subscription is dead (unpaid, incomplete_expired) must
+        // not end a membership it is not paying for: one the App Store or
+        // Google Play now pays, or one held by a different, live subscription.
+        // The same care customer.subscription.deleted and refunds already take.
+        if (!active && fieldFromMetadata(sub.metadata) === 'membership') {
+          const cur = (await getAdminDb()?.collection('users').doc(userId).get())?.data()?.membership as { source?: string; status?: string; expiresAt?: unknown; stripeSubscriptionId?: string } | undefined;
+          if (subscriptionGrantsAccess(cur) && (cur?.source === 'google_play' || (!!cur?.stripeSubscriptionId && cur.stripeSubscriptionId !== sub.id))) {
+            console.log(`[Stripe webhook] ${event.type}: ${sub.id} is ${sub.status}, but the membership is paid ${cur?.source === 'google_play' ? 'through the stores' : 'by another subscription'}; kept`);
+            break;
+          }
+        }
         await setSubscriptionStatus(userId, fieldFromMetadata(sub.metadata), active ? 'active' : 'none', expiresAt, planId, planName, sub.id, sub.cancel_at_period_end, undefined, event.created);
         break;
       }

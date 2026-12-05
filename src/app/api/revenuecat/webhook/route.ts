@@ -14,7 +14,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { timingSafeEqual } from 'crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
-import { setSubscriptionStatus } from '@/lib/stripeMembership';
+import { setSubscriptionStatus, subscriptionPeriodEnd } from '@/lib/stripeMembership';
 import { membershipChangeFor, transferFor, type RevenueCatEvent } from '@/lib/revenuecat';
 import { recordStoreEvent, type RcMoneyEvent } from '@/lib/finance/sync';
 import { grantReferralReward, applyPendingPlayDays, revenueCatDeferrer, playMonthlyCents } from '@/lib/referralReward';
@@ -102,6 +102,30 @@ export async function POST(req: NextRequest) {
     const m = user.data()?.membership as { source?: string; status?: string } | undefined;
     if (m?.status === 'active' && m.source !== 'google_play') {
       return NextResponse.json({ ok: true, ignored: 'membership is paid outside Google Play' });
+    }
+    // A store renewal relabels the record as store-paid even when a card
+    // subscription is running too. If that card subscription is still alive
+    // when the store one ends, the membership goes back to it instead of
+    // being ended (it would otherwise stay locked until Stripe's next event).
+    const cardSubId = (user.data()?.membership as { stripeSubscriptionId?: string } | undefined)?.stripeSubscriptionId;
+    if (cardSubId) {
+      try {
+        const card = await (await getStripe()).subscriptions.retrieve(cardSubId);
+        if (card.status === 'active' || card.status === 'trialing' || card.status === 'past_due') {
+          await setSubscriptionStatus(db, change.uid, 'membership', 'active', subscriptionPeriodEnd(card), card.metadata?.planId, card.metadata?.planName,
+            card.id, card.cancel_at_period_end, undefined, change.eventCreated, 'RevenueCat webhook (card subscription still active)');
+          await db.collection('users').doc(change.uid).set({ membership: { source: 'stripe', inStoreTrial: false } }, { merge: true });
+          return NextResponse.json({ ok: true, kept: 'card subscription still active' });
+        }
+      } catch (err) {
+        // The card subscription no longer exists: end the store membership as before.
+        // Anything else (Stripe unreachable) is not an answer; RevenueCat
+        // sends the event again rather than a paying member being cut off.
+        if ((err as { code?: string })?.code !== 'resource_missing') {
+          console.error('[RevenueCat webhook] could not check the card subscription:', err instanceof Error ? err.message : err);
+          return NextResponse.json({ error: 'could not check the card subscription' }, { status: 500 });
+        }
+      }
     }
     await setSubscriptionStatus(db, change.uid, 'membership', 'none', undefined, undefined, undefined,
       undefined, undefined, undefined, change.eventCreated, 'RevenueCat webhook');

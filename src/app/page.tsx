@@ -34,7 +34,7 @@ const HOME_JSON_LD = [
   { '@context': 'https://schema.org', '@type': 'Organization', name: 'Warfare Fitness', url: 'https://warfarefitness.com', logo: 'https://warfarefitness.com/brand/logo-wf.webp' },
   { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Warfare Fitness', url: 'https://warfarefitness.com' },
   { '@context': 'https://schema.org', '@type': 'MobileApplication', name: 'Warfare Fitness', operatingSystem: 'Android, Web', applicationCategory: 'HealthApplication',
-    description: HOME_DESC, installUrl: PLAY_STORE_URL, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD', description: '7-day free trial' } },
+    description: HOME_DESC, installUrl: PLAY_STORE_URL, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD', description: 'Free trial' } },
 ];
 
 export default async function Page() {

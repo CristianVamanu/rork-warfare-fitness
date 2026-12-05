@@ -41,7 +41,7 @@ export default async function ChallengesIndex() {
               <p className="text-[11px] font-bold uppercase tracking-[0.28em] text-accent">Warfare Fitness · Challenges</p>
               <h1 className="text-4xl md:text-6xl font-black leading-[0.95] mt-2">Talk is free.<br /><span className="text-accent">Proof is earned.</span></h1>
               <p className="text-base text-white/70 mt-4 max-w-xl leading-relaxed">
-                Pick a challenge. Do the work. Post your proof. A human checks every result before it counts, so the board is the truth and the badge means you did it. No filters, no shortcuts, no participation trophies.
+                Pick a challenge. Do the work. Post your proof. Results that need proof are checked by a human before they count, so the badge means you did it. No filters, no shortcuts, no participation trophies.
               </p>
             </header>
 

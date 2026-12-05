@@ -21,7 +21,9 @@ import type { App } from 'firebase-admin/app';
 export async function verifyFeatureAccess(
   app: App,
   uid: string,
-  feature: string
+  feature: string,
+  /** `taste: false` for things with no one-free-try (challenges): a locked non-member is simply refused. */
+  opts: { taste?: boolean } = {},
 ): Promise<{ allowed: true; tasteUsed?: boolean } | { allowed: false; error: string; status: number }> {
   const db = getAdminDb(app);
 
@@ -77,6 +79,7 @@ export async function verifyFeatureAccess(
   // as the client would show it once.
   const isLocked = !!config.fullLock || (config.lockedFeatures ?? []).includes(feature);
   if (!isLocked) return { allowed: true };
+  if (opts.taste === false) return { allowed: false, error: 'This feature requires an active membership.', status: 403 };
 
   // The "taste" grant was only ever written client-side (consumeAiTaste in
   // actions.ts), never checked-and-set here — so a non-member could just

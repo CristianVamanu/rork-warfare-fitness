@@ -1,24 +1,21 @@
 'use client';
 export const dynamic = 'force-dynamic';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { ChevronLeft, ChevronDown, Users, CheckCircle2, Trophy, Heart, Trash2, Send, ShieldCheck, Clock, Flame, Loader2, Flag, LogOut } from 'lucide-react';
+import { ChevronLeft, ChevronDown, Users, CheckCircle2, Trash2, Send, ShieldCheck, Clock, Flame, LogOut } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
-import { Avatar } from '@/components/ui/Avatar';
-import { Badge } from '@/components/ui/Badge';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Modal } from '@/components/ui/Modal';
 import { PaywallGate } from '@/components/ui/PaywallGate';
 import { FeedCarousel } from '@/components/community/FeedCarousel';
 import { MediaPicker } from '@/components/community/MediaPicker';
-import { ReportModal, type ReportSubject } from '@/components/community/ReportModal';
 import { ShareChallengeButton } from '@/components/community/ShareChallengeButton';
 import { DEFAULT_CHALLENGE_XP } from '@/types';
-import { RESULT_TYPES, DIFFICULTY, timeline, bucket, betterFirst, toDate } from '@/components/community/challengeFormat';
+import { RESULT_TYPES, DIFFICULTY, timeline, bucket } from '@/components/community/challengeFormat';
 import {
   subscribeChallenge, subscribeMyEntry,
   enterChallenge, sendChallengeResult, dailyChallengeAction,
@@ -28,9 +25,7 @@ import { resultLine } from '@/lib/challengeResult';
 import { PrintedPack } from '@/components/challenges/PrintedPack';
 import { RipPack } from '@/components/challenges/RipPack';
 import { DailyChallenge } from '@/components/challenges/DailyChallenge';
-import { TierBadge } from '@/components/challenges/TierBadge';
-import { isDailyLevel, isTier } from '@/lib/challengeDaily';
-import type { Challenge, ChallengeEntry, ChallengePost, PostMedia } from '@/types';
+import type { Challenge, ChallengeEntry, PostMedia } from '@/types';
 
 const PROOF_MAX = 6;
 
@@ -38,10 +33,7 @@ export default function ChallengePage() {
   const params = useParams();
   const router = useRouter();
   const { user, profile } = useAuth();
-  const [reportSubject, setReportSubject] = useState<ReportSubject | null>(null);
-  const blockedIds = profile?.blockedUserIds;
   const id = typeof params.challengeId === 'string' ? params.challengeId : '';
-  const isAdmin = profile?.role === 'admin' || profile?.role === 'trainer';
 
   const [challenge, setChallenge] = useState<Challenge | null>(null);
   const [loaded, setLoaded] = useState(false);

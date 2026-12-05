@@ -1,5 +1,6 @@
 'use client';
 
+import { nativeBillingBlocked } from '@/lib/native/billing';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -153,7 +154,7 @@ export function AiProgramWizard({ defaults, initial, step, onStep, onBuilt }: {
         <span className="mx-auto w-14 h-14 rounded-2xl flex items-center justify-center text-accent" style={{ border: '1px solid rgb(var(--accent-rgb) / .45)', background: 'rgb(var(--accent-rgb) / .10)' }}><Crown className="w-7 h-7" /></span>
         <h2 className="text-xl font-black text-white">Members only</h2>
         <p className="text-sm text-text-secondary">Your own workout, built by AI from your answers, is part of membership.</p>
-        <Link href="/membership" className="ws-cta w-full h-12 rounded-full font-black text-[15px] flex items-center justify-center">See membership</Link>
+        <Link href={nativeBillingBlocked() ? '/membership' : '/profile'} className="ws-cta w-full h-12 rounded-full font-black text-[15px] flex items-center justify-center">See membership</Link>
       </div>
     );
   }

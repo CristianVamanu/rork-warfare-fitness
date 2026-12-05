@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { getMembershipConfig, getMembershipPlans } from './firestore';
 import { useAuth } from '@/contexts/AuthContext';
-import { isInFreeTrial, hasActiveSubscription } from './membership';
+import { isInFreeTrial, hasActiveSubscription, subscriptionGrantsAccess } from './membership';
 import type { MembershipConfig, MembershipPlan } from '@/types';
 import { resolvePlanLock } from './planAccess';
 import { programSwitchesLeft } from './membership';
@@ -85,7 +85,10 @@ export function useFeatureAccess(feature?: string, programId?: string): FeatureA
   let switchNeeded = false;
   if (!isStaff && config && config.enabled && !inTrial) {
     if (hasMembership) {
-      const activePlan = profile?.membership?.planId
+      // Only a membership that still grants access brings its plan's locks
+      // (the server check does the same): a coaching member with an old,
+      // lapsed membership is not held to that old plan.
+      const activePlan = subscriptionGrantsAccess(profile?.membership) && profile?.membership?.planId
         ? plans.find((p) => p.id === profile.membership!.planId) ?? null
         : null;
       const verdict = resolvePlanLock(activePlan, feature, programId, profile?.activeProgram?.programId);

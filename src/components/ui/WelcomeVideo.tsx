@@ -31,12 +31,16 @@ import { getYouTubeEmbedUrl } from '@/lib/utils';
 import { Modal } from './Modal';
 import { Button } from './Button';
 import { DemoPlayer } from '@/components/landing/DemoPlayer';
+import { setWelcomeState, welcomeStateFor } from '@/lib/welcomeGate';
 
 export function WelcomeVideo() {
   const { user, profile } = useAuth();
   const [url, setUrl] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [checked, setChecked] = useState(false);
+  // For the app tour, which waits its turn behind this video (lib/welcomeGate).
+  const [settings, setSettings] = useState<'loading' | 'loaded' | 'failed'>('loading');
+  const [dismissed, setDismissed] = useState(false);
 
   const isStaff = profile?.role === 'admin' || profile?.role === 'trainer';
   // A no-card free trial grants access with no subscription on the profile
@@ -67,11 +71,12 @@ export function WelcomeVideo() {
       .then((cfg) => {
         const v = cfg?.videoGreetingUrl as string | undefined;
         if (v) setUrl(v);
+        setSettings('loaded');
       })
       // A config read that times out (it has a 3s bound) must not mark the
       // video as seen — leave it for the next page load rather than burning
       // the one chance to show it.
-      .catch(() => setChecked(false));
+      .catch(() => { setChecked(false); setSettings('failed'); });
   }, [user, alreadySeen, isStaff, checked]);
 
   // Opens the instant entitlement arrives, with the URL already in hand.
@@ -79,8 +84,19 @@ export function WelcomeVideo() {
     if (url && entitled && !alreadySeen && !isStaff) setOpen(true);
   }, [url, entitled, alreadySeen, isStaff]);
 
+  // The tour starts only once this says 'clear': after Let's Go, or when
+  // there is no video for this account to see.
+  useEffect(() => {
+    setWelcomeState(welcomeStateFor({
+      signedIn: !!user, hasProfile: !!profile, staff: isStaff, seen: alreadySeen, dismissed,
+      settings, hasVideo: !!url, entitled,
+    }));
+  }, [user, profile, isStaff, alreadySeen, dismissed, settings, url, entitled]);
+  useEffect(() => () => setWelcomeState('checking'), []);
+
   const dismiss = useCallback(async () => {
     setOpen(false);
+    setDismissed(true);
     if (!user) return;
     try {
       await updateDoc(doc(db, 'users', user.uid), { welcomeVideoSeenAt: serverTimestamp() });

@@ -34,7 +34,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const name = (cfg?.appName as string) || 'Warfare Fitness';
   const logoUrl = cfg?.logoUrl as string | undefined;
   const faviconUrl = cfg?.faviconUrl as string | undefined;
-  const description = 'Workouts that adapt to you, nutrition tracking, AI food scan and challenges with friends. Home or gym. 7 days free.';
+  const description = 'Workouts that adapt to you, nutrition tracking, AI food scan and challenges with friends. Home or gym. Free trial.';
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://warfarefitness.com';
   // Falls back to the app icon for social previews when no dedicated
   // share image has been set — better than no image at all, which is what

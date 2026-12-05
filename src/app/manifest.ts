@@ -94,7 +94,7 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     short_name: name.length > 12 ? name.split(' ')[0] : name,
     description: 'Premium fitness tracking and AI-powered coaching',
     theme_color: '#F5A623',
-    background_color: '#0A0A0A',
+    background_color: '#FFF9EE',
     display: 'standalone',
     orientation: 'portrait',
     start_url: '/dashboard',

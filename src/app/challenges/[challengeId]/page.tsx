@@ -103,7 +103,7 @@ export default async function PublicChallengePage({ params, searchParams }: {
                   {days !== null && days >= 0 && <span className="ml-auto">{days === 0 ? 'Ends today' : `${days}d left`}</span>}
                 </div>
                 <ChallengeJoinCTA challengeId={c.id} live={c.status === 'live'} refCode={ref ?? null} />
-                <p className="text-[11px] text-white/40 leading-relaxed">Every result is checked by an admin before it counts. Rules, loadouts and the board are inside the app.</p>
+                <p className="text-[11px] text-white/40 leading-relaxed">Results that need proof are checked by an admin before they count. Rules and loadouts are inside the app.</p>
               </div>
             </div>
           </main>

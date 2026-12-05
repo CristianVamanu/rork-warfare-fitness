@@ -21,6 +21,8 @@ import type { MembershipPlan } from '@/types';
 import { checkoutReturnParams } from '@/lib/checkoutMode';
 import { describeCheckoutOffer } from '@/lib/checkoutRecovery';
 import { pendingPartnerFor } from '@/lib/partnersServer';
+import { subscriptionGrantsAccess } from '@/lib/membership';
+import { setSubscriptionStatus, subscriptionPeriodEnd } from '@/lib/stripeMembership';
 
 function getAdminDb() {
   const app = getAdminApp();
@@ -59,8 +61,32 @@ export async function POST(req: NextRequest) {
     // Checkout Session, and if the user completed both, two separate
     // subscriptions would get created for the same plan.
     const userSnap = await db.collection('users').doc(userId).get();
-    if (userSnap.data()?.membership?.status === 'active') {
+    const currentMembership = userSnap.data()?.membership as { status?: string; expiresAt?: unknown; stripeSubscriptionId?: string } | undefined;
+    if (subscriptionGrantsAccess(currentMembership)) {
       return NextResponse.json({ error: 'You already have an active membership.' }, { status: 400 });
+    }
+    // The record says 'active' but its date ran out days ago, so every gate
+    // already treats this person as a non-member. Refusing here as well left
+    // them locked out with no way to pay. Before selling a new subscription,
+    // ask Stripe whether the old one is in fact still alive (a renewal whose
+    // events never arrived): if so the record is put right instead, so
+    // nobody is ever charged twice.
+    if (currentMembership?.status === 'active' && currentMembership.stripeSubscriptionId) {
+      try {
+        const stripeCheck = await getStripe();
+        const old = await stripeCheck.subscriptions.retrieve(currentMembership.stripeSubscriptionId);
+        if (old.status === 'active' || old.status === 'trialing' || old.status === 'past_due') {
+          await setSubscriptionStatus(db, userId, 'membership', 'active', subscriptionPeriodEnd(old), old.metadata?.planId, old.metadata?.planName, old.id, old.cancel_at_period_end, undefined, undefined, 'plan-checkout');
+          return NextResponse.json({ error: 'You already have an active membership.' }, { status: 400 });
+        }
+      } catch (err) {
+        const gone = (err as { code?: string })?.code === 'resource_missing';
+        if (!gone) {
+          // Could not tell: do not risk a second subscription.
+          console.error('[plan-checkout] could not check the existing subscription:', err instanceof Error ? err.message : err);
+          return NextResponse.json({ error: 'Could not start checkout right now. Try again in a moment.' }, { status: 503 });
+        }
+      }
     }
 
     // Price and Stripe billing cadence are both derived server-side from the

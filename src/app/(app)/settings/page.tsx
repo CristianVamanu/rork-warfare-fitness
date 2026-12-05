@@ -707,6 +707,9 @@ export default function SettingsPage() {
           <p className="text-sm text-text-secondary">
             This permanently deletes your account, every workout, meal, weight entry, message, and photo you&apos;ve logged, and cannot be undone.
           </p>
+          <p className="text-xs text-text-secondary">
+            A subscription bought through the App Store or Google Play is not cancelled by deleting your account. Cancel it in your Apple Account or Google Play subscriptions first, or it keeps renewing.
+          </p>
           <div>
             <label className="text-xs text-text-secondary mb-1.5 block">Type <span className="font-bold text-white">DELETE</span> to confirm</label>
             <input

@@ -250,6 +250,32 @@ describe('customer.subscription.updated', () => {
     expect(db.sub(USER, 'membership').status).toBe('none');
   });
 
+  it('a dead card subscription does not end a membership the stores are paying for', async () => {
+    db.docs.set(USER, { email: 'a@b.c', membership: { status: 'active', source: 'google_play', stripeSubscriptionId: 'sub_1', expiresAt: new Date(Date.now() + 86_400_000) } });
+    await POST(req(evt('unpaid')));
+    expect(db.sub(USER, 'membership').status).toBe('active');
+    expect(db.sub(USER, 'membership').source).toBe('google_play');
+  });
+
+  it('a dead OLD subscription does not end a membership held by a different, live one', async () => {
+    db.docs.set(USER, { email: 'a@b.c', membership: { status: 'active', source: 'stripe', stripeSubscriptionId: 'sub_new', expiresAt: new Date(Date.now() + 86_400_000) } });
+    await POST(req(evt('incomplete_expired')));
+    expect(db.sub(USER, 'membership').status).toBe('active');
+    expect(db.sub(USER, 'membership').stripeSubscriptionId).toBe('sub_new');
+  });
+
+  it('still ends the membership when the dead subscription is the one on record', async () => {
+    db.docs.set(USER, { email: 'a@b.c', membership: { status: 'active', source: 'stripe', stripeSubscriptionId: 'sub_1', expiresAt: new Date(Date.now() + 86_400_000) } });
+    await POST(req(evt('unpaid')));
+    expect(db.sub(USER, 'membership').status).toBe('none');
+  });
+
+  it('still ends a store-labelled record that has already run out', async () => {
+    db.docs.set(USER, { email: 'a@b.c', membership: { status: 'active', source: 'google_play', expiresAt: new Date(Date.now() - 10 * 86_400_000) } });
+    await POST(req(evt('canceled')));
+    expect(db.sub(USER, 'membership').status).toBe('none');
+  });
+
   it('records the period end so a stale active can expire on its own', async () => {
     await POST(req(evt('active')));
     expect(db.sub(USER, 'membership').expiresAt).toBeInstanceOf(Date);

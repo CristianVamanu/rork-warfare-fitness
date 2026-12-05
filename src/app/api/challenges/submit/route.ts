@@ -6,6 +6,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { verifyAuthedNotTfaPending } from '@/lib/verifyAdmin';
 import { rateLimit } from '@/lib/rateLimit';
+import { verifyFeatureAccess } from '@/lib/verifyFeatureAccess';
 import { parseResultValue, resultLine } from '@/lib/challengeResult';
 import { cleanMediaList, isOpen, payFinish, postResultCard } from '@/lib/challengesServer';
 import type { ChallengeResultType } from '@/types';
@@ -27,6 +28,12 @@ export async function POST(req: NextRequest) {
   if (!limit.allowed) return NextResponse.json({ error: 'Too many tries. Wait a minute.' }, { status: 429 });
   const app = getAdminApp();
   if (!app) return NextResponse.json({ error: 'Firebase Admin not configured' }, { status: 500 });
+
+  // Challenges are part of membership (the 'community' gate the screens
+  // already apply); without this a signed-in non-member could send a result
+  // straight to this route and collect the XP.
+  const access = await verifyFeatureAccess(app, check.uid, 'community', { taste: false });
+  if (!access.allowed) return NextResponse.json({ error: access.error }, { status: access.status });
 
   const body = await req.json().catch(() => null) as { challengeId?: string; result?: string; note?: string; proof?: unknown; share?: boolean } | null;
   const challengeId = typeof body?.challengeId === 'string' ? body.challengeId : '';
@@ -71,16 +78,9 @@ export async function POST(req: NextRequest) {
         tx.set(entryRef, { challengeId, userId: check.uid, displayName, ...(u.photoURL ? { photoURL: String(u.photoURL) } : {}), enteredAt: FieldValue.serverTimestamp(), ...fields });
         tx.update(chRef, { entryCount: FieldValue.increment(1) });
       }
-      // The result also lands in the challenge's own feed, as it always has.
-      tx.set(chRef.collection('posts').doc(), {
-        challengeId, userId: check.uid, userDisplayName: displayName,
-        ...(u.photoURL ? { userPhotoURL: String(u.photoURL) } : {}),
-        ...(u.role === 'admin' ? { userIsAdmin: true } : {}),
-        content: note,
-        ...(proof.length ? { media: proof } : {}),
-        submission: { result, ...(resultValue !== undefined ? { resultValue } : {}) },
-        likes: [], createdAt: FieldValue.serverTimestamp(),
-      });
+      // (A result used to be copied into the challenge's own feed as well. That
+      // feed has no screen any more, so nothing is written there: with sharing
+      // off, the note and proof stay on the entry only.)
       tx.update(chRef, { submissionCount: FieldValue.increment(1) });
       const paid = review ? { xp: 0, newAchievements: [] as string[] } : payFinish(tx, { chRef, userRef }, challengeId, c, u, result);
       out = { status, ...paid };

@@ -98,7 +98,7 @@ export default function AdminChallengesPage() {
   };
 
   const remove = async (c: Challenge) => {
-    if (!confirm(`Delete "${c.title}"? Entries and posts are lost. Closing it keeps the board.`)) return;
+    if (!confirm(`Delete "${c.title}"? Entries are lost. Closing it keeps them.`)) return;
     try { await deleteChallenge(c.id); toast.success('Deleted'); load(); } catch { toast.error('Failed to delete'); }
   };
   // One home banner at a time: featuring a challenge clears the flag on
@@ -396,7 +396,7 @@ function Editor({ challenge, uid, onClose, onSaved }: { challenge: Challenge | n
             <button type="button" role="switch" aria-checked={f.requireReview} onClick={() => set('requireReview', !f.requireReview)} className="w-full flex items-center gap-3 text-left">
               <span className="flex-1">
                 <span className="block text-sm font-bold text-white">Check results before they count</span>
-                <span className="block text-[11px] text-text-tertiary">Off: a result counts, pays XP and joins the board at once. On: proof is required and you verify each one.</span>
+                <span className="block text-[11px] text-text-tertiary">Off: a result counts and pays XP at once. On: proof is required and you verify each one.</span>
               </span>
               <span className={`relative w-11 h-6 rounded-full transition-colors flex-shrink-0 ${f.requireReview ? 'bg-accent' : 'bg-white/15'}`}><span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all ${f.requireReview ? 'left-[22px]' : 'left-0.5'}`} /></span>
             </button>
@@ -444,7 +444,7 @@ function Editor({ challenge, uid, onClose, onSaved }: { challenge: Challenge | n
               <button key={s} type="button" onClick={() => set('status', s)} className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize transition-colors ${f.status === s ? 'bg-accent text-black' : 'bg-surface-elevated text-text-secondary'}`}>{s}</button>
             ))}
           </div>
-          <p className="text-[11px] text-text-tertiary mt-1.5">Draft: only admins see it. Live: members can enter and submit. Closed: board stays, no new entries.</p>
+          <p className="text-[11px] text-text-tertiary mt-1.5">Draft: only admins see it. Live: members can enter and submit. Closed: entries stay, no new ones.</p>
         </div>
       </div>
     </Modal>
