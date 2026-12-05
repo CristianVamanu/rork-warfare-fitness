@@ -8,7 +8,7 @@ import { Moon, Dumbbell, Play, ChevronRight, Crown, CheckCircle2, RotateCcw, Loc
 import { programArt, artPath } from '@/lib/programArt';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { getPrograms, resolveProgram, peekResolvedProgram, getDeletedMockIds, getSystemConfig, getUserCustomPrograms, skipRestDay, peekProgramList, selectPublicPrograms, selectCustomPrograms } from '@/lib/firestore';
+import { getPrograms, resolveProgram, peekResolvedProgram, getDeletedMockIds, getSystemConfig, getUserCustomPrograms, skipRestDay, peekProgramList, selectPublicPrograms, selectCustomPrograms, invalidateProgramsCache } from '@/lib/firestore';
 import { MOCK_PROGRAMS, stripWeekdayPrefix, getNextSession, getLastTrainingSlotIndex, getProgramDayProgress } from '@/lib/programs';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocalDate } from '@/hooks/useLocalDate';
@@ -122,6 +122,23 @@ export default function TrainingPage() {
   const remembered = useMemo(() => (user ? peekProgramList(user.uid) : null), [user]);
   const [programs, setPrograms] = useState<Program[]>(() => (remembered ? selectPublicPrograms(remembered) as Program[] : []));
   const [customPrograms, setCustomPrograms] = useState<Program[]>(() => (remembered && user ? selectCustomPrograms(remembered, user.uid) as unknown as Program[] : []));
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  /** Deletes one of the member's own built programs (api/programs/custom checks the owner). */
+  const deleteBuilt = async (prog: Program) => {
+    if (!user || deletingId) return;
+    if (profile?.activeProgram?.programId === prog.id) { toast.error('This is your current program. Switch to another one first, then delete it.'); return; }
+    if (!window.confirm(`Delete "${prog.name}"? Your logged workouts stay in your history.`)) return;
+    setDeletingId(prog.id);
+    try {
+      const res = await fetch(`/api/programs/custom?id=${encodeURIComponent(prog.id)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${await user.getIdToken()}` } });
+      const json = await res.json().catch(() => ({})) as { error?: string };
+      if (!res.ok) throw new Error(json.error || 'Could not delete the program. Try again.');
+      invalidateProgramsCache();
+      setCustomPrograms((list) => list.filter((x) => x.id !== prog.id));
+      toast.success('Program deleted');
+    } catch (e) { toast.error((e as Error).message); }
+    finally { setDeletingId(null); }
+  };
   const [loading, setLoading] = useState(remembered === null);
   const [filter, setFilter] = useState<string>('all');
 
@@ -456,7 +473,13 @@ export default function TrainingPage() {
               {customPrograms.map((prog, i) => (
                 <div key={prog.id}>
                   <ProgramRow prog={prog} index={i} isActive={activeProgram?.programId === prog.id} saved={savedProgressMap[prog.id]} />
-                  <Link href={`/training/build?id=${prog.id}`} className="inline-block mt-1 ml-1 text-xs font-bold text-accent">Edit</Link>
+                  <div className="mt-1 ml-1 flex items-center gap-4">
+                    <Link href={`/training/build?id=${prog.id}`} className="text-xs font-bold text-accent">Edit</Link>
+                    {/* Only ever a program this account built: the list is the member's own, and the server checks the owner again. */}
+                    <button type="button" data-testid="delete-built" disabled={deletingId === prog.id} onClick={() => deleteBuilt(prog)} className="text-xs font-bold text-danger disabled:opacity-50">
+                      {deletingId === prog.id ? 'Deleting…' : 'Delete'}
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
