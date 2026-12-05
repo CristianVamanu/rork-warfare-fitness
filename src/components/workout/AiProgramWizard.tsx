@@ -247,7 +247,7 @@ export function AiProgramWizard({ defaults, initial, step, onStep, onBuilt }: {
             Create My Workout <Sparkles className="w-5 h-5" />
           </button>
         )}
-        {step === 3 && remaining !== null && <p className="text-[11px] text-text-tertiary text-center">{remaining === 0 ? 'You have used this week’s builds. You can build again from Monday.' : `${remaining} ${remaining === 1 ? 'build' : 'builds'} left this week`}</p>}
+        {step === 3 && remaining !== null && <p className="text-[11px] text-text-tertiary text-center">{remaining === 0 ? 'You have used this month’s builds. You can build again next month.' : `${remaining} ${remaining === 1 ? 'build' : 'builds'} left this month`}</p>}
       </div>
 
       {sheet === 'minutes' && (

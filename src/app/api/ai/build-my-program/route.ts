@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
  * so and the attempt is not counted.
  *
  * Members only: an active membership (a store or card trial counts), or
- * staff. No free try, and two builds a week, by the owner's decision.
+ * staff. No free try, and two builds a calendar month, by the owner's decision.
  */
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
@@ -23,24 +23,25 @@ import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { verifyAuthedNotTfaPending } from '@/lib/verifyAdmin';
 import { hasActiveSubscription } from '@/lib/membership';
 import { checkAndIncrementUsage, refundUsage, getRemainingUsage, resolveLocalDate, ORG_BUDGET_MSG } from '@/lib/usageLimit';
-import { cleanAnswers, candidateExercises, buildPrompt, sanitizeAiProgram, weekKey, MIN_CANDIDATES, WEEKLY_BUILDS, type LibraryExercise } from '@/lib/aiProgram';
+import { cleanAnswers, candidateExercises, buildPrompt, sanitizeAiProgram, monthKey, MIN_CANDIDATES, MONTHLY_BUILDS, type LibraryExercise } from '@/lib/aiProgram';
 
 const FEATURE = 'ai-program';
-// Members: WEEKLY_BUILDS a week. A program is meant to be followed for weeks,
-// not rebuilt daily, and each build is a paid AI call. Staff get room to test.
-const STAFF_WEEKLY = 50;
+// Members: MONTHLY_BUILDS a calendar month. A program is meant to be followed
+// for weeks, not rebuilt daily, and each build is a paid AI call. Staff get
+// room to test.
+const STAFF_MONTHLY = 50;
 const MEMBERS_ONLY = 'Building a program with AI is for members. Start your membership to use it.';
 
-/** The weekly allowance for this account, or null when it may not use the feature at all. */
+/** The monthly allowance for this account, or null when it may not use the feature at all. */
 async function allowanceFor(uid: string): Promise<number | null> {
   const app = getAdminApp();
   if (!app) return null;
   const profile = (await getAdminDb(app).collection('users').doc(uid).get()).data() ?? {};
-  if (profile.role === 'admin' || profile.role === 'trainer') return STAFF_WEEKLY;
-  return hasActiveSubscription(profile) ? WEEKLY_BUILDS : null;
+  if (profile.role === 'admin' || profile.role === 'trainer') return STAFF_MONTHLY;
+  return hasActiveSubscription(profile) ? MONTHLY_BUILDS : null;
 }
 
-/** How many builds are left today, so the screen can say so before the first one. */
+/** How many builds are left this month, so the screen can say so before the first one. */
 export async function GET(req: NextRequest) {
   const auth = await verifyAuthedNotTfaPending(req);
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
@@ -48,8 +49,8 @@ export async function GET(req: NextRequest) {
   if (!app) return NextResponse.json({ error: 'Server not configured' }, { status: 500 });
   const allowance = await allowanceFor(auth.uid);
   if (allowance === null) return NextResponse.json({ error: MEMBERS_ONLY, membersOnly: true }, { status: 403 });
-  const remaining = await getRemainingUsage(app, auth.uid, FEATURE, allowance, weekKey(resolveLocalDate(req)));
-  return NextResponse.json({ remaining, weeklyLimit: allowance });
+  const remaining = await getRemainingUsage(app, auth.uid, FEATURE, allowance, monthKey(resolveLocalDate(req)));
+  return NextResponse.json({ remaining, monthlyLimit: allowance });
 }
 
 export async function POST(req: NextRequest) {
@@ -85,11 +86,11 @@ export async function POST(req: NextRequest) {
     }, { status: 422 });
   }
 
-  // The bucket is the member's own week, so the allowance resets on their Monday.
-  const today = weekKey(resolveLocalDate(req));
+  // The bucket is the member's own calendar month, so the allowance resets on their 1st.
+  const today = monthKey(resolveLocalDate(req));
   const usage = await checkAndIncrementUsage(app, uid, FEATURE, allowance, today);
   if (!usage.allowed) {
-    return NextResponse.json({ error: usage.orgLimitReached ? ORG_BUDGET_MSG : `You have used this week's ${allowance} builds. You can build again from Monday.`, remaining: 0 }, { status: 429 });
+    return NextResponse.json({ error: usage.orgLimitReached ? ORG_BUDGET_MSG : `You have used this month's ${allowance} builds. You can build again next month.`, remaining: 0 }, { status: 429 });
   }
 
   try {

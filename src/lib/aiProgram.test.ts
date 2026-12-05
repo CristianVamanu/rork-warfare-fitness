@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { AREAS, STYLES, GOALS, WEEKLY_BUILDS, weekKey, cleanAnswers, cleanKit, kitAllows, describeAnswers, candidateExercises, limitsFor, buildPrompt, sanitizeAiProgram, type BuildAnswers, type LibraryExercise } from './aiProgram';
+import { AREAS, STYLES, GOALS, MONTHLY_BUILDS, monthKey, cleanAnswers, cleanKit, kitAllows, describeAnswers, candidateExercises, limitsFor, buildPrompt, sanitizeAiProgram, type BuildAnswers, type LibraryExercise } from './aiProgram';
 
 const LIB: LibraryExercise[] = [
   { name: 'Barbell Bench Press', muscleGroups: ['chest'], equipment: ['barbell'] },
@@ -95,14 +95,14 @@ describe('the menu', () => {
   });
 });
 
-describe('weekly allowance', () => {
-  it('buckets by the Monday of the member\'s week', () => {
-    expect(weekKey('2026-12-04')).toBe('week-2026-11-30'); // a Friday
-    expect(weekKey('2026-11-30')).toBe('week-2026-11-30'); // the Monday itself
-    expect(weekKey('2026-12-06')).toBe('week-2026-11-30'); // Sunday, same week
-    expect(weekKey('2026-12-07')).toBe('week-2026-12-07'); // next Monday
-    expect(weekKey('nonsense')).toBe('week-unknown');
-    expect(WEEKLY_BUILDS).toBe(2);
+describe('monthly allowance', () => {
+  it('buckets by the member\'s calendar month', () => {
+    expect(monthKey('2026-12-01')).toBe('month-2026-12');
+    expect(monthKey('2026-12-31')).toBe('month-2026-12');
+    expect(monthKey('2027-01-01')).toBe('month-2027-01'); // a new month, a new allowance
+    expect(monthKey('nonsense')).toBe('month-unknown');
+    expect(monthKey('2026-13-01')).toBe('month-unknown');
+    expect(MONTHLY_BUILDS).toBe(2);
   });
 });
 

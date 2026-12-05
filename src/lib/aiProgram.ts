@@ -218,14 +218,11 @@ export function candidateExercises<T extends LibraryExercise>(library: T[], a: B
   });
 }
 
-/** Builds a member may make in one week (Monday to Sunday, their own calendar). Staff are not held to it. */
-export const WEEKLY_BUILDS = 2;
-/** The usage bucket for the week containing `localDate` (YYYY-MM-DD): the Monday it starts on. */
-export function weekKey(localDate: string): string {
-  const d = new Date(`${localDate}T12:00:00Z`);
-  if (Number.isNaN(d.getTime())) return 'week-unknown';
-  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
-  return `week-${d.toISOString().slice(0, 10)}`;
+/** Builds a member may make in one calendar month (their own calendar). Staff are not held to it. */
+export const MONTHLY_BUILDS = 2;
+/** The usage bucket for the month containing `localDate` (YYYY-MM-DD). */
+export function monthKey(localDate: string): string {
+  return /^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(localDate) ? `month-${localDate.slice(0, 7)}` : 'month-unknown';
 }
 
 /** Fewer than this and the model has nothing to build a week from. */
