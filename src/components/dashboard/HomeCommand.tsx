@@ -12,6 +12,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Sparkles, Play, ChevronRight, Flame, Droplet, Dumbbell, Trophy, Utensils, Flower2, Plus, Minus, Beef, Footprints, CalendarCheck } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { useMyChallenge } from './useMyChallenge';
 import { getHeroImage, heroSexFromProfile } from '@/lib/hero';
 import { useTheme } from '@/contexts/ThemeContext';
 import { themeById } from '@/lib/themes';
@@ -83,6 +84,8 @@ export function HomeCommand({ name, kcal, kcalGoal, protein, proteinGoal, waterM
   const todaySteps = (days.get(todayKey) as { steps?: number } | undefined)?.steps;
   const steps = typeof todaySteps === 'number' && todaySteps > 0 ? todaySteps : null;
   const challenge = useHomeChallenge();
+  // The member's own challenge, when they are in one: it takes the card over from the featured one.
+  const mine = useMyChallenge(user?.uid, challenge?.id);
   // The watch data arrives a moment after Home opens. Until it does, use the
   // last known readiness from this device, so the card doesn't open on the
   // weekly text and then flip to the watch text a few seconds later.
@@ -113,6 +116,7 @@ export function HomeCommand({ name, kcal, kcalGoal, protein, proteinGoal, waterM
       workouts={workouts} streak={streak} startHref={startHref} sessionsThisWeek={sessionsThisWeek} daysPerWeek={daysPerWeek} steps={steps}
       headline={headline} sub={sub} coachLine={hasWatch ? `${headline} ${sub}` : 'Your weekly report reads your logged sessions, food and recovery.'}
       challenge={challenge ? { id: challenge.id, title: challenge.title } : null}
+      myChallenge={mine}
       onAddWater={onAddWater} onRemoveWater={onRemoveWater} waterBusy={waterBusy} onAddProtein={onAddProtein} onRemoveProtein={onRemoveProtein} proteinBusy={proteinBusy} />
     <div className="hc-root -mx-[5px] wf-only-mobile" style={{ ['--hero-desktop' as string]: `url(${hero.desktop})` }}>
       {/* The hero is dark in dark themes and light in light themes, like the rest of the page. */}
@@ -198,12 +202,12 @@ export function HomeCommand({ name, kcal, kcalGoal, protein, proteinGoal, waterM
           match, so the three always share a top and a bottom edge. (With a
           fixed 119px the small cards overflowed and hung below the big one.) */}
       <div data-tour="quick" className="grid gap-[11px] mt-[18px] items-stretch" style={{ gridTemplateColumns: '213fr 145fr' }}>
-        <Link href={challenge ? `/community/challenges/${challenge.id}` : '/community/challenges'} className="relative rounded-[17px] min-h-[119px] h-full active:scale-[.98] transition-transform" style={GLOW_CARD}>
-          <span className="absolute left-[15px] top-[14px] flex items-center gap-[12px] text-[9px] font-semibold tracking-[0.03em] text-white/70 uppercase"><Trophy className="w-[15px] h-[15px] text-accent" strokeWidth={2} /> Today&apos;s challenge</span>
-          <p className="absolute left-[15px] right-[12px] top-[40px] text-[14px] font-bold text-white leading-none truncate">{challenge?.title ?? 'Pick a challenge'}</p>
-          <p className="absolute left-[15px] right-[40px] top-[60px] text-[10px] text-white/65 leading-[1.3]">Hit your target pace and push your limits.</p>
-          <span className="absolute left-[15px] bottom-[17px] text-[9px] text-white/85 leading-none">{challenge ? 'Live now' : 'Browse'}</span>
-          <span aria-hidden className="absolute left-[15px] right-[45px] bottom-[12px] h-[2px] rounded-full bg-white/12" />
+        <Link data-testid="home-challenge" href={mine ? `/community/challenges/${mine.id}` : challenge ? `/community/challenges/${challenge.id}` : '/community/challenges'} className="relative rounded-[17px] min-h-[119px] h-full active:scale-[.98] transition-transform" style={GLOW_CARD}>
+          <span className="absolute left-[15px] top-[14px] flex items-center gap-[12px] text-[9px] font-semibold tracking-[0.03em] text-white/70 uppercase"><Trophy className="w-[15px] h-[15px] text-accent" strokeWidth={2} /> {mine ? 'Your challenge' : 'Today\u2019s challenge'}</span>
+          <p className="absolute left-[15px] right-[12px] top-[40px] text-[14px] font-bold text-white leading-none truncate">{mine?.title ?? challenge?.title ?? 'Pick a challenge'}</p>
+          <p className="absolute left-[15px] right-[40px] top-[60px] text-[10px] text-white/65 leading-[1.3]">{mine ? mine.line : 'Hit your target pace and push your limits.'}</p>
+          <span className="absolute left-[15px] bottom-[17px] text-[9px] text-white/85 leading-none">{mine ? mine.foot : challenge ? 'Live now' : 'Browse'}</span>
+          <span aria-hidden className="absolute left-[15px] right-[45px] bottom-[12px] h-[2px] rounded-full bg-white/12 overflow-hidden">{mine?.progress != null && <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.round(Math.min(1, Math.max(0, mine.progress)) * 100)}%` }} />}</span>
           <span className="absolute right-[12px] bottom-[10px] w-[23px] h-[23px] rounded-full flex items-center justify-center" style={ROUND_BTN}><ChevronRight className="w-[12px] h-[12px] text-white" strokeWidth={2.5} /></span>
         </Link>
         <div className="flex flex-col gap-[8px] min-h-[119px]">

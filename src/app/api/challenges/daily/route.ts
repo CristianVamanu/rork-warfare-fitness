@@ -18,6 +18,8 @@ import type { Challenge, DailyRecord } from '@/types';
  *   restart  begin again from day 1, after a failed run
  *   undo     reopen today, for a day marked done by mistake
  *   levelup  move up one level, after a week at the current one
+ *   quit     leave the challenge (any kind): the entry is removed, unless a
+ *            result is already submitted or the challenge is finished
  *
  * The record lives on the member's entry and is only written here, so a
  * day cannot be ticked from the browser's console. "Today" is the member's
@@ -37,7 +39,7 @@ export async function POST(req: NextRequest) {
   const challengeId = typeof body?.challengeId === 'string' ? body.challengeId : '';
   const action = body?.action;
   const today = body?.today;
-  if (!challengeId || (action !== 'start' && action !== 'task' && action !== 'restart' && action !== 'undo' && action !== 'levelup')) return NextResponse.json({ error: 'Bad request' }, { status: 400 });
+  if (!challengeId || (action !== 'start' && action !== 'task' && action !== 'restart' && action !== 'undo' && action !== 'levelup' && action !== 'quit')) return NextResponse.json({ error: 'Bad request' }, { status: 400 });
   if (!isDateKey(today)) return NextResponse.json({ error: 'Bad date' }, { status: 400 });
   const drift = Math.abs(Date.UTC(+today.slice(0, 4), +today.slice(5, 7) - 1, +today.slice(8, 10)) - Date.now());
   if (drift > 2 * 86_400_000) return NextResponse.json({ error: 'Check the date on your phone.' }, { status: 400 });
@@ -48,13 +50,25 @@ export async function POST(req: NextRequest) {
   const userRef = db.collection('users').doc(check.uid);
 
   let out: { daily: DailyRecord; view: DailyView; finished: boolean; xp: number; tier?: LevelTier | null } | null = null;
+  let left = false;
   try {
     await db.runTransaction(async (tx) => {
       const [ch, entry, user] = await Promise.all([tx.get(chRef), tx.get(entryRef), tx.get(userRef)]);
       if (!ch.exists) throw new Error('Challenge not found');
       const c = ch.data() as Omit<Challenge, 'id'>, u = user.data() ?? {};
-      if (c.kind !== 'daily') throw new Error('This is not a daily challenge.');
       const e = entry.data();
+      // Leaving, for any kind of challenge. A member could enter but had no
+      // way out: the rules let only an admin delete an entry. A submitted or
+      // finished entry stays, because it is on the board and may have paid XP.
+      if (action === 'quit') {
+        if (!e) { left = true; return; }
+        if (e.status === 'submitted' || e.status === 'verified') throw new Error('Your result is already on the board, so this entry stays.');
+        tx.delete(entryRef);
+        if ((c.entryCount ?? 0) > 0) tx.update(chRef, { entryCount: FieldValue.increment(-1) });
+        left = true;
+        return;
+      }
+      if (c.kind !== 'daily') throw new Error('This is not a daily challenge.');
       const rec = (e?.daily ?? null) as DailyRecord | null;
       const total = totalDays(c);
 
@@ -66,7 +80,9 @@ export async function POST(req: NextRequest) {
         const level = hasLevels(c) ? (isDailyLevel(body?.level) ? body.level : (rec?.level ?? 'beginner')) : undefined;
         // A finished challenge can be run again, only at a level above the badge already earned.
         const again = action === 'restart' && before.state === 'complete' && !!level && tierRank(LEVEL_TIER[level]) > tierRank(e?.tier as LevelTier | undefined);
-        if (action === 'restart' && before.state !== 'failed' && !again) throw new Error(before.state === 'complete' ? 'Pick a higher level to start again.' : 'You can only start again after a failed run.');
+        // A run can be restarted while it is going (the member's choice, as on
+        // Ripz) or after it failed; a finished one only at a higher level.
+        if (action === 'restart' && before.state !== 'failed' && before.state !== 'active' && !again) throw new Error(before.state === 'complete' ? 'Pick a higher level to start again.' : 'Start the challenge first.');
         const daily: DailyRecord = { startedOn: today, log: {}, ...(action === 'restart' ? { restarts: (rec?.restarts ?? 0) + 1 } : {}), ...(level ? { level } : {}) };
         if (e) tx.update(entryRef, { daily, dayReached: 0, status: e.status === 'verified' ? 'verified' : 'entered' });
         else {
@@ -123,9 +139,10 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Could not save';
-    const known = /not found|not open|not a daily|start|run is over|already|not part|undo|reopened|level/i.test(msg);
+    const known = /not found|not open|not a daily|start|run is over|already|not part|undo|reopened|level|board/i.test(msg);
     if (!known) console.error('[challenges/daily] failed:', err);
     return NextResponse.json({ error: known ? msg : 'Could not save. Try again.' }, { status: known ? 400 : 500 });
   }
+  if (left) return NextResponse.json({ ok: true, left: true });
   return NextResponse.json({ ok: true, ...(out as unknown as object) });
 }

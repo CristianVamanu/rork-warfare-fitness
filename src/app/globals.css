@@ -3444,3 +3444,10 @@ html.light .onb-shell [class*="divide-white/"] > * + * { border-color: rgba(43,2
   background: #000; border: 6px solid #2B2F3A;
   box-shadow: 0 30px 60px -28px rgba(60, 40, 10, 0.55);
 }
+
+/* Warnings in the quiz. Named colours, set per theme: the pale yellow that
+   reads on the dark quiz was invisible on the light one. */
+.onb-warn-text { color: #FCD34D; }
+.onb-warn-body { color: rgba(254, 243, 199, 0.92); }
+html.light .onb-warn-text { color: #B45309; }
+html.light .onb-warn-body { color: var(--foreground); }

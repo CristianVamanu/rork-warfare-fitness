@@ -17,7 +17,7 @@ export interface HomeDesktopProps {
   heroDesktop?: string;
   name: string; kcal: number; kcalGoal: number; protein: number; proteinGoal: number; waterMl: number; waterGoalMl: number;
   workouts: number; streak: number; startHref: string; sessionsThisWeek: number; daysPerWeek: number; steps: number | null;
-  headline: string; sub: string; coachLine: string; challenge: { id: string; title: string } | null;
+  headline: string; sub: string; coachLine: string; challenge: { id: string; title: string } | null; myChallenge?: { id: string; title: string; line: string } | null;
   onAddWater: () => void; onRemoveWater: () => void; waterBusy: boolean;
   onAddProtein?: () => void; onRemoveProtein?: () => void; proteinBusy?: boolean;
 }
@@ -125,10 +125,10 @@ export function HomeDesktop(p: HomeDesktopProps) {
       </div>
 
       <div className="hd-quick" data-tour="quick">
-        <Link href={p.challenge ? `/community/challenges/${p.challenge.id}` : '/community/challenges'} className="hd-card hd-stat">
-          <span className="hd-eyebrow"><Trophy aria-hidden /> Today&apos;s challenge</span>
-          <b className="hd-title">{p.challenge?.title ?? 'Pick a challenge'}</b>
-          <small>{p.challenge ? 'Live now' : 'Browse challenges'}</small>
+        <Link href={p.myChallenge ? `/community/challenges/${p.myChallenge.id}` : p.challenge ? `/community/challenges/${p.challenge.id}` : '/community/challenges'} className="hd-card hd-stat">
+          <span className="hd-eyebrow"><Trophy aria-hidden /> {p.myChallenge ? 'Your challenge' : 'Today\u2019s challenge'}</span>
+          <b className="hd-title">{p.myChallenge?.title ?? p.challenge?.title ?? 'Pick a challenge'}</b>
+          <small>{p.myChallenge ? p.myChallenge.line : p.challenge ? 'Live now' : 'Browse challenges'}</small>
           <span className="hd-go" aria-hidden><ChevronRight strokeWidth={2.4} /></span>
         </Link>
         <div className="hd-card hd-stat">

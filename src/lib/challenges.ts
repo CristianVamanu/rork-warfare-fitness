@@ -148,20 +148,8 @@ export async function submitChallengeResult(
     note: input.note?.trim() || undefined,
     submittedAt: serverTimestamp(),
   }));
-  // The submission also lands in the feed as a result card, so the people
-  // following the challenge see it where they are looking.
-  await addDoc(collection(db, 'challenges', challenge.id, 'posts'), clean({
-    challengeId: challenge.id,
-    userId: user.uid,
-    userDisplayName: user.displayName,
-    userPhotoURL: user.photoURL ?? undefined,
-    ...(user.isAdmin ? { userIsAdmin: true } : {}),
-    content: input.note?.trim() ?? '',
-    ...(proof.length ? { media: proof } : {}),
-    submission: clean({ result: input.result.trim(), resultValue }),
-    likes: [],
-    createdAt: serverTimestamp(),
-  }));
+  // (A result used to be copied into the challenge's own feed as well; that
+  // feed is gone. Sharing a result goes to the community channel.)
   await updateDoc(doc(db, 'challenges', challenge.id), { submissionCount: increment(1) }).catch(() => {});
   // Tell the admins there is something to review. Server-side, because a
   // member may not write into an admin's notification feed directly, and
@@ -342,7 +330,7 @@ export async function sendChallengeResult(challengeId: string, input: { result: 
 const localToday = () => new Date().toLocaleDateString('sv-SE');
 
 /** Start, restart, mark one pack done, or reopen today in a daily challenge. */
-export async function dailyChallengeAction(challengeId: string, action: 'start' | 'restart' | 'task' | 'undo' | 'levelup', task?: { taskId: string; amount: number }, level?: string): Promise<{ finished: boolean; xp: number; tier?: 'bronze' | 'silver' | 'gold' | null }> {
+export async function dailyChallengeAction(challengeId: string, action: 'start' | 'restart' | 'task' | 'undo' | 'levelup' | 'quit', task?: { taskId: string; amount: number }, level?: string): Promise<{ finished: boolean; xp: number; tier?: 'bronze' | 'silver' | 'gold' | null }> {
   return adminPost('/api/challenges/daily', { challengeId, action, today: localToday(), ...(task ?? {}), ...(level ? { level } : {}) });
 }
 

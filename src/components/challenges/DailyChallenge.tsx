@@ -13,7 +13,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Check, Flame, RotateCcw, Trophy, Send, ArrowUp } from 'lucide-react';
+import { Check, Flame, RotateCcw, Trophy, Send, ArrowUp, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { useLocalDate } from '@/hooks/useLocalDate';
@@ -83,6 +83,25 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
     catch (e) { toast.error((e as Error).message || 'Could not start'); }
     finally { setBusy(false); }
   };
+  // Restart from day 1, or leave, at any point in a run: the member's call,
+  // as on the Ripz challenge. Both ask first.
+  const [confirm, setConfirm] = useState<null | 'quit' | 'restart'>(null);
+  const restartNow = async () => {
+    setBusy(true);
+    try {
+      await dailyChallengeAction(challenge.id, 'restart', undefined, levels ? level : undefined);
+      try { localStorage.setItem(`wf.ch.open.${challenge.id}.${today}.1`, JSON.stringify(tasksForDay(challenge, 1).map((t) => t.id))); } catch { /* private mode */ }
+      setConfirm(null); toast.success('Back to day 1. Go.');
+    } catch (e) { toast.error((e as Error).message || 'Could not restart'); }
+    finally { setBusy(false); }
+  };
+  const quitNow = async () => {
+    setBusy(true);
+    try { await dailyChallengeAction(challenge.id, 'quit'); setConfirm(null); toast('You left the challenge.'); }
+    catch (e) { toast.error((e as Error).message || 'Could not leave'); }
+    finally { setBusy(false); }
+  };
+
   const levelUp = async () => {
     setBusy(true);
     try { await dailyChallengeAction(challenge.id, 'levelup'); setConfirmUp(false); toast.success(`Moved up to ${upTo}. Go.`); }
@@ -317,6 +336,30 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
           </div>
         )}
       </Modal>
+
+      {(view.state === 'active' || view.state === 'failed') && (
+        confirm ? (
+          <div data-testid="run-confirm" className="rounded-2xl border border-white/10 p-4 space-y-3" style={{ backgroundColor: 'var(--card-glass-bg)' }}>
+            <p className="text-sm font-black text-white">{confirm === 'quit' ? 'Leave the challenge?' : 'Restart from day 1?'}</p>
+            <p className="text-xs text-text-secondary">
+              {confirm === 'quit'
+                ? `Your run ends here and you come off the board. You can join again while the challenge is open.`
+                : `Your ${view.doneCount} ${view.doneCount === 1 ? 'day' : 'days'} done are wiped and day 1 starts today.`}
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="ghost" onClick={() => setConfirm(null)} disabled={busy}>Cancel</Button>
+              <Button onClick={confirm === 'quit' ? quitNow : restartNow} loading={busy}>{confirm === 'quit' ? 'Leave' : 'Restart'}</Button>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-2">
+            {view.state === 'active' && live
+              ? <button type="button" onClick={() => setConfirm('restart')} className="flex items-center justify-center gap-1.5 h-10 rounded-xl border border-white/10 text-xs font-bold text-text-secondary hover:text-white"><RotateCcw className="w-3.5 h-3.5" /> Restart</button>
+              : <span />}
+            <button type="button" onClick={() => setConfirm('quit')} className="flex items-center justify-center gap-1.5 h-10 rounded-xl border border-white/10 text-xs font-bold text-text-secondary hover:text-white"><LogOut className="w-3.5 h-3.5" /> Leave challenge</button>
+          </div>
+        )
+      )}
 
       <ShareToChannel open={sharing} onClose={() => setSharing(false)} print={print} title={challenge.title}
         line={view.state === 'complete' ? `All ${total} days done` : `Day ${view.day} of ${total}`}

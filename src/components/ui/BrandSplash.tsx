@@ -94,35 +94,27 @@ export function BrandSplash({ label = 'Loading', gated = false }: { label?: stri
   return (
     <div
       {...(gated ? { 'data-brand-splash': '' } : {})}
-      data-status-colour="#0A0A0A"
-      className="wf-dark fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden"
-      // Always the brand's dark look, whatever the member's theme: it follows
-      // the app's dark launch screen, and a themed (light) splash in between
-      // flashed a second, different screen on every open.
-      style={{ background: '#0A0A0A', ['--accent' as string]: '#F5A623', ['--accent-rgb' as string]: '245 166 35' }}
+      data-status-colour="#FFF9EE"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden"
+      // The light theme's cream, always: the same ground as the intro, the
+      // sign-in pages and the quiz, so opening the app is one look from the
+      // first screen. Fixed colours, not theme variables: this is on screen
+      // before the member's theme is known.
+      style={{ background: '#FFF9EE', ['--accent' as string]: '#F5A623', ['--accent-rgb' as string]: '245 166 35' }}
     >
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-        <div
-          className="absolute inset-0 opacity-[0.06]"
-          style={{
-            backgroundImage:
-              'linear-gradient(to right, white 1px, transparent 1px), linear-gradient(to bottom, white 1px, transparent 1px)',
-            backgroundSize: '48px 48px',
-            maskImage: 'radial-gradient(ellipse 70% 55% at 50% 45%, black 30%, transparent 100%)',
-            WebkitMaskImage: 'radial-gradient(ellipse 70% 55% at 50% 45%, black 30%, transparent 100%)',
-          }}
-        />
-        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[440px] h-[440px] rounded-full bg-accent/[0.10] blur-3xl" />
+        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[440px] h-[440px] rounded-full bg-accent/[0.12] blur-3xl" />
       </div>
       {/* The burning logo. Its still frame is a 20 KB image that paints at
           once; the clip (the small 400px file) fades in over it when ready. */}
-      <BrandVideo small eager className="relative w-44 h-44 rounded-[28px] shadow-glow-accent" />
+      <BrandVideo small eager className="relative w-40 h-40 rounded-[30px] shadow-[0_22px_44px_-20px_rgba(120,80,20,0.6)]" />
       {/* Sitting just under the logo. The track is faint;
           the fill is the brand accent with a soft glow so it reads on the
           dark ground without shouting. */}
       <div
         ref={track}
-        className="relative mt-7 w-48 h-[3px] rounded-full bg-white/10 overflow-hidden"
+        className="relative mt-7 w-44 h-[4px] rounded-full overflow-hidden"
+        style={{ background: 'rgba(43,27,18,0.10)' }}
         role="progressbar"
         aria-label={label}
         aria-valuemin={0}
@@ -131,7 +123,7 @@ export function BrandSplash({ label = 'Loading', gated = false }: { label?: stri
       >
         <div
           ref={fill}
-          className="h-full w-full rounded-full bg-accent shadow-[0_0_10px] shadow-accent/70 origin-left will-change-transform"
+          className="h-full w-full rounded-full bg-accent origin-left will-change-transform"
           style={{ transform: `scaleX(${START / 100})` }}
         />
       </div>

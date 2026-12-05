@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic';
 
 import { useEffect, useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { ChevronLeft, ChevronDown, Users, CheckCircle2, Trophy, Heart, Trash2, Send, ShieldCheck, Clock, Flame, Loader2, Flag } from 'lucide-react';
+import { ChevronLeft, ChevronDown, Users, CheckCircle2, Trophy, Heart, Trash2, Send, ShieldCheck, Clock, Flame, Loader2, Flag, LogOut } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { Card } from '@/components/ui/Card';
@@ -20,8 +20,8 @@ import { ShareChallengeButton } from '@/components/community/ShareChallengeButto
 import { DEFAULT_CHALLENGE_XP } from '@/types';
 import { RESULT_TYPES, DIFFICULTY, timeline, bucket, betterFirst, toDate } from '@/components/community/challengeFormat';
 import {
-  subscribeChallenge, subscribeMyEntry, subscribeEntries, subscribeChallengePosts,
-  enterChallenge, sendChallengeResult, createChallengePost, likeChallengePost, deleteChallengePost,
+  subscribeChallenge, subscribeMyEntry, subscribeEntries,
+  enterChallenge, sendChallengeResult, dailyChallengeAction,
 } from '@/lib/challenges';
 import { packPrint } from '@/lib/challengePack';
 import { resultLine } from '@/lib/challengeResult';
@@ -33,18 +33,6 @@ import { isDailyLevel, isTier } from '@/lib/challengeDaily';
 import type { Challenge, ChallengeEntry, ChallengePost, PostMedia } from '@/types';
 
 const PROOF_MAX = 6;
-
-function timeAgo(ts: unknown): string {
-  const d = toDate(ts);
-  if (!d) return 'just now';
-  const m = Math.floor((Date.now() - d.getTime()) / 60000);
-  if (m < 1) return 'just now';
-  if (m < 60) return `${m}m ago`;
-  const h = Math.floor(m / 60);
-  if (h < 24) return `${h}h ago`;
-  const days = Math.floor(h / 24);
-  return days < 7 ? `${days}d ago` : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
-}
 
 export default function ChallengePage() {
   const params = useParams();
@@ -59,17 +47,14 @@ export default function ChallengePage() {
   const [loaded, setLoaded] = useState(false);
   const [entry, setEntry] = useState<ChallengeEntry | null>(null);
   const [entries, setEntries] = useState<ChallengeEntry[]>([]);
-  const [posts, setPosts] = useState<ChallengePost[]>([]);
   const [entering, setEntering] = useState(false);
   const [showSubmit, setShowSubmit] = useState(false);
-  const [tab, setTab] = useState<'feed' | 'board'>('feed');
 
   useEffect(() => {
     if (!id) return;
     const u1 = subscribeChallenge(id, (c) => { setChallenge(c); setLoaded(true); }, () => setLoaded(true));
     const u2 = subscribeEntries(id, setEntries);
-    const u3 = subscribeChallengePosts(id, setPosts);
-    return () => { u1(); u2(); u3(); };
+    return () => { u1(); u2(); };
   }, [id]);
   useEffect(() => {
     if (!id || !user) return;
@@ -108,6 +93,16 @@ export default function ChallengePage() {
     }
   }
 
+  const [leaving, setLeaving] = useState(false);
+  const [leaveBusy, setLeaveBusy] = useState(false);
+  async function onLeave() {
+    if (!challenge) return;
+    setLeaveBusy(true);
+    try { await dailyChallengeAction(challenge.id, 'quit'); setLeaving(false); toast('You left the challenge.'); }
+    catch (e) { toast.error((e as Error).message || 'Could not leave. Try again.'); }
+    finally { setLeaveBusy(false); }
+  }
+
   if (!loaded) {
     return <div className="px-4 py-4 max-w-2xl mx-auto space-y-3"><Skeleton className="h-10 rounded-xl" /><Skeleton className="aspect-[4/5] rounded-2xl" /><Skeleton className="h-24 rounded-2xl" /></div>;
   }
@@ -126,7 +121,7 @@ export default function ChallengePage() {
 
   return (
     <PaywallGate feature="community" noTaste>
-      <div className="min-h-screen pb-32">
+      <div className="min-h-screen">
         <div className="sticky top-0 z-30 backdrop-blur-xl border-b border-white/8">
           <div className="flex items-center gap-3 px-4 py-3 max-w-2xl mx-auto w-full">
             <button onClick={() => router.push('/community/challenges')} className="p-2 rounded-xl text-text-secondary hover:text-white hover:bg-white/5 transition-colors flex-shrink-0" aria-label="Back">
@@ -183,6 +178,21 @@ export default function ChallengePage() {
                   </div>
                 </div>
               )}
+              {/* Entered, nothing submitted yet: a way back out. */}
+              {entry?.status === 'entered' && (
+                leaving ? (
+                  <div data-testid="run-confirm" className="rounded-2xl border border-white/10 p-4 space-y-3" style={{ backgroundColor: 'var(--card-glass-bg)' }}>
+                    <p className="text-sm font-black text-white">Leave the challenge?</p>
+                    <p className="text-xs text-text-secondary">You come off the entry list. You can join again while the challenge is open.</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button variant="ghost" onClick={() => setLeaving(false)} disabled={leaveBusy}>Cancel</Button>
+                      <Button onClick={onLeave} loading={leaveBusy}>Leave</Button>
+                    </div>
+                  </div>
+                ) : (
+                  <button type="button" onClick={() => setLeaving(true)} className="mx-auto flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl border border-white/10 text-xs font-bold text-text-secondary hover:text-white"><LogOut className="w-3.5 h-3.5" /> Leave challenge</button>
+                )
+              )}
             </>
           )}
 
@@ -223,44 +233,12 @@ export default function ChallengePage() {
             </Card>
           )}
 
-          {/* Feed / board */}
-          <div className="flex gap-2" role="tablist">
-            {(['feed', 'board'] as const).map((t) => (
-              <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}
-                className={`h-9 px-4 rounded-full text-xs font-semibold transition-all flex items-center gap-1.5 ${tab === t ? 'bg-accent text-black shadow-glow-sm' : 'text-text-secondary hover:text-white'}`}
-                style={tab === t ? undefined : { backgroundColor: 'var(--card-glass-bg)', border: '1px solid var(--card-glass-border)' }}>
-                {t === 'feed' ? <><Flame className="w-3.5 h-3.5" /> Feed · {posts.length}</> : <><Trophy className="w-3.5 h-3.5" /> Board · {board.length}</>}
-              </button>
-            ))}
-          </div>
-
-          {tab === 'board' ? (
-            <Board board={board} challenge={challenge} meUid={user?.uid} />
-          ) : (
-            <>
-              {posts.length === 0 ? (
-                <Card className="p-8 text-center">
-                  <p className="text-white font-bold">Nothing posted yet</p>
-                  <p className="text-text-secondary text-sm mt-1">{entry ? 'You entered. Say something, or post your result.' : 'Enter the challenge to post here.'}</p>
-                </Card>
-              ) : (
-                posts.filter((p) => !blockedIds?.includes(p.userId)).map((p) => (
-                  <PostCard key={p.id} post={p} challenge={challenge} meUid={user?.uid} canDelete={isAdmin || p.userId === user?.uid}
-                    entryStatus={entries.find((e) => e.userId === p.userId)?.status} onReport={setReportSubject} />
-                ))
-              )}
-              <ReportModal subject={reportSubject} onClose={() => setReportSubject(null)} />
-            </>
-          )}
+          {/* The board. (The challenge used to have a feed of its own beside
+              it; talk now lives in the community channels, where it is one
+              feed and not one per challenge.) */}
+          <p className="wf-readout text-[10px] font-bold text-text-tertiary flex items-center gap-1.5"><Trophy className="w-3.5 h-3.5" /> Board · {board.length}</p>
+          <Board board={board} challenge={challenge} meUid={user?.uid} />
         </div>
-
-        {/* Message bar docked where the nav sits (the nav is hidden on this
-            screen), so it is always in reach however long the feed gets.
-            Only for entrants (or admins), only on the feed. */}
-        {tab === 'feed' && user && (entry || isAdmin) && (
-          <Composer challengeId={challenge.id} user={{ uid: user.uid, displayName: profile?.displayName || 'Athlete', photoURL: profile?.photoURL, isAdmin: profile?.role === 'admin' }} />
-        )}
-
 
         {user && (
           <SubmitModal
@@ -383,96 +361,6 @@ function Podium({ top, meUid }: { top: ChallengeEntry[]; meUid?: string }) {
           </div>
         ))}
       </div>
-    </div>
-  );
-}
-
-function PostCard({ post, challenge, meUid, canDelete, entryStatus, onReport }: {
-  post: ChallengePost; challenge: Challenge; meUid?: string; canDelete: boolean; entryStatus?: ChallengeEntry['status'];
-  onReport?: (s: ReportSubject) => void;
-}) {
-  const liked = !!meUid && post.likes.includes(meUid);
-  const [busy, setBusy] = useState(false);
-  const like = async () => {
-    if (!meUid || busy) return;
-    setBusy(true);
-    await likeChallengePost(challenge.id, post.id, meUid, !liked).catch(() => toast.error('Could not update like'));
-    setBusy(false);
-  };
-  const del = async () => {
-    if (!confirm('Delete this post?')) return;
-    await deleteChallengePost(challenge.id, post.id).catch(() => toast.error('Could not delete'));
-  };
-  return (
-    <Card className="p-4">
-      <div className="flex items-center gap-2.5">
-        <Avatar name={post.userDisplayName} src={post.userPhotoURL} size="md" />
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <p className="text-sm font-bold text-white truncate">{post.userDisplayName}</p>
-            {post.userIsAdmin && <Badge variant="danger">Admin</Badge>}
-          </div>
-          <p className="text-[11px] text-text-tertiary">{timeAgo(post.createdAt)}</p>
-        </div>
-        {post.submission && (
-          <div className="text-right flex-shrink-0 px-2.5 py-1.5 rounded-xl border border-accent/25" style={{ background: 'linear-gradient(135deg, rgba(var(--accent-rgb) / 0.28), rgba(var(--accent-rgb) / 0.06))' }}>
-            <p className="text-[15px] font-black text-white leading-none tabular-nums">{post.submission.result}</p>
-            <p className={`text-[10px] mt-0.5 font-semibold ${entryStatus === 'verified' ? 'text-accent' : entryStatus === 'rejected' ? 'text-danger' : 'text-text-tertiary'}`}>
-              {entryStatus === 'verified' ? 'Verified' : entryStatus === 'rejected' ? 'Not verified' : 'Result · pending'}
-            </p>
-          </div>
-        )}
-        {onReport && meUid && post.userId !== meUid && (
-          <button onClick={() => onReport({ target: { kind: 'challengePost', challengeId: challenge.id, postId: post.id }, authorId: post.userId, authorName: post.userDisplayName, excerpt: post.content ?? '' })}
-            className="p-1.5 rounded-lg text-text-tertiary hover:text-danger hover:bg-danger/10 transition-colors" aria-label="Report or block"><Flag className="w-4 h-4" /></button>
-        )}
-        {canDelete && (
-          <button onClick={del} className="p-1.5 rounded-lg text-text-tertiary hover:text-danger hover:bg-danger/10 transition-colors" aria-label="Delete post"><Trash2 className="w-4 h-4" /></button>
-        )}
-      </div>
-      {post.content && <p className="text-sm text-white leading-relaxed whitespace-pre-wrap mt-3">{post.content}</p>}
-      {post.media && post.media.length > 0 && <FeedCarousel items={post.media} />}
-      <button onClick={like} className={`flex items-center gap-1.5 text-xs mt-3 transition-colors ${liked ? 'text-danger' : 'text-text-secondary hover:text-danger'}`}>
-        <Heart className={`w-4 h-4 ${liked ? 'fill-current' : ''}`} /> {post.likes.length}
-      </button>
-    </Card>
-  );
-}
-
-function Composer({ challengeId, user }: { challengeId: string; user: { uid: string; displayName: string; photoURL?: string | null; isAdmin?: boolean } }) {
-  const [text, setText] = useState('');
-  const [media, setMedia] = useState<PostMedia[]>([]);
-  const [posting, setPosting] = useState(false);
-  const canSend = (text.trim().length > 0 || media.length > 0) && !posting;
-  const send = async () => {
-    if (!canSend) return;
-    // Instant: clear the box now, the post shows from the local cache; on a
-    // real failure put the message back so nothing typed is lost.
-    const sentText = text, sentMedia = media;
-    setText(''); setMedia([]);
-    createChallengePost(challengeId, user, { content: sentText, media: sentMedia }).catch(() => {
-      toast.error('Message not sent. Check your connection.');
-      setText((t) => t || sentText); setMedia((m) => (m.length ? m : sentMedia));
-    });
-  };
-  return (
-    // Docked in the nav's place, in the nav's own shape: one bar, always in reach.
-    <div className="fixed bottom-0 inset-x-0 z-40 px-3 chat-dock pointer-events-none">
-    <div className="pointer-events-auto mx-auto max-w-lg rounded-[28px] p-1.5 flex items-end gap-1 backdrop-blur-xl transition-colors focus-within:border-accent/50"
-      style={{ backgroundColor: 'var(--nav-bg)', border: '1px solid var(--border-subtle)', boxShadow: '0 12px 40px rgba(0,0,0,.55)' }}>
-        <div className="flex items-end gap-1 flex-shrink-0 [&_button]:!rounded-full [&_button]:!border-0 [&_button]:!bg-transparent [&_button]:!p-2.5">
-          <MediaPicker value={media} onChange={setMedia} max={PROOF_MAX} compact />
-        </div>
-        <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder="Post to the challenge feed…" rows={1} aria-label="Message the others in this challenge"
-          className="flex-1 min-w-0 bg-transparent px-1 py-2.5 text-sm text-white placeholder:text-text-tertiary resize-none focus:outline-none"
-          style={{ maxHeight: 96, overflowY: 'auto' }}
-          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
-        <button type="button" onClick={send} disabled={!canSend} aria-label="Send"
-          className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 transition-all disabled:opacity-35 bg-accent text-black active:scale-95"
-          style={canSend ? { boxShadow: '0 0 16px rgba(var(--accent-rgb) / 0.55)' } : undefined}>
-          {posting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-        </button>
-    </div>
     </div>
   );
 }

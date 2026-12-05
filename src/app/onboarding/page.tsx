@@ -1730,7 +1730,7 @@ function ProgramChooser({ options, selected, onSelect, reasonsFor, notesFor, vv,
                         {o.id === recommendedId && <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-accent mb-1">Recommended for you</p>}
                         <p className="text-[16px] font-extrabold text-white leading-tight">{o.name}</p>
                         <p className="text-[12.5px] text-text-secondary mt-1 leading-snug">{figures.join(' · ')}</p>
-                        {o.misfit && <p className="text-[12px] font-semibold text-amber-300 mt-1">{o.misfit}</p>}
+                        {o.misfit && <p className="onb-warn-text text-[12px] font-semibold mt-1">{o.misfit}</p>}
                       </div>
                       {on ? (
                         <span className="mt-0.5 w-6 h-6 rounded-full bg-accent flex items-center justify-center flex-shrink-0"><Check className="w-4 h-4 text-black" strokeWidth={3} /></span>
@@ -2468,9 +2468,9 @@ function StepBiometrics({
             the two would quietly disagree all the way through the app. A
             nudge, not a block: recomposition is a real reason to want both. */}
         {goalWeightNudge && (
-          <div className="mt-2.5 flex items-start gap-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2.5">
-            <AlertTriangle className="w-4 h-4 text-amber-300 flex-shrink-0 mt-0.5" />
-            <p className="text-xs text-amber-100/90 leading-snug">{goalWeightNudge}</p>
+          <div data-testid="goal-nudge" className="mt-4 flex items-start gap-2 rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 py-2.5">
+            <AlertTriangle className="onb-warn-text w-4 h-4 flex-shrink-0 mt-0.5" />
+            <p className="onb-warn-body text-[13px] leading-snug">{goalWeightNudge}</p>
           </div>
         )}
       </div>}
