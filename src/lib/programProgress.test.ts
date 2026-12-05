@@ -26,8 +26,11 @@ import { enrollInProgram, incrementProgramWorkouts, getAllProgramProgress } from
 // variable referenced from inside the factory would throw a
 // "used before initialization" error; vi.hoisted() is the supported escape
 // hatch for exactly this "shared fake backend" pattern.
-const { getUserData, setUserData, DELETE_SENTINEL } = vi.hoisted(() => {
+const { getUserData, setUserData, DELETE_SENTINEL, programDocs } = vi.hoisted(() => {
   let userData: Record<string, unknown> = {};
+  // Program documents the fake serves; empty unless a test adds one, so
+  // every other test still sees resolveProgram fall back as described above.
+  const programDocs = new Map<string, Record<string, unknown>>();
   const SENTINEL = '__DELETE_FIELD__';
   function setDotted(obj: Record<string, unknown>, path: string, value: unknown) {
     const parts = path.split('.');
@@ -46,6 +49,7 @@ const { getUserData, setUserData, DELETE_SENTINEL } = vi.hoisted(() => {
     setUserData: (next: Record<string, unknown>) => { userData = next; },
     setDottedOnUserData: (path: string, value: unknown) => setDotted(userData, path, value),
     DELETE_SENTINEL: SENTINEL,
+    programDocs,
   };
 });
 
@@ -70,6 +74,10 @@ vi.mock('firebase/firestore', async (importOriginal) => {
       if (ref === 'users/test-user') {
         const snapshot = JSON.parse(JSON.stringify(getUserData()));
         return { exists: () => true, data: () => snapshot };
+      }
+      if (ref.startsWith('programs/') && programDocs.has(ref.slice(9))) {
+        const id = ref.slice(9); const d = JSON.parse(JSON.stringify(programDocs.get(id)));
+        return { exists: () => true, data: () => d, id };
       }
       throw new Error('offline (expected — forces resolveProgram to fall back to null)');
     },
@@ -97,6 +105,7 @@ const USER_ID = 'test-user';
 
 beforeEach(() => {
   setUserData({});
+  programDocs.clear();
 });
 
 describe('program switching persistence', () => {
@@ -200,5 +209,57 @@ describe('program switching persistence', () => {
     expect(savedStrength.lastCompletedDayIndex).toBe(17);
     expect(savedStrength.completedWorkouts).toBe(18);
     expect((getUserData().activeProgram as { programId: string }).programId).toBe('spetsnaz');
+  });
+});
+
+describe('ongoing programs — enrolment and day completion never reach an end', () => {
+  const day = (label: string) => ({ label, isRest: false, exercises: [{ id: label, name: label, sets: 3, reps: 8 }] });
+  const rest = { label: 'Rest', isRest: true, exercises: [] };
+  // Six training days and a rest day: a push/pull/legs week.
+  const week = [day('Push'), day('Pull'), day('Legs'), day('Push 2'), day('Pull 2'), day('Legs 2'), rest];
+  const doc = (extra: Record<string, unknown>) => ({ name: 'PPL', description: '', level: 'intermediate', goal: 'hypertrophy', weeks: 52, daysPerWeek: 6, exercises: [], schedule: week, isPublic: true, createdBy: 'a', ...extra });
+  const active = () => getUserData().activeProgram as { completedWorkouts: number; totalWorkouts: number; lastCompletedDayIndex?: number };
+
+  it('enrols with no total, online or offline', async () => {
+    await enrollInProgram(USER_ID, { id: 'ppl', name: 'PPL', weeks: 52, daysPerWeek: 6, ongoing: true }); // program unreachable
+    expect(active().totalWorkouts).toBe(0);
+    programDocs.set('ppl', doc({ ongoing: true }));
+    await enrollInProgram(USER_ID, { id: 'ppl', name: 'PPL', weeks: 52, daysPerWeek: 6 }, true); // flag read from the program itself
+    expect(active().totalWorkouts).toBe(0);
+  });
+
+  it('never reports the program finished, through a year of sessions', async () => {
+    programDocs.set('ppl', doc({ ongoing: true }));
+    await enrollInProgram(USER_ID, { id: 'ppl', name: 'PPL', weeks: 52, daysPerWeek: 6, ongoing: true });
+    let finishedEver = false;
+    for (let slot = 0; slot < 400; slot++) {
+      if (slot % 7 === 6) continue; // the rest day is not a session
+      const r = await incrementProgramWorkouts(USER_ID, slot, 'ppl');
+      if (r?.justFinishedProgram) finishedEver = true;
+    }
+    expect(finishedEver).toBe(false);
+    expect(active().totalWorkouts).toBe(0);
+    expect(active().lastCompletedDayIndex).toBe(399);
+    expect(active().completedWorkouts).toBe(343); // 57 full weeks of six sessions, plus the first day of week 58
+  });
+
+  it('stops finishing once an existing fixed program is switched to ongoing', async () => {
+    programDocs.set('ppl', doc({ weeks: 1 })); // one fixed week: six sessions
+    await enrollInProgram(USER_ID, { id: 'ppl', name: 'PPL', weeks: 1, daysPerWeek: 6 });
+    expect(active().totalWorkouts).toBe(6);
+    for (let slot = 0; slot < 5; slot++) await incrementProgramWorkouts(USER_ID, slot, 'ppl');
+    programDocs.set('ppl', doc({ ongoing: true })); // the admin ticks Ongoing mid-run
+    const r = await incrementProgramWorkouts(USER_ID, 5, 'ppl'); // what would have been the last session
+    expect(r?.justFinishedProgram).toBe(false);
+    expect(active().totalWorkouts).toBe(0);
+  });
+
+  it('still finishes a fixed program exactly as before', async () => {
+    programDocs.set('ppl', doc({ weeks: 1 }));
+    await enrollInProgram(USER_ID, { id: 'ppl', name: 'PPL', weeks: 1, daysPerWeek: 6 });
+    let last;
+    for (let slot = 0; slot < 6; slot++) last = await incrementProgramWorkouts(USER_ID, slot, 'ppl');
+    expect(last?.justFinishedProgram).toBe(true);
+    expect(active()).toMatchObject({ completedWorkouts: 6, totalWorkouts: 6 });
   });
 });

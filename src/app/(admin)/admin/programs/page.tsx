@@ -2,6 +2,7 @@
 export const dynamic = 'force-dynamic';
 
 import { useState, useEffect } from 'react';
+import { lengthTerse } from '@/lib/programLength';
 import { useRouter } from 'next/navigation';
 import { Plus, Edit2, Trash2, EyeOff, Users, Sparkles, Dumbbell, Crown, Stethoscope, AlertTriangle, ShieldCheck, CheckCircle2, XCircle, HelpCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -276,6 +277,7 @@ export default function ProgramsPage() {
         id: assignModal.id,
         name: assignModal.name,
         weeks: assignModal.weeks,
+        ongoing: (assignModal as { ongoing?: boolean }).ongoing === true,
         daysPerWeek: assignModal.daysPerWeek,
       });
       toast.success(`"${assignModal.name}" assigned to ${u.displayName}`);
@@ -425,7 +427,7 @@ export default function ProgramsPage() {
                     {(p as { targetGender?: string }).targetGender && (p as { targetGender?: string }).targetGender !== 'anyone' && (
                       <Badge variant="muted">{(p as { targetGender?: string }).targetGender}</Badge>
                     )}
-                    <span className="text-xs text-text-tertiary">{p.weeks}w · {p.daysPerWeek}d/wk</span>
+                    <span className="text-xs text-text-tertiary">{lengthTerse(p)} · {p.daysPerWeek}d/wk</span>
                   </div>
                   {/* Capped at a readable measure and allowed two lines. On a
                       wide monitor a single clamped line ran the width of the

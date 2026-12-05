@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { resolveProgram, peekResolvedProgram, enrollInProgram, getMembershipConfig, getAllProgramProgress, skipRestDay } from '@/lib/firestore';
 import { getMockProgram, stripWeekdayPrefix, getScheduleForWeek, getNextSession, getProgramDayProgress } from '@/lib/programs';
+import { isOngoing, lengthLabel } from '@/lib/programLength';
 import { getProgramDayLimit, hasActiveSubscription } from '@/lib/membership';
 import { useFeatureAccess } from '@/lib/useFeatureAccess';
 import { PaywallGate } from '@/components/ui/PaywallGate';
@@ -146,7 +147,10 @@ export default function ProgramDetailPage() {
   const todayDayIndex = nextAbsIdx % scheduleLen; // which slot in the 7-day template
   const currentWeek = Math.floor(nextAbsIdx / scheduleLen); // 0-based week the user is in
   // Use whichever is larger: program's declared weeks or the user's actual progress
-  const totalWeeks = Math.max(program?.weeks || 1, currentWeek + 1);
+  // An ongoing program has no fixed number of weeks: list the week the member
+  // is on (it is the same template every week) rather than a year of copies.
+  const ongoing = isOngoing(program);
+  const totalWeeks = ongoing ? currentWeek + 1 : Math.max(program?.weeks || 1, currentWeek + 1);
   const nextIsLocked = isEnrolled && nextAbsIdx >= dayLimit;
   const dayProgress = isEnrolled && activeProgram ? getProgramDayProgress(program, activeProgram, nextAbsIdx) : null;
 
@@ -157,6 +161,7 @@ export default function ProgramDetailPage() {
   // getScheduleForWeek, same as before.
   const allWeeks: { week: number; days: ProgramDay[] }[] = program
     ? Array.from({ length: totalWeeks }, (_, w) => ({ week: w + 1, days: getScheduleForWeek(program, w + 1) ?? [] }))
+        .filter(({ week }) => !ongoing || week === currentWeek + 1)
     : [];
   const todayDay: ProgramDay | null = nextSession?.day ?? null;
   const isRestToday = isEnrolled && (nextSession?.isRestToday ?? false);
@@ -235,6 +240,7 @@ export default function ProgramDetailPage() {
         name: program.name,
         weeks: program.weeks,
         daysPerWeek: program.daysPerWeek,
+        ongoing: program.ongoing === true,
       }, restart, switchNeeded);
       await refreshProfile();
     } catch (err) {
@@ -342,7 +348,7 @@ export default function ProgramDetailPage() {
             <p className="text-text-secondary text-sm mt-1 whitespace-pre-line">{program.description}</p>
             <div className="flex gap-5 mt-3">
               <span className="flex items-center gap-1 text-xs text-text-tertiary">
-                <Clock className="w-3 h-3" /> {program.weeks} weeks
+                <Clock className="w-3 h-3" /> {lengthLabel(program)}
               </span>
               <span className="flex items-center gap-1 text-xs text-text-tertiary">
                 <Target className="w-3 h-3" /> {program.daysPerWeek} days/week
@@ -363,18 +369,23 @@ export default function ProgramDetailPage() {
                       ? '✓ Program complete'
                       : workedOutToday
                         ? `✓ Day ${Math.max(1, dayProgress.daysDone)} complete · ${completedWorkouts} session${completedWorkouts !== 1 ? 's' : ''}`
-                        : `Day ${dayProgress.dayNumber} of ${dayProgress.totalDays} · ${completedWorkouts} session${completedWorkouts !== 1 ? 's' : ''} done`}
+                        : dayProgress.ongoing
+                          ? `Week ${dayProgress.weekNumber ?? 1} · Day ${dayProgress.dayNumber} · ${completedWorkouts} session${completedWorkouts !== 1 ? 's' : ''} done`
+                          : `Day ${dayProgress.dayNumber} of ${dayProgress.totalDays} · ${completedWorkouts} session${completedWorkouts !== 1 ? 's' : ''} done`}
                   </span>
                   <span className="text-text-tertiary tabular-nums">
-                    {Math.max(0, dayProgress.totalDays - dayProgress.daysDone)} days left
+                    {dayProgress.ongoing ? 'No end date' : `${Math.max(0, dayProgress.totalDays - dayProgress.daysDone)} days left`}
                   </span>
                 </div>
-                <ProgressBar
-                  value={dayProgress.daysDone}
-                  max={dayProgress.totalDays}
-                  color={workedOutToday ? 'success' : 'accent'}
-                  size="sm"
-                />
+                {/* Nothing to fill towards on a program with no end. */}
+                {!dayProgress.ongoing && (
+                  <ProgressBar
+                    value={dayProgress.daysDone}
+                    max={dayProgress.totalDays}
+                    color={workedOutToday ? 'success' : 'accent'}
+                    size="sm"
+                  />
+                )}
               </div>
             )}
           </Card>
@@ -539,7 +550,7 @@ export default function ProgramDetailPage() {
           <div className="wf-rise" style={{ animationDelay: `${0.1}s` }}>
             <div className="flex items-center justify-between mb-3">
               <h2 className="text-base font-bold text-white">
-                {isEnrolled ? `Full Program — ${totalWeeks} Weeks` : 'Weekly Schedule'}
+                {isEnrolled ? (ongoing ? `This Week — Week ${currentWeek + 1}` : `Full Program — ${totalWeeks} Weeks`) : 'Weekly Schedule'}
               </h2>
               {isEnrolled && (
                 <button

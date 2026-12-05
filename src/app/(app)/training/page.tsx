@@ -10,6 +10,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getPrograms, resolveProgram, peekResolvedProgram, getDeletedMockIds, getSystemConfig, getUserCustomPrograms, skipRestDay, peekProgramList, selectPublicPrograms, selectCustomPrograms, invalidateProgramsCache } from '@/lib/firestore';
 import { MOCK_PROGRAMS, stripWeekdayPrefix, getNextSession, getLastTrainingSlotIndex, getProgramDayProgress } from '@/lib/programs';
+import { lengthShort } from '@/lib/programLength';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocalDate } from '@/hooks/useLocalDate';
 import { useFeatureAccess } from '@/lib/useFeatureAccess';
@@ -67,7 +68,7 @@ function ProgramRow({ prog, isActive, saved, locked, index }: {
           </div>
           <p className="tr-card-desc">{prog.description}</p>
           <div className="tr-card-meta">
-            <span><CalendarDays className="w-3.5 h-3.5" aria-hidden />{prog.weeks} wk</span>
+            <span><CalendarDays className="w-3.5 h-3.5" aria-hidden />{lengthShort(prog)}</span>
             <span><BarChart3 className="w-3.5 h-3.5" aria-hidden />{prog.daysPerWeek} d/wk</span>
             <span className={`tr-chip tr-lv-${levelTone[prog.level] ?? 'accent'}`}>{levelTone[prog.level] === 'accent' && <Zap className="w-3 h-3" aria-hidden />}{prog.level}</span>
             {isActive && <span className="tr-chip tr-active">Active<i aria-hidden /></span>}
@@ -347,12 +348,20 @@ export default function TrainingPage() {
                     <p className="text-text-secondary text-sm mt-1">Rest day — recover, or skip it below</p>
                   )}
                 </div>
-                <Ring value={pct / 100} size={64} stroke={6}>
-                  <span className="text-[15px] font-black text-white tabular-nums">{pct}<span className="text-[10px] font-bold text-text-secondary">%</span></span>
-                </Ring>
+                {/* An ongoing program has no percentage: the ring shows the week instead. */}
+                {dayProgress?.ongoing ? (
+                  <Ring value={1} size={64} stroke={6}>
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-text-secondary leading-none block text-center">Week</span>
+                    <span className="text-[15px] font-black text-white tabular-nums leading-tight block text-center">{dayProgress.weekNumber ?? 1}</span>
+                  </Ring>
+                ) : (
+                  <Ring value={pct / 100} size={64} stroke={6}>
+                    <span className="text-[15px] font-black text-white tabular-nums">{pct}<span className="text-[10px] font-bold text-text-secondary">%</span></span>
+                  </Ring>
+                )}
               </div>
               <div className="flex items-center gap-1.5 mt-3 flex-wrap">
-                <Badge variant="accent">{programFinished ? '🎉 Program complete' : `Day ${dayProgress?.dayNumber ?? 1} of ${dayProgress?.totalDays ?? activeProgram.totalWorkouts}`}</Badge>
+                <Badge variant="accent">{programFinished ? '🎉 Program complete' : dayProgress?.ongoing ? `Ongoing · Day ${dayProgress.dayNumber}` : `Day ${dayProgress?.dayNumber ?? 1} of ${dayProgress?.totalDays ?? activeProgram.totalWorkouts}`}</Badge>
                 {!programFinished && (
                   <span className="inline-flex items-center h-6 px-2 rounded-full bg-white/6 text-[11px] font-semibold text-text-secondary tabular-nums">
                     {activeProgram.completedWorkouts} session{activeProgram.completedWorkouts !== 1 ? 's' : ''} done
@@ -387,7 +396,7 @@ export default function TrainingPage() {
                 </div>
               )}
               {/* Still running, next already chosen: one quiet line. */}
-              {!programFinished && nextPlan && dayProgress && (
+              {!programFinished && nextPlan && dayProgress && !dayProgress.ongoing && (
                 <p className="mt-3 inline-flex items-center gap-1.5 text-[11px] text-text-secondary">
                   <span className="w-1.5 h-1.5 rounded-full bg-accent shadow-[0_0_8px_rgb(var(--accent-rgb)/0.9)]" />
                   {planLine(nextPlan, dayProgress.totalDays)}

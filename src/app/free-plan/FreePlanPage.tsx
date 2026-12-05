@@ -22,7 +22,7 @@ type Loaded = {
   cfg: Record<string, unknown> | null;
   plan: FreePlanConfig;
   offer: NonNullable<ReturnType<typeof findOffer>>;
-  program: Pick<Program, 'id' | 'name' | 'description' | 'weeks' | 'daysPerWeek' | 'level' | 'imageUrl' | 'goal' | 'recommendedForGoals'>;
+  program: Pick<Program, 'id' | 'name' | 'description' | 'weeks' | 'ongoing' | 'daysPerWeek' | 'level' | 'imageUrl' | 'goal' | 'recommendedForGoals'>;
   copy: { headline: string; subheadline: string };
 };
 
@@ -83,6 +83,7 @@ export async function FreePlanPage({ programId }: { programId?: string }) {
             name: program.name,
             description: program.description,
             weeks: program.weeks,
+            ongoing: program.ongoing === true,
             daysPerWeek: program.daysPerWeek,
             level: program.level,
             imageUrl: program.imageUrl ?? null,

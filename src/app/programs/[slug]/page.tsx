@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { lengthLabel } from '@/lib/programLength';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { Dumbbell, Check, Lock, Users } from 'lucide-react';
@@ -100,7 +101,8 @@ export default async function ProgramPage({
       hasCourseInstance: {
         '@type': 'CourseInstance',
         courseMode: 'online',
-        courseWorkload: `P${program.weeks}W`,
+        // No workload for a program with no end date.
+        ...(program.ongoing === true ? {} : { courseWorkload: `P${program.weeks}W` }),
       },
     },
     {
@@ -291,7 +293,7 @@ export default async function ProgramPage({
               <div className="px-6 py-5 border-b border-white/8 flex items-center gap-3">
                 <Lock className="w-4 h-4 text-accent shrink-0" />
                 <p className="text-sm font-bold text-white">
-                  {m.totalSessions} sessions, written and ordered
+                  {m.ongoing ? 'Every session, written and ordered' : `${m.totalSessions} sessions, written and ordered`}
                 </p>
               </div>
               <div className="px-6 py-5">
@@ -349,7 +351,7 @@ export default async function ProgramPage({
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(245,166,35,0.16),transparent_60%)]" />
             <div className="relative">
               <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-accent">
-                {program.weeks} weeks · {m.totalSessions} sessions
+                {lengthLabel(program)} · {m.sessionsLine}
               </p>
               <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight mt-4">
                 Start the first one today.

@@ -62,6 +62,7 @@ export async function POST(req: NextRequest) {
       programId: pick.program.id,
       programName: pick.program.name,
       weeks: pick.program.weeks,
+      ...(pick.program.ongoing === true ? { ongoing: true } : {}),
       daysPerWeek: pick.program.daysPerWeek,
       forProgramId: active.programId,
       decidedAt: FieldValue.serverTimestamp(),

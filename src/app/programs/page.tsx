@@ -73,8 +73,10 @@ export default async function ProgramsIndexPage() {
   ]);
   const navPrograms = programs.map((p) => ({ name: p.name, slug: p.slug }));
 
-  const totalSessions = programs.reduce((n, p) => n + p.weeks * p.daysPerWeek, 0);
-  const totalWeeks = programs.reduce((n, p) => n + p.weeks, 0);
+  // Programs with no end date have no length to add to these totals.
+  const fixed = programs.filter((p) => p.ongoing !== true);
+  const totalSessions = fixed.reduce((n, p) => n + p.weeks * p.daysPerWeek, 0);
+  const totalWeeks = fixed.reduce((n, p) => n + p.weeks, 0);
 
   const grouped = GOAL_ORDER
     .map((goal) => ({ goal, meta: GOAL_META[goal], items: programs.filter((p) => p.goal === goal) }))

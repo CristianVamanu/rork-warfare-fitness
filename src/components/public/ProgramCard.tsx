@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { isOngoing, lengthAndDays } from '@/lib/programLength';
 import { Anchor, Mountain, Compass, Shield, Swords, Footprints, Waves, LifeBuoy, Dumbbell } from 'lucide-react';
 
 /**
@@ -36,6 +37,7 @@ export interface ProgramCardData {
   level: string;
   goal: string;
   weeks: number;
+  ongoing?: boolean;
   daysPerWeek: number;
   imageUrl?: string | null;
 }
@@ -55,9 +57,9 @@ export function ProgramCard({ p, wide = false }: { p: ProgramCardData; wide?: bo
   const badge = PROGRAM_BADGE[p.id];
   const level = p.level.charAt(0).toUpperCase() + p.level.slice(1);
   const stats: [string, string][] = [
-    ['Duration', `${p.weeks} weeks, ${p.weeks >= 8 ? 'phased' : 'one block'}`],
+    ['Duration', isOngoing(p) ? 'Ongoing, one repeating week' : `${p.weeks} weeks, ${p.weeks >= 8 ? 'phased' : 'one block'}`],
     ['Sessions', `${p.daysPerWeek} a week, rest days kept`],
-    ['Total', `${p.weeks * p.daysPerWeek} workouts, ${level.toLowerCase()}`],
+    ['Total', isOngoing(p) ? `No end date, ${level.toLowerCase()}` : `${p.weeks * p.daysPerWeek} workouts, ${level.toLowerCase()}`],
   ];
 
   // One surface for both layouts — the free-plan card: ember wash, dot
@@ -90,7 +92,7 @@ export function ProgramCard({ p, wide = false }: { p: ProgramCardData; wide?: bo
           </div>
           <div className="min-w-0">
             <h3 className={`${wide ? 'text-xl' : 'text-lg'} font-black text-white leading-tight group-hover:text-accent transition-colors`}>{p.name}</h3>
-            <p className="text-[12px] text-text-tertiary mt-1">{p.weeks} weeks · {p.daysPerWeek} days a week · {level}</p>
+            <p className="text-[12px] text-text-tertiary mt-1">{lengthAndDays(p)} · {level}</p>
           </div>
         </div>
         <p className={`text-[13px] text-text-secondary leading-relaxed mt-3 flex-1 ${wide ? 'line-clamp-6' : 'line-clamp-4'}`}>{p.description}</p>

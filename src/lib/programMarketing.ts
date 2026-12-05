@@ -172,6 +172,10 @@ export interface ProgramMarketing {
   equipment: string[];
   commitment: string;
   totalSessions: number;
+  /** No end date (Program.ongoing): totalSessions is then one week's worth, and nothing quotes a length. */
+  ongoing: boolean;
+  /** "48 sessions" · "6 sessions a week" — the one line pages print about volume. */
+  sessionsLine: string;
   includes: string[];
   faq: ProgramFaq[];
 }
@@ -211,8 +215,12 @@ export function buildProgramMarketing(p: Program, trialDisclosure?: string, memb
   const schedule = scheduleOf(p);
   const trainingDays = schedule.filter((d) => !d.isRest).length || p.daysPerWeek;
   const restDays = Math.max(0, 7 - trainingDays);
-  const totalSessions = p.weeks * p.daysPerWeek;
-  const paceWeeks = memberDays && memberDays > 0 && memberDays !== p.daysPerWeek
+  const ongoing = p.ongoing === true;
+  // An ongoing program has no total: this is then just one week's sessions,
+  // and every sentence below that would quote a length has its own wording.
+  const totalSessions = ongoing ? p.daysPerWeek : p.weeks * p.daysPerWeek;
+  const sessionsLine = ongoing ? `${p.daysPerWeek} sessions a week` : `${totalSessions} sessions`;
+  const paceWeeks = !ongoing && memberDays && memberDays > 0 && memberDays !== p.daysPerWeek
     ? Math.round(totalSessions / memberDays)
     : null;
   const goalLabel = GOAL_LABEL[p.goal] ?? 'Fitness';
@@ -232,13 +240,17 @@ export function buildProgramMarketing(p: Program, trialDisclosure?: string, memb
 
   const commitment = paceWeeks
     ? `${totalSessions} sessions, written as ${p.daysPerWeek} a week. At your ${memberDays} a week that's about ${paceWeeks} weeks — the program moves session by session, not by the calendar.`
-    : `${p.daysPerWeek} sessions a week for ${p.weeks} weeks — ${totalSessions} in total.`;
+    : ongoing
+      ? `${p.daysPerWeek} sessions a week, one week that repeats. No end date: you run it for as long as it keeps working.`
+      : `${p.daysPerWeek} sessions a week for ${p.weeks} weeks — ${totalSessions} in total.`;
 
   const faq: ProgramFaq[] = [
     {
       q: `How long is ${p.name}?`,
-      a: `${p.weeks} weeks, training ${p.daysPerWeek} days a week — ${totalSessions} sessions in total.` +
-         (phases.length ? ` It runs in ${phases.length} phases, each building on the one before it.` : ''),
+      a: ongoing
+        ? `It has no end date. One week of ${p.daysPerWeek} training days repeats, and the weights move up as you log them, for as long as you stay on it.`
+        : `${p.weeks} weeks, training ${p.daysPerWeek} days a week — ${totalSessions} sessions in total.` +
+          (phases.length ? ` It runs in ${phases.length} phases, each building on the one before it.` : ''),
     },
     {
       q: 'What equipment do I need?',
@@ -263,19 +275,24 @@ export function buildProgramMarketing(p: Program, trialDisclosure?: string, memb
   ];
 
   return {
-    seoTitle: `${p.name} — ${p.weeks}-Week ${goalLabel} Program`,
+    seoTitle: ongoing ? `${p.name} — Ongoing ${goalLabel} Program` : `${p.name} — ${p.weeks}-Week ${goalLabel} Program`,
     seoDescription:
-      `${p.name}: a ${p.weeks}-week ${goalLabel.toLowerCase()} program, ${p.daysPerWeek} days a week. ` +
-      `${LEVEL_LABEL[p.level]} level, ${totalSessions} coached sessions with progression built in. Start free.`,
+      (ongoing
+        ? `${p.name}: an ongoing ${goalLabel.toLowerCase()} program, ${p.daysPerWeek} days a week. ` +
+          `${LEVEL_LABEL[p.level]} level, one repeating week with progression built in. Start free.`
+        : `${p.name}: a ${p.weeks}-week ${goalLabel.toLowerCase()} program, ${p.daysPerWeek} days a week. ` +
+          `${LEVEL_LABEL[p.level]} level, ${totalSessions} coached sessions with progression built in. Start free.`),
     headline: p.name,
     eyebrow: `${LEVEL_LABEL[p.level]} · ${goalLabel}`,
     hook: programHook(p.description, goalCopy.hook),
     subheadline:
-      `${p.weeks} weeks. ${p.daysPerWeek} days a week. ${totalSessions} sessions, each one written, ordered and progressed for you.`,
+      ongoing
+        ? `No end date. ${p.daysPerWeek} days a week. Every session written, ordered and progressed for you.`
+        : `${p.weeks} weeks. ${p.daysPerWeek} days a week. ${totalSessions} sessions, each one written, ordered and progressed for you.`,
     stats: [
-      { label: 'Length', value: `${p.weeks} weeks` },
+      { label: 'Length', value: ongoing ? 'Ongoing' : `${p.weeks} weeks` },
       { label: 'Frequency', value: `${p.daysPerWeek}×/week` },
-      { label: 'Sessions', value: `${totalSessions}` },
+      { label: 'Sessions', value: ongoing ? `${p.daysPerWeek}/week` : `${totalSessions}` },
       { label: 'Level', value: LEVEL_LABEL[p.level] },
     ],
     whoFor: p.description,
@@ -293,6 +310,8 @@ export function buildProgramMarketing(p: Program, trialDisclosure?: string, memb
     equipment,
     commitment,
     totalSessions,
+    ongoing,
+    sessionsLine,
     includes: [
       'Every session written out in full, in order, ready to follow',
       'Progression handled for you — load and volume move as the weeks do',

@@ -925,7 +925,7 @@ const DRIP_APP_LINES: { title: string; text: string }[] = [
 export function dripEmailHtml(opts: {
   brand: EmailBrand;
   appUrl: string;
-  program: { id: string; name: string; weeks: number; daysPerWeek: number };
+  program: { id: string; name: string; weeks: number; daysPerWeek: number; ongoing?: boolean };
   dayNumber: number;
   totalDays: number;
   session: { label: string; isRest: boolean; exercises: { name: string; sets: number; reps: number | string; restSeconds?: number; notes?: string }[] };
@@ -975,7 +975,7 @@ export function dripEmailHtml(opts: {
     ${appBlock}
     ${isLast
       ? `<h2 style="margin:26px 0 8px;font-size:18px;line-height:1.3;color:#2B1B12;">Where you stand</h2>
-         <p style="margin:0 0 12px;font-size:15px;line-height:1.55;color:#5E5148;">You have finished ${weeksDone === 1 ? 'week one' : `${weeksDone} weeks`} of a ${program.weeks}-week program, on paper, with no one tracking it. That is the hardest way to do it, and you did it. Everything from here changes: the loads move with your numbers, the phases change every four weeks, the PT log shows the gap closing. Your place in the program starts exactly where this week left off. ${escapeHtml(offer.disclosure)}</p>
+         <p style="margin:0 0 12px;font-size:15px;line-height:1.55;color:#5E5148;">You have finished ${weeksDone === 1 ? 'week one' : `${weeksDone} weeks`} of ${program.ongoing === true ? 'an ongoing program' : `a ${program.weeks}-week program`}, on paper, with no one tracking it. That is the hardest way to do it, and you did it. Everything from here changes: the loads move with your numbers, ${program.ongoing === true ? '' : 'the phases change every four weeks, '}the PT log shows the gap closing. Your place in the program starts exactly where this week left off. ${escapeHtml(offer.disclosure)}</p>
          ${button(escapeHtml(offer.ctaLabel), joinUrl)}
          <p style="margin:14px 0 0;font-size:13px;line-height:1.5;color:#8A7B6F;">Not for you? That is fine. This was the last email unless you asked for the tips.</p>`
       : `<p style="margin:20px 0 0;font-size:13px;line-height:1.5;color:#8A7B6F;">Day ${dayNumber + 1} lands tomorrow morning. Want the app doing this instead of your notebook? ${escapeHtml(offer.disclosure)}</p>

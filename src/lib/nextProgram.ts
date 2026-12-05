@@ -42,6 +42,7 @@ export function shouldPlanNext(args: {
 }): boolean {
   const { activeProgramId, pct, finished, plan } = args;
   if (!activeProgramId) return false;
+  // (An ongoing program reports pct 0 and never finishes, so it never plans a next one.)
   if (!finished && pct < PLAN_AT_PCT) return false;
   return plan?.forProgramId !== activeProgramId;
 }

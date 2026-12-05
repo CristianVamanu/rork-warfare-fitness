@@ -69,7 +69,7 @@ export interface ActiveProgram {
   startDate?: string;              // ISO 'YYYY-MM-DD' (legacy)
   programStartDate?: string;       // Full ISO timestamp (new)
   completedWorkouts: number;
-  totalWorkouts: number;           // weeks × daysPerWeek
+  totalWorkouts: number;           // training days in the whole program; 0 for an ongoing program (no end)
   lastCompletedDayIndex?: number;  // absolute day index (0-based) of the last non-repeated day completed
 }
 
@@ -919,6 +919,13 @@ export interface Program {
   level: 'beginner' | 'intermediate' | 'advanced';
   goal: 'strength' | 'hypertrophy' | 'endurance' | 'weight-loss' | 'general';
   weeks: number;
+  /**
+   * No end date: the one weekly template repeats for as long as the member
+   * stays on it. It never completes and shows no "Day X of Y". `weeks` still
+   * holds a number for older code but is not a length; read the length
+   * through lib/programLength. Not combined with `phases`.
+   */
+  ongoing?: boolean;
   daysPerWeek: number;
   exercises: Exercise[];  // flat fallback list used by session page
   schedule?: ProgramDay[]; // 7-element Mon–Sun weekly pattern (index 0 = Monday); phases[0]'s schedule when phases are used
@@ -1005,6 +1012,8 @@ export interface NextProgramPlan {
   programId: string;
   programName: string;
   weeks: number;
+  /** The next program has no end date (see Program.ongoing). */
+  ongoing?: boolean;
   daysPerWeek: number;
   forProgramId: string;
   decidedAt: unknown;

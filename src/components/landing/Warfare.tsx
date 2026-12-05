@@ -14,6 +14,7 @@
  */
 
 import Link from 'next/link';
+import { lengthLabel } from '@/lib/programLength';
 import {
   ArrowRight, ChevronRight, ChevronDown, Check, Play, ShieldCheck, Dumbbell, BarChart3, Target, Zap, Trophy, Apple, TrendingUp, PlayCircle, CalendarCheck, Flame, Users,
 } from 'lucide-react';
@@ -301,7 +302,7 @@ export function WxGuarantee({ trialDays, noCard }: { trialDays: number; noCard: 
   );
 }
 
-export interface WxProgram { id: string; name: string; description: string; level: string; weeks: number; daysPerWeek: number; imageUrl: string | null }
+export interface WxProgram { id: string; name: string; description: string; level: string; weeks: number; ongoing?: boolean; daysPerWeek: number; imageUrl: string | null }
 
 /** The first full sentence, or a clean cut near 120 characters. */
 const shortDesc = (d: string) => { const s = d.match(/^.{20,140}?[.!?](\s|$)/)?.[0]?.trim(); return s ?? (d.length > 120 ? d.slice(0, d.lastIndexOf(' ', 120)) + '…' : d); };
@@ -331,7 +332,7 @@ export function WxPlans({ programs, onOpen }: { programs: WxProgram[]; onOpen: (
         </div>
         <p className="wx-plan-desc">{shortDesc(p.description)}</p>
         <ul>
-          <li><CalendarCheck aria-hidden /> {p.daysPerWeek} workouts a week · {p.weeks} weeks</li>
+          <li><CalendarCheck aria-hidden /> {p.daysPerWeek} workouts a week · {lengthLabel(p)}</li>
           <li><TrendingUp aria-hidden /> Weights go up when you&apos;re ready</li>
           <li><Trophy aria-hidden /> Nutrition targets included</li>
         </ul>

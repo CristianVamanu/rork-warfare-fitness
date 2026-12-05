@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { isOngoing, lengthAndDays } from '@/lib/programLength';
 import Link from 'next/link';
 import { ArrowRight, Check, ChevronDown, Mail } from 'lucide-react';
 
@@ -23,7 +24,7 @@ export function FreePlanClient({
   headline: string;
   subheadline: string;
   days: number;
-  program: { id: string; name: string; description: string; weeks: number; daysPerWeek: number; level: string; imageUrl: string | null };
+  program: { id: string; name: string; description: string; weeks: number; ongoing?: boolean; daysPerWeek: number; level: string; imageUrl: string | null };
   /** The other programs on offer, for the picker under the form. */
   others: { id: string; name: string; path: string }[];
 }) {
@@ -161,7 +162,7 @@ export function FreePlanClient({
             <div className="min-w-0">
               <p className="text-lg font-black text-white leading-tight">{program.name}</p>
               <p className="text-[12px] text-text-tertiary mt-1">
-                {program.weeks} weeks · {program.daysPerWeek} days a week · {levelLabel}
+                {lengthAndDays(program)} · {levelLabel}
               </p>
             </div>
           </div>
@@ -176,7 +177,7 @@ export function FreePlanClient({
             {[
               ['Real sessions', 'Sets, reps, rest — the actual week one'],
               ['One a morning', 'Nothing to plan or decide'],
-              ['Then decide', `Keep going with all ${program.weeks} weeks, or don't`],
+              ['Then decide', isOngoing(program) ? "Keep going for as long as you like, or don't" : `Keep going with all ${program.weeks} weeks, or don't`],
             ].map(([t, s]) => (
               <div key={t} className="rounded-xl border border-white/10 bg-black/25 p-3">
                 <p className="text-[12px] font-bold text-white leading-tight">{t}</p>

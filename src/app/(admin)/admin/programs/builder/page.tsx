@@ -13,6 +13,7 @@ import {
   matchExercisesToVideos, getExerciseVideos, getSystemConfig, saveExerciseVideo,
 } from '@/lib/firestore';
 import { getMockProgram, absoluteDayNumber, phaseDayOccurrences, MOCK_PROGRAMS } from '@/lib/programs';
+import { lengthShort, ongoingProblem, storedWeeks } from '@/lib/programLength';
 import { parseDistance } from '@/lib/distance';
 import { uploadVideo, resolveStorageProvider } from '@/lib/uploadVideo';
 import { extractVideoThumbnail } from '@/lib/videoThumbnail';
@@ -77,6 +78,8 @@ interface BProg {
   level: 'beginner' | 'intermediate' | 'advanced';
   goal: 'strength' | 'hypertrophy' | 'endurance' | 'weight-loss' | 'general';
   weeks: number;
+  /** No end date: the one weekly template repeats for as long as the member stays on it. */
+  ongoing: boolean;
   daysPerWeek: number;
   visibility: 'public' | 'coaching';
   targetGender: 'male' | 'female' | 'anyone';
@@ -137,7 +140,7 @@ function blankEx(): BEx {
 function emptyProg(): BProg {
   return {
     name: '', description: '', level: 'intermediate', goal: 'hypertrophy',
-    weeks: 8, daysPerWeek: 4, visibility: 'public', targetGender: 'anyone', suitableEquipment: [], priorityPick: false, recommendedForGoals: [], ageBrackets: [], imageUrl: '', nextProgramId: '',
+    weeks: 8, ongoing: false, daysPerWeek: 4, visibility: 'public', targetGender: 'anyone', suitableEquipment: [], priorityPick: false, recommendedForGoals: [], ageBrackets: [], imageUrl: '', nextProgramId: '',
     schedule: [blankDay('Push Day'), blankDay('Pull Day'), blankDay('Legs'), restDay(), blankDay('Upper Body'), restDay(), restDay()],
     phases: [],
   };
@@ -254,12 +257,12 @@ function BuilderInner() {
   const [prog, setProg] = useState<BProg>(emptyProg());
   // Every program that could follow this one: the admin's own plus the seed
   // library, de-duplicated by id (an edited seed lives under the same id).
-  const [sequelOptions, setSequelOptions] = useState<{ id: string; name: string; level: string; weeks: number }[]>([]);
+  const [sequelOptions, setSequelOptions] = useState<{ id: string; name: string; level: string; weeks: number; ongoing?: boolean }[]>([]);
   useEffect(() => {
     getPrograms().then((list) => {
-      const seen = new Map<string, { id: string; name: string; level: string; weeks: number }>();
-      for (const p of [...(list as { id: string; name: string; level: string; weeks: number }[]), ...MOCK_PROGRAMS]) {
-        if (!seen.has(p.id)) seen.set(p.id, { id: p.id, name: p.name, level: p.level, weeks: p.weeks });
+      const seen = new Map<string, { id: string; name: string; level: string; weeks: number; ongoing?: boolean }>();
+      for (const p of [...(list as { id: string; name: string; level: string; weeks: number; ongoing?: boolean }[]), ...MOCK_PROGRAMS]) {
+        if (!seen.has(p.id)) seen.set(p.id, { id: p.id, name: p.name, level: p.level, weeks: p.weeks, ongoing: p.ongoing === true });
       }
       setSequelOptions([...seen.values()].sort((a, b) => a.name.localeCompare(b.name)));
     }).catch(() => setSequelOptions(MOCK_PROGRAMS.map((p) => ({ id: p.id, name: p.name, level: p.level, weeks: p.weeks }))));
@@ -293,7 +296,9 @@ function BuilderInner() {
   const phaseStartWeek = prog.phases.length > 0 ? (prog.phases[activePhase]?.startWeek ?? 1) : 1;
   const phaseEndWeek = prog.phases.length > 0
     ? (prog.phases[activePhase]?.endWeek ?? phaseStartWeek)
-    : Math.max(1, prog.weeks);
+    // An ongoing program has no last week: one week on screen, and the
+    // hint under the day says it repeats every week (no list of days).
+    : prog.ongoing ? 1 : Math.max(1, prog.weeks);
   const slotLen = activeSchedule.length || 7;
   const dayNumberFor = (slot: number) => absoluteDayNumber(phaseStartWeek, slot, slotLen);
   /** Every absolute day this one slot covers — a phase spanning 3 weeks repeats it 3 times. */
@@ -413,7 +418,7 @@ function BuilderInner() {
   // the seed version everywhere it's looked up.
   interface LoadedProgram {
     name: string; description: string; level: BProg['level']; goal: BProg['goal'];
-    weeks: number; daysPerWeek: number; visibility?: string; targetGender?: BProg['targetGender']; imageUrl?: string;
+    weeks: number; ongoing?: boolean; daysPerWeek: number; visibility?: string; targetGender?: BProg['targetGender']; imageUrl?: string;
     suitableEquipment?: BProg['suitableEquipment']; priorityPick?: boolean;
     recommendedForGoals?: FitnessGoal[];
     ageBrackets?: AgeBracket[];
@@ -483,6 +488,7 @@ function BuilderInner() {
           level: program.level,
           goal: program.goal,
           weeks: program.weeks,
+          ongoing: program.ongoing === true,
           daysPerWeek: program.daysPerWeek,
           visibility: (program.visibility as 'public' | 'coaching') ?? 'public',
           targetGender: program.targetGender ?? 'anyone',
@@ -659,6 +665,7 @@ function BuilderInner() {
         level: p.level || 'intermediate',
         goal: p.goal || 'general',
         weeks: p.weeks || 8,
+        ongoing: false,
         daysPerWeek: p.daysPerWeek || 4,
         visibility: 'public',
         suitableEquipment: p.suitableEquipment ?? [],
@@ -693,6 +700,8 @@ function BuilderInner() {
     // silently picks first-match/last-phase for overlapping or gapped
     // ranges, so bad ranges wouldn't crash anything but WOULD quietly train
     // users on the wrong week's schedule with no warning to anyone.
+    const ongoingIssue = ongoingProblem(prog);
+    if (ongoingIssue) { toast.error(ongoingIssue); return; }
     if (prog.phases.length > 0) {
       const sorted = [...prog.phases].sort((a, b) => a.startWeek - b.startWeek);
       for (const p of sorted) {
@@ -742,6 +751,10 @@ function BuilderInner() {
         // Empty means 'no sequel'. Written as null so it clears an old
         // value on save (stripUndefinedDeep would drop undefined and keep it).
         nextProgramId: prog.nextProgramId || null,
+        // An ongoing program has no length. `weeks` keeps a valid number for
+        // code that predates the flag; nothing shows it (see lib/programLength).
+        ongoing: prog.ongoing,
+        weeks: storedWeeks(prog),
         schedule: prog.phases.length > 0 ? prog.phases[0].schedule : prog.schedule,
         // A 1-to-1 coaching program is never public, published or not: public
         // is what puts a program in front of the quiz matcher and the library.
@@ -774,7 +787,7 @@ function BuilderInner() {
     if (!savedId || !prog.name) { toast.error('Save the program first'); return; }
     setAssigning(u.id);
     try {
-      await enrollInProgram(u.id, { id: savedId, name: prog.name, weeks: prog.weeks, daysPerWeek: prog.daysPerWeek });
+      await enrollInProgram(u.id, { id: savedId, name: prog.name, weeks: storedWeeks(prog), daysPerWeek: prog.daysPerWeek, ongoing: prog.ongoing });
       toast.success(`"${prog.name}" assigned to ${u.displayName}`);
       setUsers(prev => prev.map(x => x.id === u.id ? { ...x, activeProgram: { programName: prog.name } } : x));
     } catch { toast.error('Failed to assign'); }
@@ -1217,7 +1230,7 @@ function BuilderInner() {
             >
               <option value="">Let the app decide (one level up, same goal)</option>
               {sequelOptions.filter(o => o.id !== programId).map(o => (
-                <option key={o.id} value={o.id}>{o.name} · {o.level} · {o.weeks} wks</option>
+                <option key={o.id} value={o.id}>{o.name} · {o.level} · {lengthShort(o)}</option>
               ))}
             </select>
             <p className="text-[11px] text-text-tertiary mt-1.5 leading-relaxed">
@@ -1228,12 +1241,39 @@ function BuilderInner() {
           </div>
           <div>
             <label className="text-xs text-text-secondary mb-1 block">Duration (weeks)</label>
-            <NumField value={prog.weeks} min={1} max={52} onCommit={n => setProg(s => ({ ...s, weeks: n }))} />
+            {prog.ongoing ? (
+              <div data-testid="duration-ongoing" className="w-full bg-surface border border-white/10 rounded-xl px-3 py-2.5 text-text-secondary text-sm">No end date</div>
+            ) : (
+              <NumField value={prog.weeks} min={1} max={52} onCommit={n => setProg(s => ({ ...s, weeks: n }))} />
+            )}
           </div>
           <div>
             <label className="text-xs text-text-secondary mb-1 block">Days per week</label>
             <NumField value={prog.daysPerWeek} min={1} max={7} onCommit={n => setProg(s => ({ ...s, daysPerWeek: n }))} />
           </div>
+        </div>
+        <div>
+          <label className="flex items-start gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              data-testid="ongoing-toggle"
+              checked={prog.ongoing}
+              onChange={e => {
+                const on = e.target.checked;
+                if (on && prog.phases.length > 0) { toast.error('Remove the phases first: an ongoing program repeats one week.'); return; }
+                setProg(s => ({ ...s, ongoing: on }));
+              }}
+              className="mt-0.5 w-4 h-4 accent-[rgb(var(--accent-rgb))]"
+            />
+            <span>
+              <span className="text-sm font-medium text-white block">Ongoing program (no end date)</span>
+              <span className="text-[11px] text-text-tertiary leading-relaxed block mt-0.5">
+                The week below repeats for as long as the member stays on it. It never shows &quot;Day X of Y&quot; or
+                &quot;Program complete&quot;, and the weight suggestions keep building on what they log. It cannot be split
+                into phases, and &quot;Next in sequence&quot; is not used because it never finishes.
+              </span>
+            </span>
+          </label>
         </div>
         <div>
           <label className="text-xs text-text-secondary mb-2 block">Visibility</label>
@@ -1264,7 +1304,7 @@ function BuilderInner() {
       <Card className="p-5">
         <div className="flex items-center justify-between mb-1">
           <h2 className="text-sm font-bold text-white">Weekly Schedule</h2>
-          {prog.phases.length === 0 && prog.weeks > 4 && (
+          {prog.phases.length === 0 && prog.weeks > 4 && !prog.ongoing && (
             <button onClick={addPhase} className="text-xs text-accent hover:underline flex items-center gap-1">
               <Plus className="w-3 h-3" /> Split into phases
             </button>
@@ -1272,7 +1312,9 @@ function BuilderInner() {
         </div>
         <p className="text-xs text-text-tertiary mb-4">
           {prog.phases.length === 0
-            ? `This one 7-day template repeats for all ${prog.weeks} weeks. Split it into phases if exercises should change partway through (e.g. week 5 onward).`
+            ? prog.ongoing
+              ? 'This one 7-day template repeats every week with no end date.'
+              : `This one 7-day template repeats for all ${prog.weeks} weeks. Split it into phases if exercises should change partway through (e.g. week 5 onward).`
             : 'Each phase below has its own 7-day template for its week range — exercises can be completely different from one phase to the next.'}
         </p>
 
@@ -1371,6 +1413,9 @@ function BuilderInner() {
                 : ''}
               Day {dayNumberFor(activeDay)}
             </span>
+            {prog.ongoing && prog.phases.length === 0 && (
+              <span className="text-[11px] text-text-tertiary">repeats every week, with no end date</span>
+            )}
             {dayRepeatsFor(activeDay).length > 1 && (
               <span className="text-[11px] text-text-tertiary">
                 repeats weeks {phaseStartWeek}–{phaseEndWeek} — also day

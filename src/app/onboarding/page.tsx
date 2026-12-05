@@ -293,7 +293,7 @@ function OnboardingPageInner() {
   const [status, setStatus] = useState<'idle' | 'generating' | 'saving' | 'done'>('idle');
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
-  const [revealProgram, setRevealProgram] = useState<{ name: string; description: string; weeks: number; daysPerWeek: number; marketing?: ProgramMarketing } | null>(null);
+  const [revealProgram, setRevealProgram] = useState<{ name: string; description: string; weeks: number; ongoing?: boolean; daysPerWeek: number; marketing?: ProgramMarketing } | null>(null);
   const [revealNutrition, setRevealNutrition] = useState<(NutritionTargets & { goalLabel: string; rationale: string }) | null>(null);
   const [revealTimeline, setRevealTimeline] = useState<WeightGoalTimeline | null>(null);
   // Snapshots taken once, at mount — whether this visitor already answered
@@ -778,7 +778,7 @@ function OnboardingPageInner() {
       // match against the seed library if the request itself fails, so
       // onboarding never blocks a new user from finishing.
       const programTask = (async () => {
-        let program: { id: string; name: string; description: string; weeks: number; daysPerWeek: number; marketing?: ProgramMarketing } | null = null;
+        let program: { id: string; name: string; description: string; weeks: number; ongoing?: boolean; daysPerWeek: number; marketing?: ProgramMarketing } | null = null;
 
         // If this visitor picked a specific program on the landing page's
         // catalog, honor that choice as-is instead of letting the AI matcher
@@ -789,7 +789,7 @@ function OnboardingPageInner() {
             // A 1-to-1 coaching program cannot be picked through a link:
             // fall through to the normal match instead.
             if (resolved && !isCoachingProgram(resolved)) {
-              program = { id: resolved.id, name: resolved.name, description: resolved.description, weeks: resolved.weeks, daysPerWeek: resolved.daysPerWeek, marketing: buildProgramMarketing(resolved) };
+              program = { id: resolved.id, name: resolved.name, description: resolved.description, weeks: resolved.weeks, ongoing: resolved.ongoing === true, daysPerWeek: resolved.daysPerWeek, marketing: buildProgramMarketing(resolved) };
             }
           } catch {
             // fall through to AI matching / local fallback below
@@ -826,13 +826,13 @@ function OnboardingPageInner() {
             program = top;
           } catch {
             const seed = fallbackRecommendProgram(timeline?.weeksToGoal ?? undefined);
-            program = { id: seed.id, name: seed.name, description: seed.description, weeks: seed.weeks, daysPerWeek: seed.daysPerWeek, marketing: buildProgramMarketing(seed) };
+            program = { id: seed.id, name: seed.name, description: seed.description, weeks: seed.weeks, ongoing: seed.ongoing === true, daysPerWeek: seed.daysPerWeek, marketing: buildProgramMarketing(seed) };
           }
         }
         const finalProgram = program!;
         try {
           await enrollInProgram(activeUser.uid, {
-            id: finalProgram.id, name: finalProgram.name, weeks: finalProgram.weeks, daysPerWeek: finalProgram.daysPerWeek,
+            id: finalProgram.id, name: finalProgram.name, weeks: finalProgram.weeks, daysPerWeek: finalProgram.daysPerWeek, ongoing: finalProgram.ongoing === true,
           });
           setRevealProgram(finalProgram);
         } catch (err) {
@@ -1246,8 +1246,9 @@ function OnboardingPageInner() {
                     <p className="text-text-secondary text-sm leading-relaxed">{revealProgram.description.split('\n')[0]}</p>
                     <div className="grid grid-cols-2 gap-2.5 mt-4">
                       <div className="rounded-xl bg-white/[0.04] border border-white/8 px-3 py-2.5">
-                        <p className="text-[17px] font-black text-white tabular-nums">{revealProgram.weeks}</p>
-                        <p className="text-[10px] uppercase tracking-[0.12em] text-text-tertiary mt-1">Weeks</p>
+                        {/* An ongoing program has no week count to show. */}
+                        <p className="text-[17px] font-black text-white tabular-nums">{revealProgram.ongoing ? 'Ongoing' : revealProgram.weeks}</p>
+                        <p className="text-[10px] uppercase tracking-[0.12em] text-text-tertiary mt-1">{revealProgram.ongoing ? 'No end date' : 'Weeks'}</p>
                       </div>
                       <div className="rounded-xl bg-white/[0.04] border border-white/8 px-3 py-2.5">
                         <p className="text-[17px] font-black text-white tabular-nums">{revealProgram.daysPerWeek}</p>

@@ -45,6 +45,8 @@ export interface MatchedProgram {
   name: string;
   description: string;
   weeks: number;
+  /** No end date (Program.ongoing); `weeks` is then not a length. */
+  ongoing?: boolean;
   daysPerWeek: number;
   marketing: ProgramMarketing;
   /** Why it does not suit the answers given ("Needs a full gym"), when it does not. */
@@ -130,6 +132,7 @@ export async function matchProgram(answers: MatchAnswers): Promise<MatchedProgra
     name: p.name,
     description: p.description,
     weeks: p.weeks,
+    ...(p.ongoing === true ? { ongoing: true } : {}),
     daysPerWeek: p.daysPerWeek,
     marketing: buildProgramMarketing(p, undefined, trainingDays),
     goalMatches: programServesGoal(p, goal),

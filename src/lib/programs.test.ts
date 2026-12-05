@@ -285,3 +285,44 @@ describe('getProgramDayProgress — progress counted in days, rest days included
     expect(getProgramDayProgress(null, { completedWorkouts: 0, totalWorkouts: 0 }, 0)).toMatchObject({ pct: 0, totalDays: 0, finished: false });
   });
 });
+
+describe('ongoing programs — one week that repeats with no end', () => {
+  // `standard` is 4 weeks of A,B,rest,C,rest,D,rest. The same program marked ongoing.
+  const ongoing = { ...standard, ongoing: true, weeks: 52 };
+
+  it('has no total, so nothing can ever be finished against it', () => {
+    expect(getTotalTrainingDays(ongoing)).toBe(0);
+    expect(getTotalTrainingDays(standard)).toBe(16); // unchanged for a fixed program
+  });
+
+  it('is never finished and shows no "of Y" or percentage, however long it has run', () => {
+    for (const slot of [0, 6, 27, 28, 29, 364, 5000]) {
+      const p = getProgramDayProgress(ongoing, { completedWorkouts: 4, totalWorkouts: 0 }, slot);
+      expect(p).toMatchObject({ finished: false, ongoing: true, totalDays: 0, pct: 0, dayNumber: slot + 1, daysDone: slot, weekNumber: Math.floor(slot / 7) + 1 });
+    }
+    // The fixed program finishes at day 28, as before.
+    expect(getProgramDayProgress(standard, { completedWorkouts: 16, totalWorkouts: 16 }, 28).finished).toBe(true);
+  });
+
+  it('is not finished even when an older enrollment still carries a reached total', () => {
+    // Someone ran it to the end as a 4-week program; the admin then made it ongoing.
+    const p = getProgramDayProgress(ongoing, { completedWorkouts: 16, totalWorkouts: 16 }, 28);
+    expect(p.finished).toBe(false); expect(p.dayNumber).toBe(29); expect(p.weekNumber).toBe(5);
+  });
+
+  it('keeps serving the same week past where the fixed program would have ended', () => {
+    // Slot 28 is week 5, day 1: the same session as slot 0.
+    expect(getNextSession(ongoing, 27)?.day.label).toBe(getNextSession(ongoing, -1)?.day.label);
+    const far = getNextSession(ongoing, 700 - 1);
+    expect(far).not.toBeNull(); expect(far!.index).toBe(700);
+    expect(countTrainingSlotsThrough(ongoing, 13)).toBe(8); // two weeks of four sessions
+  });
+
+  it('is not marked down by the matcher for its length', () => {
+    const fixed = { ...MOCK_PROGRAMS[0], id: 'fx', weeks: 52 };
+    const open = { ...MOCK_PROGRAMS[0], id: 'og', weeks: 52, ongoing: true };
+    // A 4-week timeline: the 52-week fixed program is far off it; the ongoing one has no length to be off.
+    const best = pickBestProgram([fixed, open], fixed.goal, fixed.level, fixed.daysPerWeek, undefined, undefined, 4);
+    expect(best?.id).toBe('og');
+  });
+});

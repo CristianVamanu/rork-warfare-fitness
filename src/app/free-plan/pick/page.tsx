@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { lengthAndDays } from '@/lib/programLength';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowRight } from 'lucide-react';
@@ -30,7 +31,7 @@ async function load() {
   const plan = freePlanConfig(cfg as { freePlan?: Record<string, unknown> } | null);
   if (!plan.enabled) return null;
 
-  type Card = Pick<Program, 'id' | 'name' | 'description' | 'weeks' | 'daysPerWeek' | 'level' | 'imageUrl'>;
+  type Card = Pick<Program, 'id' | 'name' | 'description' | 'weeks' | 'ongoing' | 'daysPerWeek' | 'level' | 'imageUrl'>;
   const byId = new Map<string, Card>();
   const app = getAdminApp();
   if (app) {
@@ -97,7 +98,7 @@ export default async function PickPage() {
                     )}
                     <div className="min-w-0 flex-1">
                       <p className="text-base font-black text-white leading-tight">{p.name}</p>
-                      <p className="text-[11px] text-text-tertiary mt-1">{p.weeks} weeks · {p.daysPerWeek} days a week · {level}</p>
+                      <p className="text-[11px] text-text-tertiary mt-1">{lengthAndDays(p)} · {level}</p>
                     </div>
                   </div>
                   <p className="relative text-[13px] text-text-secondary leading-relaxed mt-3 line-clamp-3">{p.description}</p>

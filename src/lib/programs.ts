@@ -1684,7 +1684,8 @@ export function rankPrograms(
         score -= 1.5 * (userEquipmentRank - programNeedRank);
       }
     }
-    if (estimatedWeeksToGoal && estimatedWeeksToGoal > 0) {
+    // An ongoing program has no length to be too short or too long.
+    if (estimatedWeeksToGoal && estimatedWeeksToGoal > 0 && p.ongoing !== true) {
       score -= Math.min(10, Math.abs(p.weeks - estimatedWeeksToGoal) * 0.3);
     }
     score -= sessionLengthPenalty(programSessionMinutes(p), sessionMinutes);
@@ -1804,6 +1805,9 @@ export function getProgramDayForDow(program: Program, dow: number): ProgramDay |
  * program has no schedule at all.
  */
 export function getTotalTrainingDays(program: Program): number {
+  // No end, so no total. Every reader of activeProgram.totalWorkouts already
+  // treats 0 as "no denominator": nothing is ever finished against it.
+  if (program.ongoing === true) return 0;
   const weeks = Math.max(1, program.weeks || 1);
   if (!program.schedule?.length && !program.phases?.length) {
     return weeks * (program.daysPerWeek || 1);
@@ -1834,10 +1838,18 @@ export function getProgramDayProgress(
   program: Program | null | undefined,
   enrollment: { completedWorkouts: number; totalWorkouts: number },
   nextSlotIndex: number,
-): { dayNumber: number; daysDone: number; totalDays: number; pct: number; finished: boolean } {
+): { dayNumber: number; daysDone: number; totalDays: number; pct: number; finished: boolean; ongoing?: boolean; weekNumber?: number } {
   const totalSessions = Math.max(0, enrollment.totalWorkouts || 0);
   const sessionsDone = Math.max(0, enrollment.completedWorkouts || 0);
   const scheduleLen = program ? (getScheduleForWeek(program, 1)?.length ?? 0) : 0;
+  // An ongoing program has no end: it is never finished, whatever totals an
+  // older enrollment still carries, and there is no "of Y" or percentage.
+  // totalDays 0 is what the screens already read as "no total to show".
+  if (program?.ongoing === true) {
+    const done = scheduleLen > 0 ? Math.max(0, nextSlotIndex) : sessionsDone;
+    const perWeek = scheduleLen > 0 ? scheduleLen : Math.max(1, program.daysPerWeek || 1);
+    return { dayNumber: done + 1, daysDone: done, totalDays: 0, pct: 0, finished: false, ongoing: true, weekNumber: Math.floor(done / perWeek) + 1 };
+  }
   const totalDays = program && scheduleLen > 0
     ? Math.max(1, program.weeks || 1) * scheduleLen
     : totalSessions;

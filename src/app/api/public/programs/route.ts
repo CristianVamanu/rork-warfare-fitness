@@ -79,6 +79,7 @@ async function loadCards() {
       level: p.level,
       goal: p.goal,
       weeks: p.weeks,
+      ongoing: p.ongoing === true,
       daysPerWeek: p.daysPerWeek,
       imageUrl: p.imageUrl ?? null,
       targetGender: p.targetGender ?? 'anyone',

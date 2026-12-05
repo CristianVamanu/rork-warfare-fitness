@@ -3149,7 +3149,7 @@ function AdminPageInner() {
                         <p className="text-xs text-text-tertiary mt-0.5">Last login: {formatLastLogin(u.lastLoginAt)}</p>
                         {u.activeProgram && (
                           <p className="text-xs text-text-tertiary mt-0.5">
-                            {u.activeProgram.programName} · {u.activeProgram.completedWorkouts}/{u.activeProgram.totalWorkouts} sessions
+                            {u.activeProgram.programName} · {u.activeProgram.totalWorkouts ? `${u.activeProgram.completedWorkouts}/${u.activeProgram.totalWorkouts}` : u.activeProgram.completedWorkouts} sessions
                           </p>
                         )}
                       </div>

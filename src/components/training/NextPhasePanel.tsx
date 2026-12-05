@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { lengthAndDays } from '@/lib/programLength';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import { Play, ArrowRight, Loader2 } from 'lucide-react';
@@ -31,7 +32,7 @@ export function NextPhasePanel({ plan, finishedProgramId, lifetimeSessions }: {
     if (access.isLocked) { router.push(`/training/${plan.programId}`); return; }
     setStarting(true);
     try {
-      await enrollInProgram(user.uid, { id: plan.programId, name: plan.programName, weeks: plan.weeks, daysPerWeek: plan.daysPerWeek }, false, access.switchNeeded);
+      await enrollInProgram(user.uid, { id: plan.programId, name: plan.programName, weeks: plan.weeks, daysPerWeek: plan.daysPerWeek, ongoing: plan.ongoing === true }, false, access.switchNeeded);
       await markProgramCelebrated(user.uid, finishedProgramId).catch(() => {});
       await refreshProfile();
       toast.success(`${plan.programName} starts now.`);
@@ -58,7 +59,7 @@ export function NextPhasePanel({ plan, finishedProgramId, lifetimeSessions }: {
       {plan ? (
         <>
           <p className="text-xl font-black text-white leading-tight mt-1">{plan.programName}</p>
-          <p className="text-xs text-text-secondary mt-0.5">{plan.weeks} weeks · {plan.daysPerWeek} days a week · day one is written</p>
+          <p className="text-xs text-text-secondary mt-0.5">{lengthAndDays(plan)} · day one is written</p>
           <Button fullWidth className="mt-3" loading={starting} onClick={start}>
             <Play className="w-4 h-4" /> Start {plan.programName}
           </Button>

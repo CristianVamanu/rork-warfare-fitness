@@ -1222,7 +1222,7 @@ export async function getPosts(limitCount = 20, trainerId?: string) {
 // `profile.activeProgram.*` keeps working with no further changes.
 export async function enrollInProgram(
   userId: string,
-  program: { id: string; name: string; weeks: number; daysPerWeek: number },
+  program: { id: string; name: string; weeks: number; daysPerWeek: number; ongoing?: boolean },
   // True when the user explicitly chose "Restart from Day 1" over "Resume"
   // on a program that already has saved progress (either currently active,
   // or left mid-way via a prior switch — see programProgress below).
@@ -1278,7 +1278,7 @@ export async function enrollInProgram(
   // denominator must use the same unit or progress % lies. Recomputed even
   // for a resumed program in case an admin edited its schedule since the
   // last time the user was on it.
-  let totalWorkouts = saved?.totalWorkouts ?? program.weeks * program.daysPerWeek;
+  let totalWorkouts = saved?.totalWorkouts ?? (program.ongoing === true ? 0 : program.weeks * program.daysPerWeek);
   try {
     const resolved = await resolveProgram(program.id);
     if (resolved) {

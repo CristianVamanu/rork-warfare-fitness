@@ -582,6 +582,8 @@ export default function DashboardPage() {
                     <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-text-tertiary tabular-nums flex-shrink-0">
                       {programDone
                         ? 'Complete'
+                        : dayProgress?.ongoing
+                          ? `Week ${dayProgress.weekNumber ?? 1} · Day ${dayProgress.dayNumber}`
                         : dayProgress?.totalDays
                           ? `Day ${dayProgress.dayNumber} / ${dayProgress.totalDays}`
                           : `Day ${completedWorkouts + 1}`}
@@ -646,7 +648,7 @@ export default function DashboardPage() {
                     // "today's session" is true in either unit.
                     <p className="text-sm text-success mt-0.5">
                       🎉 Today&apos;s session is done.
-                      {activeProgram.totalWorkouts - completedWorkouts > 0 &&
+                      {!dayProgress?.ongoing && activeProgram.totalWorkouts - completedWorkouts > 0 &&
                         ` ${activeProgram.totalWorkouts - completedWorkouts} session${activeProgram.totalWorkouts - completedWorkouts !== 1 ? 's' : ''} left in the program.`
                       }
                     </p>
@@ -696,6 +698,13 @@ export default function DashboardPage() {
                     still gives enough headroom for the tallest content
                     case), just no longer stretched away from it. */}
                 <div className="mt-4">
+                  {/* A program with no end has no bar to fill: say where they are instead. */}
+                  {dayProgress?.ongoing && (
+                    <p className="text-xs text-text-tertiary mb-3">
+                      Ongoing program · week {dayProgress.weekNumber ?? 1} · {completedWorkouts} session{completedWorkouts === 1 ? '' : 's'} done
+                    </p>
+                  )}
+                  {!dayProgress?.ongoing && (
                   <div className="mb-3">
                     <ProgressBar value={completedWorkouts} max={activeProgram.totalWorkouts} color={workedOutToday ? 'success' : 'accent'} size="sm" />
                     <p className="text-xs text-text-tertiary mt-1">
@@ -710,6 +719,7 @@ export default function DashboardPage() {
                       {programPct}% complete · {remaining} day{remaining === 1 ? '' : 's'} remaining
                     </p>
                   </div>
+                  )}
                   {/* One primary action, full width. Secondary actions in a
                       single evenly-divided row below it — the previous
                       flex-wrap put "Repeat Today / View" on one line and

@@ -1,6 +1,7 @@
 'use client';
 
 import { DemoPlayer } from '@/components/landing/DemoPlayer';
+import { isOngoing, lengthLabel, lengthAndDays } from '@/lib/programLength';
 import { isNativeApp } from '@/lib/native/health';
 import { GooglePlayBadge } from '@/components/ui/GooglePlayBadge';
 import { PLAY_STORE_URL, androidStoreUrl } from '@/lib/storeLinks';
@@ -92,6 +93,7 @@ interface PublicProgram {
   level: string;
   goal: string;
   weeks: number;
+  ongoing?: boolean;
   daysPerWeek: number;
   imageUrl: string | null;
   targetGender: string;
@@ -869,15 +871,15 @@ export default function LandingPage({
               <div className="min-w-0">
                 <p className="wf-readout text-[10px] font-bold text-accent">{GOAL_LABEL[selectedProgram.goal] ?? selectedProgram.goal}</p>
                 <p className="text-[12px] text-text-tertiary mt-1">
-                  {selectedProgram.weeks} weeks · {selectedProgram.daysPerWeek} days a week · {selectedProgram.level.charAt(0).toUpperCase() + selectedProgram.level.slice(1)}
+                  {lengthAndDays(selectedProgram)} · {selectedProgram.level.charAt(0).toUpperCase() + selectedProgram.level.slice(1)}
                 </p>
               </div>
             </div>
             <div className="grid grid-cols-3 gap-2">
               {[
-                ['Duration', `${selectedProgram.weeks} weeks`],
+                ['Duration', lengthLabel(selectedProgram)],
                 ['Sessions', `${selectedProgram.daysPerWeek} a week`],
-                ['Total', `${selectedProgram.weeks * selectedProgram.daysPerWeek} workouts`],
+                ['Total', isOngoing(selectedProgram) ? 'No end date' : `${selectedProgram.weeks * selectedProgram.daysPerWeek} workouts`],
               ].map(([t, sub]) => (
                 <div key={t} className="rounded-xl border border-white/10 bg-black/25 p-3">
                   <p className="text-[12px] font-bold text-white leading-tight">{t}</p>

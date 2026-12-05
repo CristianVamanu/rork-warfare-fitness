@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { lengthAndDays } from '@/lib/programLength';
 import { getIdToken } from 'firebase/auth';
 import toast from 'react-hot-toast';
 import { Share2, RotateCcw, ArrowRight, Trophy, X as XIcon, Play } from 'lucide-react';
@@ -64,7 +65,7 @@ export function ProgramCompleteCard({
     if (access.isLocked) { await dismiss(); window.location.assign(`/training/${next.programId}`); return; }
     setStarting(true);
     try {
-      await enrollInProgram(user.uid, { id: next.programId, name: next.programName, weeks: next.weeks, daysPerWeek: next.daysPerWeek }, false, access.switchNeeded);
+      await enrollInProgram(user.uid, { id: next.programId, name: next.programName, weeks: next.weeks, daysPerWeek: next.daysPerWeek, ongoing: next.ongoing === true }, false, access.switchNeeded);
       if (user) await markProgramCelebrated(user.uid, programId).catch(() => {});
       await refreshProfile();
       toast.success(`${next.programName} starts now.`);
@@ -183,7 +184,7 @@ export function ProgramCompleteCard({
               )}
             </div>
             <p className="text-lg font-black text-white leading-tight mt-1">{next.programName}</p>
-            <p className="text-xs text-text-secondary mt-0.5">{next.weeks} weeks · {next.daysPerWeek} days a week · starts the moment you tap</p>
+            <p className="text-xs text-text-secondary mt-0.5">{lengthAndDays(next)} · starts the moment you tap</p>
             <Button fullWidth className="mt-3" loading={starting} onClick={startNext}>
               <Play className="w-4 h-4" /> Start {next.programName}
             </Button>
