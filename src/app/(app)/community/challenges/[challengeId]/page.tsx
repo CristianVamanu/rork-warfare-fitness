@@ -190,7 +190,7 @@ export default function ChallengePage() {
                     </div>
                   </div>
                 ) : (
-                  <button type="button" onClick={() => setLeaving(true)} className="mx-auto flex items-center justify-center gap-1.5 h-10 px-4 rounded-xl border border-white/10 text-xs font-bold text-text-secondary hover:text-white"><LogOut className="w-3.5 h-3.5" /> Leave challenge</button>
+                  <button type="button" onClick={() => setLeaving(true)} className="mx-auto mt-2 flex items-center justify-center gap-1.5 h-11 px-4 rounded-xl border border-white/10 text-xs font-bold text-text-secondary hover:text-white"><LogOut className="w-3.5 h-3.5" /> Leave challenge</button>
                 )
               )}
             </>

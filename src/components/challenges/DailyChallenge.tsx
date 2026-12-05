@@ -339,7 +339,7 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
 
       {(view.state === 'active' || view.state === 'failed') && (
         confirm ? (
-          <div data-testid="run-confirm" className="rounded-2xl border border-white/10 p-4 space-y-3" style={{ backgroundColor: 'var(--card-glass-bg)' }}>
+          <div data-testid="run-confirm" className="mt-5 rounded-2xl border border-white/10 p-4 space-y-3" style={{ backgroundColor: 'var(--card-glass-bg)' }}>
             <p className="text-sm font-black text-white">{confirm === 'quit' ? 'Leave the challenge?' : 'Restart from day 1?'}</p>
             <p className="text-xs text-text-secondary">
               {confirm === 'quit'
@@ -352,11 +352,13 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-2">
-            {view.state === 'active' && live
-              ? <button type="button" onClick={() => setConfirm('restart')} className="flex items-center justify-center gap-1.5 h-10 rounded-xl border border-white/10 text-xs font-bold text-text-secondary hover:text-white"><RotateCcw className="w-3.5 h-3.5" /> Restart</button>
-              : <span />}
-            <button type="button" onClick={() => setConfirm('quit')} className="flex items-center justify-center gap-1.5 h-10 rounded-xl border border-white/10 text-xs font-bold text-text-secondary hover:text-white"><LogOut className="w-3.5 h-3.5" /> Leave challenge</button>
+          // Set apart from the button above it, and one full-width button when
+          // there is no Restart beside it (a run that is already over).
+          <div className={`mt-5 grid gap-2 ${view.state === 'active' && live ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            {view.state === 'active' && live && (
+              <button type="button" onClick={() => setConfirm('restart')} className="flex items-center justify-center gap-1.5 h-11 rounded-xl border border-white/10 text-xs font-bold text-text-secondary hover:text-white"><RotateCcw className="w-3.5 h-3.5" /> Restart</button>
+            )}
+            <button type="button" onClick={() => setConfirm('quit')} className="flex items-center justify-center gap-1.5 h-11 rounded-xl border border-white/10 text-xs font-bold text-text-secondary hover:text-white"><LogOut className="w-3.5 h-3.5" /> Leave challenge</button>
           </div>
         )
       )}
