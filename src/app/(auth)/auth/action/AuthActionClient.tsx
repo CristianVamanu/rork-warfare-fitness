@@ -13,6 +13,7 @@ import {
 import { Lock, Eye, EyeOff, CheckCircle, AlertTriangle, ArrowLeft, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { auth } from '@/lib/firebase';
+import { isCurrentPassword } from '@/lib/currentPassword';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
@@ -54,6 +55,8 @@ export default function AuthActionClient() {
   const [email, setEmail] = useState<string | null>(null);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  /** True after a try with the password the account already has. */
+  const [sameNote, setSameNote] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
   /**
@@ -155,6 +158,13 @@ export default function AuthActionClient() {
 
     setPhase('working');
     try {
+      // A reset to the password the account already has is refused; the link
+      // stays good, so they can choose another one straight away.
+      if (email && await isCurrentPassword(email, password)) {
+        setPhase('form');
+        setSameNote(true);
+        return;
+      }
       await confirmPasswordReset(auth, oobCode, password);
       setPhase('done');
       toast.success('Password updated');
@@ -199,7 +209,7 @@ export default function AuthActionClient() {
                 </button>
               }
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => { setPassword(e.target.value); setSameNote(false); }}
             />
             <Input
               label="Confirm New Password"
@@ -210,6 +220,11 @@ export default function AuthActionClient() {
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}
             />
+            {sameNote && (
+              <p role="alert" data-testid="same-password" className="text-sm text-danger">
+                That is your current password. Choose a different one.
+              </p>
+            )}
             <Button type="submit" fullWidth size="lg">Update Password</Button>
           </form>
         )}
