@@ -211,7 +211,7 @@ export default function LoginClient({
 
   return (
     <div className="wf-rise">
-      <AuthLogoMark title={appName} logoIsTitle />
+      <AuthLogoMark title="Welcome back" subtitle="Sign in to carry on where you left off." />
 
       {/* The fields sit in a thin gold-edged panel over the dark floor; the
           button stands below it by itself. */}
@@ -282,8 +282,8 @@ export default function LoginClient({
         )}
       </div>
 
-      <p className="flex items-center gap-4 text-sm text-white/75 mt-7 [text-shadow:0_1px_10px_rgba(0,0,0,0.9)]">
-        <span aria-hidden className="flex-1 h-px bg-white/20" />
+      <p className="flex items-center gap-4 text-sm text-text-secondary mt-7">
+        <span aria-hidden className="flex-1 h-px" style={{ background: 'var(--border-subtle)' }} />
         <span>
         New here?{' '}
         {/* Underline only for a real pointer: on a phone the first touch
@@ -293,7 +293,7 @@ export default function LoginClient({
           Create account
         </Link>
         </span>
-        <span aria-hidden className="flex-1 h-px bg-white/20" />
+        <span aria-hidden className="flex-1 h-px" style={{ background: 'var(--border-subtle)' }} />
       </p>
     </div>
   );

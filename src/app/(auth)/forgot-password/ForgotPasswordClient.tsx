@@ -52,7 +52,7 @@ export default function ForgotPasswordClient({
 
   return (
     <div className="wf-rise">
-      <AuthLogoMark title="Reset Password" subtitle="We'll send you a reset link" />
+      <AuthLogoMark title="Reset password" subtitle="Enter your email and we'll send you a reset link." backHref="/login" />
 
       <Card glass className="p-6">
         {sent ? (

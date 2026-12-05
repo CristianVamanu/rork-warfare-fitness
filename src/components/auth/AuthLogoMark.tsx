@@ -1,44 +1,50 @@
 'use client';
 
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { ChevronLeft } from 'lucide-react';
 
 /**
- * The brand at the top of every auth screen: WARFARE, with FITNESS under it.
- * Lettering only; the owner chose it without the W mark.
+ * The top of every auth screen, in the same light style as the intro and
+ * the quiz: a round back button, the logo, then the page's heading and one
+ * line under it.
  *
- * The two words are cut from the one logo file the rest of the site uses
- * (public/brand/logo-wf.webp), stacked instead of side by side, so the
- * lettering is the real logo and can never be misspelled or drift from it.
- * Static images: 24 KB between them, nothing to animate.
- *
- * `title` is the page's own heading ("Reset Password"). On the sign-in page
- * the logo already says the app's name, so the heading is kept for screen
- * readers only.
+ * The back button is the way out. A person who tapped "Sign In" on the
+ * intro had no way back to it short of closing the app; in the phone apps
+ * it returns to the intro, on the web to the home page. A page can name its
+ * own target (reset-password goes back to sign-in).
  */
 export function AuthLogoMark({
   title,
   subtitle,
-  logoIsTitle = false,
+  backHref,
 }: {
   title: string;
   subtitle?: string;
-  /** The page heading is the app's name, which the logo already shows. */
-  logoIsTitle?: boolean;
+  /** Where the back button leads. Default: the intro in the apps, the home page on the web. */
+  backHref?: string;
   /** Accepted so callers of the older mark can switch without edits. */
   eager?: boolean;
+  logoIsTitle?: boolean;
 }) {
+  // Decided after mount: the server cannot know which shell is asking.
+  const [inApp, setInApp] = useState(false);
+  useEffect(() => { setInApp(navigator.userAgent.includes('WarfareFitnessNative')); }, []);
+  const back = backHref ?? (inApp ? '/welcome' : '/');
   return (
-    <Link href="/" className="auth-brand flex flex-col items-center">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/brand/wf-word-warfare.webp" alt="Warfare" width={551} height={66} className="w-[264px] max-w-[78vw] h-auto drop-shadow-[0_3px_12px_rgba(0,0,0,0.9)]" />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/brand/wf-word-fitness.webp" alt="Fitness" width={467} height={46} className="mt-3 w-[224px] max-w-[66vw] h-auto drop-shadow-[0_3px_12px_rgba(0,0,0,0.9)]" />
-      {logoIsTitle
-        ? <h1 className="sr-only">{title}</h1>
-        : <h1 className="mt-5 text-[22px] font-black text-white tracking-tight text-center [text-shadow:0_2px_14px_rgba(0,0,0,0.9)]">{title}</h1>}
-      {subtitle && (
-        <p className={`${logoIsTitle ? 'mt-6 text-[11.5px] font-semibold uppercase tracking-[0.3em] text-white/85' : 'mt-1 text-sm text-white/75'} text-center [text-shadow:0_1px_10px_rgba(0,0,0,0.9)]`}>{subtitle}</p>
-      )}
-    </Link>
+    <div className="mb-6">
+      <div className="flex items-center justify-between h-11">
+        <Link href={back} prefetch aria-label="Back" data-testid="auth-back"
+          className="w-11 h-11 -ml-1 rounded-full flex items-center justify-center active:opacity-60"
+          style={{ background: 'var(--surface)', border: '1px solid var(--border-subtle)', color: 'var(--foreground)', boxShadow: '0 6px 16px -12px rgba(120,80,20,0.5)' }}>
+          <ChevronLeft className="w-6 h-6" />
+        </Link>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/logo-wf-light.webp" alt="Warfare Fitness" className="h-[20px] w-auto" />
+        <span className="w-10" aria-hidden />
+      </div>
+      <h1 className="mt-7 text-[30px] leading-[1.1] font-extrabold tracking-tight text-balance" style={{ color: 'var(--foreground)' }}>{title}</h1>
+      {subtitle && <p className="mt-2.5 text-[15.5px] leading-snug" style={{ color: 'var(--text-secondary)' }}>{subtitle}</p>}
+    </div>
   );
 }

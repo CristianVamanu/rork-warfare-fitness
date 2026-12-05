@@ -203,6 +203,10 @@ function OnboardingPageInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
+  // In the phone apps the way back from the first question is the intro; on the web, the home page.
+  const [inApp, setInApp] = useState(false);
+  useEffect(() => { setInApp(navigator.userAgent.includes('WarfareFitnessNative')); }, []);
+
   // Counted as a visit, once per session. The site menu used to do this
   // from above the quiz; with the menu gone from onboarding the count is kept
   // here, so the funnel still has "visited" for people who land on the quiz.
@@ -1459,7 +1463,7 @@ function OnboardingPageInner() {
       <div className="flex-shrink-0 px-5 pt-[max(0.75rem,env(safe-area-inset-top))] max-w-lg mx-auto w-full">
         <div className="flex items-center gap-3 h-11">
           {step === 0 ? (
-            <Link href="/" className="-ml-2 w-10 h-10 flex items-center justify-center rounded-full text-white/80 hover:text-white" title="Back to homepage" aria-label="Back to homepage">
+            <Link href={inApp ? '/welcome' : '/'} prefetch className="-ml-2 w-10 h-10 flex items-center justify-center rounded-full text-white/80 hover:text-white" aria-label="Back">
               <ChevronLeft className="w-6 h-6" />
             </Link>
           ) : (

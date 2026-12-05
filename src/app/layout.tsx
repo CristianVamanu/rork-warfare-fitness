@@ -145,7 +145,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             __html: "try{if(localStorage.getItem('wf:session')==='1')document.documentElement.setAttribute('data-wf-session','1')}catch(e){}"
               // The intro and the sign-up quiz are light from the first paint
               // (ThemeContext keeps them so afterwards), not dark then light.
-              + "try{if(/^\\/(welcome|onboarding)(\\/|$)/.test(location.pathname)){document.documentElement.classList.add('light');document.documentElement.setAttribute('data-theme','signature')}}catch(e){}"
+              + "try{if(/^\\/(welcome|onboarding|login|register|forgot-password|auth)(\\/|$)/.test(location.pathname)){document.documentElement.classList.add('light');document.documentElement.setAttribute('data-theme','signature')}}catch(e){}"
               // The phone apps are marked with html.wf-native (for app-only tweaks).
               // The shell's UA marker is there before any script, so no flash.
               + "try{if(navigator.userAgent.indexOf('WarfareFitnessNative')>-1){document.documentElement.classList.add('wf-native');if(/iPhone|iPad|iPod/.test(navigator.userAgent)){document.documentElement.classList.add('wf-native-ios');var v=document.querySelector('meta[name=viewport]');if(v)v.setAttribute('content','width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no')}}}catch(e){}",

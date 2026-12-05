@@ -79,7 +79,8 @@ export default function WelcomePage() {
         ))}
       </div>
 
-      <div className="flex-shrink-0 px-5 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))] max-w-lg mx-auto w-full">
+      {/* onb-cta: lifted clear of the cookie bar while that is showing (globals.css). */}
+      <div className="onb-cta flex-shrink-0 px-5 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))] max-w-lg mx-auto w-full">
         <div className="flex justify-center gap-1.5 mb-4" role="tablist" aria-label="Slides">
           {SLIDES.map((s, i) => (
             <button key={s.title} type="button" role="tab" aria-selected={i === at} aria-label={s.title} onClick={() => goTo(i)}
