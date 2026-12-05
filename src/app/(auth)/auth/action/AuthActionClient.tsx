@@ -40,6 +40,17 @@ import { AuthLogoMark } from '@/components/auth/AuthLogoMark';
 type Mode = 'resetPassword' | 'verifyEmail' | 'recoverEmail';
 type Phase = 'checking' | 'form' | 'working' | 'done' | 'error';
 
+/** A phone's own browser (not the Warfare Fitness app, which shows this page itself). */
+function phoneBrowser(): 'ios' | 'android' | null {
+  if (typeof navigator === 'undefined') return null;
+  const ua = navigator.userAgent;
+  if (ua.includes('WarfareFitnessNative')) return null;
+  if (/iPhone|iPad|iPod/.test(ua)) return 'ios';
+  return /Android/.test(ua) ? 'android' : null;
+}
+/** Opens the installed Android app at its sign-in screen (Android offers the store if it is not installed). */
+const ANDROID_APP_LINK = 'intent://warfarefitness.com/login#Intent;scheme=https;package=com.warfarefitness.app;end';
+
 export default function AuthActionClient() {
   const router = useRouter();
   const params = useSearchParams();
@@ -57,6 +68,9 @@ export default function AuthActionClient() {
   const [confirm, setConfirm] = useState('');
   /** True after a try with the password the account already has. */
   const [sameNote, setSameNote] = useState(false);
+  // Decided after mount: the server render cannot know the device.
+  const [phone, setPhone] = useState<'ios' | 'android' | null>(null);
+  useEffect(() => { setPhone(phoneBrowser()); }, []);
   const [showPassword, setShowPassword] = useState(false);
 
   /**
@@ -125,7 +139,7 @@ export default function AuthActionClient() {
           // MembershipGuard) sees the new state without a sign-out.
           await auth.currentUser?.reload().catch(() => {});
           setPhase('done');
-          setTimeout(() => router.replace(safeContinue('/login?verified=1')), 1600);
+          if (!phoneBrowser()) setTimeout(() => router.replace(safeContinue('/login?verified=1')), 1600);
           return;
         }
 
@@ -168,7 +182,9 @@ export default function AuthActionClient() {
       await confirmPasswordReset(auth, oobCode, password);
       setPhase('done');
       toast.success('Password updated');
-      setTimeout(() => router.replace(safeContinue('/login')), 1600);
+      // On a phone's browser the member most likely uses the app: say so and
+      // stay here, instead of sending them into the website's sign-in.
+      if (!phoneBrowser()) setTimeout(() => router.replace(safeContinue('/login')), 1600);
     } catch (err) {
       setErrorMsg(describe(err, 'Reset'));
       setPhase('error');
@@ -245,9 +261,16 @@ export default function AuthActionClient() {
             <p className="text-xs text-text-secondary">
               {mode === 'recoverEmail'
                 ? 'Your sign-in address has been changed back. Reset your password too if you did not make that change.'
-                : 'Taking you to sign in…'}
+                : phone
+                  ? (mode === 'verifyEmail'
+                    ? 'Open the Warfare Fitness app to carry on.'
+                    : 'Open the Warfare Fitness app and sign in with your new password.')
+                  : 'Taking you to sign in…'}
             </p>
-            <Link href="/login" className="text-sm text-accent font-medium hover:underline mt-1">Go to sign in</Link>
+            {phone === 'android' && mode !== 'recoverEmail' && (
+              <a href={ANDROID_APP_LINK} data-testid="open-app" className="w-full mt-1"><Button fullWidth>Open the app</Button></a>
+            )}
+            <Link href="/login" data-testid="continue-web" className="text-sm text-accent font-medium hover:underline mt-1">{phone ? 'Continue on the website instead' : 'Go to sign in'}</Link>
           </motion.div>
         )}
 

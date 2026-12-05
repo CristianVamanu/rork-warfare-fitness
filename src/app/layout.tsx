@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import { Suspense } from 'react';
 import { PartnerRefCapture } from '@/components/partner/PartnerRefCapture';
 import './globals.css';
+import { AppLinkOpen } from '@/components/app/AppLinkOpen';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { themeBootstrapScript } from '@/lib/theme';
@@ -181,6 +182,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <ThemeProvider>
           {children}
           <NativeStatusColour />
+          {/* A link that opened the phone app goes to its own page (phone apps only). */}
+          <AppLinkOpen />
           <ServiceWorkerUpdater />
           <ChunkErrorReloader />
           <ErrorReporter />

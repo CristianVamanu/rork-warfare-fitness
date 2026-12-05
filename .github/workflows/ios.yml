@@ -39,6 +39,11 @@ on:
         description: 'Version shown to users'
         required: true
         default: '1.0.0'
+      app_links:
+        description: 'Open warfarefitness.com links in the app (first enable "Associated Domains" for the app in the Apple Developer portal)'
+        type: boolean
+        required: false
+        default: false
 
 jobs:
   build:
@@ -95,5 +100,18 @@ jobs:
           trap 'rm -f "$KEY_PATH"' EXIT
           # App Store builds use the production push environment.
           /usr/libexec/PlistBuddy -c "Set :aps-environment production" App/App.entitlements
+          # Optional: claim links to the site, so a password-reset or shared
+          # link opens the app (the site serves the matching file at
+          # /.well-known/apple-app-site-association). Off by default because
+          # signing fails unless the App ID has the Associated Domains
+          # capability switched on in the Apple Developer portal.
+          if [ "${{ github.event.inputs.app_links }}" = "true" ]; then
+            /usr/libexec/PlistBuddy -c "Add :com.apple.developer.associated-domains array" App/App.entitlements
+            n=0
+            for d in applinks:warfarefitness.com applinks:www.warfarefitness.com webcredentials:warfarefitness.com; do
+              /usr/libexec/PlistBuddy -c "Add :com.apple.developer.associated-domains:$n string $d" App/App.entitlements
+              n=$((n+1))
+            done
+          fi
           command -v fastlane >/dev/null || brew install fastlane
           fastlane ios release

@@ -458,6 +458,11 @@ const nextConfig = {
           source: '/.well-known/assetlinks.json',
           destination: '/api/android/assetlinks',
         },
+        // iPhone app: which links open the app (api/ios/app-site-association).
+        {
+          source: '/.well-known/apple-app-site-association',
+          destination: '/api/ios/app-site-association',
+        },
       ],
     };
   },
