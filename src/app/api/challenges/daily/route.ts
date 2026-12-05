@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
       // finished entry stays, because it is on the board and may have paid XP.
       if (action === 'quit') {
         if (!e) { left = true; return; }
-        if (e.status === 'submitted' || e.status === 'verified') throw new Error('Your result is already on the board, so this entry stays.');
+        if (e.status === 'submitted' || e.status === 'verified') throw new Error('Your result is already in, so this entry stays.');
         tx.delete(entryRef);
         if ((c.entryCount ?? 0) > 0) tx.update(chRef, { entryCount: FieldValue.increment(-1) });
         left = true;

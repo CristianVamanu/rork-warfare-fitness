@@ -20,7 +20,7 @@ import { ShareChallengeButton } from '@/components/community/ShareChallengeButto
 import { DEFAULT_CHALLENGE_XP } from '@/types';
 import { RESULT_TYPES, DIFFICULTY, timeline, bucket, betterFirst, toDate } from '@/components/community/challengeFormat';
 import {
-  subscribeChallenge, subscribeMyEntry, subscribeEntries,
+  subscribeChallenge, subscribeMyEntry,
   enterChallenge, sendChallengeResult, dailyChallengeAction,
 } from '@/lib/challenges';
 import { packPrint } from '@/lib/challengePack';
@@ -46,15 +46,13 @@ export default function ChallengePage() {
   const [challenge, setChallenge] = useState<Challenge | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [entry, setEntry] = useState<ChallengeEntry | null>(null);
-  const [entries, setEntries] = useState<ChallengeEntry[]>([]);
   const [entering, setEntering] = useState(false);
   const [showSubmit, setShowSubmit] = useState(false);
 
   useEffect(() => {
     if (!id) return;
     const u1 = subscribeChallenge(id, (c) => { setChallenge(c); setLoaded(true); }, () => setLoaded(true));
-    const u2 = subscribeEntries(id, setEntries);
-    return () => { u1(); u2(); };
+    return () => { u1(); };
   }, [id]);
   useEffect(() => {
     if (!id || !user) return;
@@ -63,22 +61,6 @@ export default function ChallengePage() {
 
   const state = challenge ? bucket(challenge) : 'draft';
   const live = state === 'live' && challenge?.status === 'live';
-
-  // The board: verified first, sorted by result; then submitted, unsorted
-  // pending review. Rejected and merely-entered stay off it.
-  const board = useMemo(() => {
-    if (!challenge) return [];
-    // A daily challenge ranks by days done: finishers first, then whoever is furthest in.
-    if (challenge.kind === 'daily') {
-      return entries.filter((e) => (e.dayReached ?? 0) > 0 || e.status === 'verified')
-        .sort((a, b) => Number(b.status === 'verified') - Number(a.status === 'verified') || (b.dayReached ?? 0) - (a.dayReached ?? 0));
-    }
-    const cmp = betterFirst(challenge.resultType);
-    const verified = entries.filter((e) => e.status === 'verified' && typeof e.resultValue === 'number').sort((a, b) => cmp(a.resultValue!, b.resultValue!));
-    const verifiedNoValue = entries.filter((e) => e.status === 'verified' && typeof e.resultValue !== 'number');
-    const pending = entries.filter((e) => e.status === 'submitted');
-    return [...verified, ...verifiedNoValue, ...pending];
-  }, [entries, challenge]);
 
   async function onEnter() {
     if (!user || !challenge) return;
@@ -167,7 +149,7 @@ export default function ChallengePage() {
                 ) : (
                   <div className="flex flex-col items-center gap-3 py-2">
                     <PrintedPack print={packPrint(challenge)} w={170} sheen={false} />
-                    <p className="text-sm text-text-secondary text-center">{state === 'upcoming' ? 'Not open yet. Come back when it goes live.' : 'This challenge is closed. The board stays up.'}</p>
+                    <p className="text-sm text-text-secondary text-center">{state === 'upcoming' ? 'Not open yet. Come back when it goes live.' : 'This challenge is closed.'}</p>
                   </div>
                 )
               ) : (
@@ -232,12 +214,6 @@ export default function ChallengePage() {
               <ShareChallengeButton challengeId={challenge.id} title={challenge.title} entered className="flex-shrink-0" />
             </Card>
           )}
-
-          {/* The board. (The challenge used to have a feed of its own beside
-              it; talk now lives in the community channels, where it is one
-              feed and not one per challenge.) */}
-          <p className="wf-readout text-[10px] font-bold text-text-tertiary flex items-center gap-1.5"><Trophy className="w-3.5 h-3.5" /> Board · {board.length}</p>
-          <Board board={board} challenge={challenge} meUid={user?.uid} />
         </div>
 
         {user && (
@@ -267,7 +243,7 @@ function EntryAction({ live, state, entry, entering, onEnter, onSubmit, review }
 }) {
   if (!entry) {
     if (state === 'upcoming') return <Card className="p-4 text-center text-sm text-text-secondary">Not open yet. Come back when it goes live.</Card>;
-    if (!live) return <Card className="p-4 text-center text-sm text-text-secondary">This challenge is closed. The board stays up.</Card>;
+    if (!live) return <Card className="p-4 text-center text-sm text-text-secondary">This challenge is closed.</Card>;
     return (
       <Button fullWidth size="lg" onClick={onEnter} loading={entering}>
         <Flame className="w-4 h-4" /> Enter challenge
@@ -294,73 +270,6 @@ function EntryAction({ live, state, entry, entering, onEnter, onSubmit, review }
   return (
     <div className={`rounded-2xl border px-4 py-3 flex items-center gap-2.5 text-sm font-semibold ${m.cls}`}>
       <Icon className="w-4 h-4 flex-shrink-0" /> {m.text}
-    </div>
-  );
-}
-
-function Board({ board, challenge, meUid }: { board: ChallengeEntry[]; challenge: Challenge; meUid?: string }) {
-  const daily = challenge.kind === 'daily';
-  if (board.length === 0) {
-    return <Card className="p-8 text-center"><p className="text-white font-bold">Board is empty</p><p className="text-text-secondary text-sm mt-1">{daily ? 'Finish a day to get on it.' : 'First result takes the top.'}</p></Card>;
-  }
-  let rank = 0;
-  const top = board.filter((e) => e.status === 'verified').slice(0, 3);
-  return (
-    <div className="space-y-3">
-    {top.length > 0 && <Podium top={top} meUid={meUid} />}
-    <Card className="divide-y divide-white/6">
-      {board.map((e) => {
-        const verified = e.status === 'verified';
-        if (verified) rank += 1;
-        const me = e.userId === meUid;
-        return (
-          <div key={e.id} className={`flex items-center gap-3 px-4 py-3 ${me ? 'bg-accent/5' : ''}`}>
-            <span className={`w-7 text-center font-black tabular-nums ${verified && rank <= 3 ? 'text-accent' : 'text-text-tertiary'}`}>{verified ? rank : '·'}</span>
-            <Avatar name={e.displayName} src={e.photoURL} size="sm" />
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-bold text-white truncate flex items-center gap-1.5"><span className="truncate">{e.displayName}{me && <span className="text-text-tertiary font-normal"> (you)</span>}</span>{daily && <TierBadge tier={verified && isTier(e.tier) ? e.tier : null} level={isDailyLevel(e.daily?.level) ? e.daily!.level! : null} className="flex-shrink-0" />}</p>
-              <p className="text-[11px] text-text-tertiary">{daily ? (verified ? 'Finished' : 'In progress') : verified ? 'Verified' : 'Pending review'}</p>
-            </div>
-            <div className="text-right">
-              <p className="text-base font-black text-white tabular-nums">{daily ? `${verified ? Math.max(e.dayReached ?? 0, Number(e.resultValue) || 0) : e.dayReached ?? 0} days` : e.result}</p>
-              {!daily && challenge.resultType !== 'time' && challenge.resultType !== 'done' && <p className="text-[10px] text-text-tertiary">{RESULT_TYPES.find((r) => r.id === challenge.resultType)?.unit}</p>}
-            </div>
-          </div>
-        );
-      })}
-    </Card>
-    </div>
-  );
-}
-
-/**
- * The top three verified results on a podium: 2nd left, 1st centre and
- * tallest, 3rd right. Only people who entered the challenge and had a
- * result verified appear here, the same people the list below shows.
- */
-function Podium({ top, meUid }: { top: ChallengeEntry[]; meUid?: string }) {
-  const order = [1, 0, 2].map((i) => ({ e: top[i], place: i + 1 })).filter((x) => x.e);
-  const h: Record<number, string> = { 1: 'h-28', 2: 'h-20', 3: 'h-14' };
-  return (
-    <div
-      className="relative overflow-hidden rounded-2xl px-3 pt-6"
-      style={{ background: 'radial-gradient(90% 80% at 50% 0%, rgba(var(--accent-rgb) / 0.22), transparent 70%), var(--card-glass-bg)', border: '1px solid var(--card-glass-border)' }}
-      aria-label="Top three"
-    >
-      <div className="flex items-end justify-center gap-2">
-        {order.map(({ e, place }) => (
-          <div key={e.id} className="flex-1 max-w-[120px] flex flex-col items-center gap-1.5 min-w-0">
-            <div className={`rounded-full p-[3px] ${place === 1 ? 'bg-accent' : 'bg-white/15'}`}>
-              <Avatar name={e.displayName} src={e.photoURL} size={place === 1 ? 'lg' : 'md'} />
-            </div>
-            <p className="text-xs font-bold text-white truncate max-w-full text-center">{e.displayName}{e.userId === meUid ? ' (you)' : ''}</p>
-            <p className="text-[11px] font-semibold text-text-secondary tabular-nums">{e.result}</p>
-            <div className={`w-full ${h[place]} rounded-t-xl flex items-start justify-center pt-2 ${place === 1 ? 'bg-accent text-black' : 'bg-accent/70 text-black'}`}>
-              <span className="text-2xl font-black tabular-nums">{place}</span>
-            </div>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
@@ -401,7 +310,7 @@ function SubmitModal({ open, onClose, challenge }: {
           {challenge.resultType !== 'done' && challenge.resultType !== 'time' && <p className="text-lg font-black italic text-white uppercase mt-1">{resultLine(challenge.resultType, done.result).replace(done.result, '').trim()}</p>}
           <div className="flex items-center justify-center gap-2 mt-4 flex-wrap">
             {done.status === 'verified' && done.xp > 0 && <span className="px-3 py-1 rounded-full border border-accent/40 text-accent text-xs font-black">+{done.xp} XP</span>}
-            <span className="px-3 py-1 rounded-full bg-white/10 text-white text-xs font-bold">{done.status === 'verified' ? 'On the board' : 'Waiting for an admin to check it'}</span>
+            <span className="px-3 py-1 rounded-full bg-white/10 text-white text-xs font-bold">{done.status === 'verified' ? 'Verified' : 'Waiting for an admin to check it'}</span>
             {done.posted && <span className="px-3 py-1 rounded-full bg-white/10 text-white text-xs font-bold">Posted to the community</span>}
           </div>
         </div>

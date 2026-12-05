@@ -100,7 +100,7 @@ export async function POST(req: NextRequest) {
   // the review: the decision stands even if the phone is off.
   const verified = status === 'verified';
   const text = verified
-    ? `Your result is confirmed${xpDelta > 0 ? ` — +${xpDelta} XP` : ''}. It counts, and it is on the board.`
+    ? `Your result is confirmed${xpDelta > 0 ? ` — +${xpDelta} XP` : ''}. It counts.`
     : (note || 'Your proof did not show the full challenge. Have another go and submit again.');
   const url = `/community/challenges/${challengeId}`;
   await db.collection('notifications').add({

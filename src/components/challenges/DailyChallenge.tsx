@@ -343,7 +343,7 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
             <p className="text-sm font-black text-white">{confirm === 'quit' ? 'Leave the challenge?' : 'Restart from day 1?'}</p>
             <p className="text-xs text-text-secondary">
               {confirm === 'quit'
-                ? `Your run ends here and you come off the board. You can join again while the challenge is open.`
+                ? `Your run ends here. You can join again while the challenge is open.`
                 : `Your ${view.doneCount} ${view.doneCount === 1 ? 'day' : 'days'} done are wiped and day 1 starts today.`}
             </p>
             <div className="grid grid-cols-2 gap-2">
