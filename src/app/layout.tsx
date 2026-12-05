@@ -8,6 +8,7 @@ import { AuthProvider } from '@/contexts/AuthContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import { themeBootstrapScript } from '@/lib/theme';
 import { getSystemConfig } from '@/lib/firestore';
+import { staleCache } from '@/lib/staleCache';
 import { ServiceWorkerUpdater } from '@/components/ui/ServiceWorkerUpdater';
 import { AppToaster } from '@/components/ui/AppToaster';
 import { ChunkErrorReloader } from '@/components/ui/ChunkErrorReloader';
@@ -21,14 +22,9 @@ import { NativeStatusColour } from '@/components/ui/NativeStatusColour';
 // Firestore each time (through the client SDK, on the server, which is also
 // the source of the build-time "auth/invalid-api-key" noise). Branding
 // changes when an admin edits it, not per request: cache it for a minute.
-let brandingCache: { at: number; promise: Promise<Record<string, unknown> | null> } | null = null;
-function getBranding(): Promise<Record<string, unknown> | null> {
-  if (brandingCache && Date.now() - brandingCache.at < 60_000) return brandingCache.promise;
-  const promise = getSystemConfig().catch(() => null) as Promise<Record<string, unknown> | null>;
-  promise.then((v) => { if (v === null) brandingCache = null; });
-  brandingCache = { at: Date.now(), promise };
-  return promise;
-}
+// A failed read is remembered too, briefly, and answered with the last good
+// branding: see lib/staleCache for what an outage used to do to every page.
+const getBranding = staleCache(() => getSystemConfig() as Promise<Record<string, unknown> | null>, { ttlMs: 60_000, errorTtlMs: 15_000 });
 
 export async function generateMetadata(): Promise<Metadata> {
   const cfg = await getBranding();
