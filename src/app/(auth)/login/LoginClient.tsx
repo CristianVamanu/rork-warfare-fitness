@@ -11,7 +11,8 @@ import toast from 'react-hot-toast';
 import { Mail, Lock, Eye, EyeOff, ChevronRight } from 'lucide-react';
 import { signIn, signOut } from '@/lib/auth';
 import { useHydrated } from '@/lib/useHydrated';
-import { getUserDoc } from '@/lib/firestore';
+import { doc, getDocFromServer } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
 import { getTrustedDevice } from '@/lib/twoFactor';
 import { isMfaRequiredError, totpChallengeFrom, resolveTotpSignIn, mfaErrorMessage, type TotpChallenge } from '@/lib/mfa';
 import { authErrorMessage } from '@/lib/authErrors';
@@ -180,8 +181,14 @@ export default function LoginClient({
       if (twoFaCheckFailed) {
         let requires2fa = true;
         try {
-          const snap = await getUserDoc(user.uid) as { twoFactorEnabled?: boolean } | null;
-          requires2fa = snap?.twoFactorEnabled === true;
+          // Asked of the server, not the local cache: right after sign-in the
+          // cache can hold a one-field copy of the profile (the pending
+          // "last login" write), which has no twoFactorEnabled on it and so
+          // read as "no 2FA" — letting a 2FA account through with no code
+          // whenever this check could not be reached. A read that fails
+          // leaves requires2fa true: the stricter case.
+          const snap = await getDocFromServer(doc(db, 'users', user.uid));
+          requires2fa = !snap.exists() || snap.data()?.twoFactorEnabled === true;
         } catch {
           // Couldn't determine — treat as protected rather than waving through.
         }

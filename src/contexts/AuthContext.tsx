@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState, useRef } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
-import { doc, setDoc, serverTimestamp, onSnapshot, runTransaction, getDoc } from 'firebase/firestore';
+import { doc, setDoc, updateDoc, serverTimestamp, onSnapshot, runTransaction, getDoc, getDocFromServer } from 'firebase/firestore';
 import { auth, db } from '@/lib/firebase';
 import { getUserDoc, resolveTrainerId } from '@/lib/firestore';
 import { isPendingSignup, awaitSignupInFlight } from '@/lib/auth';
@@ -74,8 +74,14 @@ async function ensureUserDoc(firebaseUser: User): Promise<void> {
   // rejected it with failed-precondition, twice, on every single signup. The
   // SDK retried and the outcome was always correct, but it was two failed
   // commits and two console errors for a question a single read answers.
+  // From the SERVER, never the local cache. The session start also writes
+  // lastLoginAt to this document, and for an account with no profile that
+  // pending write is a one-field local copy: a cache read saw it, reported
+  // "exists", and this function returned without creating anything. The
+  // server then refused the one-field write, and the account was left with
+  // no profile for good — the exact case this safety net is for.
   try {
-    if ((await getDoc(ref)).exists()) return;
+    if ((await getDocFromServer(ref)).exists()) return;
   } catch { /* fall through — the transaction below is the real guarantee */ }
 
   await runTransaction(db, async (tx) => {
@@ -231,19 +237,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // safety net did not need to do anything and there is nothing to
           // report.
           const code = (err as { code?: string })?.code ?? 'unknown';
-          try {
-            if ((await getDoc(doc(db, 'users', firebaseUser.uid))).exists()) {
-              console.info('[Auth] ensureUserDoc failed but the profile exists — transient, not reported.');
+          const ref = doc(db, 'users', firebaseUser.uid);
+          // Still this person's session? A refusal after they signed out (or
+          // were signed out) says nothing about their account.
+          const stillHere = () => auth.currentUser?.uid === firebaseUser.uid;
+          if (!stillHere()) return;
+          // A token can take a few seconds to be accepted after sign-in; the
+          // profile listener waits up to about twenty for the same reason.
+          // Try again on that scale before calling the account broken.
+          for (const wait of [1500, 4000, 8000]) {
+            await new Promise((r) => setTimeout(r, wait));
+            if (!stillHere()) return;
+            try {
+              await firebaseUser.getIdToken(true);
+              await ensureUserDoc(firebaseUser);
+              console.info('[Auth] ensureUserDoc succeeded on a later attempt — not reported.');
               return;
-            }
-          } catch {
-            // Can't even read it, so we genuinely don't know. Falls through
-            // and reports, which is the right way round for an unknown.
+            } catch { /* next attempt */ }
+          }
+          if (!stillHere()) return;
+          // What the server says now, so the report states what is known:
+          // "has no profile" only when that was actually seen.
+          let state: 'exists' | 'missing' | 'unreadable' = 'unreadable';
+          try { state = (await getDocFromServer(ref)).exists() ? 'exists' : 'missing'; } catch { /* unreadable */ }
+          if (state === 'exists') {
+            console.info('[Auth] ensureUserDoc failed but the profile exists — transient, not reported.');
+            return;
           }
           // Carry the Firebase error code in the message itself. The daily
           // digest lists messages only, so without it every one of these
           // arrives looking identical and says nothing about the cause.
-          reportIssue(`ensureUserDoc failed (${code}) — account has no profile document`, err);
+          reportIssue(state === 'missing'
+            ? `ensureUserDoc failed (${code}) — account has no profile document`
+            : `ensureUserDoc failed (${code}) — profile could not be read or created after retries`, err);
         });
       }
       Promise.resolve()
@@ -251,7 +277,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // Record login time on every session start — ensureUserDoc only sets
           // this once (at account creation, via its merge-and-return-early
           // guard), so it doesn't reflect actual last-login without this.
-          setDoc(doc(db, 'users', uid), { lastLoginAt: serverTimestamp() }, { merge: true }).catch(() => {});
+          // updateDoc, not a merging setDoc: on an account with no profile a
+          // merge creates a one-field local copy of the document (see
+          // ensureUserDoc); an update of a missing document does nothing.
+          updateDoc(doc(db, 'users', uid), { lastLoginAt: serverTimestamp() }).catch(() => {});
           // includeMetadataChanges: when the server copy matches the cached
           // one byte for byte, Firestore fires no second data event — so
           // without this the "server has confirmed it" signal would never
