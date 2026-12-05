@@ -32,8 +32,13 @@ export function PrintedPack({ print, w, back, done, sheen = true, className = ''
         <div className="absolute inset-0 ripz-sheen" aria-hidden style={{ WebkitMaskImage: `url(${src})`, maskImage: `url(${src})`, WebkitMaskSize: '100% 100%', maskSize: '100% 100%' }} />
       )}
       {!back && (
-        <div className="absolute inset-x-0 flex flex-col items-center justify-center text-center text-white font-extrabold uppercase"
-          style={{ top: `${w * RATIO * 0.715}px`, height: `${w * RATIO * 0.17}px`, padding: `0 ${w * 0.06}px`, letterSpacing: '0.07em', lineHeight: 1.18, textShadow: '0 1px 5px rgba(0,0,0,0.5)', opacity: done ? 0.5 : 1 }}>
+        // White by an inline colour, not the text-white class: the light themes
+        // turn every text-white dark so it reads on light cards, which made
+        // this label dark on the coloured foil. The foil is the same in every
+        // theme, so its print is too. The shadow keeps it legible on the
+        // brighter packs (gold, red).
+        <div className="absolute inset-x-0 flex flex-col items-center justify-center text-center font-extrabold uppercase"
+          style={{ color: '#FFFFFF', top: `${w * RATIO * 0.715}px`, height: `${w * RATIO * 0.17}px`, padding: `0 ${w * 0.06}px`, letterSpacing: '0.07em', lineHeight: 1.18, textShadow: '0 1px 2px rgba(0,0,0,0.75), 0 0 8px rgba(0,0,0,0.55)', opacity: done ? 0.5 : 1 }}>
           {l1 && <span style={{ fontSize: size(l1), whiteSpace: 'nowrap' }}>{l1}</span>}
           {l2 && <span style={{ fontSize: size(l2), whiteSpace: 'nowrap' }}>{l2}</span>}
         </div>
