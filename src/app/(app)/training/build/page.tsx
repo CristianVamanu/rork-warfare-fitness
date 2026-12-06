@@ -137,6 +137,8 @@ export default function BuildProgramPage() {
     window.scrollTo({ top: 0 });
   };
 
+  /** Back to the workout already built, from the questions. */
+  const backToPlan = () => { setPhase('review'); window.scrollTo({ top: 0 }); };
   const setDay = (i: number, patch: Partial<CustomDay>) => setWeek((w) => w.map((d, k) => (k === i ? { ...d, ...patch } : d)));
   const trainingDays = week.filter((d) => !d.isRest).length;
 
@@ -166,8 +168,15 @@ export default function BuildProgramPage() {
   return (
     <div className="min-h-screen pb-28">
       {/* The app's own header, as on every other screen. */}
-      <Header title={editId ? 'Edit Workout' : 'Workout Builder'} showBack onBack={phase === 'ask' && step > 0 ? () => setStep(step - 1) : phase === 'review' ? () => { setPhase('ask'); setStep(3); } : phase === 'edit' && built ? () => setPhase('review') : undefined} />
+      <Header title={editId ? 'Edit Workout' : 'Workout Builder'} showBack onBack={phase === 'ask' && step > 0 ? () => setStep(step - 1) : phase === 'ask' && built ? backToPlan : phase === 'review' ? () => { setPhase('ask'); setStep(3); } : phase === 'edit' && built ? () => setPhase('review') : undefined} />
       <div className="px-4 py-3 space-y-2 max-w-2xl mx-auto">
+        {/* After "Change my answers" the workout already built is still here, unsaved: one tap returns to it. */}
+        {!loading && phase === 'ask' && built && (
+          <button type="button" onClick={backToPlan} data-testid="back-to-plan" className="w-full flex items-center gap-2 px-4 min-h-[48px] py-2 rounded-2xl text-left" style={ROW}>
+            <ChevronLeft className="w-4 h-4 text-accent flex-shrink-0" />
+            <span className="flex-1 min-w-0"><span className="block text-[14px] font-bold text-white truncate">Back to {name || 'your workout'}</span><span className="block text-[11px] text-text-secondary">Not saved yet. It stays here until you create a new one.</span></span>
+          </button>
+        )}
         {loading ? <div className="h-40 rounded-[22px] bg-surface-elevated animate-pulse" /> : phase === 'ask' ? (
           <AiProgramWizard defaults={defaults} initial={lastAnswers} step={step} onStep={(n) => { setStep(n); window.scrollTo({ top: 0 }); }} onBuilt={onBuilt} />
         ) : phase === 'review' && built ? (

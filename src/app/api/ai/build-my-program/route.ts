@@ -54,6 +54,18 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  // Anything thrown before the AI call (a database read, the usage counter)
+  // used to leave as a bare 500 page, which the app could only show as
+  // "Something went wrong". It now says what it is and is logged.
+  try {
+    return await build(req);
+  } catch (err) {
+    console.error('[build-my-program] failed before the AI call:', err instanceof Error ? err.stack ?? err.message : err);
+    return NextResponse.json({ error: 'The workout builder hit a server error before it started. Nothing was saved. Try again in a moment.' }, { status: 500 });
+  }
+}
+
+async function build(req: NextRequest): Promise<NextResponse> {
   const auth = await verifyAuthedNotTfaPending(req);
   if ('error' in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const uid = auth.uid;

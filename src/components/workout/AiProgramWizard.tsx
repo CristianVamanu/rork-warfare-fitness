@@ -10,6 +10,7 @@ import {
   Timer, BarChart3, CalendarDays,
 } from 'lucide-react';
 import { auth } from '@/lib/firebase';
+import { reportIssue } from '@/lib/reportIssue';
 import { GOALS, STYLES, KIT, EXPERIENCE, AREAS, MINUTES, DAYS, cleanAnswers, cleanKit, type BuildAnswers, type KitId } from '@/lib/aiProgram';
 import type { CustomProgramInput } from '@/lib/customProgram';
 
@@ -139,7 +140,15 @@ export function AiProgramWizard({ defaults, initial, step, onStep, onBuilt }: {
       const json = await res.json().catch(() => ({}));
       if (res.status === 403 && json.membersOnly) { setMembersOnly(true); return; }
       if (typeof json.remaining === 'number') setRemaining(json.remaining);
-      if (!res.ok || !json.program) { setError(json.error || 'Something went wrong. Try again.'); return; }
+      if (!res.ok || !json.program) {
+        // Every failure the builder knows about comes with its own message. One
+        // without is the server or the proxy in front of it answering with
+        // something else (a timeout page, a crash): say so with the code, and
+        // report it, because "something went wrong" told nobody anything.
+        if (!json.error) reportIssue(`Workout builder: build failed with no message (HTTP ${res.status})`);
+        setError(json.error || `The server did not answer properly (code ${res.status}). Nothing was saved. Try again in a moment.`);
+        return;
+      }
       onBuilt(json.program as CustomProgramInput, cleanAnswers(json.answers ?? a));
     } catch {
       setError('Could not reach the server. Check your connection and try again.');
