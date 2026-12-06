@@ -44,6 +44,7 @@ export interface StatsCache {
   lastUpdated: unknown;
   cacheDate?: string;          // YYYY-MM-DD local date when cache was last written
   lastWorkoutDate?: string;    // YYYY-MM-DD of the most recent completed workout
+  fullDate?: string;           // YYYY-MM-DD local date the WHOLE cache was last derived from the events
 }
 
 export interface TenantStripe {

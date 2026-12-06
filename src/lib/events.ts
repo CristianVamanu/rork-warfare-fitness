@@ -8,17 +8,20 @@ import {
   doc,
   getCountFromServer,
   getDoc,
+  getDocFromCache,
   getDocs,
   orderBy,
   query,
   serverTimestamp,
   setDoc,
   Timestamp,
+  updateDoc,
   where,
 } from 'firebase/firestore';
 import { db } from './firebase';
 import type { EventType, StatsCache } from '@/types';
 import { reportIssue } from '@/lib/reportIssue';
+import { narrowPlan, sumPayload, serialByKey } from '@/lib/statsNarrow';
 
 /** The full-scan fallback is reported once per page load, not on every write. */
 let scanReported = false;
@@ -65,7 +68,7 @@ export async function createEvent(data: {
         createdAt: backdatedAt ? Timestamp.fromDate(backdatedAt) : serverTimestamp(),
       });
       // Non-blocking stats recompute
-      recomputeStatsCache(data.userId).catch((err) =>
+      recomputeStatsCache(data.userId, data.type).catch((err) =>
         console.error('[Events] Stats recompute failed:', err)
       );
       return ref.id;
@@ -95,7 +98,41 @@ export async function createEvent(data: {
 // recomputeStatsCache — derives and caches stats from events (single source of truth)
 // ---------------------------------------------------------------------------
 
-export async function recomputeStatsCache(userId: string): Promise<StatsCache> {
+const inOrder = serialByKey();
+
+/**
+ * `trigger` is the event that was just stored. With it, only the part of the
+ * cache that event can change is derived (lib/statsNarrow); without it, or
+ * whenever the narrow path does not apply, everything is. Derivations for
+ * one member run one after another, so the last always sees every event.
+ */
+export function recomputeStatsCache(userId: string, trigger?: EventType): Promise<StatsCache> {
+  return inOrder(userId, trigger === 'MEAL_LOGGED' || trigger === 'WATER_LOGGED' ? trigger : trigger === 'WEIGHT_RECORDED' || trigger === 'MEASUREMENTS_RECORDED' ? 'none' : 'full',
+    () => recomputeStatsNow(userId, trigger));
+}
+
+async function recomputeStatsNow(userId: string, trigger?: EventType): Promise<StatsCache> {
+  // The narrow path. The profile comes from the local copy the app's live
+  // listener keeps current: no read. Any doubt (no local copy, cache not
+  // fully derived today, an error) falls through to the full derivation.
+  try {
+    const localDay = new Date().toLocaleDateString('sv-SE');
+    const cachedStats = (await getDocFromCache(doc(db, 'users', userId))).data()?.statsCache as (StatsCache & { fullDate?: string }) | undefined;
+    const plan = narrowPlan(trigger, cachedStats, localDay);
+    if (plan.kind === 'skip') return cachedStats as StatsCache;
+    if (plan.kind === 'sum') {
+      const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+      // The same query the full derivation uses for this total (the index exists).
+      const snap = await getDocs(query(collection(db, 'events'), where('userId', '==', userId), where('type', '==', plan.eventType), where('createdAt', '>=', Timestamp.fromDate(midnight)), orderBy('createdAt', 'desc')));
+      // Midnight passed while reading: today's cache is no longer "today". Derive in full.
+      if (new Date().toLocaleDateString('sv-SE') === localDay) {
+        const total = sumPayload(snap.docs.map((d) => d.data().payload as Record<string, unknown> | undefined), plan.payloadField);
+        await updateDoc(doc(db, 'users', userId), { [`statsCache.${plan.cacheField}`]: total, 'statsCache.lastUpdated': serverTimestamp() });
+        return { ...(cachedStats as StatsCache), [plan.cacheField]: total };
+      }
+    }
+  } catch { /* not in the local copy, or the narrow read failed: derive in full */ }
+
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const todayTs = Timestamp.fromDate(today);
@@ -219,6 +256,9 @@ export async function recomputeStatsCache(userId: string): Promise<StatsCache> {
     streak,
     lastUpdated: serverTimestamp(),
     cacheDate: new Date().toLocaleDateString('sv-SE'),
+    // Only this full derivation writes it: "everything in the cache was
+    // derived on this day", which is what lets later events derive one part.
+    fullDate: new Date().toLocaleDateString('sv-SE'),
   };
 
   await setDoc(doc(db, 'users', userId), {
