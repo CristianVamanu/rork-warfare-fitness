@@ -541,9 +541,17 @@ service cloud.firestore {
     }
 
     // ── Tenants ───────────────────────────────────────────────────────────
-    // All authenticated users need to read their trainer's tenant (subscription status)
+    // Holds the trainer's name, email and Stripe subscription status. Only the
+    // admin area reads it (to decide whether the admin panel is accessible), so
+    // only staff may: an admin, the trainer the document belongs to, or a
+    // trainer account attached to that tenant. This used to be isAuthed() —
+    // every member could read the owner's email and billing status.
     match /tenants/{trainerId} {
-      allow read:  if isAuthed();
+      allow read:  if isAdmin() || (isAuthed() && (
+        uid() == trainerId ||
+        (callerRole() == 'trainer' &&
+          get(/databases/$(database)/documents/users/$(uid())).data.get('trainerId', null) == trainerId)
+      ));
       allow write: if isAdmin();
     }
 

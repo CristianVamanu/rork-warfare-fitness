@@ -300,7 +300,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               if (!snap.exists()) return;
               const p = snap.data() as UserProfile;
               setProfile(p);
-              if (p.trainerId) {
+              // Only the admin area uses the tenant document, and the rules
+              // only let staff read it — a member asking would be refused.
+              if (p.trainerId && (p.role === 'admin' || p.role === 'trainer')) {
                 getTenant(p.trainerId).then(setTenant).catch(console.error);
               }
             },

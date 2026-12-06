@@ -1237,3 +1237,36 @@ describe('programs — a program a member built is theirs alone', () => {
     await assertSucceeds(getDoc(doc(asBob(), 'programs', 'nope')));
   });
 });
+
+// ── Tenants ─────────────────────────────────────────────────────────────────
+
+describe('tenants — the owner\'s email and billing status are staff-only', () => {
+  beforeEach(async () => {
+    await seed(async (db) => {
+      await setDoc(doc(db, 'tenants', ADMIN), { trainerId: ADMIN, name: 'Coach', email: 'coach@example.com', stripe: { subscriptionStatus: 'active' } });
+      await setDoc(doc(db, 'tenants', 'coach2'), { trainerId: 'coach2', name: 'Other', email: 'other@example.com' });
+      await setDoc(doc(db, 'users', 'coach2'), { role: 'trainer', displayName: 'Coach Two', trainerId: 'coach2' });
+      await setDoc(doc(db, 'users', 'helper'), { role: 'trainer', displayName: 'Helper', trainerId: ADMIN });
+      // A member attached to the admin: still not staff.
+      await updateDoc(doc(db, 'users', ALICE), { trainerId: ADMIN });
+    });
+  });
+  const as = (id: string) => env.authenticatedContext(id).firestore();
+  it('an admin and the owning trainer can read it', async () => {
+    await assertSucceeds(getDoc(doc(asAdmin(), 'tenants', ADMIN)));
+    await assertSucceeds(getDoc(doc(as('coach2'), 'tenants', 'coach2')));
+  });
+  it('a trainer account attached to the tenant can read it, but not another tenant', async () => {
+    await assertSucceeds(getDoc(doc(as('helper'), 'tenants', ADMIN)));
+    await assertFails(getDoc(doc(as('helper'), 'tenants', 'coach2')));
+  });
+  it('a member cannot, even their own trainer\'s', async () => {
+    await assertFails(getDoc(doc(asAlice(), 'tenants', ADMIN)));
+    await assertFails(getDoc(doc(asBob(), 'tenants', ADMIN)));
+    await assertFails(getDoc(doc(asAnon(), 'tenants', ADMIN)));
+  });
+  it('only an admin can write it', async () => {
+    await assertFails(setDoc(doc(as('coach2'), 'tenants', 'coach2'), { name: 'x' }));
+    await assertSucceeds(setDoc(doc(asAdmin(), 'tenants', ADMIN), { name: 'Coach' }, { merge: true }));
+  });
+});
