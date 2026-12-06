@@ -122,3 +122,6 @@ play-store/*.zip
 # Content studio: dependencies and rendered reels stay local
 studio/node_modules/
 studio/out/
+
+# What scripts/firebase-drift.mjs --save copies down from production
+firebase-live/
