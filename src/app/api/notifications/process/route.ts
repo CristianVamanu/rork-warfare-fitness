@@ -9,6 +9,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { runLeadPass, type LeadSequence, type LeadPassResult } from '@/lib/leadPass';
 import { signedUpInStoreApp } from '@/lib/membership';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
@@ -723,117 +724,124 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    let leadPass: LeadPassResult | null = null;
     // ── Funnel: standards-test leads who ticked "send me tips" ─────────────
     // Leads are not users: consent lives on the lead row (marketingOptIn,
     // with a timestamp, because "prove they opted in" is the whole question
     // if it is ever asked) and any unsubscribe link flips it false.
-    if (SEQ.leadTips.enabled && unsubSecret) {
-      try {
-        // Paged: the first version read at most 500 leads, so past that
-        // number every later signup silently never received a step.
-        for await (const d of eachDoc(db.collection('landingLeads').where('marketingOptIn', '==', true))) {
-          const lead = d.data() as { email?: string; source?: string; createdAt?: unknown; emailSeq?: Record<string, unknown> };
-          if (lead.source !== 'standards' || !lead.email) continue;
-          const createdMs = toMs(lead.createdAt);
-          if (createdMs === null) continue;
-          const step = dueStep(SEQ.leadTips, daysSince(createdMs, Date.now()), lead.emailSeq);
-          if (!step) continue;
-          // Converted since? Then the member sequences own them; stop here
-          // and stamp the whole sequence done so this lookup never repeats.
-          const asUser = await db.collection('users').where('email', '==', lead.email).limit(1).get();
-          if (!asUser.empty) {
-            await d.ref.update({ emailSeq: Object.fromEntries(SEQ.leadTips.steps.map((s) => [s.key, 'converted'])) });
-            continue;
-          }
-          const unsub = unsubscribeUrl(appUrl, unsubSecret, lead.email, 'lead');
-          const ok = await sendEmail({
-            kind: 'sequence',
-            to: lead.email, subject: step.subject, unsubscribeUrl: unsub,
-            html: marketingEmailHtml({ brand, appUrl, heading: step.heading, paragraphs: step.paragraphs, cta: step.cta, unsubscribeUrl: unsub }),
-          });
-          if (ok) {
-            await d.ref.update({ [`emailSeq.${step.key}`]: FieldValue.serverTimestamp() });
-            await recordSend('leadTips', step.key, lead.email, { leadId: d.id });
-            sent.push(`leadTips:${step.key}:${d.id}`);
-          }
-        }
-      } catch (err) {
-        console.error('[notifications/process] lead sequence failed:', err instanceof Error ? err.message : err);
+    // The three lead sequences below share ONE paged read of the opted-in leads
+    // (lib/leadPass): each acts on its own `source`, so the list was being read
+    // three times for no reason.
+    const leadTipsFor = async (d: FirebaseFirestore.QueryDocumentSnapshot): Promise<void> => {
+      if (!unsubSecret) return; // only ever called with it set (see the pass below)
+      const lead = d.data() as { email?: string; source?: string; createdAt?: unknown; emailSeq?: Record<string, unknown> };
+      if (lead.source !== 'standards' || !lead.email) return;
+      const createdMs = toMs(lead.createdAt);
+      if (createdMs === null) return;
+      const step = dueStep(SEQ.leadTips, daysSince(createdMs, Date.now()), lead.emailSeq);
+      if (!step) return;
+      // Converted since? Then the member sequences own them; stop here
+      // and stamp the whole sequence done so this lookup never repeats.
+      const asUser = await db.collection('users').where('email', '==', lead.email).limit(1).get();
+      if (!asUser.empty) {
+        await d.ref.update({ emailSeq: Object.fromEntries(SEQ.leadTips.steps.map((s) => [s.key, 'converted'])) });
+        return;
       }
-    }
+      const unsub = unsubscribeUrl(appUrl, unsubSecret, lead.email, 'lead');
+      const ok = await sendEmail({
+        kind: 'sequence',
+        to: lead.email, subject: step.subject, unsubscribeUrl: unsub,
+        html: marketingEmailHtml({ brand, appUrl, heading: step.heading, paragraphs: step.paragraphs, cta: step.cta, unsubscribeUrl: unsub }),
+      });
+      if (ok) {
+        await d.ref.update({ [`emailSeq.${step.key}`]: FieldValue.serverTimestamp() });
+        await recordSend('leadTips', step.key, lead.email, { leadId: d.id });
+        sent.push(`leadTips:${step.key}:${d.id}`);
+      }
+    };
 
     // ── Funnel: quiz finished, email left with consent, no account ────────
     // The highest-intent leads there are: thirteen answers in, stopped at
     // the price. Same consent and unsubscribe rules as the standards leads;
     // the first step goes out within the hour, so this runs hourly.
-    if (SEQ.quizAbandon.enabled && unsubSecret) {
-      try {
-        for await (const d of eachDoc(db.collection('landingLeads').where('marketingOptIn', '==', true))) {
-          const lead = d.data() as { email?: string; source?: string; createdAt?: unknown; emailSeq?: Record<string, unknown> };
-          if (lead.source !== 'onboarding' || !lead.email) continue;
-          const createdMs = toMs(lead.createdAt);
-          if (createdMs === null) continue;
-          const step = dueStep(SEQ.quizAbandon, elapsedDays(createdMs, Date.now()), lead.emailSeq);
-          if (!step) continue;
-          const asUser = await db.collection('users').where('email', '==', lead.email).limit(1).get();
-          if (!asUser.empty) {
-            await d.ref.update({ emailSeq: Object.fromEntries(SEQ.quizAbandon.steps.map((s) => [s.key, 'converted'])) });
-            continue;
-          }
-          const unsub = unsubscribeUrl(appUrl, unsubSecret, lead.email, 'lead');
-          const ok = await sendEmail({
-            kind: 'sequence',
-            to: lead.email, subject: step.subject, unsubscribeUrl: unsub,
-            html: marketingEmailHtml({ brand, appUrl, heading: step.heading, paragraphs: step.paragraphs, cta: step.cta, unsubscribeUrl: unsub }),
-          });
-          if (ok) {
-            await d.ref.update({ [`emailSeq.${step.key}`]: FieldValue.serverTimestamp() });
-            await recordSend('quizAbandon', step.key, lead.email, { leadId: d.id });
-            sent.push(`quizAbandon:${step.key}:${d.id}`);
-          }
-        }
-      } catch (err) {
-        console.error('[notifications/process] quiz-abandon sequence failed:', err instanceof Error ? err.message : err);
+    const quizAbandonFor = async (d: FirebaseFirestore.QueryDocumentSnapshot): Promise<void> => {
+      if (!unsubSecret) return; // only ever called with it set (see the pass below)
+      const lead = d.data() as { email?: string; source?: string; createdAt?: unknown; emailSeq?: Record<string, unknown> };
+      if (lead.source !== 'onboarding' || !lead.email) return;
+      const createdMs = toMs(lead.createdAt);
+      if (createdMs === null) return;
+      const step = dueStep(SEQ.quizAbandon, elapsedDays(createdMs, Date.now()), lead.emailSeq);
+      if (!step) return;
+      const asUser = await db.collection('users').where('email', '==', lead.email).limit(1).get();
+      if (!asUser.empty) {
+        await d.ref.update({ emailSeq: Object.fromEntries(SEQ.quizAbandon.steps.map((s) => [s.key, 'converted'])) });
+        return;
       }
-    }
+      const unsub = unsubscribeUrl(appUrl, unsubSecret, lead.email, 'lead');
+      const ok = await sendEmail({
+        kind: 'sequence',
+        to: lead.email, subject: step.subject, unsubscribeUrl: unsub,
+        html: marketingEmailHtml({ brand, appUrl, heading: step.heading, paragraphs: step.paragraphs, cta: step.cta, unsubscribeUrl: unsub }),
+      });
+      if (ok) {
+        await d.ref.update({ [`emailSeq.${step.key}`]: FieldValue.serverTimestamp() });
+        await recordSend('quizAbandon', step.key, lead.email, { leadId: d.id });
+        sent.push(`quizAbandon:${step.key}:${d.id}`);
+      }
+    };
 
     // ── Free-plan follow-up: tips and the offer, after the last session ───
     // Only to leads who ticked the box — the sessions were the service they
     // asked for; anything after them is marketing and needs the consent. The
     // trigger is the end of the drip (dripDoneAt), not the signup, so "after
     // the 7 days" on the page is what happens.
-    if (SEQ.freePlanFollowUp.enabled && unsubSecret) {
+    const freePlanFollowUpFor = async (d: FirebaseFirestore.QueryDocumentSnapshot): Promise<void> => {
+      if (!unsubSecret) return; // only ever called with it set (see the pass below)
+      const lead = d.data() as { email?: string; source?: string; dripActive?: boolean; dripDoneAt?: unknown; emailSeq?: Record<string, unknown> };
+      if (lead.source !== 'free-plan' || !lead.email || lead.dripActive === true) return;
+      const doneMs = toMs(lead.dripDoneAt);
+      if (doneMs === null) return;
+      // A lead whose plan ended weeks before this sequence existed is not
+      // sent three catch-up emails on three consecutive hours.
+      const since = daysSince(doneMs, Date.now());
+      if (since > 21) return;
+      const step = dueStep(SEQ.freePlanFollowUp, since, lead.emailSeq);
+      if (!step) return;
+      const asUser = await db.collection('users').where('email', '==', lead.email).limit(1).get();
+      if (!asUser.empty) {
+        await d.ref.update({ emailSeq: Object.fromEntries(SEQ.freePlanFollowUp.steps.map((s) => [s.key, 'converted'])) });
+        return;
+      }
+      const unsub = unsubscribeUrl(appUrl, unsubSecret, lead.email, 'lead');
+      const ok = await sendEmail({
+        kind: 'sequence',
+        to: lead.email, subject: step.subject, unsubscribeUrl: unsub,
+        html: marketingEmailHtml({ brand, appUrl, heading: step.heading, paragraphs: step.paragraphs, cta: step.cta, unsubscribeUrl: unsub }),
+      });
+      if (ok) {
+        await d.ref.update({ [`emailSeq.${step.key}`]: FieldValue.serverTimestamp() });
+        await recordSend('freePlanFollowUp', step.key, lead.email, { leadId: d.id });
+        sent.push(`freePlanFollowUp:${step.key}:${d.id}`);
+      }
+    };
+
+    if (unsubSecret) {
+      const sequences: LeadSequence<FirebaseFirestore.QueryDocumentSnapshot>[] = [
+        ...(SEQ.leadTips.enabled ? [{ source: 'standards', label: 'lead sequence failed', run: leadTipsFor }] : []),
+        ...(SEQ.quizAbandon.enabled ? [{ source: 'onboarding', label: 'quiz-abandon sequence failed', run: quizAbandonFor }] : []),
+        ...(SEQ.freePlanFollowUp.enabled ? [{ source: 'free-plan', label: 'free-plan follow-up failed', run: freePlanFollowUpFor }] : []),
+      ];
       try {
-        for await (const d of eachDoc(db.collection('landingLeads').where('marketingOptIn', '==', true))) {
-          const lead = d.data() as { email?: string; source?: string; dripActive?: boolean; dripDoneAt?: unknown; emailSeq?: Record<string, unknown> };
-          if (lead.source !== 'free-plan' || !lead.email || lead.dripActive === true) continue;
-          const doneMs = toMs(lead.dripDoneAt);
-          if (doneMs === null) continue;
-          // A lead whose plan ended weeks before this sequence existed is not
-          // sent three catch-up emails on three consecutive hours.
-          const since = daysSince(doneMs, Date.now());
-          if (since > 21) continue;
-          const step = dueStep(SEQ.freePlanFollowUp, since, lead.emailSeq);
-          if (!step) continue;
-          const asUser = await db.collection('users').where('email', '==', lead.email).limit(1).get();
-          if (!asUser.empty) {
-            await d.ref.update({ emailSeq: Object.fromEntries(SEQ.freePlanFollowUp.steps.map((s) => [s.key, 'converted'])) });
-            continue;
-          }
-          const unsub = unsubscribeUrl(appUrl, unsubSecret, lead.email, 'lead');
-          const ok = await sendEmail({
-            kind: 'sequence',
-            to: lead.email, subject: step.subject, unsubscribeUrl: unsub,
-            html: marketingEmailHtml({ brand, appUrl, heading: step.heading, paragraphs: step.paragraphs, cta: step.cta, unsubscribeUrl: unsub }),
-          });
-          if (ok) {
-            await d.ref.update({ [`emailSeq.${step.key}`]: FieldValue.serverTimestamp() });
-            await recordSend('freePlanFollowUp', step.key, lead.email, { leadId: d.id });
-            sent.push(`freePlanFollowUp:${step.key}:${d.id}`);
-          }
-        }
+        // Paged (eachDoc): the first version read at most 500 leads, so past
+        // that number every later signup silently never received a step.
+        leadPass = await runLeadPass(
+          eachDoc(db.collection('landingLeads').where('marketingOptIn', '==', true)),
+          (d) => d.data().source,
+          sequences,
+          (label, err) => console.error(`[notifications/process] ${label}:`, err instanceof Error ? err.message : err),
+        );
       } catch (err) {
-        console.error('[notifications/process] free-plan follow-up failed:', err instanceof Error ? err.message : err);
+        console.error('[notifications/process] reading the leads failed:', err instanceof Error ? err.message : err);
       }
     }
 
@@ -917,6 +925,8 @@ export async function POST(req: NextRequest) {
         usersFailed,
         firstFailure,
         usersWithActiveProgram,
+        // The single pass over the leads: how many were read, and how many each sequence handled.
+        leadPass,
       },
     });
   } catch (err) {
