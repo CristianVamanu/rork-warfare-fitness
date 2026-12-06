@@ -5,6 +5,7 @@
  * Each action emits an event via createEvent() — the single write path.
  */
 
+import { ownProfileForDisplay } from './profileLocal';
 import {
   doc,
   getDoc,
@@ -30,9 +31,10 @@ import type { EventType, FitnessGoal, ExperienceLevel, OnboardingData } from '@/
 // Helpers
 // ---------------------------------------------------------------------------
 
+// The trainer an event is filed under: a label read from the app's own copy of
+// the profile (lib/profileLocal), not a fresh server read per logged event.
 async function getTrainerId(userId: string): Promise<string> {
-  const snap = await getDoc(doc(db, 'users', userId));
-  return (snap.data()?.trainerId as string) ?? 'unknown';
+  return ((await ownProfileForDisplay(userId))?.trainerId as string) ?? 'unknown';
 }
 
 // Live Activity posts need the athlete's own display name — reads once and
@@ -40,8 +42,7 @@ async function getTrainerId(userId: string): Promise<string> {
 // completion if the profile read is slow/unavailable.
 async function getDisplayName(userId: string): Promise<string> {
   try {
-    const snap = await getDoc(doc(db, 'users', userId));
-    return (snap.data()?.displayName as string) || 'A member';
+    return ((await ownProfileForDisplay(userId))?.displayName as string) || 'A member';
   } catch {
     return 'A member';
   }

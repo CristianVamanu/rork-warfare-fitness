@@ -10,6 +10,7 @@
  *   - All new writes go through actions.ts → createEvent().
  */
 
+import { ownProfileForDisplay } from './profileLocal';
 import { exerciseKey } from './exerciseName';
 import { exerciseHistory } from './exerciseHistory';
 import type { PastSession } from './progression';
@@ -481,8 +482,8 @@ export const DEFAULT_USER_GOALS: UserGoals = {
  * used to do exactly that). Still correct for callers without a profile.
  */
 export async function getUserGoals(uid: string): Promise<UserGoals> {
-  const snap = await getDoc(doc(db, 'users', uid));
-  const data = snap.data();
+  // Shown on a screen only: the app's own copy of the profile (lib/profileLocal).
+  const data = await ownProfileForDisplay(uid);
   return (data?.goals as UserGoals) ?? DEFAULT_USER_GOALS;
 }
 
