@@ -8,7 +8,7 @@
  * Renders nothing when neither store URL is configured.
  */
 import { GooglePlayBadge } from '@/components/ui/GooglePlayBadge';
-import { androidStoreUrl } from '@/lib/storeLinks';
+import { androidStoreUrl, deviceHasStoreApp } from '@/lib/storeLinks';
 import { useEffect, useState } from 'react';
 import { Smartphone, X } from 'lucide-react';
 import { getSystemConfig } from '@/lib/firestore';
@@ -32,7 +32,10 @@ export function GetTheAppCard() {
       const a = androidStoreUrl(cfg?.androidAppUrl);
       const i = (cfg?.iosAppUrl as string | undefined)?.trim() || '';
       setAndroid(a); setIos(i);
-      setVisible(!!(a || i));
+      // Only when this device has a store app. An iPhone was shown the Google
+      // Play badge while the iOS listing was empty; it gets the
+      // add-to-home-screen strip instead (InstallAppStrip).
+      setVisible(deviceHasStoreApp(navigator.userAgent, a, i));
     }).catch(() => {});
     return () => { alive = false; };
   }, []);
@@ -48,11 +51,8 @@ export function GetTheAppCard() {
   const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
   const isIphone = /iPhone|iPad|iPod/i.test(ua);
   const isAndroid = /Android/i.test(ua);
-  // Prefer the store for the phone in hand; if that store has no listing
-  // yet, still show whatever exists rather than an empty card.
-  let showAndroid = !!android && !isIphone;
-  let showIos = !!ios && !isAndroid;
-  if (!showAndroid && !showIos) { showAndroid = !!android; showIos = !!ios; }
+  const showAndroid = !!android && !isIphone;
+  const showIos = !!ios && !isAndroid;
 
   return (
     <Card className="p-4 border-accent/25">

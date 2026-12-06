@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import { Smartphone, ChevronRight, X, Share, SquarePlus, Check, Download, MoreVertical, Copy, ExternalLink, Monitor, Bell, Zap, Maximize } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 import { getSystemConfig } from '@/lib/firestore';
+import { androidStoreUrl, deviceHasStoreApp } from '@/lib/storeLinks';
 import {
   detectPlatform, hasNativePrompt, promptInstall, subscribeInstall, isStandalone,
   type InstallPlatform,
@@ -60,8 +61,13 @@ export function InstallAppStrip() {
     if (p === 'installed' || hiddenNow()) return off;
     let alive = true;
     getSystemConfig()
-      .then((cfg) => { if (alive && cfg?.pwaInstallBannerEnabled !== false) setVisible(true); })
-      .catch(() => { if (alive) setVisible(true); });
+      // One prompt, not two: when this device has a store app, the store card
+      // (GetTheAppCard) is the ask and this strip stays away.
+      .then((cfg) => {
+        const store = deviceHasStoreApp(navigator.userAgent, androidStoreUrl(cfg?.androidAppUrl), ((cfg?.iosAppUrl as string | undefined) ?? '').trim());
+        if (alive && cfg?.pwaInstallBannerEnabled !== false && !store) setVisible(true);
+      })
+      .catch(() => { if (alive && !deviceHasStoreApp(navigator.userAgent, androidStoreUrl(), '')) setVisible(true); });
     return () => { alive = false; off(); };
   }, []);
 
