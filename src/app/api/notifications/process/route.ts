@@ -10,6 +10,8 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { runLeadPass, type LeadSequence, type LeadPassResult } from '@/lib/leadPass';
+import { createShadow, type ShadowResult } from '@/lib/hourlyShadow';
+import { recordShadowRun } from '@/lib/hourlyShadowReport';
 import { signedUpInStoreApp } from '@/lib/membership';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
@@ -172,6 +174,7 @@ export async function POST(req: NextRequest) {
       const t = v as { toMillis?: () => number } | undefined;
       return t && typeof t.toMillis === 'function' ? t.toMillis() : null;
     };
+    const shadow = createShadow();
     /** One funnel email to a member, stamped so it never repeats. */
     const sendSequenceStep = async (
       u: Record<string, unknown>, seqKey: 'onboardingAbandon' | 'winBack', stepKey: string,
@@ -187,6 +190,7 @@ export async function POST(req: NextRequest) {
         html: marketingEmailHtml({ brand, appUrl, heading: step.heading, paragraphs: step.paragraphs, cta: step.cta, unsubscribeUrl: unsub, name: (u.displayName as string | undefined)?.split(' ')[0] }),
       });
       if (ok) {
+        shadow.act(String(u.id), `sequence_${seqKey}`);
         await db.collection('users').doc(u.id as string).update({ [`emailSeq.${seqKey}.${stepKey}`]: FieldValue.serverTimestamp(), ...extraStamp });
         await recordSend(seqKey, stepKey, email, { uid: u.id as string });
         sent.push(`${seqKey}:${stepKey}:${u.id}`);
@@ -375,6 +379,9 @@ export async function POST(req: NextRequest) {
       // OpenAI calls inside are rate-limited upstream.
       await mapWithConcurrency(page, 6, async (user) => {
       const u = user as any;
+      // Shadow only: records why a narrower selection would have read this
+      // user. Changes nothing about what follows (lib/hourlyShadow).
+      shadow.see(u, { atSendHour: localHourFor(u.timezone) === TARGET_LOCAL_HOUR, inDailyChallenge: dailyRuns.has(u.id) });
 
       // Abandoned checkout — runs every hour for everyone, ahead of the 8am
       // gate below, because its timing is "a few hours after they left the
@@ -400,6 +407,7 @@ export async function POST(req: NextRequest) {
           });
           if (ok) {
             const flag = recoveryStep === 'followup' ? 'checkoutRecoveryFollowupSentAt' : 'checkoutRecoveryEmailSentAt';
+            shadow.act(String(u.id), 'checkout_recovery');
             await db.collection('users').doc(u.id).update({ [flag]: Timestamp.now() });
             sent.push(`checkout_recovery_${recoveryStep}:${u.id}`);
           }
@@ -426,6 +434,7 @@ export async function POST(req: NextRequest) {
               title: nudge.title, body: nudge.body, type: 'auto_ripz_challenge', actionUrl: '/ripz/challenge', actionLabel: 'Open my pack',
               read: false, createdAt: Timestamp.now(),
             });
+            shadow.act(String(u.id), 'ripz_challenge');
             await db.collection('users').doc(u.id).update({ lastRipzReminderDate: ripzToday });
             await sendPush(u.id, nudge.title, nudge.body, '/ripz/challenge');
             sent.push(`ripz_challenge:${u.id}`);
@@ -451,6 +460,7 @@ export async function POST(req: NextRequest) {
               title: nudge.title, body: nudge.body, type: 'auto_daily_challenge', actionUrl: url, actionLabel: 'Open today',
               read: false, createdAt: Timestamp.now(),
             });
+            shadow.act(String(u.id), 'daily_challenge');
             await db.collection('users').doc(u.id).update({ lastChallengeReminderDate: chToday });
             await sendPush(u.id, nudge.title, nudge.body, url);
             sent.push(`daily_challenge:${u.id}`);
@@ -532,6 +542,7 @@ export async function POST(req: NextRequest) {
             // case below — and start at reminder two with a two-day gap,
             // skipping the gentle first one. A genuine return is a clean slate.
             if ((u.missedWorkoutNudges ?? 0) > 0 || u.lastAutoMissedWorkoutDate) {
+              shadow.act(String(u.id), 'missed_workout_reset');
               await db.collection('users').doc(u.id).update({
                 missedWorkoutNudges: 0,
                 lastAutoMissedWorkoutDate: FieldValue.delete(),
@@ -565,6 +576,7 @@ export async function POST(req: NextRequest) {
                 userId: u.id, trainerId: u.trainerId ?? null,
                 title, body, type: 'auto_missed_workout', read: false, createdAt: Timestamp.now(),
               });
+              shadow.act(String(u.id), 'missed_workout');
               await db.collection('users').doc(u.id).update({
                 lastAutoMissedWorkoutDate: today,
                 missedWorkoutNudges: effectiveSent + 1,
@@ -592,6 +604,7 @@ export async function POST(req: NextRequest) {
               userId: u.id, trainerId: u.trainerId ?? null,
               title, body, type: 'auto_streak', read: false, createdAt: Timestamp.now(),
             });
+            shadow.act(String(u.id), 'streak');
             await db.collection('users').doc(u.id).update({ lastAutoStreakDate: today });
             await sendPush(u.id, title, body);
             sent.push(`streak:${u.id}`);
@@ -629,6 +642,7 @@ export async function POST(req: NextRequest) {
               userId: u.id, trainerId: u.trainerId ?? null,
               title, body, type: 'auto_weekly_recap', read: false, createdAt: Timestamp.now(),
             });
+            shadow.act(String(u.id), 'weekly_recap');
             await db.collection('users').doc(u.id).update({ lastAutoWeeklyRecapDate: today });
             await sendPush(u.id, title, body);
             sent.push(`weekly_recap:${u.id}`);
@@ -653,6 +667,7 @@ export async function POST(req: NextRequest) {
             userId: u.id, trainerId: u.trainerId ?? null,
             title: msg.title, body: msg.body, type: 'ai_motivation', read: false, createdAt: Timestamp.now(),
           });
+          shadow.act(String(u.id), 'ai_motivation');
           await db.collection('users').doc(u.id).update({ lastAutoAiMotivationDate: today });
           await sendPush(u.id, msg.title, msg.body);
           sent.push(`ai_motivation:${u.id}`);
@@ -673,6 +688,7 @@ export async function POST(req: NextRequest) {
                 html: trialEndingEmailHtml(u.displayName?.split(' ')[0] || 'there', daysLeft, brand, appUrl),
               });
               if (ok) {
+                shadow.act(String(u.id), 'trial_ending');
                 await db.collection('users').doc(u.id).update({ [sentFlag]: true });
                 sent.push(`trial_ending:${u.id}`);
               }
@@ -709,6 +725,7 @@ export async function POST(req: NextRequest) {
               // update() may not touch both `emailSeq.winBack` and a child
               // path beneath it. The stamp then lands as a sibling write.
               if (wb.anchor !== lastActiveMs) {
+                shadow.act(String(u.id), 'win_back_anchor');
                 await db.collection('users').doc(u.id as string).update({ 'emailSeq.winBack': { anchor: lastActiveMs } });
               }
               await sendSequenceStep(u, 'winBack', step.key, step);
@@ -722,6 +739,21 @@ export async function POST(req: NextRequest) {
         console.error(`[notifications/process] Failed for user ${u.id}:`, err);
       }
       });
+    }
+
+    // ── Shadow result: would a narrower selection have been enough? ───────
+    // A forced run processes everyone regardless of the hour, so there is
+    // nothing to compare. Nothing here can fail the run or send anything.
+    let shadowOut: (Omit<ShadowResult, 'missed'> & { missed: number }) | { skipped: 'forced run' } = { skipped: 'forced run' };
+    if (!force) {
+      try {
+        const r = shadow.result();
+        shadowOut = { ...r, missed: r.missed.length };
+        for (const m of r.missed) console.error(`[notifications/process] SHADOW DISCREPANCY: acted on ${m.id} (${m.what.join(', ')}) but the proposed selection would not have read them`);
+        await recordShadowRun(db, r);
+      } catch (err) {
+        console.error('[notifications/process] shadow report failed:', err instanceof Error ? err.message : err);
+      }
     }
 
     let leadPass: LeadPassResult | null = null;
@@ -927,6 +959,8 @@ export async function POST(req: NextRequest) {
         usersWithActiveProgram,
         // The single pass over the leads: how many were read, and how many each sequence handled.
         leadPass,
+        // Shadow mode: what a narrower user selection would have read this run, and any user it would have missed.
+        shadow: shadowOut,
       },
     });
   } catch (err) {
