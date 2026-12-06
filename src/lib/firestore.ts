@@ -10,6 +10,8 @@
  *   - All new writes go through actions.ts → createEvent().
  */
 
+import { recomputeStatsCache } from './events';
+import type { EventType } from '@/types';
 import { ownProfileForDisplay } from './profileLocal';
 import { exerciseKey } from './exerciseName';
 import { exerciseHistory } from './exerciseHistory';
@@ -550,6 +552,20 @@ export async function getTodayMeals(userId: string, localDateStr?: string): Prom
  * Deletes a meal. Tries events collection first (post-migration id), then
  * falls back to legacy meals collection (pre-migration id).
  */
+/**
+ * A deleted meal or water entry re-derives the cached total it belonged to,
+ * the same way logging one does (lib/events recomputeStatsCache): from the
+ * entries that are still stored, never by subtracting. It used to be left
+ * until the next entry was logged, so a deleted 600 kcal meal stayed in the
+ * cached total. Runs after the delete has reached the server, in order with
+ * any other derivation for this member, and never fails the delete itself.
+ */
+function refreshStatsAfterDelete(event: { userId?: string; type?: string }, fallbackUserId?: string): void {
+  const userId = event.userId ?? fallbackUserId;
+  if (!userId || !event.type) return;
+  recomputeStatsCache(userId, event.type as EventType).catch((err) => console.error('[Stats] Recompute after delete failed:', err));
+}
+
 export async function deleteMeal(id: string, userId: string) {
   // Firestore's deleteDoc on a doc that doesn't exist succeeds silently
   // (it's a no-op, not an error) — the previous try/catch here assumed a
@@ -561,6 +577,7 @@ export async function deleteMeal(id: string, userId: string) {
   const eventSnap = await getDoc(eventRef);
   if (eventSnap.exists()) {
     await deleteDoc(eventRef);
+    refreshStatsAfterDelete(eventSnap.data() as { userId?: string; type?: string }, userId);
   } else {
     await deleteDoc(doc(db, 'meals', id));
   }
@@ -657,6 +674,7 @@ export async function deleteWaterLog(id: string) {
   const eventSnap = await getDoc(eventRef);
   if (eventSnap.exists()) {
     await deleteDoc(eventRef);
+    refreshStatsAfterDelete(eventSnap.data() as { userId?: string; type?: string });
   } else {
     await deleteDoc(doc(db, 'waterLogs', id));
   }

@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { narrowPlan, sumPayload, serialByKey } from './statsNarrow';
 
 const TODAY = '2026-12-06', YESTERDAY = '2026-12-05';
@@ -60,7 +61,8 @@ function world(opts: { queued: boolean }) {
     cache, stats, truth, events,
     /** createEvent: a fixed id overwrites (a retry or duplicate upload), then the derivation is requested. */
     log: (id: string, type: string, payload: Record<string, unknown> = {}) => { events.set(id, { type, day, payload }); return derive(type); },
-    remove: (id: string) => { events.delete(id); }, // deletes do not re-derive, today as before
+    /** deleteMeal / deleteWaterLog: the entry goes, then the total it belonged to is derived again. */
+    remove: (id: string) => { const e = events.get(id); events.delete(id); return e ? derive(e.type) : Promise.resolve(); },
     nextDay: () => { day = '2026-12-07'; },
   };
 }
@@ -79,16 +81,61 @@ describe('the cache always equals what the stored events say', () => {
     expect(w.cache).toMatchObject({ totalWorkouts: 1, caloriesToday: 800, waterToday: 250 });
   });
 
-  it('a deleted meal is gone from the total at the next meal (deleting alone has never refreshed the cache)', async () => {
+  it('the example: 2,500 kcal logged, a 600 kcal meal deleted, the cached total is 1,900 at once', async () => {
     const w = world({ queued: true });
     await w.log('w0', 'WORKOUT_COMPLETED');
-    await w.log('m1', 'MEAL_LOGGED', { calories: 500 });
-    await w.log('m2', 'MEAL_LOGGED', { calories: 300 });
-    w.remove('m1');
-    expect(w.cache.caloriesToday).toBe(800);                      // unchanged by the delete, as before this change
-    await w.log('m3', 'MEAL_LOGGED', { calories: 100 });
-    expect(w.cache.caloriesToday).toBe(400);                      // derived from what is stored, not 800 - 500 + 100 by arithmetic
+    await w.log('m1', 'MEAL_LOGGED', { calories: 900 }); await w.log('m2', 'MEAL_LOGGED', { calories: 600 }); await w.log('m3', 'MEAL_LOGGED', { calories: 1000 });
+    expect(w.cache.caloriesToday).toBe(2500);
+    await w.remove('m2');
+    expect(w.cache.caloriesToday).toBe(1900);
     expect(w.cache).toMatchObject(w.truth());
+  });
+
+  it('several entries deleted one after another, and all at once: the cache follows every time', async () => {
+    const w = world({ queued: true });
+    await w.log('w0', 'WORKOUT_COMPLETED');
+    for (let i = 0; i < 6; i++) { await w.log(`m${i}`, 'MEAL_LOGGED', { calories: 100 * (i + 1) }); await w.log(`a${i}`, 'WATER_LOGGED', { amountMl: 250 }); }
+    await w.remove('m0'); await w.remove('a0');
+    expect(w.cache).toMatchObject({ caloriesToday: 2000, waterToday: 1250 });
+    await Promise.all([w.remove('m1'), w.remove('m2'), w.remove('a1'), w.remove('a2'), w.remove('m3')]);
+    expect(w.cache).toMatchObject(w.truth());
+    expect(w.cache).toMatchObject({ caloriesToday: 1100, waterToday: 750 });
+    await Promise.all([w.remove('m4'), w.remove('m5'), w.remove('a3'), w.remove('a4'), w.remove('a5')]);
+    expect(w.cache).toMatchObject({ caloriesToday: 0, waterToday: 0, totalWorkouts: 1 });
+  });
+
+  it('deletes and new entries mixed at the same moment (two devices syncing): the cache ends equal to the events', async () => {
+    for (let round = 0; round < 25; round++) {
+      const w = world({ queued: true });
+      await w.log('w0', 'WORKOUT_COMPLETED');
+      for (let i = 0; i < 8; i++) await w.log(`m${i}`, 'MEAL_LOGGED', { calories: 100 });
+      await Promise.all([w.remove('m0'), w.log('n1', 'MEAL_LOGGED', { calories: 50 }), w.remove('m3'), w.log('n2', 'MEAL_LOGGED', { calories: 70 }), w.remove('m5'), w.log('x1', 'WATER_LOGGED', { amountMl: 250 }), w.remove('m7')]);
+      expect(w.cache).toMatchObject(w.truth());
+      expect(w.cache.caloriesToday).toBe(520);
+    }
+  });
+
+  it('editing a meal is delete-then-log in the app: the total is right after both steps', async () => {
+    const w = world({ queued: true });
+    await w.log('w0', 'WORKOUT_COMPLETED'); await w.log('m1', 'MEAL_LOGGED', { calories: 500 });
+    await w.remove('m1'); await w.log('m1b', 'MEAL_LOGGED', { calories: 650 });
+    expect(w.cache.caloriesToday).toBe(650);
+  });
+
+  it('deleting an entry that is already gone does nothing', async () => {
+    const w = world({ queued: true });
+    await w.log('m1', 'MEAL_LOGGED', { calories: 500 });
+    const before = { ...w.stats };
+    await w.remove('nope');
+    expect(w.stats).toEqual(before);
+  });
+
+  it('a delete on a day not yet fully derived derives everything, so stale values are replaced too', async () => {
+    const w = world({ queued: true });
+    await w.log('m1', 'MEAL_LOGGED', { calories: 500 }); await w.log('a1', 'WATER_LOGGED', { amountMl: 250 });
+    w.nextDay();
+    await w.remove('a1');
+    expect(w.cache).toMatchObject({ caloriesToday: 0, waterToday: 0, fullDate: '2026-12-07' });
   });
 
   it('a new day starts with a full derivation, so yesterday\'s totals never carry over', async () => {
@@ -160,5 +207,21 @@ describe('one derivation at a time per member', () => {
     const run = serialByKey();
     await expect(run('u', 'full', async () => { throw new Error('offline'); })).rejects.toThrow('offline');
     await expect(run('u', 'full', async () => 'ok')).resolves.toBe('ok');
+  });
+});
+
+describe('the delete functions re-derive the cache', () => {
+  const src = readFileSync('src/lib/firestore.ts', 'utf8');
+  const body = (name: string) => { const i = src.indexOf(`export async function ${name}(`); return src.slice(i, src.indexOf('\nexport ', i + 10)); };
+  it.each(['deleteMeal', 'deleteWaterLog'])('%s refreshes the stats after the entry is deleted, and only when it existed', (name) => {
+    const b = body(name);
+    const del = b.indexOf('await deleteDoc(eventRef);'), refresh = b.indexOf('refreshStatsAfterDelete(');
+    expect(del).toBeGreaterThan(-1);
+    expect(refresh).toBeGreaterThan(del);
+    expect(b.slice(del, refresh)).not.toContain('} else {');
+  });
+  it('the refresh derives from the stored events through the same path as logging', () => {
+    const i = src.indexOf('function refreshStatsAfterDelete(');
+    expect(src.slice(i, i + 500)).toContain('recomputeStatsCache(userId, event.type as EventType)');
   });
 });
