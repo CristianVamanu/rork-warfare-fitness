@@ -1,0 +1,8 @@
+{
+  "name": "warfare-fitness-e2e",
+  "private": true,
+  "description": "Browser test suites. Kept apart from the app's own package.json so they add nothing to what the server installs.",
+  "devDependencies": {
+    "playwright": "1.63.0"
+  }
+}

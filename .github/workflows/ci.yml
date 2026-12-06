@@ -22,3 +22,37 @@ jobs:
       - run: npm ci
       - run: npm run type-check
       - run: npm test
+
+  # The browser suites (e2e/): the whole app in a real browser against local
+  # Firebase emulators. Never production: e2e/run.sh starts its own emulators
+  # and development server and refuses to run if those ports are taken.
+  # Slower than `verify` (the development server compiles each page on first
+  # use), so it is its own job and does not hold up the quick checks.
+  browser-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - run: npm ci
+      - name: Install Playwright and Chromium for the suites
+        working-directory: e2e
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Run the browser suites
+        run: bash e2e/run.sh
+      - name: Keep the logs and screenshots when a suite fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-output
+          path: e2e/.out
+          retention-days: 7

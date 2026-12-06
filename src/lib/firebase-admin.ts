@@ -1,3 +1,4 @@
+import { adminUsesEmulator, TEST_PROJECT_ID } from './testEmulator';
 import { initializeApp, getApps, getApp, cert, type App } from 'firebase-admin/app';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 
@@ -10,6 +11,13 @@ let _db: Firestore | null = null;
  */
 export function getAdminApp(): App | null {
   if (_app) return _app;
+
+  // Browser test suites only (e2e/): the emulator needs no service account.
+  // Never true in a production build. See lib/testEmulator.
+  if (adminUsesEmulator()) {
+    _app = getApps().length ? getApp() : initializeApp({ projectId: TEST_PROJECT_ID });
+    return _app;
+  }
 
   // If already initialized by another module in the same process, reuse it
   if (getApps().length > 0) {
@@ -57,6 +65,8 @@ export function getAdminApp(): App | null {
 export function getAdminDb(app: App): Firestore {
   if (_db) return _db;
   _db = getFirestore(app);
+  // Against the emulator the default transport is used (test suites only).
+  if (adminUsesEmulator()) return _db;
   try {
     _db.settings({ preferRest: true });
   } catch (err) {

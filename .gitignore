@@ -125,3 +125,7 @@ studio/out/
 
 # What scripts/firebase-drift.mjs --save copies down from production
 firebase-live/
+
+# Browser test output (screenshots, logs) and the suites' own Playwright install
+e2e/.out/
+e2e/node_modules/

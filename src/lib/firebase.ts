@@ -1,10 +1,11 @@
 import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app';
-import { getAuth, type Auth } from 'firebase/auth';
+import { getAuth, connectAuthEmulator, type Auth } from 'firebase/auth';
 import {
-  getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
+  getFirestore, initializeFirestore, connectFirestoreEmulator, persistentLocalCache, persistentMultipleTabManager,
   type Firestore,
 } from 'firebase/firestore';
 import { getStorage, type FirebaseStorage } from 'firebase/storage';
+import { FIRESTORE_EMULATOR, AUTH_EMULATOR_URL } from './testEmulator';
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -70,6 +71,14 @@ try {
     }
   } else {
     db = getFirestore(app);
+  }
+  // Browser test suites only (e2e/): never true in a production build. See lib/testEmulator.
+  // The condition is written out literally so a production build folds it to
+  // `false` and drops this block from the bundle altogether (the same rule as
+  // clientUsesEmulators(), which the tests exercise).
+  if (process.env.NODE_ENV !== 'production' && process.env.NEXT_PUBLIC_WF_EMU === '1' && typeof window !== 'undefined') {
+    try { connectFirestoreEmulator(db, FIRESTORE_EMULATOR.host, FIRESTORE_EMULATOR.port); } catch (e) { console.warn('[Firebase] Firestore emulator not connected:', e); }
+    try { connectAuthEmulator(auth, AUTH_EMULATOR_URL, { disableWarnings: true }); } catch { /* already connected */ }
   }
   console.log('[Firebase] Auth + Firestore initialized. Project:', firebaseConfig.projectId);
 } catch (err: unknown) {
