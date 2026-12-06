@@ -65,7 +65,9 @@ try { token = (await app.options.credential.getAccessToken()).access_token; } ca
 async function listAll(path, key) {
   const out = []; let pageToken = '';
   do {
-    const res = await fetch(`https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/${path}${path.includes('?') ? '&' : '?'}pageSize=300${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`, { headers: { Authorization: `Bearer ${token}` } });
+    // No pageSize: this API rejects any value but its own default ("Only 0 is supported").
+    const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/${path}${pageToken ? `${path.includes('?') ? '&' : '?'}pageToken=${encodeURIComponent(pageToken)}` : ''}`;
+    const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
     if (!res.ok) throw new Error(`${res.status} ${(await res.text()).slice(0, 200)}`);
     const json = await res.json(); out.push(...(json[key] ?? [])); pageToken = json.nextPageToken ?? '';
   } while (pageToken);
