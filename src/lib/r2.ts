@@ -8,9 +8,9 @@ import { getSecret } from '@/lib/secrets';
  * reachable by URL indefinitely. Returns the number of objects removed.
  * Best-effort by design; the caller logs and continues.
  */
-export async function deleteR2Prefix(prefix: string): Promise<number> {
+export async function deleteR2Prefix(prefix: string, bucketSecret: 'R2_BUCKET_NAME' | 'R2_PRIVATE_BUCKET_NAME' = 'R2_BUCKET_NAME'): Promise<number> {
   const client = await getR2Client();
-  const bucket = await getSecret('R2_BUCKET_NAME');
+  const bucket = await getSecret(bucketSecret).catch(() => '');
   if (!client || !bucket) return 0;
   let removed = 0;
   let token: string | undefined;

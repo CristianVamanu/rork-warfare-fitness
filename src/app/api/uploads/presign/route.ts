@@ -20,6 +20,7 @@ import { getSecret } from '@/lib/secrets';
 import { SUPPORT_MAX_BYTES } from '@/lib/supportLimits';
 import { getAdminDb, getAdminApp } from '@/lib/firebase-admin';
 import { resolveConfiguredDailyLimit } from '@/lib/usageLimit';
+import { PRIVATE_ROOTS, toPrivateRef } from '@/lib/privateMedia';
 
 const ALLOWED_ROOTS = ['prPosts', 'progressPhotos', 'community', 'support', 'avatars'];
 /** Default when the admin has not set one (Admin → Settings → Community Uploads / Day). */
@@ -130,8 +131,17 @@ export async function POST(req: NextRequest) {
     const nonce = crypto.randomBytes(16).toString('hex');
     const key = `${safeRoot}/${check.uid}/${Date.now()}_${nonce}_${safeName}`;
 
+    // Body-progress photos go to the private bucket when one is configured.
+    // Nothing in it is reachable by link; the app shows them through
+    // short-lived signed links issued only to the owner and staff
+    // (/api/uploads/read-urls). Without a private bucket the behaviour is
+    // unchanged: the public bucket and an unguessable link.
+    const privateBucket = (PRIVATE_ROOTS as readonly string[]).includes(safeRoot)
+      ? ((await getSecret('R2_PRIVATE_BUCKET_NAME').catch(() => '')) || '')
+      : '';
+
     const command = new PutObjectCommand({
-      Bucket: bucket,
+      Bucket: privateBucket || bucket,
       Key: key,
       ContentType: contentType,
       // R2/S3 rejects the actual PUT if its real body size doesn't match —
@@ -145,7 +155,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       uploadUrl,
       key,
-      publicUrl: await r2PublicUrl(key),
+      publicUrl: privateBucket ? toPrivateRef(key) : await r2PublicUrl(key),
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);

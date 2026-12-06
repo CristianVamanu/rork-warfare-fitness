@@ -4,8 +4,9 @@ import { useState } from 'react';
 import { ChevronsLeftRight } from 'lucide-react';
 
 interface BeforeAfterSliderProps {
-  beforeUrl: string;
-  afterUrl: string;
+  /** Undefined while a private photo's link is still being fetched. */
+  beforeUrl: string | undefined;
+  afterUrl: string | undefined;
   beforeLabel?: string;
   afterLabel?: string;
 }

@@ -253,6 +253,14 @@ export async function deleteUserCompletely(app: App, db: Firestore, uid: string)
       console.error(`[accountDeletion] R2 cleanup failed for ${root}/${uid}/:`, err);
     }
   }
+  // Progress photos may live in the private bucket (lib/privateMedia.ts).
+  // A no-op when no private bucket is configured.
+  try {
+    const n = await deleteR2Prefix(`progressPhotos/${uid}/`, 'R2_PRIVATE_BUCKET_NAME');
+    if (n) console.log(`[accountDeletion] removed ${n} private R2 object(s) under progressPhotos/${uid}/`);
+  } catch (err) {
+    console.error(`[accountDeletion] private R2 cleanup failed for progressPhotos/${uid}/:`, err);
+  }
 
   // Subcollections Firestore never cascade-deletes on its own, even once
   // the parent doc is gone:

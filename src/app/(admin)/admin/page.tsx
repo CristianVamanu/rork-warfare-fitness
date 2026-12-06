@@ -3,7 +3,8 @@ import { THEMES, DEFAULT_THEME } from '@/lib/themes';
 import { OverviewDash } from '@/components/admin/OverviewDash';
 export const dynamic = 'force-dynamic';
 
-import { useState, useEffect, useRef, Suspense } from 'react';
+import { useState, useEffect, useRef, useMemo, Suspense } from 'react';
+import { usePrivateMedia } from '@/hooks/usePrivateMedia';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
 import {
@@ -131,6 +132,7 @@ const SECRET_GROUPS: { title: string; service: string; keys: { key: string; labe
       { key: 'R2_BUCKET_NAME', label: 'Bucket Name (public content)', placeholder: 'warfare-fitness-storage' },
       { key: 'R2_PUBLIC_URL', label: 'Public URL', placeholder: 'https://pub-xxxx.r2.dev' },
       { key: 'R2_BACKUP_BUCKET_NAME', label: 'Backup Bucket Name (must be PRIVATE, no public access)', placeholder: 'warfare-fitness-backups' },
+      { key: 'R2_PRIVATE_BUCKET_NAME', label: 'Progress Photos Bucket Name (must be PRIVATE, no public access)', placeholder: 'warfare-fitness-private' },
     ],
   },
   {
@@ -585,6 +587,8 @@ function AdminPageInner() {
   const [nutritionModalUser, setNutritionModalUser] = useState<UserData | null>(null);
   const [profileDetailUser, setProfileDetailUser] = useState<UserData | null>(null);
   const [profileDetailPhotos, setProfileDetailPhotos] = useState<ProgressPhoto[]>([]);
+  const profileDetailPhotoValues = useMemo(() => profileDetailPhotos.map((p) => p.photoUrl), [profileDetailPhotos]);
+  const adminPhotoSrc = usePrivateMedia(profileDetailPhotoValues);
   const [profileDetailWorkouts, setProfileDetailWorkouts] = useState<AdminClientWorkout[]>([]);
   const [nutritionTrainerNotes, setNutritionTrainerNotes] = useState('');
   const [nutritionDraft, setNutritionDraft] = useState<Omit<NutritionPlan, 'assignedAt' | 'assignedBy'> | null>(null);
@@ -6488,7 +6492,7 @@ function AdminPageInner() {
                 <div className="grid grid-cols-3 gap-2">
                   {profileDetailPhotos.map((p) => (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img key={p.id} src={p.photoUrl} alt="Progress" className="w-full aspect-square object-cover rounded-lg" />
+                    <img key={p.id} src={adminPhotoSrc(p.photoUrl)} alt="Progress" className="w-full aspect-square object-cover rounded-lg" />
                   ))}
                 </div>
               )}

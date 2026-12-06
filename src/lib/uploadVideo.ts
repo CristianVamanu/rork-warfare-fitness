@@ -1,3 +1,4 @@
+import { isPrivateRef } from './privateMedia';
 import { getIdToken, type User } from 'firebase/auth';
 import { ref, uploadBytesResumable, getDownloadURL, deleteObject } from 'firebase/storage';
 import { storage } from '@/lib/firebase';
@@ -80,6 +81,10 @@ async function uploadToR2(
   // URL, which is a worse bug than the dead-link one this guards against.
   // So: a real, readable non-OK status is a hard failure; anything we
   // can't actually observe only warns and lets the upload stand.
+  // A private reference is not a link and is not meant to be publicly
+  // readable, so there is nothing to verify.
+  if (isPrivateRef(publicUrl)) return publicUrl;
+
   let verifyStatus: number | null = null;
   try {
     const verifyRes = await fetch(publicUrl, { method: 'HEAD', cache: 'no-store' });

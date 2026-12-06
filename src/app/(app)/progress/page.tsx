@@ -7,7 +7,7 @@ import { TrainingCalendar } from '@/components/progress/TrainingCalendar';
 import { Hud } from '@/components/progress/Hud';
 import { ChartsBoard } from '@/components/progress/ChartsBoard';
 import { combatStats } from '@/lib/combatStats';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import nextDynamic from 'next/dynamic';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
@@ -28,6 +28,7 @@ import { Button } from '@/components/ui/Button';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { Modal } from '@/components/ui/Modal';
 import { BeforeAfterSlider } from '@/components/progress/BeforeAfterSlider';
+import { usePrivateMedia } from '@/hooks/usePrivateMedia';
 import toast from 'react-hot-toast';
 
 // recharts is a large dependency — load it only when this page actually
@@ -156,6 +157,8 @@ export default function ProgressPage() {
     });
   }
 
+  const photoValues = useMemo(() => photos.map((p) => p.photoUrl), [photos]);
+  const photoSrc = usePrivateMedia(photoValues);
   const comparePhotos = compareIds
     .map((id) => photos.find((p) => p.id === id))
     .filter((p): p is ProgressPhoto => !!p)
@@ -354,7 +357,7 @@ export default function ProgressPage() {
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={p.photoUrl}
+                        src={photoSrc(p.photoUrl)}
                         alt="Progress"
                         className={`w-full aspect-square object-cover rounded-lg ${selected ? 'ring-2 ring-accent' : ''}`}
                       />
@@ -386,8 +389,8 @@ export default function ProgressPage() {
           {compareMode && comparePhotos.length === 2 && (
             <Hud outerClassName="mt-3" className="p-4">
               <BeforeAfterSlider
-                beforeUrl={comparePhotos[0].photoUrl}
-                afterUrl={comparePhotos[1].photoUrl}
+                beforeUrl={photoSrc(comparePhotos[0].photoUrl)}
+                afterUrl={photoSrc(comparePhotos[1].photoUrl)}
                 beforeLabel={photoDate(comparePhotos[0])?.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) ?? 'Before'}
                 afterLabel={photoDate(comparePhotos[1])?.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) ?? 'After'}
               />
@@ -588,7 +591,7 @@ export default function ProgressPage() {
         {photoViewer && (
           <div className="space-y-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={photoViewer.photoUrl} alt="Progress" className="w-full rounded-xl" />
+            <img src={photoSrc(photoViewer.photoUrl)} alt="Progress" className="w-full rounded-xl" />
             <Button fullWidth variant="ghost" className="text-red-400" onClick={() => handleDeletePhoto(photoViewer)}>
               <Trash2 className="w-4 h-4" /> Delete Photo
             </Button>

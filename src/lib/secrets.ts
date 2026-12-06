@@ -29,6 +29,11 @@ export const SECRET_KEYS = [
   // R2_BUCKET_NAME with a loud warning if left unset, so backups don't
   // silently fail, but a dedicated private bucket is what this is for.
   'R2_BACKUP_BUCKET_NAME',
+  // Optional. A bucket with NO public access for members' body-progress
+  // photos. When set, new progress photos are stored there and shown through
+  // short-lived signed links (lib/privateMedia.ts). When unset they go to the
+  // public bucket as before.
+  'R2_PRIVATE_BUCKET_NAME',
   'CLOUDFLARE_API_TOKEN',
   'CLOUDFLARE_ZONE_ID',
   'RESEND_API_KEY',
