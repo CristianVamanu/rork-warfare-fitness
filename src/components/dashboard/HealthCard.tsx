@@ -21,6 +21,7 @@ import {
 import { useHealthHistory } from '@/lib/useHealthHistory';
 import { runHealthSync, healthLastSyncAt, resetHealthSyncClock, healthLastToday, HEALTH_RESYNC_MS } from '@/lib/healthAutoSync';
 import { dayKey } from '@/lib/healthTrends';
+import { watchNotice, recentWatchData } from '@/lib/watchNotice';
 import { HUD } from '@/components/hud/HudCharts';
 import { WatchHud, type LighterOffer } from '@/components/hud/WatchHud';
 import { getUserWorkouts } from '@/lib/firestore';
@@ -209,7 +210,10 @@ export function HealthCard({ lighter }: { lighter?: LighterOffer | null } = {}) 
             // not on the dashboard.
             const noSource = (lastHealthDiag.sources ?? '').startsWith('none');
             const failed = Object.values(lastHealthDiag).some((v) => v.startsWith('error'));
-            if (busy || (!empty && !noSource && !failed)) return null;
+            // Earlier days that did arrive prove access works: an empty today
+            // is then only the watch not having synced yet, not a permission gap.
+            const recentData = recentWatchData(Array.from({ length: 7 }, (_, i) => days.get(dayKey(new Date(Date.now() - (i + 1) * 86_400_000)))));
+            if (watchNotice({ busy, todayEmpty: empty, noSource, failed, recentData }) === 'none') return null;
             const android = nativePlatform() === 'android';
             const text = failed && !empty
               ? 'Some of your data could not be read. Tap Allow access to check permissions.'
