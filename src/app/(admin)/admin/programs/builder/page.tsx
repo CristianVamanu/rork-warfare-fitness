@@ -845,7 +845,7 @@ function BuilderInner() {
     if (videoLibrary.length === 0) {
       setVideoLibraryLoading(true);
       try {
-        const lib = await getExerciseVideos();
+        const lib = await getExerciseVideos({ fresh: true });
         setVideoLibrary(lib);
       } catch {
         toast.error('Failed to load video library');

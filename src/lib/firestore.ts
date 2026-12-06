@@ -1664,6 +1664,8 @@ function subscribeTodayEventsTotal(
         return;
       }
       console.warn(`[Firestore] Missing index for live events type=${eventType} — using client-side filter fallback.`);
+      // A live listener on the member's whole event history: reported, once per page load.
+      if (!liveScanReported) { liveScanReported = true; reportIssue(`Missing composite index on events — live listener on the member's whole history (type=${eventType})`, err); }
       const fallbackQ = query(collection(db, 'events'), where('userId', '==', userId));
       fallbackUnsub = onSnapshot(fallbackQ, (snap) => {
         const total = snap.docs.reduce((sum, d) => {
@@ -1680,6 +1682,8 @@ function subscribeTodayEventsTotal(
 
   return () => { unsub(); fallbackUnsub?.(); };
 }
+
+let liveScanReported = false;
 
 export function subscribeTodayCalories(
   userId: string,
@@ -3464,9 +3468,53 @@ export async function logWater(..._args: unknown[]) {
 // Exercise Video Library
 // ---------------------------------------------------------------------------
 
-export async function getExerciseVideos(): Promise<ExerciseVideo[]> {
+async function readExerciseVideos(): Promise<ExerciseVideo[]> {
   const snap = await getDocs(query(collection(db, 'exerciseLibrary'), orderBy('name', 'asc')));
   return snap.docs.map((d) => ({ id: d.id, ...d.data() } as ExerciseVideo));
+}
+
+// The library through /api/exercise-library, which the server holds in memory
+// for five minutes, and kept here for the same five minutes. Every workout
+// session, ranked lift page and the Workout Builder used to read the whole
+// collection from the database each time it opened.
+const EXERCISE_VIDEOS_TTL_MS = 5 * 60_000;
+let exerciseVideosCache: { list: ExerciseVideo[]; at: number } | null = null;
+let exerciseVideosInFlight: Promise<ExerciseVideo[]> | null = null;
+export function invalidateExerciseVideosCache() { exerciseVideosCache = null; exerciseVideosInFlight = null; }
+
+/**
+ * The exercise library, sorted by name. `fresh` reads the database directly:
+ * for the staff screens that edit the library, so a change shows at once.
+ * If the cached endpoint cannot be reached, the database is read as before.
+ */
+export async function getExerciseVideos(opts: { fresh?: boolean } = {}): Promise<ExerciseVideo[]> {
+  if (opts.fresh) return readExerciseVideos();
+  if (exerciseVideosCache && Date.now() - exerciseVideosCache.at < EXERCISE_VIDEOS_TTL_MS) return exerciseVideosCache.list;
+  if (exerciseVideosInFlight) return exerciseVideosInFlight;
+  const mine: Promise<ExerciseVideo[]> = (async () => {
+    try {
+      const { getAuth } = await import('firebase/auth');
+      const user = getAuth().currentUser;
+      if (!user) throw new Error('not signed in');
+      const res = await fetch('/api/exercise-library', { headers: { Authorization: `Bearer ${await user.getIdToken()}` } });
+      if (!res.ok) throw new Error(`exercise-library ${res.status}`);
+      const body = await res.json();
+      if (!Array.isArray(body.videos)) throw new Error('malformed exercise library');
+      return body.videos as ExerciseVideo[];
+    } catch (err) {
+      console.warn('[exercises] Cached library unavailable, reading the database:', err);
+      return readExerciseVideos();
+    }
+  })();
+  exerciseVideosInFlight = mine;
+  try {
+    const list = await mine;
+    // Only if nothing invalidated the cache while this was loading.
+    if (exerciseVideosInFlight === mine) exerciseVideosCache = { list, at: Date.now() };
+    return list;
+  } finally {
+    if (exerciseVideosInFlight === mine) exerciseVideosInFlight = null;
+  }
 }
 
 export async function saveExerciseVideo(
@@ -3474,6 +3522,7 @@ export async function saveExerciseVideo(
   existingId?: string,
 ): Promise<string> {
   const payload = { ...video, uploadedAt: serverTimestamp() };
+  invalidateExerciseVideosCache();
   if (existingId) {
     await setDoc(doc(db, 'exerciseLibrary', existingId), payload, { merge: true });
     return existingId;
@@ -3484,9 +3533,11 @@ export async function saveExerciseVideo(
 
 export async function deleteExerciseVideo(id: string): Promise<void> {
   await deleteDoc(doc(db, 'exerciseLibrary', id));
+  invalidateExerciseVideosCache();
 }
 
 export async function updateExerciseVideoThumbnail(id: string, thumbnailUrl: string): Promise<void> {
+  invalidateExerciseVideosCache();
   await updateDoc(doc(db, 'exerciseLibrary', id), { thumbnailUrl });
 }
 
@@ -3499,7 +3550,7 @@ export async function matchExercisesToVideos(
   exerciseNames: string[],
 ): Promise<Record<string, string>> {
   if (exerciseNames.length === 0) return {};
-  const library = await getExerciseVideos();
+  const library = await getExerciseVideos({ fresh: true }); // staff tool: must see an exercise added a moment ago
   const result: Record<string, string> = {};
 
   for (const queryName of exerciseNames) {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/contexts/AuthContext';
@@ -20,6 +20,7 @@ export function PwaInstallBanner() {
   const { user, profile } = useAuth();
 
   useEffect(() => { initInstallCapture(); }, []);
+  const written = useRef<string | null>(null);
 
   // Record an install once, the first time the app is opened standalone.
   // iOS gives no install event at all, so the launch itself is the signal
@@ -34,6 +35,11 @@ export function PwaInstallBanner() {
       try { localStorage.setItem(INSTALL_RECORDED_KEY, user.uid); } catch { /* ignore */ }
       return;
     }
+    // One write per account per app open. Until the server confirms it, the
+    // profile shows the pending timestamp as empty, so each profile update in
+    // that moment would pass the check above and write again.
+    if (written.current === user.uid) return;
+    written.current = user.uid;
     setDoc(doc(db, 'users', user.uid), { pwaInstalledAt: serverTimestamp() }, { merge: true })
       .then(() => { try { localStorage.setItem(INSTALL_RECORDED_KEY, user.uid); } catch { /* ignore */ } })
       .catch(() => { /* analytics only — never surface */ });

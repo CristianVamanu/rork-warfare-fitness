@@ -27,6 +27,7 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { verifyAuthed } from '@/lib/verifyAdmin';
 import { isCoachingProgram, memberHasCoachingProgram } from '@/lib/coachingPrograms';
+import { readMemberProgramDocs, type ProgramDoc } from '@/lib/programListRead';
 
 /** Big enough to be worth removing, and never read by a list view. */
 const HEAVY_FIELDS = ['schedule', 'phases', 'exercises'] as const;
@@ -40,15 +41,17 @@ export async function GET(req: NextRequest) {
 
   try {
     const db = getAdminDb(app);
-    const [snap, meSnap] = await Promise.all([db.collection('programs').get(), db.collection('users').doc(check.uid).get()]);
-    const me = meSnap.data() ?? {};
+    const me = (await db.collection('users').doc(check.uid).get()).data() ?? {};
     const staff = me.role === 'admin' || me.role === 'trainer';
+    // Staff see every program, so they read the collection. A member reads
+    // the library and their own saved workouts only (lib/programListRead).
+    const docs: ProgramDoc[] = staff ? (await db.collection('programs').get()).docs : (await readMemberProgramDocs(db, check.uid)).docs;
 
     // 1-to-1 coaching programs go only to staff and to the member a trainer
     // put on them. Everyone else never receives them, not even by name.
     // A member's own "Build Your Own" program goes to its owner (and staff) only.
     const othersPersonal = (x: FirebaseFirestore.DocumentData) => x.visibility === 'personal' && x.ownerId !== check.uid;
-    const visible = snap.docs.filter((d) => staff || ((!isCoachingProgram(d.data()) || memberHasCoachingProgram(me, d.id)) && !othersPersonal(d.data())));
+    const visible = docs.filter((d) => staff || ((!isCoachingProgram(d.data()) || memberHasCoachingProgram(me, d.id)) && !othersPersonal(d.data())));
     const programs = visible.map((d) => {
       const data = d.data() as Record<string, unknown>;
       for (const f of HEAVY_FIELDS) delete data[f];

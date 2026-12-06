@@ -42,7 +42,7 @@ export default function AdminStrengthPage() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState('');
   const [library, setLibrary] = useState<LibraryClip[]>([]);
-  useEffect(() => { getExerciseVideos().then((v) => setLibrary(v.map((x) => ({ name: x.name, videoUrl: x.videoUrl, thumbnailUrl: x.thumbnailUrl, aliases: x.aliases })).filter((x) => x.videoUrl).sort((a, b) => a.name.localeCompare(b.name)))).catch(() => {}); }, []);
+  useEffect(() => { getExerciseVideos({ fresh: true }).then((v) => setLibrary(v.map((x) => ({ name: x.name, videoUrl: x.videoUrl, thumbnailUrl: x.thumbnailUrl, aliases: x.aliases })).filter((x) => x.videoUrl).sort((a, b) => a.name.localeCompare(b.name)))).catch(() => {}); }, []);
   const [tab, setTab] = useState<'overview' | 'demos' | 'standards' | 'review'>('overview');
 
   const load = useCallback(async () => {

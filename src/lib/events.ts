@@ -18,6 +18,10 @@ import {
 } from 'firebase/firestore';
 import { db } from './firebase';
 import type { EventType, StatsCache } from '@/types';
+import { reportIssue } from '@/lib/reportIssue';
+
+/** The full-scan fallback is reported once per page load, not on every write. */
+let scanReported = false;
 
 const STREAK_FREEZE_GRANT_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -105,8 +109,11 @@ export async function recomputeStatsCache(userId: string): Promise<StatsCache> {
     ];
     try {
       return await getDocs(query(collection(db, 'events'), ...constraints));
-    } catch {
-      // Fallback: only userId filter (auto-indexed) + client-side filter/sort
+    } catch (err) {
+      // Fallback: only userId filter (auto-indexed) + client-side filter/sort.
+      // This reads the member's whole event history, so it is reported (once
+      // per page load): it never fails, it only costs more every day.
+      if (!scanReported) { scanReported = true; reportIssue(`Stats recompute fell back to a full scan of the member's events (type=${type})`, err); }
       const all = await getDocs(query(collection(db, 'events'), where('userId', '==', userId)));
       const filtered = all.docs.filter((d) => {
         if (d.data().type !== type) return false;

@@ -2138,7 +2138,7 @@ function AdminPageInner() {
   // ── Exercise Library ────────────────────────────────────────────────────────
   async function loadExerciseLibrary() {
     setLibraryLoading(true);
-    try { setExerciseLibrary(await getExerciseVideos()); } catch { /* noop */ }
+    try { setExerciseLibrary(await getExerciseVideos({ fresh: true })); } catch { /* noop */ }
     finally { setLibraryLoading(false); }
     try {
       const taxonomy = await getExerciseTaxonomy();

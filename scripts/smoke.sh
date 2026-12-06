@@ -169,6 +169,8 @@ wall POST /api/stripe/create-portal-session "member billing portal"
 wall POST /api/auth/2fa/login-check         "2fa login-check"
 wall POST /api/ai/scan-and-go               "ai scan-and-go"
 wall POST /api/revenuecat/sync              "revenuecat sync"
+wall GET  /api/exercise-library          "exercise library"
+wall GET  /api/programs/list             "program list"
 
 echo "== public endpoints validate input =="
 # One call, not two: the endpoint allows 5 per 15 minutes per IP, so a
