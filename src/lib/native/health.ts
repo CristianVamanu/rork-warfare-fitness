@@ -215,9 +215,13 @@ export async function readHealthDays(days = 3): Promise<HealthDaySummary[]> {
     key: 'steps' | 'activeKcal' | 'totalKcal',
     round: (n: number) => number,
     n: { ok: (c: number) => void; fail: (e: unknown) => void },
+    // The plugin's daily summary covers steps and active calories only. For
+    // any other type it refuses outright, on both platforms, so asking was a
+    // guaranteed failure reported to the user as "aggregate failed".
+    aggregate = true,
   ) {
     let aggErr: unknown = null;
-    try {
+    if (aggregate) try {
       const r = await Health.queryAggregated({ dataType, ...range, bucket: 'day', aggregation: 'sum' });
       let got = 0;
       r.samples.forEach(s => { const x = day(s.startDate); if (x && s.value > 0) { x[key] = round(s.value); got++; } });
@@ -250,7 +254,14 @@ export async function readHealthDays(days = 3): Promise<HealthDaySummary[]> {
       })
       .catch(e => { lastHealthDiag.sources = `error: ${(e as Error)?.message || String(e)}`.slice(0, 160); }),
     sumByDay('calories', 'activeKcal', Math.round, note('calories')),
-    sumByDay('totalCalories', 'totalKcal', Math.round, note('totalCalories')),
+    // Total calories is real only on Android (Health Connect's own record).
+    // On iPhone the plugin reads the SAME active-energy data as 'calories'
+    // above, without removing double-counting between sources, so it is
+    // neither a total nor reliable. It is only ever a stand-in for a missing
+    // active figure, and on iPhone it cannot have data when that is missing.
+    nativePlatform() === 'ios'
+      ? Promise.resolve().then(() => { lastHealthDiag.totalCalories = 'not read on iPhone (same data as active calories)'; })
+      : sumByDay('totalCalories', 'totalKcal', Math.round, note('totalCalories'), false),
     (noHeart ? Promise.resolve({ samples: [] as { startDate: string; value: number }[] }) : Health.readSamples({ dataType: 'heartRateVariability', ...range, limit: 1000, ascending: true }))
       .then(r => {
         note('heartRateVariability').ok(r.samples.length);
