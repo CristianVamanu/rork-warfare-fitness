@@ -131,12 +131,20 @@ async function build(req: NextRequest): Promise<NextResponse> {
     if (!best || best.problems.length > 0) {
       await refundUsage(app, uid, FEATURE, today);
       console.warn('[build-my-program] unusable after retry:', best?.problems);
-      return NextResponse.json({ error: 'The AI could not build a full week from those answers. Nothing was used up; try again or change an answer.' }, { status: 502 });
+      // 422/500, not 502: the proxy in front of this server replaces the body
+      // of a 502 with its own error page, and the member saw "Something went
+      // wrong" instead of this message.
+      const overCap = (best?.problems ?? []).some((p) => / sets a week; /.test(p));
+      return NextResponse.json({
+        error: overCap
+          ? `That many training days in that style is more work for one body area than ${answers.experience} level allows in a week. Nothing was used up. Try fewer days per week, a different workout style, or a higher intensity level.`
+          : 'The AI could not build a full week from those answers. Nothing was used up; try again or change an answer.',
+      }, { status: 422 });
     }
     return NextResponse.json({ program: best.value, answers, remaining: usage.remaining ?? null });
   } catch (err) {
     await refundUsage(app, uid, FEATURE, today).catch(() => {});
     console.error('[build-my-program] failed:', err instanceof Error ? err.message : err);
-    return NextResponse.json({ error: 'Could not reach the AI just now. Nothing was used up; try again in a moment.' }, { status: 502 });
+    return NextResponse.json({ error: 'Could not reach the AI just now. Nothing was used up; try again in a moment.' }, { status: 500 });
   }
 }

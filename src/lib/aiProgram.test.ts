@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { AREAS, STYLES, GOALS, MONTHLY_BUILDS, monthKey, cleanAnswers, cleanKit, kitAllows, describeAnswers, candidateExercises, limitsFor, buildPrompt, sanitizeAiProgram, type BuildAnswers, type LibraryExercise } from './aiProgram';
+import { AREAS, STYLES, GOALS, MONTHLY_BUILDS, monthKey, cleanAnswers, cleanKit, kitAllows, describeAnswers, candidateExercises, limitsFor, buildPrompt, sanitizeAiProgram, regionsFor, type BuildAnswers, type LibraryExercise } from './aiProgram';
 
 const LIB: LibraryExercise[] = [
   { name: 'Barbell Bench Press', muscleGroups: ['chest'], equipment: ['barbell'] },
@@ -210,7 +210,34 @@ describe('week quality, not just day count', () => {
     const b = A({ daysPerWeek: 3, experience: 'beginner' });
     const big = day('Legs', [{ name: 'Back Squat', sets: 3, reps: 10 }, { name: 'Leg Press', sets: 3, reps: 10 }, { name: 'Romanian Deadlift', sets: 3, reps: 10 }, { name: 'Goblet Squat', sets: 3, reps: 10 }, { name: 'Glute Bridge', sets: 3, reps: 10 }, { name: 'Leg Extension', sets: 3, reps: 12 }]);
     const r = sanitizeAiProgram({ name: 'x', schedule: [big, rest, push, rest, { ...big, label: 'Legs B' }, rest, rest] }, candidateExercises(LIB, b), b);
-    expect(r.problems.join(' ')).toMatch(/legs gets 36 sets a week; 14 is the most for beginner/);
+    // 36 sets came back; the week is trimmed to the cap by taking work away, not refused.
+    const legSets = r.value.schedule.flatMap((d) => d.exercises).filter((e) => regionsFor(e.name).includes('legs')).reduce((x, e) => x + e.sets, 0);
+    expect(legSets).toBeLessThanOrEqual(14);
+    expect(r.problems.join(' ')).not.toMatch(/sets a week/);
+    for (const d of r.value.schedule.filter((x) => !x.isRest)) {
+      expect(d.exercises.length).toBeGreaterThanOrEqual(3);
+      for (const e of d.exercises) expect(e.sets).toBeGreaterThanOrEqual(2);
+    }
+  });
+  it('trims a set or two over the cap (the live failure: 16 sets for a beginner) instead of refusing', () => {
+    const b = A({ daysPerWeek: 3, experience: 'beginner' });
+    const lower = day('Lower', [{ name: 'Back Squat', sets: 3, reps: 10 }, { name: 'Leg Press', sets: 3, reps: 10 }, { name: 'Glute Bridge', sets: 2, reps: 12 }]);
+    const r = sanitizeAiProgram({ name: 'x', schedule: [lower, rest, push, rest, { ...lower, label: 'Lower B' }, rest, pull] }, candidateExercises(LIB, b), A({ daysPerWeek: 4, experience: 'beginner' }));
+    const legSets = r.value.schedule.flatMap((d) => d.exercises).filter((e) => regionsFor(e.name).includes('legs')).reduce((x, e) => x + e.sets, 0);
+    expect(legSets).toBe(14);
+    expect(r.problems).toEqual([]);
+    // nothing was removed, only sets taken off
+    expect(r.value.schedule.filter((d) => !d.isRest).map((d) => d.exercises.length)).toEqual([3, 3, 3, 3]);
+  });
+  it('still refuses when the week cannot be trimmed to the cap within the limits', () => {
+    const b = A({ daysPerWeek: 6, experience: 'beginner' });
+    const l = (label: string) => day(label, [{ name: 'Back Squat', sets: 3, reps: 10 }, { name: 'Leg Press', sets: 3, reps: 10 }, { name: 'Glute Bridge', sets: 3, reps: 12 }]);
+    const r = sanitizeAiProgram({ name: 'x', schedule: [l('A'), l('B'), l('C'), rest, l('D'), l('E'), l('F')] }, candidateExercises(LIB, b), b);
+    expect(r.problems.join(' ')).toMatch(/legs gets \d+ sets a week; 14 is the most for beginner/);
+  });
+  it('tells the model the weekly cap for this level', () => {
+    expect(buildPrompt(A({ experience: 'beginner' }), menu)).toMatch(/chest, back and legs each get no more than 14 sets/);
+    expect(buildPrompt(A({ experience: 'advanced' }), menu)).toMatch(/no more than 26 sets/);
   });
   it('refuses a week that leaves out an area the member can train', () => {
     const r = sanitizeAiProgram({ name: 'x', schedule: [push, rest, push, rest, push, rest, rest] }, menu, a);

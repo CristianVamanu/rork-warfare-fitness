@@ -295,6 +295,7 @@ RULES
 - Spread rest days through the week; never more than 3 training days in a row.
 - Each training day: ${L.minExercises} to ${L.maxExercises} exercises, compound lifts first, isolation after. No exercise twice in one day.
 - Sets: ${L.minSets} to ${L.maxSets}. Reps: ${L.minReps} to ${L.maxReps}. Rest: ${L.minRest} to ${L.maxRest} seconds.
+- Across the whole week, chest, back and legs each get no more than ${WEEKLY_SET_CAP[a.experience]} sets in total (an exercise counts for every one of those areas it works). With many training days, use fewer exercises and sets per day for an area rather than going over.
 - ${a.style === 'full-body' ? `Pick the split that suits ${a.daysPerWeek} days (2-3: full body; 4: upper/lower; 5-6: push/pull/legs or similar).` : `Follow the workout style above for the split.`} Use only what the menu allows; if it has nothing for a body area, leave that area out rather than inventing one.
 - Labels describe the session ("Lower Body · Quad Focus"), never a weekday.
 - ${a.experience === 'beginner' ? 'Beginner: simple, stable movements; no advanced or highly technical lifts; leave reps in reserve.' : 'Train each muscle group about twice a week where the days allow.'}`;
@@ -374,6 +375,37 @@ function clashesWithNeighbours(schedule: CustomDay[], i: number, day: CustomDay,
 
 /** Hard sets a major area may take in a week, by experience (common coaching ranges). */
 const WEEKLY_SET_CAP: Record<ExperienceId, number> = { beginner: 14, intermediate: 20, advanced: 26 };
+
+/**
+ * Brings each major area's weekly sets down to the cap for this level, by
+ * taking work away only: first a set at a time from the exercise with the
+ * most sets (never below the minimum), then, if that is not enough, whole
+ * exercises from days that have more than the minimum. The model was
+ * refusing whole weeks over a set or two; a coach would trim, not start over.
+ * What cannot be trimmed within the limits is left for the checks to report.
+ */
+export function trimToWeeklyCap(schedule: CustomDay[], regionsOf: RegionOf, a: BuildAnswers): void {
+  const L = limitsFor(a), cap = WEEKLY_SET_CAP[a.experience];
+  const inArea = (e: CustomExercise, area: Region) => regionsOf(e.name).includes(area);
+  for (const area of MAJOR) {
+    for (let guard = 0; guard < 500; guard++) {
+      const days = schedule.filter((d) => !d.isRest);
+      const total = days.reduce((x, d) => x + d.exercises.filter((e) => inArea(e, area)).reduce((y, e) => y + e.sets, 0), 0);
+      if (total <= cap) break;
+      let big: CustomExercise | null = null;
+      for (const d of days) for (const e of d.exercises) if (inArea(e, area) && e.sets > L.minSets && (!big || e.sets > big.sets)) big = e;
+      if (big) { big.sets--; continue; }
+      // Every set is already at the minimum: drop the last exercise for this
+      // area from the day that has the most of it and can spare one.
+      const spare = days.filter((d) => d.exercises.length > L.minExercises && d.exercises.some((e) => inArea(e, area)))
+        .sort((x, y) => y.exercises.filter((e) => inArea(e, area)).length - x.exercises.filter((e) => inArea(e, area)).length)[0];
+      if (!spare) break;
+      let last = -1;
+      spare.exercises.forEach((e, i) => { if (inArea(e, area)) last = i; });
+      spare.exercises.splice(last, 1);
+    }
+  }
+}
 
 /**
  * What is wrong with the week as training, whoever wrote it (the model or the
@@ -470,7 +502,7 @@ export function sanitizeAiProgram(raw: unknown, candidates: LibraryExercise[], a
   }
   if (training < a.daysPerWeek) problems.push(`Only ${training} of ${a.daysPerWeek} training days could be built with enough recovery between them.`);
   // A week is judged on how it trains, not on how many days it has.
-  if (training > 0) problems.push(...weekQualityProblems(schedule, regionsOf, a, candidates));
+  if (training > 0) { trimToWeeklyCap(schedule, regionsOf, a); problems.push(...weekQualityProblems(schedule, regionsOf, a, candidates)); }
   const name = String(src.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) || `My ${GOALS.find((g) => g.id === a.goal)!.label.toLowerCase()} plan`;
   return { value: { name, weeks: a.weeks, schedule }, problems, dropped, repeated };
 }
