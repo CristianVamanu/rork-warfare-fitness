@@ -11,6 +11,8 @@
  * under healthDays/{uid}_{date}. Nothing raw leaves the device: per-sample
  * heart rate and sleep stages stay in the health app.
  */
+import { changedDays, markSent } from '@/lib/healthSent';
+import { mergeSynced } from '@/lib/healthHistoryStore';
 import { Capacitor } from '@capacitor/core';
 import { getIdToken } from 'firebase/auth';
 import type { User } from 'firebase/auth';
@@ -104,6 +106,8 @@ export type HealthAuthState = 'unavailable' | 'granted' | 'partial' | 'denied';
  * so a "connected but empty" report can be diagnosed from a screenshot.
  */
 export const lastHealthDiag: Record<string, string> = {};
+/** The last sync: days read from the phone, and how many of them were sent. */
+export const lastHealthSend = { read: 0, sent: 0 };
 /** The permission check's own answer, for the same Details view. */
 export const lastHealthAuth: { allowed?: string; denied?: string } = {};
 
@@ -328,13 +332,30 @@ export async function syncHealth(user: User, days = 3): Promise<HealthDaySummary
     readHealthDays(days),
     new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Health data timed out. Try again.')), 25_000)),
   ]);
-  const token = await getIdToken(user);
-  const res = await fetch('/api/health/sync', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ days: summaries }),
-  });
-  if (!res.ok) throw new Error(`Health sync failed (${res.status})`);
+  // The daily 30-day sync sends every day, which repairs anything the server
+  // lost. Every other sync sends only the days whose values have changed
+  // since this device last had them confirmed; often that is none, and then
+  // nothing is sent at all (lib/healthSent).
+  const toSend = days > 3 ? summaries : changedDays(user.uid, summaries);
+  lastHealthSend.read = summaries.length; lastHealthSend.sent = toSend.length;
+  if (toSend.length) {
+    const token = await getIdToken(user);
+    const res = await fetch('/api/health/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ days: toSend }),
+    });
+    // Not confirmed: nothing is remembered, so the next sync sends these again.
+    if (!res.ok) throw new Error(`Health sync failed (${res.status})`);
+    // Signed out or switched account while it was in flight: the write went
+    // to the right account (the token was theirs), but this device's records
+    // now belong to someone else.
+    if (auth.currentUser?.uid === user.uid) {
+      markSent(user.uid, toSend);
+      // The screens' shared copy takes the confirmed days: no read back.
+      mergeSynced(user.uid, toSend);
+    }
+  }
   return summaries.find(s => s.date === localDate(new Date())) ?? null;
 }
 

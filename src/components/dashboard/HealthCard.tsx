@@ -67,13 +67,16 @@ export function HealthCard({ lighter }: { lighter?: LighterOffer | null } = {}) 
   const today = liveToday ?? storedToday ?? null;
   const sourceName = nativePlatform() === 'ios' ? 'Apple Health' : 'Health Connect';
 
-  const sync = useCallback(async () => {
+  // manual: the Sync button and the first sync after connecting. Those read
+  // the stored month back from the server. An automatic sync does not: the
+  // days it sent are already merged into the shared copy.
+  const sync = useCallback(async (manual = false) => {
     if (!user) return;
     setBusy(true); setError('');
     try {
       const t = await runHealthSync(user);
       if (t) setToday(t);
-      await reload();
+      if (manual) await reload();
     } catch (e) {
       setError((e as Error)?.message || 'Sync failed');
     } finally { setBusy(false); }
@@ -166,7 +169,7 @@ export function HealthCard({ lighter }: { lighter?: LighterOffer | null } = {}) 
     const state = await requestHealthAuth();
     setAuth(state);
     setBusy(false);
-    if (state === 'granted' || state === 'partial') await sync();
+    if (state === 'granted' || state === 'partial') await sync(true);
   };
 
   if (auth === 'denied') {
@@ -199,7 +202,7 @@ export function HealthCard({ lighter }: { lighter?: LighterOffer | null } = {}) 
       days={days}
       sourceName={sourceName}
       busy={busy}
-      onSync={sync}
+      onSync={() => sync(true)}
       lighter={lighter ?? null}
       appSessions={appSessions}
       footer={(
