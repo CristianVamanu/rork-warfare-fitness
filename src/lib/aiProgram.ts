@@ -292,7 +292,8 @@ RETURN strictly this JSON and nothing else:
 
 RULES
 - "schedule" has EXACTLY 7 entries, Monday first. EXACTLY ${a.daysPerWeek} are training days; the others are { "label": "Rest", "isRest": true, "exercises": [] }.
-- Spread rest days through the week; never more than 3 training days in a row.
+- Spread rest days through the week${a.daysPerWeek <= 5 ? '; never more than 3 training days in a row' : ''}.
+- Never train chest, back or legs hard on back-to-back days, and the week repeats, so Sunday is followed by Monday. "Hard" means two or more exercises for that area in a day, or half the day's sets.
 - Each training day: ${L.minExercises} to ${L.maxExercises} exercises, compound lifts first, isolation after. No exercise twice in one day.
 - Sets: ${L.minSets} to ${L.maxSets}. Reps: ${L.minReps} to ${L.maxReps}. Rest: ${L.minRest} to ${L.maxRest} seconds.
 - Across the whole week, chest, back and legs each get no more than ${WEEKLY_SET_CAP[a.experience]} sets in total (an exercise counts for every one of those areas it works). With many training days, use fewer exercises and sets per day for an area rather than going over.
@@ -408,6 +409,38 @@ export function trimToWeeklyCap(schedule: CustomDay[], regionsOf: RegionOf, a: B
 }
 
 /**
+ * Puts the week's sessions in an order where no major area is trained hard on
+ * back-to-back days (Sunday into Monday included), when such an order exists.
+ * Only the order changes: the same sessions, on the same training days, with
+ * the rest days where they were. The model was refusing whole weeks because
+ * two sessions sat next to each other; a coach would swap them.
+ * If no order works the week is left as it is for the checks to report.
+ */
+export function reorderForRecovery(schedule: CustomDay[], regionsOf: RegionOf): void {
+  const slots = schedule.map((d, i) => (d.isRest ? -1 : i)).filter((i) => i >= 0);
+  if (slots.length < 2) return;
+  const sessions = slots.map((i) => schedule[i]);
+  const heavy = sessions.map((d) => heavyAreas(d, regionsOf));
+  const clash = (x: number, y: number) => [...heavy[x]].some((r) => heavy[y].has(r));
+  /** Is slot index k the day straight after slot index j? */
+  const adjacent = (j: number, k: number) => (slots[j] + 1) % 7 === slots[k];
+  const order: number[] = [];
+  const used = new Array(sessions.length).fill(false);
+  const place = (k: number): boolean => {
+    if (k === slots.length) return !(adjacent(k - 1, 0) && clash(order[k - 1], order[0]));
+    // The session the model put here is tried first, so a sound week is untouched.
+    for (const c of [k, ...sessions.map((_, i) => i).filter((i) => i !== k)]) {
+      if (used[c] || (k > 0 && adjacent(k - 1, k) && clash(order[k - 1], c))) continue;
+      used[c] = true; order.push(c);
+      if (place(k + 1)) return true;
+      used[c] = false; order.pop();
+    }
+    return false;
+  };
+  if (place(0)) slots.forEach((slot, k) => { schedule[slot] = sessions[order[k]]; });
+}
+
+/**
  * What is wrong with the week as training, whoever wrote it (the model or the
  * repeat fallback). Empty means it holds up.
  */
@@ -502,7 +535,7 @@ export function sanitizeAiProgram(raw: unknown, candidates: LibraryExercise[], a
   }
   if (training < a.daysPerWeek) problems.push(`Only ${training} of ${a.daysPerWeek} training days could be built with enough recovery between them.`);
   // A week is judged on how it trains, not on how many days it has.
-  if (training > 0) { trimToWeeklyCap(schedule, regionsOf, a); problems.push(...weekQualityProblems(schedule, regionsOf, a, candidates)); }
+  if (training > 0) { trimToWeeklyCap(schedule, regionsOf, a); reorderForRecovery(schedule, regionsOf); problems.push(...weekQualityProblems(schedule, regionsOf, a, candidates)); }
   const name = String(src.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) || `My ${GOALS.find((g) => g.id === a.goal)!.label.toLowerCase()} plan`;
   return { value: { name, weeks: a.weeks, schedule }, problems, dropped, repeated };
 }

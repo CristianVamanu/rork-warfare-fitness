@@ -200,10 +200,11 @@ describe('week quality, not just day count', () => {
   it('accepts a sound push / pull / legs week', () => {
     expect(sanitizeAiProgram({ name: 'PPL', schedule: [push, rest, pull, rest, legs(), rest, rest] }, menu, a).problems).toEqual([]);
   });
-  it('refuses the same area hard on back-to-back days, Sunday to Monday included', () => {
-    const r = sanitizeAiProgram({ name: 'x', schedule: [legs(), legs('Legs B'), push, rest, pull, rest, rest] }, menu, a);
+  it('refuses the same area hard on back-to-back days, Sunday to Monday included, when no order of the sessions avoids it', () => {
+    const two = A({ daysPerWeek: 2 });
+    const r = sanitizeAiProgram({ name: 'x', schedule: [legs(), legs('Legs B'), rest, rest, rest, rest, rest] }, menu, two);
     expect(r.problems.join(' ')).toMatch(/Monday and Tuesday both train (back and )?legs hard/);
-    const wrap = sanitizeAiProgram({ name: 'x', schedule: [legs(), rest, push, rest, pull, rest, legs('Legs B')] }, menu, A({ daysPerWeek: 4 }));
+    const wrap = sanitizeAiProgram({ name: 'x', schedule: [legs(), rest, rest, rest, rest, rest, legs('Legs B')] }, menu, two);
     expect(wrap.problems.join(' ')).toMatch(/Sunday and Monday both train (back and )?legs hard/);
   });
   it('refuses more weekly sets for an area than the level recovers from', () => {
@@ -238,6 +239,23 @@ describe('week quality, not just day count', () => {
   it('tells the model the weekly cap for this level', () => {
     expect(buildPrompt(A({ experience: 'beginner' }), menu)).toMatch(/chest, back and legs each get no more than 14 sets/);
     expect(buildPrompt(A({ experience: 'advanced' }), menu)).toMatch(/no more than 26 sets/);
+  });
+  it('reorders sessions so the same area is not hard on back-to-back days (the live failure: Sunday and Monday both back)', () => {
+    const six = A({ daysPerWeek: 6 });
+    // pull, push, legs, rest, push, legs, pull: Sunday (pull) runs into Monday (pull)
+    const r = sanitizeAiProgram({ name: 'x', schedule: [pull, push, legs(), rest, push, legs('Legs B'), { ...pull, label: 'Pull B' }] }, candidateExercises(LIB, six), six);
+    expect(r.problems).toEqual([]);
+    const s2 = r.value.schedule;
+    expect(s2.map((d) => d.isRest)).toEqual([false, false, false, true, false, false, false]); // rest day stays put
+    expect(s2.filter((d) => !d.isRest).map((d) => d.label).sort()).toEqual(['Legs', 'Legs B', 'Pull', 'Pull B', 'Push', 'Push'].sort()); // same sessions
+    expect(s2[6].label.startsWith('Pull') && s2[0].label.startsWith('Pull')).toBe(false);
+  });
+  it('leaves a sound week in the order the model wrote it', () => {
+    const r = sanitizeAiProgram({ name: 'PPL', schedule: [push, rest, pull, rest, legs(), rest, rest] }, menu, a);
+    expect(r.value.schedule.map((d) => d.label)).toEqual(['Push', 'Rest', 'Pull', 'Rest', 'Legs', 'Rest', 'Rest']);
+  });
+  it('tells the model the back-to-back rule', () => {
+    expect(buildPrompt(a, menu)).toMatch(/Never train chest, back or legs hard on back-to-back days/);
   });
   it('refuses a week that leaves out an area the member can train', () => {
     const r = sanitizeAiProgram({ name: 'x', schedule: [push, rest, push, rest, push, rest, rest] }, menu, a);

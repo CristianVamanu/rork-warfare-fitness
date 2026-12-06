@@ -138,7 +138,9 @@ async function build(req: NextRequest): Promise<NextResponse> {
       return NextResponse.json({
         error: overCap
           ? `That many training days in that style is more work for one body area than ${answers.experience} level allows in a week. Nothing was used up. Try fewer days per week, a different workout style, or a higher intensity level.`
-          : 'The AI could not build a full week from those answers. Nothing was used up; try again or change an answer.',
+          : (best?.problems ?? []).some((p) => /no day to recover/.test(p))
+            ? 'With that many training days there was no order that gives every body area a day to recover. Nothing was used up. Try again, or pick fewer days per week.'
+            : 'The AI could not build a full week from those answers. Nothing was used up; try again or change an answer.',
       }, { status: 422 });
     }
     return NextResponse.json({ program: best.value, answers, remaining: usage.remaining ?? null });
