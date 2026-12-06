@@ -32,8 +32,8 @@ export default function StrengthPage() {
     setSaving(false);
   };
 
-  if (error) return <div className="min-h-screen"><Header title="Strength Ranks" showBack /><p className="px-4 py-10 text-center text-sm text-text-secondary">{error}</p></div>;
-  if (!me) return <div className="min-h-screen"><Header title="Strength Ranks" showBack /><div className="px-4 py-6 space-y-3">{[0, 1, 2].map((i) => <div key={i} className="h-24 rounded-2xl bg-surface-elevated animate-pulse" />)}</div></div>;
+  if (error) return <div className="min-h-screen"><Header title="Ranks" showBack /><p className="px-4 py-10 text-center text-sm text-text-secondary">{error}</p></div>;
+  if (!me) return <div className="min-h-screen"><Header title="Ranks" showBack /><div className="px-4 py-6 space-y-3">{[0, 1, 2].map((i) => <div key={i} className="h-24 rounded-2xl bg-surface-elevated animate-pulse" />)}</div></div>;
 
   const { config: cfg, profile } = me;
   const lifts = Object.values(cfg.exercises).filter((m) => m.enabled);
@@ -46,7 +46,7 @@ export default function StrengthPage() {
 
   return (
     <div className="min-h-screen pb-28">
-      <Header title="Strength Ranks" showBack />
+      <Header title="Ranks" showBack />
       <div className="px-4 pb-5 space-y-5 max-w-3xl mx-auto">
         <section className="sr-hero wf-dark" aria-label="Strength Ranks">
           <h1><span className="sr-hero-a">Strength</span><span className="sr-hero-b">Ranks</span></h1>
