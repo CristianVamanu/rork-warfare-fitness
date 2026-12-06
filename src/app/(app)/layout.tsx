@@ -162,7 +162,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             Unmounts on navigation to any public page, which goes dark. */}
         <AppThemeScope />
         <NativePushListener />
-        {!hideNav && <VerifyEmailNotice variant="banner" />}
+        {/* Not on the workout screen: it is built to fill exactly one screen,
+            and a banner above it pushed it down so the whole page scrolled. */}
+        {!hideNav && !pathname.startsWith('/training/session') && <VerifyEmailNotice variant="banner" />}
         <WorkoutOutboxFlusher />
         {!hideNav && <ChatDrawer />}
         <main data-wide={pathname === '/dashboard' ? '' : undefined} data-chat={isChannelChat ? '' : undefined} className="wf-app-main pb-24 max-w-lg md:max-w-2xl lg:max-w-4xl mx-auto relative">

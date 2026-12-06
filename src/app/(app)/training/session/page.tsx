@@ -1486,6 +1486,22 @@ const draftStore = {
 };
 
 function WorkoutSessionPageInner() {
+  // This screen never scrolls the document (see .ws-page in globals.css), but
+  // an iPhone browser scrolls it anyway to lift a focused number box above
+  // the keyboard, and does not always put it back when the keyboard closes.
+  // Put it back ourselves: when a field loses focus, and when the visible
+  // area grows again. Never while it is shrinking, which is the keyboard
+  // opening and the browser making room for it.
+  useEffect(() => {
+    const reset = () => { if (window.scrollY !== 0) window.scrollTo(0, 0); };
+    const onFocusOut = () => { window.setTimeout(reset, 60); };
+    const vv = window.visualViewport;
+    let lastHeight = vv?.height ?? 0;
+    const onResize = () => { const h = vv?.height ?? 0; if (h > lastHeight) reset(); lastHeight = h; };
+    document.addEventListener('focusout', onFocusOut);
+    vv?.addEventListener('resize', onResize);
+    return () => { document.removeEventListener('focusout', onFocusOut); vv?.removeEventListener('resize', onResize); };
+  }, []);
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user, profile, refreshProfile } = useAuth();

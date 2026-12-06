@@ -3316,6 +3316,10 @@ html:not(.light) .wf-hud-in.wf-holoart::after { left: 0; opacity: 1; }
    (very short screens, or the suggestion line and progress row together)
    the body scrolls as before; nothing is hidden. */
 html main.wf-app-main:has(.ws-page) { padding-bottom: 0; }
+/* The screen is one viewport tall and scrolls inside itself (.ws-c-body), so
+   the document must never scroll: anything that made it taller left the page
+   draggable into empty space with the bottom bar stranded mid-screen. */
+html:has(.ws-page), body:has(.ws-page) { overflow: hidden; overscroll-behavior: none; }
 .ws-page {
   min-height: 100dvh; height: 100dvh;
   --ws-btn: clamp(34px, 4.6dvh, 44px);
