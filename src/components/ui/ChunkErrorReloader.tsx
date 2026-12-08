@@ -15,7 +15,11 @@ const RELOAD_FLAG = 'wf-chunk-reload';
 
 export function isChunkLoadError(reason: unknown): boolean {
   const msg = reason instanceof Error ? `${reason.name} ${reason.message}` : String(reason ?? '');
-  return /ChunkLoadError|Loading chunk|Failed to fetch dynamically imported module/i.test(msg);
+  // "reading 'call'" is the same stale-build failure seen from the other
+  // side: the chunk file loaded, but it names a module the page's older
+  // runtime does not have, so webpack calls an undefined factory. It was
+  // reported as a crash on /goals instead of reloading.
+  return /ChunkLoadError|Loading chunk|Failed to fetch dynamically imported module|Cannot read properties of undefined \(reading 'call'\)/i.test(msg);
 }
 
 /** Reloads to pick up the new build; returns false when a reload just happened

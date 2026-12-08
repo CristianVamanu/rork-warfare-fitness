@@ -1113,7 +1113,7 @@ export type NotificationType =
   | 'manual' | 'auto_missed_workout' | 'auto_streak' | 'auto_milestone' | 'ai_motivation'
   | 'coaching_approved' | 'coaching_rejected' | 'pr_approved' | 'pr_rejected' | 'goal_assigned' | 'nutrition_plan' | 'message'
   | 'challenge_verified' | 'challenge_rejected' | 'challenge_live' | 'challenge_submitted'
-  | 'community_like' | 'community_reply';
+  | 'community_like' | 'community_reply' | 'admin_signup';
 
 export interface AppNotification {
   id: string;

@@ -6,6 +6,7 @@ import { verifyAuthed } from '@/lib/verifyAdmin';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { sendEmail, welcomeEmailHtml } from '@/lib/email';
 import { rateLimit } from '@/lib/rateLimit';
+import { notifyAdminsOfSignup } from '@/lib/signupNotice';
 
 // Same reasoning/pattern as email/achievement's throttle — an authenticated
 // route with no other rate limit could otherwise be looped to run up real
@@ -29,6 +30,10 @@ export async function POST(req: NextRequest) {
 
     const userSnap = await db.collection('users').doc(check.uid).get();
     const user = userSnap.data();
+    // Tell the admins someone joined. This route runs once per sign-up, right
+    // after the account is created; a failure here must not cost the member
+    // their welcome email.
+    if (user) await notifyAdminsOfSignup(db, check.uid, user).catch((err) => console.warn('[email/welcome] admin notice failed:', err instanceof Error ? err.message : err));
     if (!user?.email) return NextResponse.json({ ok: false, reason: 'No email on file' });
 
     const cfgSnap = await db.collection('system').doc('config').get();
