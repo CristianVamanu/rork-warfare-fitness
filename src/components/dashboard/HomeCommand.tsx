@@ -69,7 +69,9 @@ function PhotoCard({ href, img, icon: Icon, iconColor = AMBER, title, sub }: { h
   );
 }
 
-export function HomeCommand({ name, kcal, kcalGoal, protein, proteinGoal, waterMl, waterGoalMl, workouts, streak, daysSinceWorkout, startHref, sessionsThisWeek, daysPerWeek, onAddWater, onRemoveWater, waterBusy, onAddProtein, onRemoveProtein, proteinBusy }: {
+export function HomeCommand({ kcalSuggested, waterSuggested, name, kcal, kcalGoal, protein, proteinGoal, waterMl, waterGoalMl, workouts, streak, daysSinceWorkout, startHref, sessionsThisWeek, daysPerWeek, onAddWater, onRemoveWater, waterBusy, onAddProtein, onRemoveProtein, proteinBusy }: {
+  /** True when the member has set no goal and the number shown is our suggestion. */
+  kcalSuggested?: boolean; waterSuggested?: boolean;
   name: string; kcal: number; kcalGoal: number; protein: number; proteinGoal: number; waterMl: number; waterGoalMl: number; workouts: number; streak: number; daysSinceWorkout?: number | null;
   startHref: string; sessionsThisWeek: number; daysPerWeek: number;
   onAddWater: () => void; onRemoveWater: () => void; waterBusy: boolean;
@@ -112,7 +114,7 @@ export function HomeCommand({ name, kcal, kcalGoal, protein, proteinGoal, waterM
     // 11pt side margins like the design (the page gives 16). The photo hero
     // stays dark in both themes (wf-dark); everything below follows the theme.
     <>
-    <HomeDesktop heroDesktop={hero.desktop} name={name} kcal={kcal} kcalGoal={kcalGoal} protein={protein} proteinGoal={proteinGoal} waterMl={waterMl} waterGoalMl={waterGoalMl}
+    <HomeDesktop kcalSuggested={kcalSuggested} waterSuggested={waterSuggested} heroDesktop={hero.desktop} name={name} kcal={kcal} kcalGoal={kcalGoal} protein={protein} proteinGoal={proteinGoal} waterMl={waterMl} waterGoalMl={waterGoalMl}
       workouts={workouts} streak={streak} startHref={startHref} sessionsThisWeek={sessionsThisWeek} daysPerWeek={daysPerWeek} steps={steps}
       headline={headline} sub={sub} coachLine={hasWatch ? `${headline} ${sub}` : 'Your weekly report reads your logged sessions, food and recovery.'}
       challenge={challenge ? { id: challenge.id, title: challenge.title } : null}
@@ -174,7 +176,7 @@ export function HomeCommand({ name, kcal, kcalGoal, protein, proteinGoal, waterM
       {/* Today's numbers */}
       <div data-tour="today" className="grid grid-cols-4 rounded-[17px] h-[80px] mt-[11px] items-center" style={{ ...GLOW_CARD, background: 'var(--hc-strip-bg)', boxShadow: 'var(--hc-strip-shadow)' }}>
         {[
-          { icon: Flame, color: AMBER, label: 'Calories', value: kcal.toLocaleString(), unit: `/${kcalGoal}` },
+          { icon: Flame, color: AMBER, label: kcalSuggested ? 'Suggested kcal' : 'Calories', value: kcal.toLocaleString(), unit: `/${kcalGoal}` },
           steps != null
             ? { icon: Footprints, color: '#D4D4D4', label: 'Steps', value: steps.toLocaleString(), unit: '/10k' }
             : { icon: CalendarCheck, color: '#D4D4D4', label: 'This week', value: `${sessionsThisWeek}/${daysPerWeek || '–'}`, unit: 'sessions' },
@@ -232,7 +234,7 @@ export function HomeCommand({ name, kcal, kcalGoal, protein, proteinGoal, waterM
                 <button type="button" onClick={onAddWater} disabled={waterBusy} aria-label="Add water" className="w-[20px] h-[20px] rounded-full flex items-center justify-center disabled:opacity-35 active:scale-90 transition-transform" style={{ background: 'rgba(59,155,255,0.18)', border: '1px solid rgba(59,155,255,0.55)' }}><Plus className="w-[10px] h-[10px] text-[#7DBBFF]" strokeWidth={2.6} /></button>
               </span>
             </div>
-            <p className="leading-none"><span className="text-[17px] font-black italic text-white tabular-nums">{litres}</span><span className="text-[9px] text-white/55"> /{(waterGoalMl / 1000).toFixed(waterGoalMl % 1000 ? 1 : 0)}L</span></p>
+            <p className="leading-none"><span className="text-[17px] font-black italic text-white tabular-nums">{litres}</span><span className="text-[9px] text-white/55"> /{(waterGoalMl / 1000).toFixed(waterGoalMl % 1000 ? 1 : 0)}L{waterSuggested ? ' suggested' : ''}</span></p>
             <span aria-hidden className="block h-[3px] rounded-full bg-white/10 overflow-hidden"><span className="block h-full rounded-full" style={{ width: `${waterGoalMl ? Math.min(100, (waterMl / waterGoalMl) * 100) : 0}%`, background: '#3B9BFF', boxShadow: '0 0 6px rgba(59,155,255,0.8)' }} /></span>
           </div>
         </div>

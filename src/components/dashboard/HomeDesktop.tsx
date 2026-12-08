@@ -15,6 +15,7 @@ import { useHeaderData } from '@/contexts/HeaderDataContext';
 export interface HomeDesktopProps {
   /** The member's wide hero banner (lib/hero). */
   heroDesktop?: string;
+  kcalSuggested?: boolean; waterSuggested?: boolean;
   name: string; kcal: number; kcalGoal: number; protein: number; proteinGoal: number; waterMl: number; waterGoalMl: number;
   workouts: number; streak: number; startHref: string; sessionsThisWeek: number; daysPerWeek: number; steps: number | null;
   headline: string; sub: string; coachLine: string; challenge: { id: string; title: string } | null; myChallenge?: { id: string; title: string; line: string } | null;
@@ -81,7 +82,7 @@ export function HomeDesktop(p: HomeDesktopProps) {
       <div className="hd-stats" data-tour="today">
         <Link href="/nutrition" className="hd-card hd-stat">
           <span className="hd-eyebrow"><Flame aria-hidden /> Calories</span>
-          <b>{p.kcal.toLocaleString()}</b><small>/{p.kcalGoal.toLocaleString()} kcal</small>
+          <b>{p.kcal.toLocaleString()}</b><small>/{p.kcalGoal.toLocaleString()} kcal{p.kcalSuggested ? ' (suggested)' : ''}</small>
           <Bar value={pct(p.kcal, p.kcalGoal)} />
         </Link>
         {p.steps != null ? (
@@ -142,7 +143,7 @@ export function HomeDesktop(p: HomeDesktopProps) {
         </div>
         <div className="hd-card hd-stat">
           <span className="hd-eyebrow"><Droplet aria-hidden style={{ color: '#3B9BFF' }} /> Quick add water</span>
-          <b>{litres}<em> /{(p.waterGoalMl / 1000).toFixed(1)} L</em></b>
+          <b>{litres}<em> /{(p.waterGoalMl / 1000).toFixed(1)} L{p.waterSuggested ? ' (suggested)' : ''}</em></b>
           <span className="hd-pm">
             <button type="button" onClick={p.onRemoveWater} disabled={p.waterBusy || !p.waterMl} aria-label="Remove water"><Minus /></button>
             <button type="button" onClick={p.onAddWater} disabled={p.waterBusy} aria-label="Add water" className="plus blue"><Plus /></button>

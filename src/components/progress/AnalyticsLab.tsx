@@ -16,6 +16,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import { getUserWorkouts, getRecentEvents } from '@/lib/firestore';
 import { recordBodyFat } from '@/lib/actions';
 import { statSeries, toMillis, type StatWorkout } from '@/lib/combatStats';
+import { watchCardioWorkouts } from '@/lib/watchCardio';
+import { fetchHealthDays } from '@/lib/healthDaysFetch';
+import { getMockProgram } from '@/lib/programs';
+import type { HealthDaySummary } from '@/lib/native/health';
 import { kgToLbs } from '@/lib/utils';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
@@ -98,6 +102,15 @@ export function AnalyticsLab() {
     getUserWorkouts(user.uid, need).then((w) => { if (on) { setWorkouts(w as unknown as StatWorkout[]); setLoaded(need); } }).catch(() => { if (on) { setWorkouts((x) => x ?? []); setLoaded(need); } });
     return () => { on = false; };
   }, [user, need, loaded]);
+  // Watch workouts for the period plus the four weeks its first point looks back on.
+  const [watchDays, setWatchDays] = useState<{ n: number; days: HealthDaySummary[] } | null>(null);
+  const needDays = RANGES.find((x) => x.k === range)!.days + 28;
+  useEffect(() => {
+    if (!user || (watchDays && watchDays.n >= needDays)) return;
+    let on = true;
+    fetchHealthDays(user.uid, needDays).then((days) => { if (on) setWatchDays({ n: needDays, days }); });
+    return () => { on = false; };
+  }, [user, needDays, watchDays]);
   const loadFat = useMemo(() => async (uid: string) => {
     const rows = await getRecentEvents(uid, 'MEASUREMENTS_RECORDED', 365, 200).catch(() => []);
     setFatLog(rows.filter((r) => typeof r.payload.bodyFat === 'number').map((r) => ({ t: r.at, v: r.payload.bodyFat as number })).sort((a, b) => a.t - b.t));
@@ -115,16 +128,21 @@ export function AnalyticsLab() {
   const r = RANGES.find((x) => x.k === range)!;
   // The last result for each view is kept on the phone and shown at once;
   // the fresh one replaces it when the workouts have loaded.
-  const fresh = workouts !== null && loaded >= need;
-  const cacheKey = user ? `wf.trend.${user.uid}.${range}` : null;
+  const fresh = workouts !== null && loaded >= need && watchDays !== null && watchDays.n >= needDays;
+  // Planned training days: the active program's, else the onboarding answer, else four.
+  const planDays = getMockProgram(profile?.activeProgram?.programId ?? '')?.daysPerWeek ?? profile?.onboarding?.trainingDays ?? 4;
+  const cacheKey = user ? `wf.trend2.${user.uid}.${range}` : null;
   const live = useMemo(() => {
-    if (!fresh || !workouts) return null;
+    if (!fresh || !workouts || !watchDays) return null;
+    const watch = watchCardioWorkouts(watchDays.days, workouts);
+    const since = Date.now() - r.days * 86_400_000;
     return {
-      series: statSeries(workouts, r.days, r.points, Date.now(), 4),
+      series: statSeries([...workouts, ...watch], r.days, r.points, Date.now(), planDays),
+      watchInRange: watch.filter((w) => (toMillis(w.completedAt) ?? 0) >= since).length,
       inRange: workouts.filter((w) => { const t = toMillis(w.completedAt); return t !== null && t >= Date.now() - r.days * 86_400_000; }).length,
       any: workouts.length > 0,
     };
-  }, [fresh, workouts, r.days, r.points]);
+  }, [fresh, workouts, watchDays, planDays, r.days, r.points]);
   const [saved, setSaved] = useState<typeof live>(null);
   useEffect(() => {
     if (!cacheKey) return;
@@ -141,7 +159,8 @@ export function AnalyticsLab() {
   const insight = useMemo(() => {
     if (!view) return null;
     if (!view.any) return { head: 'Log your first workout and your trends start here.', lines: [] as string[] };
-    if (!now || inRange === 0) return { head: `No workouts logged in the last ${r.days} days. Your scores fade until you train again.`, lines: [] };
+    const watchIn = view.watchInRange ?? 0;
+    if (!now || (inRange === 0 && watchIn === 0)) return { head: `No workouts logged in the last ${r.days} days. Your scores fade until you train again.`, lines: [] };
     const lines = METRICS.map(({ k, label }) => {
       const c = change(k);
       return c === null ? `${label} is new this period: now ${now[k]} out of 100.` : c > 0 ? `${label} is up ${c} points, to ${now[k]} out of 100.` : c < 0 ? `${label} is down ${Math.abs(c)} points, to ${now[k]} out of 100.` : `${label} is holding at ${now[k]} out of 100.`;
@@ -153,7 +172,7 @@ export function AnalyticsLab() {
       : bc > 0 ? `${best.label} is your biggest gain: up ${bc} points over ${r.days} days.`
       : wc < 0 ? `${worst.label} has dropped ${Math.abs(wc)} points over ${r.days} days. A session this week turns it around.`
       : `Your scores are steady over the last ${r.days} days.`;
-    return { head, lines: [...lines, `${inRange} workout${inRange === 1 ? '' : 's'} logged in the last ${r.days} days.`] };
+    return { head, lines: [...lines, `${inRange} workout${inRange === 1 ? '' : 's'} logged in the last ${r.days} days.`, ...(watchIn > 0 ? [`${watchIn} cardio session${watchIn === 1 ? '' : 's'} from your watch counted.`] : [])] };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, series, inRange, r.days]);
 
@@ -251,7 +270,7 @@ export function AnalyticsLab() {
         <ul className="space-y-2.5">
           {insight?.lines.map((l) => <li key={l} className="text-sm text-text-secondary flex gap-2"><span className="text-accent">•</span><span>{l}</span></li>)}
         </ul>
-        <p className="text-xs text-text-tertiary mt-4">Based only on your own logged workouts. Strength counts sets, cardio counts minutes, consistency counts the days you trained.</p>
+        <p className="text-xs text-text-tertiary mt-4">Based only on your own logged workouts. Strength counts sets. Cardio counts minutes, from workouts logged here and cardio your watch recorded. Consistency counts the days you trained against the {planDays} a week you plan.</p>
       </Modal>
 
       <Modal open={fatOpen} onClose={() => setFatOpen(false)} title="Body fat">

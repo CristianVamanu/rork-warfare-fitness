@@ -6,7 +6,11 @@ import { AnalyticsLab } from '@/components/progress/AnalyticsLab';
 import { TrainingCalendar } from '@/components/progress/TrainingCalendar';
 import { Hud } from '@/components/progress/Hud';
 import { ChartsBoard } from '@/components/progress/ChartsBoard';
-import { combatStats } from '@/lib/combatStats';
+import { combatStats, type StatWorkout } from '@/lib/combatStats';
+import { watchCardioWorkouts } from '@/lib/watchCardio';
+import { fetchHealthDays } from '@/lib/healthDaysFetch';
+import { getMockProgram } from '@/lib/programs';
+import type { HealthDaySummary } from '@/lib/native/health';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import nextDynamic from 'next/dynamic';
 import { motion } from 'framer-motion';
@@ -63,6 +67,7 @@ export default function ProgressPage() {
   const [savingWeight, setSavingWeight] = useState(false);
   const [photos, setPhotos] = useState<ProgressPhoto[]>([]);
   const [weeklySummary, setWeeklySummary] = useState<WeeklySummary | null>(null);
+  const [watchDays, setWatchDays] = useState<HealthDaySummary[]>([]);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoViewer, setPhotoViewer] = useState<ProgressPhoto | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<ProgressPhoto | null>(null);
@@ -85,6 +90,7 @@ export default function ProgressPage() {
       .then((w) => setWorkouts(w as WorkoutEntry[]))
       .finally(() => setLoading(false));
     getWeightHistory(user.uid, 30).then(setWeightHistory).catch(() => {});
+    fetchHealthDays(user.uid, 58).then(setWatchDays);
     getWeeklySummary(user.uid).then(setWeeklySummary).catch(() => {});
     const unsub = subscribeProgressPhotos(user.uid, setPhotos);
     return unsub;
@@ -133,6 +139,7 @@ export default function ProgressPage() {
         await recordWeight(user.uid, kg).catch(() => {});
         saveWeightToHealth(kg).catch(() => {});
         getWeightHistory(user.uid, 30).then(setWeightHistory).catch(() => {});
+    fetchHealthDays(user.uid, 58).then(setWatchDays);
         refreshProfile().catch(() => {});
       }
       setPendingPhoto(null);
@@ -192,7 +199,7 @@ export default function ProgressPage() {
     const date = ts?.toDate?.();
     if (date && date >= startOfWeek) {
       const key = DOW[date.getDay()];
-      volumeByDay[key] = (volumeByDay[key] ?? 0) + (w.duration ?? 30);
+      volumeByDay[key] = (volumeByDay[key] ?? 0) + (w.duration ?? 0); // no recorded length adds no minutes
     }
   });
   const volumeData = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => ({
@@ -201,7 +208,10 @@ export default function ProgressPage() {
   }));
 
   const weightUnit = (profile?.weightUnit as 'kg' | 'lbs') ?? 'kg';
-  const boardStats = combatStats(workouts);
+  // The same inputs as the Analytics trends: watch cardio days count as
+  // trained days, against the member's own planned days a week.
+  const planDays = getMockProgram(profile?.activeProgram?.programId ?? '')?.daysPerWeek ?? profile?.onboarding?.trainingDays ?? 4;
+  const boardStats = combatStats([...workouts, ...watchCardioWorkouts(watchDays, workouts as unknown as StatWorkout[])] as unknown as StatWorkout[], Date.now(), planDays);
 
   // Details behind the stat tiles, from the same loaded workouts.
   const dayMs = 86_400_000;
@@ -496,7 +506,7 @@ export default function ProgressPage() {
                 </div>
               ))}
             </div>
-            <p className="text-xs text-text-tertiary mt-3">You earn XP by finishing workouts, logging meals and hitting your streak. Each level takes {xpPerLevel} XP.</p>
+            <p className="text-xs text-text-tertiary mt-3">You earn XP by finishing workouts and completing challenges. Each level takes {xpPerLevel} XP.</p>
           </div>
         )}
         {detail === 'workouts' && (

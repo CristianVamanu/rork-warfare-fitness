@@ -12,6 +12,8 @@ export interface StatWorkout {
   completedAt: unknown;
   duration?: number; // minutes
   exercises?: unknown[];
+  /** Set on a watch-recorded cardio workout (lib/watchCardio): all of it is cardio, none of it sets. */
+  cardioMinutes?: number;
 }
 export interface CombatStat { value: number; change: number; }
 export interface CombatStats {
@@ -45,6 +47,7 @@ export function toMillis(v: unknown): number | null {
 interface Split { strengthSets: number; cardioMinutes: number; }
 /** Completed strength sets, and minutes spent on cardio, in one workout. */
 export function splitWorkout(w: StatWorkout): Split {
+  if (typeof w.cardioMinutes === 'number') return { strengthSets: 0, cardioMinutes: Math.max(0, w.cardioMinutes) };
   const exs = (Array.isArray(w.exercises) ? w.exercises : []) as { name?: string; sets?: { completed?: boolean }[] }[];
   let strengthSets = 0, cardioEx = 0, counted = 0;
   for (const ex of exs) {

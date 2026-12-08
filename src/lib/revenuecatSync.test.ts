@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import type { Firestore } from 'firebase-admin/firestore';
 import { syncStoreMembership, storeStateFrom, decideSync, storeRecordNeedsCheck, ORDERING_MARGIN_SECONDS, type RcCustomerBody } from './revenuecatSync';
 import { setSubscriptionStatus } from './stripeMembership';
@@ -8,6 +8,10 @@ import { subscriptionGrantsAccess } from './membership';
 
 const NOW = Date.parse('2026-12-04T18:00:00Z');
 const DAY = 86_400_000;
+// The access rule reads the real clock, so the clock is pinned to NOW: with a
+// fixed date and a live clock, "expires tomorrow" became "expired" the day after.
+beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'], now: NOW }); });
+afterAll(() => { vi.useRealTimers(); });
 const iso = (t: number) => new Date(t).toISOString();
 
 function makeDb() {

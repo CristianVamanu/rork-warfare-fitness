@@ -2264,7 +2264,7 @@ function WorkoutSessionPageInner() {
       const total = (profile?.statsCache?.totalWorkouts ?? profile?.stats?.totalWorkouts ?? 0) + 1;
       setTimeout(() => { maybeAskForReview(total).catch(() => {}); }, 2500);
       // Background upload. New achievements / quests arrive with it.
-      completeWorkout(user.uid, logs, duration, programId, dow ?? undefined, unit, { eventId })
+      completeWorkout(user.uid, logs, duration, programId, dow ?? undefined, unit, { eventId, weightKg: profile?.currentWeightKg ?? null })
         .then((result) => {
           dequeueWorkout(eventId);
           const unlocked = [...result.newAchievements, ...result.newQuests].length;

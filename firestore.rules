@@ -472,9 +472,10 @@ service cloud.firestore {
           // a member setting it to any number they liked and having the
           // leaderboard rank them on it. It may still be written (there is no
           // server in the workout path), but only one plausible workout's
-          // worth at a time — see maxXpPerWrite(). Writes that don't touch xp
-          // are unaffected.
+          // worth at a time and a few workouts' worth a day — see
+          // xpGrowthSane(). Writes that don't touch xp are unaffected.
           xpGrowthSane() &&
+          powerLevelSane() &&
           tasteOnlySpent())
       );
       allow delete: if isAdmin();
@@ -569,11 +570,14 @@ service cloud.firestore {
     // visible rather than a one-line console write.
     //
     // The single largest XP a real session can produce is
-    //   duration*5 + sets*10 + min(volume/50, 50)      (see src/lib/xp.ts)
-    // and the client caps duration at 300 minutes. 5000 covers 300 minutes,
-    // ~340 completed sets and the capped volume bonus — absurdly generous for
-    // one workout, and still a hard ceiling per write.
-    function maxXpPerWrite() { return 5000; }
+    //   min(duration,90)*5 + min(sets,60)*10 + min(volume/50, 50) = 1100
+    // (see src/lib/xp.ts). 1200 leaves a little headroom and nothing more.
+    function maxXpPerWrite() { return 1200; }
+    // Four maximal sessions. A per-write cap alone was no cap at all: the
+    // write could simply be repeated. Each gain is now also counted against
+    // the day it lands on (xpDay / xpDayTotal, kept on the user doc), so a
+    // console loop tops out at one day's allowance per day.
+    function maxXpPerDay() { return 4400; }
 
     // Allows XP to fall (corrections, admin edits) but never to jump by more
     // than one plausible workout in a single write. Absent `xp` passes
@@ -592,9 +596,35 @@ service cloud.firestore {
         && after.diff(before).changedKeys().size() == 0;
     }
 
+    // XP may fall freely (corrections). It may rise only by one workout's
+    // worth, and only while the day counter is kept honestly: xpDay is the
+    // UTC day number of the gain (within a day of the server's clock, never
+    // going backwards) and xpDayTotal is that day's running total, capped.
+    // A write that does not raise XP may not touch the counters at all, or
+    // they could be zeroed between gains. Server-side awards (challenge
+    // payouts, admin edits) use the Admin SDK and are not bound by this.
     function xpGrowthSane() {
-      return request.resource.data.get('xp', resource.data.get('xp', 0))
-        <= resource.data.get('xp', 0) + maxXpPerWrite();
+      let before = resource.data.get('xp', 0);
+      let after = request.resource.data.get('xp', before);
+      let gain = after - before;
+      let touched = request.resource.data.diff(resource.data).affectedKeys();
+      let serverDay = int(request.time.toMillis() / 86400000);
+      let oldDay = resource.data.get('xpDay', 0);
+      let day = request.resource.data.get('xpDay', 0);
+      return gain <= 0
+        ? !touched.hasAny(['xpDay', 'xpDayTotal'])
+        : gain <= maxXpPerWrite()
+          && day is int && day >= oldDay && day >= serverDay - 1 && day <= serverDay + 1
+          && request.resource.data.get('xpDayTotal', -1) == (day == oldDay ? resource.data.get('xpDayTotal', 0) : 0) + gain
+          && request.resource.data.xpDayTotal <= maxXpPerDay();
+    }
+
+    // The level is only ever the one its XP gives (lib/xp xpToPowerLevel).
+    // Left open, powerLevel could be set to any number in one console line
+    // while xp sat untouched under its own cap.
+    function powerLevelSane() {
+      return !('powerLevel' in request.resource.data.diff(resource.data).affectedKeys())
+        || request.resource.data.powerLevel == math.floor(request.resource.data.get('xp', 0) / 100) + 1;
     }
 
     // Bounds on a WORKOUT_COMPLETED payload. Every field is read with a

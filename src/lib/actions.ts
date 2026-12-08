@@ -21,7 +21,7 @@ import { lbsToKg } from '@/lib/utils';
 import { auth, db } from './firebase';
 import { createEvent, STREAK_REST_DAYS } from './events';
 import { incrementProgramWorkouts, updateUserGoals, postCommunityActivity, invalidateWorkoutsCache } from './firestore';
-import { calcWorkoutXP, xpToPowerLevel } from './xp';
+import { calcWorkoutXP, xpToPowerLevel, XP_MAX_PER_WRITE, XP_MAX_PER_DAY } from './xp';
 import { estimateNutritionTargets, nutritionInputsFromProfile } from './tdee';
 import { checkAndAwardAchievements, ACHIEVEMENT_DEFS } from './achievements';
 import { checkAndAwardQuests, QUEST_DEFS } from './quests';
@@ -160,7 +160,7 @@ export async function completeWorkout(
   // Set when a workout finished offline is uploaded later from the outbox
   // (lib/workoutOutbox): the event keeps its real finish time, and a fixed
   // id means a retry after a half-finished upload never counts it twice.
-  opts: { eventId?: string; completedAt?: Date } = {},
+  opts: { eventId?: string; completedAt?: Date; weightKg?: number | null } = {},
 ): Promise<WorkoutResult> {
   // An earlier upload of this same workout may have got part of the way
   // (the event write is queued by Firestore itself while offline). Skip
@@ -187,7 +187,13 @@ export async function completeWorkout(
     0
   );
   const totalWeightLifted = weightUnit === 'lbs' ? lbsToKg(totalWeightLiftedRaw) : totalWeightLiftedRaw;
-  const calories = Math.round(duration * 8);
+  // An estimate, and labelled as one wherever it shows: resistance training
+  // at about 5 METs (kcal = METs x body weight in kg x hours), or a flat
+  // 8 kcal a minute when the member's weight is not known.
+  const kcalMinutes = Math.min(Math.max(0, duration), 300);
+  const calories = opts.weightKg && opts.weightKg > 20 && opts.weightKg < 400
+    ? Math.round(5 * opts.weightKg * (kcalMinutes / 60))
+    : Math.round(kcalMinutes * 8);
   const xpEarned = calcWorkoutXP(duration, completedSets, totalWeightLifted);
 
   if (!eventExists) await emit('WORKOUT_COMPLETED', userId, trainerId, {
@@ -233,6 +239,8 @@ export async function completeWorkout(
     let prevTotalWeightLifted = 0;
     let totalMealsLogged = 0;
     let totalXP = 0;
+    let xpGain = 0;
+    let xpDayFields: { xpDay?: number; xpDayTotal?: number } = {};
 
     // Wrapped in a transaction so two workouts finished in quick succession
     // (double-tap "finish", two open tabs) can't both read the same
@@ -249,7 +257,18 @@ export async function completeWorkout(
       const awarded = Array.isArray(data.xpEventIds) ? (data.xpEventIds as string[]) : [];
       if (opts.eventId && (data.lastXpEventId === opts.eventId || awarded.includes(opts.eventId))) { alreadyAwarded = true; return; }
       const prevXP = (data.xp as number) ?? 0;
-      totalXP = prevXP + xpEarned;
+      // firestore.rules counts every gain against the day it lands on
+      // (xpGrowthSane): at most XP_MAX_PER_WRITE at once and XP_MAX_PER_DAY
+      // in a day. A real session never reaches either; a stack of queued
+      // offline workouts uploaded together can, and is trimmed to what the
+      // day still allows instead of being refused outright.
+      const xpDay = Math.floor(Date.now() / 86_400_000);
+      const oldDay = typeof data.xpDay === 'number' ? data.xpDay : 0;
+      const day = Math.max(xpDay, oldDay);
+      const dayTotal = day === oldDay && typeof data.xpDayTotal === 'number' ? data.xpDayTotal : 0;
+      xpGain = Math.max(0, Math.min(xpEarned, XP_MAX_PER_WRITE, XP_MAX_PER_DAY - dayTotal));
+      xpDayFields = xpGain > 0 ? { xpDay: day, xpDayTotal: dayTotal + xpGain } : {};
+      totalXP = prevXP + xpGain;
       newPowerLevel = xpToPowerLevel(totalXP);
 
       const statsCache = data.statsCache as Record<string, number> | undefined;
@@ -280,8 +299,9 @@ export async function completeWorkout(
       }
 
       tx.set(userRef, {
-        xp: totalXP,
-        powerLevel: newPowerLevel,
+        // Only when it rises: the rules refuse the day counters on a write
+        // that gains nothing.
+        ...(xpGain > 0 ? { xp: totalXP, powerLevel: newPowerLevel, ...xpDayFields } : {}),
         lastActive: serverTimestamp(),
         ...(opts.eventId ? { lastXpEventId: opts.eventId, xpEventIds: [...awarded.filter((x) => x !== opts.eventId), opts.eventId].slice(-20) } : {}),
         // streak and totalWorkouts deliberately NOT written here —

@@ -1,6 +1,7 @@
 'use client';
 export const dynamic = 'force-dynamic';
 
+import { suggestedGoals } from '@/lib/suggestedGoals';
 import { readWeekCount, writeWeekCount } from '@/lib/weekCount';
 import { SessionKit } from '@/components/training/SessionPreview';
 import { useState, useEffect, useRef, useMemo, Suspense } from 'react';
@@ -54,7 +55,6 @@ const stagger = {
   },
 };
 
-const DEFAULT_GOALS = { calories: 2200, water: 3000 };
 
 
 
@@ -69,13 +69,16 @@ export default function DashboardPage() {
   // reading them here used to mean a second getDoc of that same doc on every
   // dashboard mount, which could also render one frame behind an edit made on
   // the nutrition page. Derived, so it stays in sync for free.
-  const goals = useMemo(
-    () => ({
-      calories: profile?.goals?.calories ?? DEFAULT_GOALS.calories,
-      water: profile?.goals?.water ?? DEFAULT_GOALS.water,
-    }),
-    [profile?.goals?.calories, profile?.goals?.water]
-  );
+  // No goal set: a suggestion from their own details, else the reference
+  // intake for their sex (lib/suggestedGoals), shown marked as suggested.
+  const goals = useMemo(() => {
+    const own = profile?.goals as { calories?: number; water?: number } | undefined;
+    const s = suggestedGoals(profile as unknown as Record<string, unknown> | null);
+    return {
+      calories: own?.calories || s.calories, water: own?.water || s.water,
+      kcalSuggested: !own?.calories, waterSuggested: !own?.water,
+    };
+  }, [profile]);
   const [loading, setLoading] = useState(true);
   // Seeded from the last launch so the card is correct on the first frame.
   // Without this an admin-created program has no local stand-in at all and
@@ -463,6 +466,8 @@ export default function DashboardPage() {
             proteinGoal={(profile?.goals as { protein?: number } | undefined)?.protein ?? 0}
             waterMl={waterMl ?? 0}
             waterGoalMl={goals.water}
+            kcalSuggested={goals.kcalSuggested}
+            waterSuggested={goals.waterSuggested}
             workouts={totalWorkouts}
             streak={streak}
             daysSinceWorkout={streakView.daysSince}

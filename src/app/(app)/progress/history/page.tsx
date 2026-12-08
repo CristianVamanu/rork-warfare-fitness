@@ -199,7 +199,7 @@ export default function WorkoutHistoryPage() {
               <div className="p-2.5 bg-surface-elevated rounded-xl">
                 <Flame className="w-4 h-4 text-orange-400 mx-auto mb-1" />
                 <p className="text-sm font-bold text-white">{detailWorkout.calories ?? '—'}</p>
-                <p className="text-[10px] text-text-tertiary">kcal</p>
+                <p className="text-[10px] text-text-tertiary">est. kcal</p>
               </div>
               <div className="p-2.5 bg-surface-elevated rounded-xl">
                 <Dumbbell className="w-4 h-4 text-purple-400 mx-auto mb-1" />

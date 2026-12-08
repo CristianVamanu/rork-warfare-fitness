@@ -509,12 +509,39 @@ describe('users/{uid} — xp growth', () => {
     await seed(async (db) => { await setDoc(doc(db, 'users', ALICE), { xp: 500 }, { merge: true }); });
   });
 
+  const TODAY = Math.floor(Date.now() / 86_400_000);
+  const gain = (from: number, by: number, dayTotal: number, day = TODAY) => ({ xp: from + by, xpDay: day, xpDayTotal: dayTotal });
+
   it('refuses inflating xp far beyond one workout', async () => {
     await assertFails(updateDoc(doc(asAlice(), 'users', ALICE), { xp: 9_999_999 }));
+    await assertFails(updateDoc(doc(asAlice(), 'users', ALICE), gain(500, 1201, 1201)));
   });
 
-  it('allows one plausible workout of xp growth', async () => {
-    await assertSucceeds(updateDoc(doc(asAlice(), 'users', ALICE), { xp: 500 + 3000 }));
+  it('allows one workout of xp growth when the day counter is kept', async () => {
+    await assertSucceeds(updateDoc(doc(asAlice(), 'users', ALICE), gain(500, 1100, 1100)));
+  });
+
+  it('refuses a gain that does not count itself against the day', async () => {
+    await assertFails(updateDoc(doc(asAlice(), 'users', ALICE), { xp: 600 }));
+    await assertFails(updateDoc(doc(asAlice(), 'users', ALICE), gain(500, 100, 50)));
+    await assertFails(updateDoc(doc(asAlice(), 'users', ALICE), gain(500, 100, 100, TODAY + 5)));
+    await assertFails(updateDoc(doc(asAlice(), 'users', ALICE), gain(500, 100, 100, TODAY - 5)));
+  });
+
+  it('stops repeated gains at the daily cap, and the counter cannot be wound back', async () => {
+    let xp = 500, total = 0;
+    for (let i = 0; i < 4; i++) { await assertSucceeds(updateDoc(doc(asAlice(), 'users', ALICE), gain(xp, 1100, total + 1100))); xp += 1100; total += 1100; }
+    await assertFails(updateDoc(doc(asAlice(), 'users', ALICE), gain(xp, 100, total + 100)));   // 4,500 in a day
+    await assertFails(updateDoc(doc(asAlice(), 'users', ALICE), { xpDayTotal: 0 }));              // reset without a gain
+    await assertFails(updateDoc(doc(asAlice(), 'users', ALICE), { xpDay: TODAY - 1 }));
+    await assertFails(updateDoc(doc(asAlice(), 'users', ALICE), gain(xp, 100, 100, TODAY - 1))); // an earlier day's fresh counter
+    await assertSucceeds(updateDoc(doc(asAlice(), 'users', ALICE), { xp: xp - 300 }));           // xp may fall
+  });
+
+  it('holds the level to what the xp gives', async () => {
+    await assertFails(updateDoc(doc(asAlice(), 'users', ALICE), { powerLevel: 999 }));
+    await assertSucceeds(updateDoc(doc(asAlice(), 'users', ALICE), { ...gain(500, 100, 100), powerLevel: 7 }));
+    await assertFails(updateDoc(doc(asAlice(), 'users', ALICE), { powerLevel: 8 }));
   });
 
   it('leaves writes that do not touch xp alone', async () => {

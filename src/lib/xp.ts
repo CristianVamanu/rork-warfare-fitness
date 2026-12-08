@@ -22,6 +22,14 @@ export function getLevelTitle(powerLevel: number): string {
   return getLevelTier(powerLevel).title;
 }
 
+/**
+ * Mirrors of firestore.rules maxXpPerWrite() / maxXpPerDay(): the most XP one
+ * browser write may add, and the most a day may add. The rules enforce them;
+ * the workout save trims to them so an honest upload is never refused.
+ */
+export const XP_MAX_PER_WRITE = 1200;
+export const XP_MAX_PER_DAY = 4400;
+
 /** XP earned from a single workout session. */
 export function calcWorkoutXP(
   durationMinutes: number,
