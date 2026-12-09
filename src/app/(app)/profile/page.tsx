@@ -789,6 +789,18 @@ export default function ProfilePage() {
           </motion.div>
         )}
 
+        {(profile?.role === 'trainer' || profile?.role === 'admin') && (
+          <Link href="/coach">
+            <Card className="pf-card p-4 flex items-center gap-3 hover:bg-white/5 transition-colors">
+              <div className="flex-1">
+                <p className="text-sm font-bold text-white">Coach dashboard</p>
+                <p className="text-xs text-text-secondary">Your clients, their workouts and who needs attention</p>
+              </div>
+              <ChevronRight className="w-4 h-4 text-text-tertiary" aria-hidden />
+            </Card>
+          </Link>
+        )}
+
         {/* Strength ranks */}
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.16 }}>
           <Link href="/strength">
