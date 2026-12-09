@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { getPublicPrograms } from '@/lib/publicPrograms';
 import { UNIT_STANDARDS, slugFor } from '@/lib/ptStandards';
+import { PUBLIC_TOOLS } from '@/lib/publicTools';
 
 // This is a single-tenant, mostly-authenticated app — the only truly public,
 // worth-indexing pages are the marketing/auth surface. Everything past login
@@ -31,6 +32,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${appUrl}/standards`, lastModified: now, changeFrequency: 'monthly', priority: 0.9 },
     ...UNIT_STANDARDS.map((s) => ({
       url: `${appUrl}/standards/${slugFor(s.id)}`,
+      lastModified: now,
+      changeFrequency: 'monthly' as const,
+      priority: 0.8,
+    })),
+    // Free calculators: each one answers a search people make all year.
+    { url: `${appUrl}/tools`, lastModified: now, changeFrequency: 'monthly', priority: 0.8 },
+    ...PUBLIC_TOOLS.map((t) => ({
+      url: `${appUrl}/tools/${t.slug}`,
       lastModified: now,
       changeFrequency: 'monthly' as const,
       priority: 0.8,

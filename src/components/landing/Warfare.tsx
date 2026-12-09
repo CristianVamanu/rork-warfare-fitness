@@ -420,7 +420,7 @@ export function WxFooter({ appName, playUrl, iosUrl }: { appName: string; playUr
           <img src={WORDMARK} alt={appName} width={920} height={155} loading="lazy" />
           <p>Train harder. Live stronger.</p>
         </div>
-        {col('Navigation', [['Home', '#top'], ['Programs', '/programs'], ['Standards', '/standards'], ['Challenges', '/challenges'], ['Ripz', '/ripz']])}
+        {col('Navigation', [['Home', '#top'], ['Programs', '/programs'], ['Standards', '/standards'], ['Calculators', '/tools'], ['Challenges', '/challenges'], ['Ripz', '/ripz']])}
         {col('Features', [['Training plans', '/programs'], ['Nutrition', '#screens'], ['Progress tracking', '#screens'], ['Pricing', '#pricing'], ['FAQ', '#faq']])}
         {col('Company', [['For trainers', '/trainers'], ['Partners', '/partners'], ['Privacy Policy', '/privacy'], ['Terms & Conditions', '/terms'], ['Sign in', '/login']])}
         <div className="wx-footer-stores">

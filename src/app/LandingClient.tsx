@@ -126,6 +126,7 @@ const NAV_LINKS = [
   // One entry, not eleven. The individual unit pages hang off /standards and
   // are reached from that page or from search, never from the menu.
   { href: '/standards', label: 'Standards' },
+  { href: '/tools', label: 'Calculators' },
   { href: '/challenges', label: 'Challenges' },
   { href: '/ripz', label: 'Ripz' },
   { href: '/download', label: 'Download App' },
