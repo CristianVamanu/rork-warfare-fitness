@@ -3,8 +3,9 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import { House, Dumbbell, BarChart3, Utensils, Droplet, Snowflake, Users, UserRound, Settings, LogOut } from 'lucide-react';
+import { House, Dumbbell, BarChart3, Utensils, Droplet, Snowflake, Users, UserRound, Settings, LogOut, ClipboardList } from 'lucide-react';
 import { signOut } from '@/lib/auth';
+import { useAuth } from '@/contexts/AuthContext';
 
 /**
  * Desktop navigation (1024px and wider): a fixed left rail that takes the
@@ -25,6 +26,11 @@ const ITEMS = [
 export function DesktopSidebar() {
   const pathname = usePathname();
   const router = useRouter();
+  const { profile } = useAuth();
+  // Trainers and admins get their client list in the rail.
+  const items = profile?.role === 'trainer' || profile?.role === 'admin'
+    ? [...ITEMS.slice(0, 7), { href: '/coach', icon: ClipboardList, label: 'Coach', tour: undefined }, ITEMS[7]]
+    : ITEMS;
   return (
     <aside className="wf-side" aria-label="Main">
       <Link href="/dashboard" className="wf-side-logo" aria-label="Warfare Fitness home">
@@ -32,7 +38,7 @@ export function DesktopSidebar() {
         <Image src="/brand/logo-wf-light.webp" alt="" width={920} height={155} className="logo-on-light" />
       </Link>
       <nav>
-        {ITEMS.map(({ href, icon: Icon, label, tour }) => {
+        {items.map(({ href, icon: Icon, label, tour }) => {
           const active = !href.includes('#') && (pathname === href || pathname.startsWith(href + '/'));
           return (
             <Link key={href} href={href} data-tour={tour} aria-current={active ? 'page' : undefined} className={active ? 'is-on' : undefined}>

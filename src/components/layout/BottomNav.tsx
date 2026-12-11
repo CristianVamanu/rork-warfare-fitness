@@ -5,7 +5,8 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { LayoutGrid, Activity, Leaf, MessagesSquare, CircleUserRound, House, BarChart3, Users, UserRound } from 'lucide-react';
+import { LayoutGrid, Activity, Leaf, MessagesSquare, CircleUserRound, House, BarChart3, Users, UserRound, ClipboardList } from 'lucide-react';
+import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
 
 // One icon family, thin strokes, no literal objects (a house, a dumbbell,
@@ -140,7 +141,14 @@ function useResetAfterKeyboard(ref: React.RefObject<HTMLElement | null>) {
   }, [ref]);
 }
 
+// A trainer's job in the app is their clients, so Coach takes the Progress
+// slot for them (five slots keep Training in the raised centre). Progress
+// stays one tap away from Home.
+const COACH_ITEM = { href: '/coach', icon: ClipboardList, label: 'Coach' };
+
 function AppNav({ pathname }: { pathname: string }) {
+  const { profile } = useAuth();
+  const items = profile?.role === 'trainer' ? appNavItems.map((it, i) => (i === 1 ? COACH_ITEM : it)) : appNavItems;
   const navRef = useRef<HTMLElement>(null);
   useResetAfterKeyboard(navRef);
   return (
@@ -152,7 +160,7 @@ function AppNav({ pathname }: { pathname: string }) {
         className="pointer-events-auto mx-auto mb-2 max-w-lg flex items-center justify-around rounded-[28px] px-1.5 h-[68px] backdrop-blur-xl"
         style={{ backgroundColor: 'var(--nav-bg)', border: '1px solid rgb(var(--accent-rgb)/0.28)', boxShadow: '0 12px 40px rgba(0,0,0,.55), 0 0 22px rgb(var(--accent-rgb)/0.12), inset 0 1px 0 rgba(255,255,255,0.06)' }}
       >
-        {appNavItems.map(({ href, icon: Icon, label }, i) => {
+        {items.map(({ href, icon: Icon, label }, i) => {
           const active = pathname === href || pathname.startsWith(href + '/');
           if (i === 2) {
             return (
