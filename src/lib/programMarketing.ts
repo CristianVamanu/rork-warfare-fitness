@@ -106,17 +106,17 @@ const LEVEL_COPY: Record<Program['level'], { requirement: string; honest: string
  *  never what you DO — "barbell" tells a buyer whether they can run the
  *  program; it does not tell them the program. */
 const EQUIPMENT_RULES: { match: RegExp; label: string }[] = [
-  { match: /barbell|bench press|deadlift|back squat|front squat|clean|snatch|overhead press/i, label: 'Barbell and plates' },
-  { match: /dumbbell|db /i, label: 'Dumbbells' },
-  { match: /kettlebell|kb |swing|turkish/i, label: 'Kettlebell' },
-  { match: /pull-?up|chin-?up|hanging|muscle-?up/i, label: 'Pull-up bar' },
-  { match: /machine|cable|lat pulldown|leg press|pec deck/i, label: 'Gym machines or cables' },
-  { match: /row(ing)? (machine|erg)|erg /i, label: 'Rower' },
-  { match: /run|sprint|ruck|march|hill/i, label: 'Somewhere to run or ruck' },
-  { match: /swim/i, label: 'Pool access' },
-  { match: /box jump|plyo box|step-?up/i, label: 'Box or step' },
-  { match: /band|resistance band/i, label: 'Resistance bands' },
-  { match: /sled|prowler|farmer|yoke/i, label: 'Sled or carry implements' },
+  { match: /\bbarbell\b/i, label: 'Barbell and plates' },
+  { match: /\b(dumbbells?|db)\b/i, label: 'Dumbbells' },
+  { match: /\b(kettlebells?|kb|swings?|turkish)\b/i, label: 'Kettlebell' },
+  { match: /\b(pull-?ups?|chin-?ups?|hanging|muscle-?ups?)\b/i, label: 'Pull-up bar' },
+  { match: /\b(machine|cable|lat pulldown|leg press|pec deck)\b/i, label: 'Gym machines or cables' },
+  { match: /\b(row(ing)? (machine|erg)|erg)\b/i, label: 'Rower' },
+  { match: /\b(runs?|running|sprints?|ruck(ing)?|march(ing)?|hill)\b/i, label: 'Somewhere to run or ruck' },
+  { match: /\bswim(ming)?\b/i, label: 'Pool access' },
+  { match: /\b(box jumps?|plyo box|step-?ups?)\b/i, label: 'Box or step' },
+  { match: /\b(bands?|banded)\b/i, label: 'Resistance bands' },
+  { match: /\b(sled|prowler|farmer|yoke)\b/i, label: 'Sled or carry implements' },
 ];
 
 /**
@@ -188,14 +188,37 @@ function scheduleOf(p: Program): ProgramDay[] {
 
 /** Every exercise name in the program — read ONLY to infer equipment, never
  *  surfaced. */
-function allExerciseNames(p: Program): string {
+function allExerciseNames(p: Program): string[] {
   const days = [
     ...(p.schedule ?? []),
     ...(p.phases ?? []).flatMap((ph) => ph.schedule ?? []),
   ];
   const fromDays = days.flatMap((d) => (d.exercises ?? []).map((e) => e.name));
   const flat = (p.exercises ?? []).map((e) => e.name);
-  return [...fromDays, ...flat].join(' | ');
+  return [...fromDays, ...flat];
+}
+
+// An exercise that names its implement ("Dumbbell Overhead Press", "Band
+// Deadlift") needs that implement and nothing else. Only a bare lift name
+// ("Overhead Press", "Deadlift") is assumed to be the barbell version.
+const NAMED_IMPLEMENT = /\b(dumbbells?|db|kettlebells?|kb|bands?|banded|bodyweight|machine|cable|smith|trx|rings?|sandbag|medicine ball|med ball|landmine|trap bar|goblet)\b/i;
+const BARE_BARBELL_LIFT = /\b(bench press|deadlift|back squat|front squat|cleans?|snatch|overhead press|military press|hip thrust)\b/i;
+
+/** Equipment for a whole program, judged one exercise at a time. Matching the
+ *  names joined together let "Dumbbell Overhead Press" list a barbell,
+ *  "Dumbbell Swing" list a kettlebell and "Crunch" list somewhere to run. */
+export function inferEquipment(names: string[]): string[] {
+  const found = new Set<string>();
+  for (const name of names) {
+    const named = NAMED_IMPLEMENT.test(name);
+    for (const r of EQUIPMENT_RULES) {
+      if (!r.match.test(name)) continue;
+      if (named && (r.label === 'Barbell and plates' || r.label === 'Kettlebell') && !/barbell|kettlebell|\bkb\b/i.test(name)) continue;
+      found.add(r.label);
+    }
+    if (!named && BARE_BARBELL_LIFT.test(name)) found.add('Barbell and plates');
+  }
+  return EQUIPMENT_RULES.map((r) => r.label).filter((l) => found.has(l));
 }
 
 /**
@@ -231,8 +254,7 @@ export function buildProgramMarketing(p: Program, trialDisclosure?: string, memb
   const goalCopy = GOAL_COPY[p.goal] ?? GOAL_COPY.general;
   const levelCopy = LEVEL_COPY[p.level] ?? LEVEL_COPY.intermediate;
 
-  const haystack = allExerciseNames(p);
-  const equipment = EQUIPMENT_RULES.filter((r) => r.match.test(haystack)).map((r) => r.label);
+  const equipment = inferEquipment(allExerciseNames(p));
   // Everything has a floor of bodyweight; saying so is more useful than an
   // empty list on a program that genuinely needs nothing.
   if (equipment.length === 0) equipment.push('Nothing — bodyweight only');
