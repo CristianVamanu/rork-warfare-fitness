@@ -3455,3 +3455,6 @@ html.light .onb-shell [class*="divide-white/"] > * + * { border-color: rgba(43,2
 .onb-warn-body { color: rgba(254, 243, 199, 0.92); }
 html.light .onb-warn-text { color: #B45309; }
 html.light .onb-warn-body { color: var(--foreground); }
+
+/* Program landing pages: brand condensed headings */
+.wf-cond { font-family: 'Barlow Condensed', 'DM Sans', system-ui, sans-serif; }

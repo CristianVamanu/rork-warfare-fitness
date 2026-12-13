@@ -120,292 +120,289 @@ export default async function ProgramPage({
 
   const LP = '/programs-lp';
   const goal = program.goal;
-  const TAGLINE: Record<string, string> = {
-    hypertrophy: 'Build muscle. Stay ready.', strength: 'Get stronger. Every week.', 'weight-loss': 'Strip fat. Keep your strength.',
-    endurance: 'Go longer. Recover faster.', general: 'Be hard to kill.',
+  const isAlpha = slug.startsWith('alpha-bulk');
+  const ongoing = program.ongoing === true;
+  const weeksN = ongoing ? cycleWeeksOf(program) ?? 1 : program.weeks;
+  // Copy: Alpha Bulk uses the approved brief word for word; other programs fall back to goal-based lines until they get their own.
+  const GOAL_TAG: Record<string, string> = { hypertrophy: 'Build muscle. Stay ready.', strength: 'Get stronger. Every week.', 'weight-loss': 'Strip fat. Keep your strength.', endurance: 'Go longer. Recover faster.', general: 'Be hard to kill.' };
+  const C = {
+    tag: isAlpha ? 'Build muscle. Stay ready.' : GOAL_TAG[goal] ?? GOAL_TAG.general,
+    desc: isAlpha ? 'A 13-week hypertrophy program designed for athletes who want serious muscle growth without sacrificing their combat sports training.' : m.hook,
+    whyH: isAlpha ? 'Build muscle without compromising your fight.' : `Why ${shortName}?`,
+    whySub: isAlpha ? 'A smarter approach to muscle gain' : 'A smarter approach',
+    whyP: isAlpha ? 'Alpha Bulk is designed for people who want to build serious muscle while maintaining the recovery capacity needed for martial arts or combat sports.' : (m.whoFor.split(/\n\s*\n/)[0] ?? '').trim(),
+    benefits: [
+      ['Structured volume', 'Training volume increases deliberately rather than randomly.'],
+      ['Built-in recovery', isAlpha ? 'A planned structure that helps balance resistance training with combat sports.' : 'Rest days and lighter weeks are planned into the program.'],
+      ['Progressive overload', 'A structured progression system that helps you keep moving forward.'],
+    ] as [string, string][],
+    eqH: isAlpha ? 'Built for athletes who train harder.' : 'Equipment & commitment',
+    finalH: 'Your next level starts here.',
   };
-  const WHY: Record<string, string> = {
-    hypertrophy: 'Build muscle without guesswork.', strength: 'Strength, built on a plan.', 'weight-loss': 'Lose fat without losing your edge.',
-    endurance: 'Engine first. Everything else follows.', general: 'Fit for anything.',
-  };
-  const weeksLabel = program.ongoing === true ? 'Ongoing' : `${program.weeks}`;
-  const sessionsLabel = m.ongoing ? `${program.daysPerWeek}/wk` : `${m.totalSessions}`;
-  const stats = [
-    { icon: CalendarDays, v: weeksLabel, u: program.ongoing === true ? '' : 'Weeks', d: program.ongoing === true ? `A ${cycleWeeksOf(program) ?? 1}-week cycle that repeats.` : 'Complete training block.' },
-    { icon: Layers, v: sessionsLabel, u: 'Sessions', d: 'Every workout structured.' },
-    { icon: Repeat, v: `${m.rhythm.trainingDays}`, u: 'Days / week', d: `${m.rhythm.restDays} rest days built in.` },
-  ];
   const NUM = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'];
-  const phaseDesc = (label: string) => /deload|recover/i.test(label) ? 'A planned lighter week so you come back fresher, not flatter.'
-    : /found/i.test(label) ? 'Learn the movements, set your baselines and build the habit.'
-    : /escal|build|progress/i.test(label) ? 'Volume and load climb step by step as the app moves you up.'
-    : /peak|full send|intens|final/i.test(label) ? 'The hardest block, built on the base you already earned.'
-    : 'Each week builds on the last, with progression decided for you.';
+  const phaseDesc = (label: string) => /deload|recover/i.test(label) ? 'A planned recovery week.'
+    : /found/i.test(label) ? 'Establish the foundation and build consistency.'
+    : /escal/i.test(label) ? 'Progressively increase training demands.'
+    : /peak|full send|intens|final/i.test(label) ? 'The final training phase.'
+    : 'Each week builds on the last.';
   const PHASE_IMG = [`${LP}/phase1.webp`, `${LP}/phase2.webp`, `${LP}/phase3.webp`, `${LP}/phase4.webp`];
+  const stats = [
+    { icon: CalendarDays, v: ongoing ? `${weeksN}-wk` : `${program.weeks}`, u: ongoing ? 'Cycle' : 'Weeks', d: ongoing ? 'Repeating cycle.' : 'Complete training block.' },
+    { icon: Layers, v: m.ongoing ? `${program.daysPerWeek}` : `${m.totalSessions}`, u: m.ongoing ? 'Sessions / wk' : 'Sessions', d: 'Every workout structured.' },
+    { icon: Repeat, v: `${m.rhythm.trainingDays}`, u: 'Days / week', d: 'Training designed around recovery.' },
+  ];
   const features = [
-    { icon: Brain, t: 'AI-guided progression', d: 'Hit your reps and the app moves your load and volume up for you.' },
-    { icon: ListChecks, t: m.ongoing ? 'Structured sessions' : `${m.totalSessions} structured sessions`, d: 'Every session written out in full and in order.' },
+    { icon: Brain, t: 'AI-guided progression', d: 'Your load and volume progress through the app as you hit your targets.' },
+    { icon: ListChecks, t: m.ongoing ? 'Structured sessions' : `${m.totalSessions} structured sessions`, d: 'Every session written out and ordered.' },
     { icon: Utensils, t: 'Personalised nutrition', d: 'Calorie and macro targets calculated for your body and goal.' },
-    { icon: Shuffle, t: 'Exercise substitutions', d: 'Swap a movement when kit is missing or you need a modification.' },
+    { icon: Shuffle, t: 'Exercise substitutions', d: 'Alternatives when equipment is unavailable or you need a modification.' },
     { icon: History, t: 'Training history', d: 'Your place in the program remembered from session to session.' },
     { icon: Trophy, t: 'Community', d: 'Community channels and the PR wall alongside other members.' },
   ];
-  const ctaPrimary = 'inline-flex items-center justify-center min-h-[58px] px-8 rounded-2xl text-[#140a00] bg-gradient-to-b from-[#FFC861] via-[#F5A623] to-[#E8941A] shadow-[inset_0_0_0_1px_rgba(255,214,140,.6),0_14px_40px_-10px_rgba(245,166,35,.75)] hover:-translate-y-0.5 hover:brightness-105 transition-all';
-  const H2 = 'lx-display text-white text-[40px] sm:text-[64px]';
+  // Shared styles
+  const metal = 'bg-[linear-gradient(180deg,#FFF4D6_0%,#F7C46A_28%,#C47A1C_55%,#6B3A0C_70%,#E8A23A_86%,#FFD58A_100%)] bg-clip-text text-transparent [filter:drop-shadow(0_2px_0_rgba(0,0,0,.6))_drop-shadow(0_10px_24px_rgba(0,0,0,.7))]';
+  const btn = 'inline-flex items-center justify-center gap-2 min-h-[54px] px-7 rounded-[6px] bg-gradient-to-b from-[#FFB43A] to-[#E8941A] text-[#140a00] wf-cond shadow-[0_10px_30px_-8px_rgba(245,166,35,.8),inset_0_1px_0_rgba(255,236,190,.7)] hover:brightness-110 hover:-translate-y-0.5 transition-all';
+  const btnTxt = 'font-bold uppercase tracking-[.06em] text-[18px]';
+  const head = 'wf-cond font-bold uppercase tracking-[.02em] leading-[.95]';
+  const SecTitle: React.FC<{ eyebrow?: string; children: React.ReactNode; center?: boolean }> = ({ eyebrow, children, center }) => (
+    <div className={center ? 'text-center' : ''}>
+      {eyebrow && <p className="wf-cond font-bold uppercase tracking-[.3em] text-[13px] text-[#F5A623]">{eyebrow}</p>}
+      <h2 className={`${head} text-[38px] sm:text-[54px] text-[#F5F5F5] mt-2`}>{children}</h2>
+      <div className={`mt-4 h-[3px] w-16 bg-[#F5A623] ${center ? 'mx-auto' : ''}`} />
+    </div>
+  );
+  const Smoke: React.FC<{ className?: string }> = ({ className = '' }) => (
+    <div aria-hidden className={`pointer-events-none absolute inset-0 ${className}`} style={{ background: 'radial-gradient(60% 40% at 20% 80%, rgba(245,166,35,.10), transparent 70%), radial-gradient(50% 35% at 85% 20%, rgba(232,148,26,.08), transparent 70%)' }} />
+  );
 
   return (
     <div className="min-h-screen bg-[#080808] text-[#F5F5F5] overflow-x-hidden">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
-      {/* ── 1. HERO ─────────────────────────────────────────────── */}
-      <section className="relative isolate min-h-[640px] lg:min-h-[760px]">
+      {/* 1 — HERO */}
+      <section className="relative isolate">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={`${LP}/hero.webp`} alt={`Athlete training on ${program.name}`} fetchPriority="high"
-          className="absolute inset-0 -z-10 w-full h-full object-cover object-[72%_15%] lg:object-[70%_20%]" />
-        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#080808] via-[#080808]/85 to-[#080808]/20 lg:via-[#080808]/70" />
-        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#080808] via-transparent to-[#080808]/60" />
-        <div className="absolute -z-10 right-[10%] top-[20%] w-[520px] h-[520px] rounded-full bg-[#F5A623]/15 blur-[140px]" />
+        <img src={`${LP}/hero.webp`} alt={`${shortName} — athlete in a dark gym`} fetchPriority="high"
+          className="absolute inset-0 -z-10 w-full h-full object-cover object-[78%_12%] sm:object-[70%_18%]" />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#080808] via-[#080808]/80 to-transparent" />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#080808] via-[#080808]/10 to-[#080808]/50" />
         <PublicNav programs={all.map((p) => ({ name: p.name, slug: p.slug }))} logoUrl={brand.logoUrl} appName={brand.appName} />
-
-        <div className="max-w-6xl mx-auto px-5 pt-8 sm:pt-16 pb-14 lg:pb-24">
-          <Link href="/programs" className="text-xs text-[#A3A3A3] hover:text-white transition-colors">← All programs</Link>
+        <div className="max-w-6xl mx-auto px-5 pt-6 sm:pt-14 pb-12 sm:pb-24">
+          <Link href="/programs" className="text-xs text-[#A3A3A3] hover:text-white">← All programs</Link>
           <Reveal>
-            <div className="max-w-[620px] mt-6">
+            <div className="max-w-[560px] mt-5">
               {referrerName && (
-                <p className="inline-flex items-center gap-2 text-sm font-semibold text-[#F5A623] bg-[#F5A623]/10 border border-[#F5A623]/25 rounded-full px-3.5 py-1.5 mb-5">
+                <p className="inline-flex items-center gap-2 text-sm font-semibold text-[#F5A623] bg-[#F5A623]/10 border border-[#F5A623]/25 rounded px-3 py-1.5 mb-4">
                   <Users className="w-3.5 h-3.5" /> {referrerName} is training on this — join them
                 </p>
               )}
-              <p className="lx-eyebrow">{m.eyebrow}</p>
-              <h1 className="lx-display mt-4 text-[68px] sm:text-[120px] leading-[.85] bg-gradient-to-b from-white via-[#F5F5F5] to-[#F5A623] bg-clip-text text-transparent drop-shadow-[0_6px_30px_rgba(0,0,0,.8)]">
-                {shortName}
+              <h1 className={`wf-cond font-extrabold italic uppercase leading-[.82] text-[86px] sm:text-[150px] ${metal}`}>
+                {shortName.split(' ').map((w, i) => <span key={i} className="block">{w}</span>)}
               </h1>
-              <p className="lx-label !text-[24px] sm:!text-[32px] mt-5">{TAGLINE[goal] ?? TAGLINE.general}</p>
-              <p className="text-[16px] sm:text-[18px] text-[#D4D4D4] mt-4 leading-relaxed max-w-[540px]">{m.hook}</p>
-
-              <div className="mt-7 grid grid-cols-3 gap-2.5 max-w-[460px]">
-                {stats.map((s) => (
-                  <div key={s.u} className="rounded-xl border border-white/10 bg-black/40 backdrop-blur-md px-3 py-3 text-center">
-                    <p className="lx-display text-[30px] sm:text-[36px] text-white leading-none">{s.v}</p>
-                    <p className="lx-eyebrow !text-[10px] !tracking-[.2em] mt-1.5">{s.u || 'Cycle'}</p>
-                  </div>
-                ))}
-              </div>
-
-              <div className="mt-8 flex flex-col sm:flex-row gap-3">
-                <ProgramCta href={onboardingHref} placement="hero" program={program.id} className={ctaPrimary}>
-                  <span className="lx-cta-label !text-[22px] !text-[#140a00]">{terms.ctaLabel} <ArrowRight className="w-5 h-5" /></span>
+              <p className={`${head} text-[26px] sm:text-[34px] text-white mt-4`}>{C.tag}</p>
+              <p className="text-[15px] sm:text-[17px] text-[#D4D4D4] mt-3 leading-relaxed max-w-[480px]">{C.desc}</p>
+              <p className="mt-4 wf-cond font-bold uppercase tracking-[.08em] text-[16px] text-white">
+                {ongoing ? `${weeksN}-week cycle` : `${program.weeks} weeks`} <span className="text-[#F5A623] mx-1.5">•</span>
+                {m.ongoing ? `${program.daysPerWeek} sessions / week` : `${m.totalSessions} sessions`} <span className="text-[#F5A623] mx-1.5">•</span>
+                {m.rhythm.trainingDays} days weekly
+              </p>
+              <div className="mt-7 flex flex-col sm:flex-row gap-3">
+                <ProgramCta href={onboardingHref} placement="hero" program={program.id} className={btn}>
+                  <span className={btnTxt}>{terms.ctaLabel}</span><ArrowRight className="w-5 h-5" />
                 </ProgramCta>
-                <a href="#inside" className="inline-flex items-center justify-center min-h-[58px] px-7 rounded-2xl border border-white/20 bg-white/5 backdrop-blur-md hover:border-[#F5A623]/60 transition-colors">
-                  <span className="lx-cta-label !text-[20px] !text-white">Explore the program</span>
+                <a href="#phases" className="inline-flex items-center justify-center min-h-[54px] px-7 rounded-[6px] border border-white/25 bg-black/30 backdrop-blur hover:border-[#F5A623] transition-colors">
+                  <span className={`${btnTxt} text-white`}>Explore the program</span>
                 </a>
               </div>
-              <p className="mt-4 flex items-start gap-2 text-[13px] text-[#A3A3A3] max-w-[520px]">
-                <ShieldCheck className="w-4 h-4 text-[#F5A623] shrink-0 mt-0.5" /> {terms.disclosure}
-              </p>
+              <p className="mt-4 flex items-start gap-2 text-[13px] text-[#A3A3A3] max-w-[480px]"><ShieldCheck className="w-4 h-4 text-[#F5A623] shrink-0 mt-0.5" />{terms.disclosure}</p>
             </div>
           </Reveal>
         </div>
       </section>
 
-      <main className="relative">
-        {/* ── 2. STATS ──────────────────────────────────────────── */}
-        <section className="max-w-6xl mx-auto px-5 -mt-4 sm:mt-0">
-          <div className="grid sm:grid-cols-3 gap-3 sm:gap-4">
-            {stats.map((s, i) => (
-              <Reveal key={s.u} delay={i * 0.06}>
-                <div className="group relative rounded-2xl border border-white/8 bg-gradient-to-b from-[#1C1C1C] to-[#141414] p-6 overflow-hidden hover:border-[#F5A623]/40 transition-colors">
-                  <div className="absolute -right-10 -top-10 w-32 h-32 rounded-full bg-[#F5A623]/10 blur-2xl" />
-                  <s.icon className="w-6 h-6 text-[#F5A623]" />
-                  <p className="lx-display text-[54px] text-white mt-3 leading-none">{s.v} <span className="text-[26px] text-[#F5A623]">{s.u}</span></p>
-                  <p className="text-[#A3A3A3] mt-2 text-[15px]">{s.d}</p>
-                </div>
-              </Reveal>
+      <main>
+        {/* 2 — STATS: one bar, three columns with dividers */}
+        <section className="max-w-6xl mx-auto px-5">
+          <div className="grid grid-cols-3 rounded-lg border border-white/10 bg-[#141414] divide-x divide-white/10 overflow-hidden">
+            {stats.map((s) => (
+              <div key={s.u} className="text-center px-2 py-6 sm:py-8">
+                <s.icon className="w-6 h-6 sm:w-7 sm:h-7 text-[#F5A623] mx-auto" />
+                <p className={`${head} text-[34px] sm:text-[54px] text-white mt-2`}>{s.v}</p>
+                <p className="wf-cond font-bold uppercase tracking-[.14em] text-[12px] sm:text-[15px] text-[#F5A623]">{s.u}</p>
+                <p className="hidden sm:block text-[14px] text-[#A3A3A3] mt-1.5">{s.d}</p>
+              </div>
             ))}
           </div>
         </section>
 
-        {/* ── 3. WHY ────────────────────────────────────────────── */}
-        <section className="max-w-6xl mx-auto px-5 py-20 sm:py-28">
-          <Reveal><h2 className={`${H2} max-w-3xl`}>{WHY[goal] ?? WHY.general}</h2></Reveal>
-          <div className="mt-10 grid lg:grid-cols-2 gap-8 lg:gap-12 items-center">
+        {/* 3 — WHY */}
+        <section className="relative py-16 sm:py-24">
+          <Smoke />
+          <div className="relative max-w-6xl mx-auto px-5 grid lg:grid-cols-2 gap-10 items-center">
             <Reveal>
-              <div className="relative rounded-3xl overflow-hidden border border-white/10 aspect-[4/3]">
+              <div className="relative">
+                <div className="absolute -inset-4 bg-[#F5A623]/10 blur-3xl" />
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`${LP}/why.webp`} alt="Athlete squatting under a loaded barbell" loading="lazy" className="w-full h-full object-cover" />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
-                <p className="absolute left-5 bottom-5 lx-eyebrow">{m.eyebrow}</p>
+                <img src={`${LP}/why.webp`} alt="Athlete performing a heavy barbell squat" loading="lazy" className="relative w-full aspect-[16/10] object-cover rounded-lg border border-white/10" />
               </div>
             </Reveal>
             <Reveal>
               <div>
-                <p className="lx-label !text-[26px] !text-[#F5A623]">A smarter approach</p>
-                <p className="text-[#D4D4D4] mt-4 text-[17px] leading-relaxed">{(m.whoFor.split(/\n\s*\n/)[0] ?? '').trim()}</p>
-                <div className="mt-8 space-y-4">
-                  {[['Structured volume', 'Training volume rises deliberately, week by week, rather than at random.'],
-                    ['Built-in recovery', 'Rest days and planned lighter weeks are part of the plan, not an afterthought.'],
-                    ['Progressive overload', 'Hit your reps and the app moves you up, so every week has a clear target.']].map(([t, d], i) => (
-                    <div key={t} className="flex gap-5 rounded-2xl border border-white/8 bg-[#141414] p-5 hover:border-[#F5A623]/40 transition-colors">
-                      <span className="lx-display text-[40px] text-[#F5A623] leading-none">0{i + 1}</span>
-                      <div><p className="lx-label">{t}</p><p className="text-[#A3A3A3] text-[15px] mt-1">{d}</p></div>
+                <h2 className={`${head} text-[40px] sm:text-[56px] text-white`}>{C.whyH}</h2>
+                <p className={`${head} text-[22px] sm:text-[26px] text-[#F5A623] mt-5`}>{C.whySub}</p>
+                <p className="text-[16px] text-[#D4D4D4] mt-3 leading-relaxed">{C.whyP}</p>
+                <div className="mt-6 divide-y divide-white/10 border-y border-white/10">
+                  {C.benefits.map(([t, d], i) => (
+                    <div key={t} className="flex gap-4 py-4">
+                      <span className={`${head} text-[30px] text-[#F5A623] w-10 shrink-0`}>0{i + 1}</span>
+                      <div><p className={`${head} text-[20px] text-white`}>{t}</p><p className="text-[14.5px] text-[#A3A3A3] mt-1">{d}</p></div>
                     </div>
                   ))}
                 </div>
-                <details className="group mt-6">
-                  <summary className="cursor-pointer list-none text-sm font-bold text-[#F5A623]">Read the full breakdown <span className="inline-block group-open:rotate-90 transition-transform">›</span></summary>
-                  <p className="text-[#A3A3A3] mt-3 leading-relaxed whitespace-pre-line text-[15px]">{m.whoFor.split(/\n\s*\n/).slice(1).join('\n\n')}</p>
-                </details>
               </div>
             </Reveal>
           </div>
         </section>
 
-        {/* ── 4. PHASES ─────────────────────────────────────────── */}
+        {/* 4 — PHASES */}
         {m.phases.length > 0 && (
-          <section className="relative py-20 sm:py-28 bg-gradient-to-b from-[#080808] via-[#0f0c08] to-[#080808]">
+          <section id="phases" className="relative py-16 sm:py-24 bg-gradient-to-b from-[#080808] via-[#100c07] to-[#080808] scroll-mt-16">
             <div className="max-w-6xl mx-auto px-5">
-              <Reveal>
-                <p className="lx-eyebrow">The plan</p>
-                <h2 className={`${H2} mt-3`}>
-                  {program.ongoing === true ? `${cycleWeeksOf(program) ?? 1}-week cycle.` : `${program.weeks} weeks.`} {NUM[m.phases.length] ?? m.phases.length} stages. One mission.
-                </h2>
-              </Reveal>
-              <div className="relative mt-12">
-                <div className="hidden lg:block absolute left-0 right-0 top-[30px] h-[2px] bg-white/10">
-                  <div className="h-full bg-gradient-to-r from-[#F5A623] to-[#E8941A] shadow-[0_0_14px_#F5A623]" />
-                </div>
-                <div className={`grid gap-5 sm:grid-cols-2 ${m.phases.length >= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
+              <SecTitle center eyebrow="The plan">{ongoing ? `${weeksN}-week cycle.` : `${program.weeks} weeks.`} {NUM[m.phases.length] ?? m.phases.length} phases. One mission.</SecTitle>
+              {/* timeline */}
+              <div className="mt-12 relative hidden sm:block">
+                <div className="absolute left-[12.5%] right-[12.5%] top-[9px] h-[2px] bg-gradient-to-r from-[#F5A623] via-[#F5A623] to-[#E8941A]" />
+                <div className="grid" style={{ gridTemplateColumns: `repeat(${m.phases.length}, minmax(0,1fr))` }}>
                   {m.phases.map((ph, i) => (
-                    <Reveal key={i} delay={i * 0.08}>
-                      <div className="group">
-                        <div className="relative z-10 w-[60px] h-[60px] rounded-full bg-[#080808] border-2 border-[#F5A623] flex items-center justify-center shadow-[0_0_24px_rgba(245,166,35,.5)]">
-                          <span className="lx-display text-[24px] text-white">{String(i + 1).padStart(2, '0')}</span>
-                        </div>
-                        <div className="mt-5 rounded-2xl overflow-hidden border border-white/8 bg-[#141414] group-hover:border-[#F5A623]/50 transition-colors">
-                          <div className="relative h-44 overflow-hidden">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={PHASE_IMG[i % PHASE_IMG.length]} alt="" loading="lazy" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
-                            <div className="absolute inset-0 bg-gradient-to-t from-[#141414] to-transparent" />
-                          </div>
-                          <div className="p-5 -mt-6 relative">
-                            <p className="lx-eyebrow !text-[12px]">{ph.weeks}</p>
-                            <p className="lx-label !text-[24px] mt-1.5">{ph.label.replace(/^Phase \d+:\s*/i, '')}</p>
-                            <p className="text-[#A3A3A3] text-[14px] mt-2 leading-relaxed">{phaseDesc(ph.label)}</p>
-                            <div className="mt-4 h-1 rounded-full bg-white/10 overflow-hidden"><div className="h-full bg-[#F5A623]" style={{ width: `${((i + 1) / m.phases.length) * 100}%` }} /></div>
-                          </div>
-                        </div>
-                      </div>
-                    </Reveal>
+                    <div key={i} className="text-center">
+                      <span className="relative inline-block w-5 h-5 rounded-full bg-[#F5A623] ring-4 ring-[#080808] shadow-[0_0_14px_#F5A623]" />
+                      <p className="wf-cond font-bold uppercase tracking-[.1em] text-[14px] text-white mt-3">{ph.weeks}</p>
+                    </div>
                   ))}
                 </div>
+              </div>
+              <div className={`mt-8 grid grid-cols-2 gap-3 sm:gap-4 ${m.phases.length >= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}`}>
+                {m.phases.map((ph, i) => (
+                  <Reveal key={i} delay={i * 0.07}>
+                    <div className="group relative aspect-[3/4] rounded-lg overflow-hidden border border-white/10 hover:border-[#F5A623]/60 transition-colors">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={PHASE_IMG[i % PHASE_IMG.length]} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
+                      <span className={`absolute right-3 top-2 ${head} text-[44px] text-white/15`}>{String(i + 1).padStart(2, '0')}</span>
+                      <div className="absolute left-0 right-0 bottom-0 p-3 sm:p-5">
+                        <p className="wf-cond font-bold uppercase tracking-[.16em] text-[11px] sm:text-[12px] text-[#F5A623]">Phase {String(i + 1).padStart(2, '0')}</p>
+                        <p className={`${head} text-[22px] sm:text-[30px] text-white mt-1`}>{ph.weeks}</p>
+                        <p className={`${head} text-[15px] sm:text-[19px] text-[#F5A623]`}>{ph.label.replace(/^Phase \d+:\s*/i, '')}</p>
+                        <p className="hidden sm:block text-[13px] text-[#D4D4D4] mt-1.5">{phaseDesc(ph.label)}</p>
+                        <div className="mt-3 h-[3px] bg-white/15"><div className="h-full bg-[#F5A623]" style={{ width: `${((i + 1) / m.phases.length) * 100}%` }} /></div>
+                      </div>
+                    </div>
+                  </Reveal>
+                ))}
               </div>
             </div>
           </section>
         )}
 
-        {/* ── 5. INSIDE THE APP ─────────────────────────────────── */}
-        <section id="inside" className="max-w-6xl mx-auto px-5 py-20 sm:py-28 scroll-mt-20">
-          <Reveal>
-            <p className="lx-eyebrow">Inside the Warfare Fitness app</p>
-            <h2 className={`${H2} mt-3 max-w-4xl`}>Your training. Your progression. Your mission control.</h2>
-          </Reveal>
-          <div className="mt-14 space-y-20 sm:space-y-28">
-            {[
-              { img: '/landing/app-coach.webp', pos: 'object-[center_22%]', n: '01', k: 'Your AI coach', t: 'An AI coach in your pocket.', d: 'A weekly review of your training and nutrition, with your next steps laid out for you.' },
-              { img: '/landing/app-set.webp', pos: 'object-top', n: '02', k: 'Smart progression', t: 'Know when to push for more.', d: 'Log each set as you go. Hit your prescribed reps and the app progresses you; miss them and it holds you there.' },
-              { img: '/landing/app-nutrition.webp', pos: 'object-top', n: '03', k: 'Nutrition guidance', t: 'Fuel the goal.', d: 'Calorie and macro targets calculated around your body, your training and your goal.' },
-            ].map((c, i) => (
-              <Reveal key={c.n}>
-                <div className={`grid lg:grid-cols-2 gap-10 lg:gap-16 items-center ${i % 2 ? 'lg:[&>*:first-child]:order-2' : ''}`}>
-                  <div className="relative mx-auto w-full max-w-[300px]">
-                    <div className="absolute -inset-12 rounded-full bg-[#F5A623]/15 blur-[80px]" />
-                    <div className="relative rounded-[2.6rem] border-[7px] border-[#1a1a1a] bg-black overflow-hidden aspect-[9/19] shadow-[0_40px_100px_rgba(0,0,0,.8)] [transform:perspective(1400px)_rotateY(-8deg)_rotateX(2deg)]">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={c.img} alt={c.k} loading="lazy" className={`w-full h-full object-cover ${c.pos}`} />
-                    </div>
-                  </div>
-                  <div>
-                    <p className="lx-eyebrow">{c.n} — {c.k}</p>
-                    <p className="lx-display text-white text-[40px] sm:text-[56px] mt-3">{c.t}</p>
-                    <p className="text-[#A3A3A3] text-[17px] mt-4 leading-relaxed max-w-md">{c.d}</p>
-                  </div>
+        {/* 5 — INSIDE THE APP */}
+        <section id="inside" className="relative py-16 sm:py-24 overflow-hidden">
+          <Smoke />
+          <div className="relative max-w-6xl mx-auto px-5">
+            <SecTitle center eyebrow="Inside the Warfare Fitness app">Your training. Your progression. Your mission control.</SecTitle>
+            {/* fanned phones */}
+            <div className="relative mt-14 h-[460px] sm:h-[560px] max-w-[820px] mx-auto">
+              <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[70%] h-[60%] rounded-full bg-[#F5A623]/25 blur-[90px]" />
+              {[
+                { img: '/landing/app-nutrition.webp', cls: 'left-[2%] sm:left-[6%] top-[14%] -rotate-[10deg] w-[34%] sm:w-[30%] z-0 opacity-90' },
+                { img: '/landing/app-set.webp', cls: 'right-[2%] sm:right-[6%] top-[14%] rotate-[10deg] w-[34%] sm:w-[30%] z-0 opacity-90' },
+                { img: '/landing/app-coach.webp', cls: 'left-1/2 -translate-x-1/2 top-0 w-[44%] sm:w-[36%] z-10' },
+              ].map((p, i) => (
+                <div key={i} className={`absolute aspect-[9/19] rounded-[1.8rem] sm:rounded-[2.4rem] border-[5px] sm:border-[7px] border-[#1b1b1b] bg-black overflow-hidden shadow-[0_30px_80px_rgba(0,0,0,.85)] ${p.cls}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={p.img} alt="Warfare Fitness app screen" loading="lazy" className="w-full h-full object-cover object-top" />
                 </div>
-              </Reveal>
+              ))}
+            </div>
+            <div className="relative z-20 mt-16 sm:mt-24 grid sm:grid-cols-3 gap-4">
+              {[
+                ['01', 'Your AI coach', 'An AI coach in your pocket.', 'Get a weekly review of your training and nutrition, with your next steps clearly laid out.'],
+                ['02', 'Smart progression', 'Know when to push for more.', 'Hit your prescribed reps and the app progresses your training. Miss your target and progression adjusts accordingly.'],
+                ['03', 'Nutrition guidance', 'Fuel your growth.', 'Calorie and macro targets calculated around your body, training and goal.'],
+              ].map(([n, k, t, d]) => (
+                <div key={n} className="rounded-lg border border-white/10 bg-[#141414] p-5 hover:border-[#F5A623]/50 transition-colors">
+                  <p className="wf-cond font-bold uppercase tracking-[.2em] text-[12px] text-[#F5A623]">{n} — {k}</p>
+                  <p className={`${head} text-[24px] text-white mt-2`}>{t}</p>
+                  <p className="text-[14.5px] text-[#A3A3A3] mt-2 leading-relaxed">{d}</p>
+                </div>
+              ))}
+            </div>
+            <div className="mt-10 text-center">
+              <ProgramCta href={onboardingHref} placement="mid" program={program.id} className={btn}>
+                <span className={btnTxt}>Start {shortName}</span><ArrowRight className="w-5 h-5" />
+              </ProgramCta>
+            </div>
+          </div>
+        </section>
+
+        {/* 6 — EVERYTHING INCLUDED */}
+        <section className="max-w-6xl mx-auto px-5 py-16 sm:py-24">
+          <SecTitle center eyebrow="Program includes">Everything you need to execute.</SecTitle>
+          <div className="mt-10 grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+            {features.map((f) => (
+              <div key={f.t} className="group text-center rounded-lg border border-white/10 bg-gradient-to-b from-[#1C1C1C] to-[#141414] px-4 py-6 sm:p-7 hover:-translate-y-1 hover:border-[#F5A623]/50 transition-all">
+                <div className="mx-auto w-14 h-14 rounded-full border-2 border-[#F5A623]/70 flex items-center justify-center group-hover:shadow-[0_0_20px_rgba(245,166,35,.45)] transition-shadow"><f.icon className="w-6 h-6 text-[#F5A623]" /></div>
+                <p className={`${head} text-[18px] sm:text-[22px] text-white mt-4`}>{f.t}</p>
+                <p className="text-[13px] sm:text-[14.5px] text-[#A3A3A3] mt-2 leading-relaxed">{f.d}</p>
+              </div>
             ))}
           </div>
-          <div className="mt-16 flex justify-center">
-            <ProgramCta href={onboardingHref} placement="mid" program={program.id} className={ctaPrimary}>
-              <span className="lx-cta-label !text-[22px] !text-[#140a00]">Start {shortName} <ArrowRight className="w-5 h-5" /></span>
-            </ProgramCta>
-          </div>
         </section>
 
-        {/* ── 6. EVERYTHING INCLUDED ────────────────────────────── */}
-        <section className="max-w-6xl mx-auto px-5 pb-20 sm:pb-28">
-          <Reveal><h2 className={H2}>Everything you need to execute.</h2></Reveal>
-          <div className="mt-10 grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {features.map((f, i) => (
-              <Reveal key={f.t} delay={i * 0.04}>
-                <div className="h-full rounded-2xl border border-white/8 bg-gradient-to-b from-[#1C1C1C] to-[#141414] p-6 hover:-translate-y-1 hover:border-[#F5A623]/40 transition-all">
-                  <div className="w-12 h-12 rounded-xl bg-[#F5A623]/10 border border-[#F5A623]/30 flex items-center justify-center"><f.icon className="w-6 h-6 text-[#F5A623]" /></div>
-                  <p className="lx-label mt-5">{f.t}</p>
-                  <p className="text-[#A3A3A3] text-[15px] mt-2 leading-relaxed">{f.d}</p>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-        </section>
-
-        {/* ── 7. EQUIPMENT & COMMITMENT ─────────────────────────── */}
-        <section className="max-w-6xl mx-auto px-5 pb-20 sm:pb-28">
-          <Reveal><h2 className={H2}>Built for people who train harder.</h2></Reveal>
-          <div className="mt-10 grid lg:grid-cols-2 gap-6 items-stretch">
-            <Reveal>
-              <div className="relative h-full min-h-[300px] rounded-3xl overflow-hidden border border-white/10">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`${LP}/equipment.webp`} alt="Training equipment in a dark gym" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent" />
-                <p className="absolute left-6 bottom-6 lx-display text-white text-[40px]">{lengthLabel(program)}<br /><span className="text-[#F5A623]">{m.sessionsLine}</span></p>
-              </div>
-            </Reveal>
-            <Reveal>
-              <div className="grid gap-4 h-full">
-                <div className="rounded-2xl border border-white/8 bg-[#141414] p-6">
-                  <p className="lx-eyebrow !text-[12px]">Your week</p>
-                  <div className="mt-3 flex gap-1.5">
-                    {Array.from({ length: 7 }, (_, d) => <div key={d} className={`flex-1 h-10 rounded-lg ${d < m.rhythm.trainingDays ? 'bg-[#F5A623]' : 'bg-white/10'}`} />)}
-                  </div>
-                  <p className="lx-label mt-4">{m.rhythm.trainingDays} training days · {m.rhythm.restDays} rest days</p>
-                  <p className="text-[#A3A3A3] text-[15px] mt-2">{m.rhythm.description}</p>
-                </div>
-                <div className="rounded-2xl border border-white/8 bg-[#141414] p-6">
-                  <p className="lx-eyebrow !text-[12px]">What you need</p>
-                  <ul className="mt-4 grid sm:grid-cols-2 gap-3">
-                    {m.equipment.map((e) => (
-                      <li key={e} className="flex gap-2.5 items-start text-[15px] text-[#D4D4D4]"><Check className="w-4 h-4 text-[#F5A623] shrink-0 mt-1" />{e}</li>
-                    ))}
-                  </ul>
-                  <p className="text-[#737373] text-[13px] mt-4">{m.commitment}</p>
-                </div>
-              </div>
-            </Reveal>
-          </div>
-        </section>
-
-        {/* ── 8. FINAL CTA ──────────────────────────────────────── */}
+        {/* 7 — EQUIPMENT & COMMITMENT */}
         <section className="relative isolate overflow-hidden">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`${LP}/final.webp`} alt="" loading="lazy" className="absolute inset-0 -z-10 w-full h-full object-cover object-[50%_30%]" />
-          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#080808] via-[#080808]/80 to-[#080808]/40" />
-          <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_30%_50%,rgba(245,166,35,.22),transparent_55%)]" />
+          <img src={`${LP}/equipment.webp`} alt="" loading="lazy" className="absolute inset-y-0 left-0 -z-10 w-full lg:w-1/2 h-full object-cover opacity-40 lg:opacity-100" />
+          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#080808]/60 via-[#080808]/90 to-[#080808] lg:from-transparent lg:via-[#080808]/70" />
+          <div className="max-w-6xl mx-auto px-5 py-16 sm:py-24 grid lg:grid-cols-2 gap-10">
+            <div className="hidden lg:block" />
+            <Reveal>
+              <div>
+                <SecTitle eyebrow="Equipment & commitment">{C.eqH}</SecTitle>
+                <div className="mt-8 grid sm:grid-cols-2 gap-6">
+                  <div>
+                    <p className="wf-cond font-bold uppercase tracking-[.2em] text-[13px] text-[#F5A623]">Your week</p>
+                    <p className={`${head} text-[30px] text-white mt-2`}>{m.rhythm.trainingDays} training days</p>
+                    <p className={`${head} text-[22px] text-[#A3A3A3]`}>{m.rhythm.restDays} rest days</p>
+                    <div className="mt-3 flex gap-1">{Array.from({ length: 7 }, (_, d) => <span key={d} className={`flex-1 h-2 rounded-sm ${d < m.rhythm.trainingDays ? 'bg-[#F5A623]' : 'bg-white/15'}`} />)}</div>
+                  </div>
+                  <div>
+                    <p className="wf-cond font-bold uppercase tracking-[.2em] text-[13px] text-[#F5A623]">What you need</p>
+                    <ul className="mt-3 space-y-2">
+                      {m.equipment.map((e) => <li key={e} className="flex gap-2.5 text-[15px] text-[#E5E5E5]"><Check className="w-4 h-4 text-[#F5A623] shrink-0 mt-1" />{e}</li>)}
+                    </ul>
+                  </div>
+                </div>
+                <p className="mt-8 pt-5 border-t border-white/10 text-[15px] text-[#D4D4D4]">
+                  <span className={`${head} text-white text-[20px]`}>{lengthLabel(program)}. {m.sessionsLine}.</span><br />Designed to fit around a demanding training schedule.
+                </p>
+              </div>
+            </Reveal>
+          </div>
+        </section>
+
+        {/* 8 — FINAL CTA */}
+        <section className="relative isolate overflow-hidden">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`${LP}/final.webp`} alt="" loading="lazy" className="absolute inset-0 -z-10 w-full h-full object-cover object-[75%_50%]" />
+          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#080808] via-[#080808]/75 to-[#080808]/10" />
+          <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#080808] via-transparent to-[#080808]" />
           <div className="max-w-6xl mx-auto px-5 py-24 sm:py-32">
             <Reveal>
-              <div className="max-w-xl">
-                <p className="lx-eyebrow">{lengthLabel(program)} · {m.sessionsLine}</p>
-                <h2 className="lx-display text-white text-[52px] sm:text-[84px] mt-4">Your next level <span className="text-[#F5A623]">starts here.</span></h2>
-                <p className="text-[#D4D4D4] text-[17px] mt-5">{TAGLINE[goal] ?? TAGLINE.general} A structured plan, every session written, progression handled.</p>
-                <ProgramCta href={onboardingHref} placement="final" program={program.id} className={`${ctaPrimary} mt-8`}>
-                  <span className="lx-cta-label !text-[22px] !text-[#140a00]">{terms.ctaLabel} <ArrowRight className="w-5 h-5" /></span>
+              <div className="max-w-[560px]">
+                <h2 className={`wf-cond font-extrabold italic uppercase leading-[.88] text-[54px] sm:text-[88px] ${metal}`}>{C.finalH}</h2>
+                <p className="text-[16px] sm:text-[18px] text-[#D4D4D4] mt-5">{ongoing ? `${weeksN}-week cycle` : `${program.weeks} weeks`}. {m.sessionsLine}. A structured approach to {goal === 'hypertrophy' ? 'building serious muscle' : 'reaching your goal'}.</p>
+                <ProgramCta href={onboardingHref} placement="final" program={program.id} className={`${btn} mt-8`}>
+                  <span className={btnTxt}>{terms.ctaLabel}</span><ArrowRight className="w-5 h-5" />
                 </ProgramCta>
                 <p className="mt-4 text-[13px] text-[#A3A3A3]">{terms.disclosure}</p>
               </div>
@@ -413,27 +410,23 @@ export default async function ProgramPage({
           </div>
         </section>
 
-        {/* ── 9. FAQ ────────────────────────────────────────────── */}
-        <section className="max-w-3xl mx-auto px-5 py-20 sm:py-28">
-          <Reveal><h2 className={`${H2} text-center`}>Questions</h2></Reveal>
+        {/* 9 — FAQ */}
+        <section className="max-w-3xl mx-auto px-5 py-16 sm:py-24">
+          <SecTitle center eyebrow="FAQ">Questions</SecTitle>
           <div className="mt-10 space-y-3">
             {m.faq.map((f, i) => <ProgramFaqItem key={i} q={f.q} a={f.a} program={program.id} index={i} />)}
           </div>
         </section>
 
-        {/* ── 10. SIMILAR PROGRAMS ──────────────────────────────── */}
+        {/* 10 — SIMILAR PROGRAMS */}
         {related.length > 0 && (
           <section className="max-w-6xl mx-auto px-5 pb-32 lg:pb-24">
-            <Reveal>
-              <div className="flex items-end justify-between gap-4 border-b border-white/8 pb-4">
-                <h2 className="lx-display text-white text-[34px] sm:text-[44px]">Similar programs</h2>
-                <Link href="/programs" className="text-sm text-[#F5A623] hover:underline shrink-0">View all</Link>
-              </div>
-            </Reveal>
-            <div className="grid gap-5 sm:grid-cols-3 mt-6">
-              {related.map((r, i) => (
-                <Reveal key={r.slug} delay={i * 0.05}><ProgramCard p={r} /></Reveal>
-              ))}
+            <div className="flex items-end justify-between gap-4">
+              <SecTitle eyebrow="Keep exploring">Similar programs</SecTitle>
+              <Link href="/programs" className="text-sm text-[#F5A623] hover:underline shrink-0 mb-4">View all programs</Link>
+            </div>
+            <div className="grid gap-5 sm:grid-cols-3 mt-8">
+              {related.map((r, i) => <Reveal key={r.slug} delay={i * 0.05}><ProgramCard p={r} /></Reveal>)}
             </div>
           </section>
         )}
@@ -441,8 +434,8 @@ export default async function ProgramPage({
 
       {/* Sticky CTA on phones */}
       <div className="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#080808]/90 backdrop-blur-md px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <ProgramCta href={onboardingHref} placement="sticky" program={program.id} className="flex items-center justify-center gap-2 w-full bg-gradient-to-b from-[#FFB43A] to-[#E8941A] text-black rounded-xl py-3.5">
-          <span className="lx-cta-label !text-[20px] !text-black">{terms.ctaLabel} <ArrowRight className="w-4 h-4" /></span>
+        <ProgramCta href={onboardingHref} placement="sticky" program={program.id} className={`${btn} w-full`}>
+          <span className={btnTxt}>{terms.ctaLabel}</span><ArrowRight className="w-5 h-5" />
         </ProgramCta>
       </div>
 
