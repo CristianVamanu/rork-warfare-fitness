@@ -55,6 +55,9 @@ const GA_EVENT = {
   PaywallViewed: 'paywall_viewed',
   OnboardingRevealViewed: 'onboarding_reveal_viewed',
   OnboardingStartPressed: 'onboarding_start_pressed',
+  // Public program landing pages (GA4 only)
+  ProgramCtaClick: 'program_cta_click',
+  ProgramFaqOpen: 'program_faq_open',
 } as const;
 
 export type AnalyticsEvent = keyof typeof GA_EVENT;
