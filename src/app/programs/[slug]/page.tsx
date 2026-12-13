@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { lengthLabel, cycleWeeksOf } from '@/lib/programLength';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { Dumbbell, Check, Lock, Users } from 'lucide-react';
+import { Dumbbell, Check, Lock, Users, ArrowRight, ShieldCheck, Smartphone, TrendingUp, Utensils } from 'lucide-react';
 import { getPublicPrograms, getPublicProgramBySlug } from '@/lib/publicPrograms';
 import { buildProgramMarketing } from '@/lib/programMarketing';
 import { getPublicBranding, getPublicTrialTerms } from '@/lib/publicBranding';
@@ -85,6 +85,8 @@ export default async function ProgramPage({
     getPublicTrialTerms(),
   ]);
   const m = buildProgramMarketing(program, terms.disclosure);
+  // Short name for buttons: "Burn Ops", not the full "Burn Ops: 90-Day Fat Loss Protocol".
+  const shortName = m.headline.split(':')[0].trim();
   const related = all.filter((p) => p.slug !== slug && p.goal === program.goal).slice(0, 3);
 
   // Course + FAQPage structured data. The FAQ block is the cheapest ranking
@@ -130,17 +132,14 @@ export default async function ProgramPage({
            
           />
 
-          <header className="max-w-5xl mx-auto px-5 pt-8 pb-14 sm:pt-10 sm:pb-20">
+          <header className="max-w-6xl mx-auto px-5 pt-6 pb-12 sm:pt-10 sm:pb-20">
             <Reveal>
               <Link href="/programs" className="text-xs text-text-tertiary hover:text-white transition-colors">
                 ← All programs
               </Link>
 
-              <div className="grid lg:grid-cols-[minmax(0,1fr)_300px] gap-10 lg:gap-14 items-start mt-6">
+              <div className="grid lg:grid-cols-[minmax(0,1fr)_380px] gap-10 lg:gap-16 items-center mt-6">
                 <div>
-                  {/* Only rendered when the link resolved to a real member —
-                      an invalid/expired/missing code renders nothing here
-                      rather than a broken or empty-looking banner. */}
                   {referrerName && (
                     <p className="inline-flex items-center gap-2 text-sm font-semibold text-accent bg-accent-muted border border-accent/20 rounded-full px-3.5 py-1.5 mb-5">
                       <Users className="w-3.5 h-3.5" /> {referrerName} is training on this — join them
@@ -148,54 +147,52 @@ export default async function ProgramPage({
                   )}
                   <div className="flex items-center gap-2.5">
                     <span className="w-8 h-px bg-accent" />
-                    {/* Built from the level and goal directly, not by indexing
-                        into the stats array — reordering stats used to change
-                        this heading silently. */}
-                    <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-accent">
-                      {m.eyebrow}
-                    </p>
+                    <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-accent">{m.eyebrow}</p>
                   </div>
 
-                  <h1 className="text-4xl sm:text-6xl font-black text-white tracking-tight mt-5 leading-[0.98]">
+                  <h1 className="text-5xl sm:text-7xl font-black text-white tracking-tight mt-5 leading-[0.95]">
                     {m.headline}
                   </h1>
-                  <p className="text-lg sm:text-xl text-white/90 mt-5 leading-relaxed font-medium">
+                  <p className="text-lg sm:text-2xl text-white/90 mt-5 leading-snug font-semibold max-w-2xl">
                     {m.hook}
                   </p>
-                  <p className="text-sm sm:text-base text-text-secondary mt-3 leading-relaxed">
-                    {m.subheadline}
-                  </p>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-8">
-                    {m.stats.map((s) => (
-                      <div key={s.label} className="rounded-xl border border-white/8 bg-surface/70 backdrop-blur-sm p-3.5">
-                        <p className="text-[10px] uppercase tracking-wider text-text-tertiary">{s.label}</p>
-                        <p className="text-lg font-black text-white mt-0.5">{s.value}</p>
-                      </div>
+                  {/* Three outcomes up top: the reason to keep reading, before any detail. */}
+                  <ul className="mt-6 space-y-2.5">
+                    {m.outcomes.slice(0, 3).map((o, i) => (
+                      <li key={i} className="flex gap-3 items-start text-sm sm:text-base text-text-secondary">
+                        <span className="mt-0.5 w-5 h-5 rounded-full bg-accent/15 border border-accent/40 flex items-center justify-center shrink-0">
+                          <Check className="w-3 h-3 text-accent" />
+                        </span>
+                        {o}
+                      </li>
                     ))}
-                  </div>
+                  </ul>
 
-                  <div className="flex flex-wrap items-center gap-4 mt-8">
+                  <div className="mt-8 flex flex-col sm:flex-row sm:items-center gap-3">
                     <Link
                       href={onboardingHref}
-                      className="bg-accent text-black font-bold rounded-xl px-8 py-3.5 hover:opacity-90 transition-opacity"
+                      className="group inline-flex items-center justify-center gap-2 bg-accent text-black font-black text-lg rounded-2xl px-9 py-4 shadow-[0_10px_40px_rgba(245,166,35,0.35)] hover:opacity-90 transition-opacity"
                     >
-                      Start this program
+                      Start {shortName} <ArrowRight className="w-5 h-5 group-hover:translate-x-0.5 transition-transform" />
                     </Link>
-                    <p className="text-xs text-text-tertiary">
-                      {terms.disclosure}
-                    </p>
                   </div>
+                  <p className="mt-3 flex items-center gap-2 text-xs text-text-tertiary">
+                    <ShieldCheck className="w-4 h-4 text-accent shrink-0" /> {terms.disclosure}
+                  </p>
                 </div>
 
-                <div className="relative w-full max-w-[300px] mx-auto lg:mx-0 aspect-square rounded-2xl border border-white/10 bg-surface-elevated overflow-hidden shrink-0">
-                  <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_40%,rgba(245,166,35,0.18),transparent_65%)]" />
-                  {program.imageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={program.imageUrl} alt={program.name} className="relative w-full h-full object-contain p-5" />
-                  ) : (
-                    <div className="relative w-full h-full flex items-center justify-center">
-                      <Dumbbell className="w-16 h-16 text-accent/30" />
+                {/* Show the product, not an empty box: the real app with the program cover on top. */}
+                <div className="relative mx-auto w-full max-w-[340px]">
+                  <div className="absolute -inset-10 bg-[radial-gradient(circle_at_50%_45%,rgba(245,166,35,0.25),transparent_65%)]" />
+                  <div className="relative rounded-[2.6rem] border-[6px] border-black bg-black shadow-[0_40px_120px_rgba(0,0,0,0.8)] overflow-hidden aspect-[9/19]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/landing/app-training.webp" alt="The program inside the Warfare Fitness app" className="w-full h-full object-cover object-top" />
+                  </div>
+                  {program.imageUrl && (
+                    <div className="absolute -left-6 bottom-10 w-28 h-28 rounded-2xl border border-accent/40 bg-surface-elevated overflow-hidden shadow-2xl">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={program.imageUrl} alt={program.name} className="w-full h-full object-cover" />
                     </div>
                   )}
                 </div>
@@ -205,31 +202,79 @@ export default async function ProgramPage({
         </div>
       </div>
 
-      {/* relative + z-10 is load-bearing, not decoration. TacticalBackdrop is
-          absolutely positioned inside the hero wrapper above, and an
-          absolutely positioned element paints ABOVE the in-flow content of a
-          later sibling — so the backdrop's bottom fade, which is an opaque
-          `from-background` gradient 128px tall, was painting over the top of
-          this main and hiding whatever fell in that band. On a phone that was
-          the first section's heading: a tall blank gap with the tail of its
-          blurb showing below the fade. Positioning main puts it above. */}
-      <main className="relative z-10 max-w-3xl mx-auto px-5 pb-24">
+      {/* Stats strip — the facts in one glance. */}
+      <div className="relative z-10 border-y border-white/8 bg-surface/60 backdrop-blur-sm">
+        <div className="max-w-6xl mx-auto px-5 py-5 grid grid-cols-2 sm:grid-cols-4 gap-4">
+          {m.stats.map((s) => (
+            <div key={s.label} className="text-center sm:text-left">
+              <p className="text-[10px] uppercase tracking-[0.18em] text-text-tertiary">{s.label}</p>
+              <p className="text-xl sm:text-2xl font-black text-white mt-1">{s.value}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <main className="relative z-10 max-w-5xl mx-auto px-5 pb-32 lg:pb-24">
+        {/* Inside the app — the product, shown. */}
         <Reveal>
-          <section className="py-10 border-t border-white/8">
-            <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">What this program is</h2>
-            <p className="text-text-secondary mt-4 leading-relaxed whitespace-pre-line">{m.whoFor}</p>
-            <p className="text-text-secondary mt-4 leading-relaxed">{m.honest}</p>
+          <section className="py-14">
+            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-accent text-center">Inside the app</p>
+            <h2 className="text-3xl sm:text-5xl font-black text-white tracking-tight text-center mt-3">Open it. Do what it says.</h2>
+            <div className="grid sm:grid-cols-3 gap-6 mt-10">
+              {[
+                { img: '/landing/app-training.webp', icon: Smartphone, t: 'Every session written', d: 'Exercises, sets, reps and rest laid out for each day. No planning, no guessing.' },
+                { img: '/landing/card-tracking.webp', icon: TrendingUp, t: 'It tells you when to add weight', d: 'Hit your reps and the app moves you up. Miss them and it holds you there.' },
+                { img: '/landing/app-nutrition.webp', icon: Utensils, t: 'Food that matches the goal', d: 'Calorie and macro targets calculated for your body, tracked next to your training.' },
+              ].map((c) => (
+                <div key={c.t} className="rounded-3xl border border-white/8 bg-surface overflow-hidden">
+                  <div className="h-72 overflow-hidden bg-black">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={c.img} alt={c.t} loading="lazy" className={`w-full h-full object-cover ${c.img.includes('card-') ? 'object-center' : 'object-top'}`} />
+                  </div>
+                  <div className="p-5">
+                    <c.icon className="w-5 h-5 text-accent" />
+                    <p className="font-black text-white mt-3">{c.t}</p>
+                    <p className="text-sm text-text-secondary mt-1.5 leading-relaxed">{c.d}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
           </section>
         </Reveal>
 
         <Reveal>
-          <section className="py-10 border-t border-white/8">
-            <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">What it does to you</h2>
-            <div className="mt-6 grid gap-3">
+          <section className="py-12 border-t border-white/8 grid lg:grid-cols-2 gap-8">
+            <div>
+              <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight">Who it&apos;s for</h2>
+              {(() => {
+                // Lead with the first paragraph; the full breakdown is one tap away instead of a wall of text.
+                const [lead, ...rest] = m.whoFor.split(/\n\s*\n/);
+                return <>
+                  <p className="text-white/85 text-lg mt-4 leading-relaxed">{lead}</p>
+                  {rest.length > 0 && (
+                    <details className="group mt-4">
+                      <summary className="cursor-pointer list-none text-sm font-bold text-accent">Read the full breakdown <span className="inline-block group-open:rotate-90 transition-transform">›</span></summary>
+                      <p className="text-text-secondary mt-3 leading-relaxed whitespace-pre-line">{rest.join('\n\n')}</p>
+                    </details>
+                  )}
+                </>;
+              })()}
+            </div>
+            <div className="rounded-3xl border border-accent/25 bg-accent/5 p-6 self-start">
+              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-accent">Straight talk</p>
+              <p className="text-white/90 mt-3 leading-relaxed">{m.honest}</p>
+            </div>
+          </section>
+        </Reveal>
+
+        <Reveal>
+          <section className="py-12 border-t border-white/8">
+            <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight">What it does to you</h2>
+            <div className="mt-8 grid sm:grid-cols-2 gap-4">
               {m.outcomes.map((o, i) => (
-                <div key={i} className="flex gap-3.5 items-start rounded-xl border border-white/8 bg-surface px-4 py-3.5">
-                  <Check className="w-4 h-4 text-accent shrink-0 mt-0.5" />
-                  <span className="text-sm text-text-secondary leading-relaxed">{o}</span>
+                <div key={i} className="flex gap-4 items-start rounded-2xl border border-white/8 bg-surface p-5">
+                  <span className="text-2xl font-black text-accent/80 tabular-nums leading-none">{String(i + 1).padStart(2, '0')}</span>
+                  <span className="text-sm sm:text-base text-white/85 leading-relaxed">{o}</span>
                 </div>
               ))}
             </div>
@@ -238,37 +283,36 @@ export default async function ProgramPage({
 
         {m.phases.length > 0 && (
           <Reveal>
-            <section className="py-10 border-t border-white/8">
-              <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">How it&apos;s built</h2>
-              <p className="text-text-secondary mt-3">
-                {m.phases.length} phases across {program.ongoing === true ? `a ${cycleWeeksOf(program) ?? 1}-week cycle that repeats` : `${program.weeks} weeks`}. Each one escalates on the last —
-                volume, intensity and complexity all move, and the deloads are planned rather than forced on you.
+            <section className="py-12 border-t border-white/8">
+              <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight">How it&apos;s built</h2>
+              <p className="text-text-secondary mt-3 max-w-2xl">
+                {m.phases.length} phases across {program.ongoing === true ? `a ${cycleWeeksOf(program) ?? 1}-week cycle that repeats` : `${program.weeks} weeks`}. Each one builds on the last — volume, intensity and complexity all move, and the deloads are planned.
               </p>
-              <ol className="mt-7 relative border-l border-white/10 ml-3">
+              <div className="mt-8 grid sm:grid-cols-3 gap-4">
                 {m.phases.map((ph, i) => (
-                  <li key={i} className="relative pl-7 pb-7 last:pb-0">
-                    <span className="absolute -left-[7px] top-1 w-3.5 h-3.5 rounded-full bg-accent ring-4 ring-background" />
+                  <div key={i} className="relative rounded-2xl border border-white/8 bg-surface p-5 overflow-hidden">
+                    <span className="absolute right-4 top-2 text-6xl font-black text-white/5">{i + 1}</span>
                     <p className="text-[11px] font-bold uppercase tracking-wider text-accent">{ph.weeks}</p>
-                    <p className="font-black text-white mt-1">{ph.label}</p>
-                  </li>
+                    <p className="font-black text-white text-lg mt-2">{ph.label}</p>
+                  </div>
                 ))}
-              </ol>
+              </div>
             </section>
           </Reveal>
         )}
 
         <Reveal>
-          <section className="py-10 border-t border-white/8">
-            <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">The commitment</h2>
-            <div className="grid sm:grid-cols-2 gap-4 mt-6">
-              <div className="rounded-2xl border border-white/8 bg-surface p-5">
+          <section className="py-12 border-t border-white/8">
+            <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight">The commitment</h2>
+            <div className="grid sm:grid-cols-2 gap-4 mt-8">
+              <div className="rounded-2xl border border-white/8 bg-surface p-6">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-accent">Your week</p>
-                <p className="text-3xl font-black text-white mt-2 tabular-nums">
+                <p className="text-4xl font-black text-white mt-2 tabular-nums">
                   {m.rhythm.trainingDays}<span className="text-text-tertiary text-xl"> / 7</span>
                 </p>
                 <p className="text-sm text-text-secondary mt-2 leading-relaxed">{m.rhythm.description}</p>
               </div>
-              <div className="rounded-2xl border border-white/8 bg-surface p-5">
+              <div className="rounded-2xl border border-white/8 bg-surface p-6">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-accent">What you need</p>
                 <ul className="mt-3 space-y-2">
                   {m.equipment.map((e) => (
@@ -284,31 +328,30 @@ export default async function ProgramPage({
           </section>
         </Reveal>
 
-        {/* Deliberately NOT a sample workout. The prescription is the product —
-            this states that plainly instead of publishing two sessions of it. */}
+        {/* The offer: everything included, one button, the terms in plain words. */}
         <Reveal>
-          <section className="py-10 border-t border-white/8">
-            <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">Inside the program</h2>
-            <div className="mt-6 rounded-2xl border border-accent/25 bg-surface overflow-hidden">
-              <div className="px-6 py-5 border-b border-white/8 flex items-center gap-3">
-                <Lock className="w-4 h-4 text-accent shrink-0" />
-                <p className="text-sm font-bold text-white">
-                  {m.ongoing ? 'Every session, written and ordered' : `${m.totalSessions} sessions, written and ordered`}
-                </p>
-              </div>
-              <div className="px-6 py-5">
-                <p className="text-sm text-text-secondary leading-relaxed">
-                  Every session is laid out move by move with the sets, reps, tempo and rest
-                  prescribed — you open the app and do what it says. The progression is already
-                  decided, so nothing is left to how you feel on the day. That plan is what
-                  you&apos;re paying for, so it lives inside the app rather than on this page.
-                </p>
-                <div className="mt-5 flex flex-wrap gap-2">
-                  {m.includes.slice(0, 4).map((i) => (
-                    <span key={i} className="text-[11px] text-text-tertiary border border-white/10 rounded-full px-3 py-1.5">
-                      {i}
-                    </span>
-                  ))}
+          <section className="py-12 border-t border-white/8">
+            <div className="relative rounded-3xl border border-accent/40 bg-surface overflow-hidden">
+              <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_0%,rgba(245,166,35,0.18),transparent_55%)]" />
+              <div className="relative grid lg:grid-cols-[1fr_320px] gap-8 p-7 sm:p-10">
+                <div>
+                  <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-accent">
+                    <Lock className="w-3.5 h-3.5" /> {m.ongoing ? 'Every session, written and ordered' : `${m.totalSessions} sessions, written and ordered`}
+                  </p>
+                  <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight mt-3">Everything you get</h2>
+                  <ul className="mt-6 grid sm:grid-cols-2 gap-x-6 gap-y-3">
+                    {m.includes.map((item, i) => (
+                      <li key={i} className="flex gap-3 items-start text-sm text-white/85">
+                        <Check className="w-4 h-4 text-accent shrink-0 mt-0.5" /> {item}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="flex flex-col justify-center">
+                  <Link href={onboardingHref} className="inline-flex items-center justify-center gap-2 bg-accent text-black font-black text-lg rounded-2xl px-8 py-4 hover:opacity-90 transition-opacity">
+                    Start {shortName} <ArrowRight className="w-5 h-5" />
+                  </Link>
+                  <p className="mt-3 text-xs text-text-tertiary text-center leading-relaxed">{terms.disclosure}</p>
                 </div>
               </div>
             </div>
@@ -316,28 +359,14 @@ export default async function ProgramPage({
         </Reveal>
 
         <Reveal>
-          <section className="py-10 border-t border-white/8">
-            <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">What you get</h2>
-            <div className="mt-6 grid gap-3">
-              {m.includes.map((item, i) => (
-                <div key={i} className="flex gap-3.5 items-start rounded-xl border border-white/8 bg-surface px-4 py-3.5">
-                  <Check className="w-4 h-4 text-accent shrink-0 mt-0.5" />
-                  <span className="text-sm text-text-secondary">{item}</span>
-                </div>
-              ))}
-            </div>
-          </section>
-        </Reveal>
-
-        <Reveal>
-          <section className="py-10 border-t border-white/8">
-            <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">Questions</h2>
+          <section className="py-12 border-t border-white/8">
+            <h2 className="text-2xl sm:text-4xl font-black text-white tracking-tight">Questions</h2>
             <div className="mt-6 divide-y divide-white/8 border-y border-white/8">
               {m.faq.map((f, i) => (
                 <details key={i} className="group py-4">
                   <summary className="flex justify-between items-center gap-4 cursor-pointer list-none">
-                    <span className="text-sm font-bold text-white">{f.q}</span>
-                    <span className="text-accent text-lg shrink-0 group-open:rotate-45 transition-transform">+</span>
+                    <span className="text-sm sm:text-base font-bold text-white">{f.q}</span>
+                    <span className="text-accent text-xl shrink-0 group-open:rotate-45 transition-transform">+</span>
                   </summary>
                   <p className="text-sm text-text-secondary mt-3 leading-relaxed">{f.a}</p>
                 </details>
@@ -348,27 +377,27 @@ export default async function ProgramPage({
 
         <Reveal>
           <section className="mt-6 relative rounded-3xl border border-accent/30 overflow-hidden p-10 sm:p-14 text-center">
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(245,166,35,0.16),transparent_60%)]" />
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(245,166,35,0.18),transparent_60%)]" />
             <div className="relative">
               <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-accent">
                 {lengthLabel(program)} · {m.sessionsLine}
               </p>
-              <h2 className="text-3xl sm:text-4xl font-black text-white tracking-tight mt-4">
-                Start the first one today.
-              </h2>
-              <p className="text-text-secondary mt-4 max-w-lg mx-auto">
-                {terms.disclosure}
-              </p>
-              <Link
-                href={onboardingHref}
-                className="inline-block mt-8 bg-accent text-black font-bold rounded-xl px-9 py-4 hover:opacity-90 transition-opacity"
-              >
-                Start {m.headline}
+              <h2 className="text-3xl sm:text-5xl font-black text-white tracking-tight mt-4">Start the first one today.</h2>
+              <Link href={onboardingHref} className="inline-flex items-center gap-2 mt-8 bg-accent text-black font-black text-lg rounded-2xl px-10 py-4 hover:opacity-90 transition-opacity">
+                Start {shortName} <ArrowRight className="w-5 h-5" />
               </Link>
+              <p className="text-text-tertiary text-xs mt-4 max-w-lg mx-auto">{terms.disclosure}</p>
             </div>
           </section>
         </Reveal>
       </main>
+
+      {/* Sticky CTA on phones — the button is always one tap away. */}
+      <div className="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-background/90 backdrop-blur-md px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <Link href={onboardingHref} className="flex items-center justify-center gap-2 w-full bg-accent text-black font-black rounded-xl py-3.5">
+          Start {shortName} <ArrowRight className="w-4 h-4" />
+        </Link>
+      </div>
 
       {related.length > 0 && (
         <section className="max-w-5xl mx-auto px-5 pb-24">
