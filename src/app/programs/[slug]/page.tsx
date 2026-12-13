@@ -120,10 +120,12 @@ export default async function ProgramPage({
 
   return (
     <div className="min-h-screen bg-background">
+      <style>{`@keyframes wfspin{to{transform:rotate(360deg)}}@keyframes wfscan{0%{top:-25%}100%{top:100%}}@keyframes wfpulse{50%{opacity:.25}}`}</style>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
       <div className="relative">
         <TacticalBackdrop className="h-[640px]" />
+        <div aria-hidden className="absolute inset-x-0 top-0 h-[760px] opacity-40 [mask-image:radial-gradient(ellipse_at_70%_40%,black,transparent_70%)] bg-[linear-gradient(rgba(245,166,35,0.12)_1px,transparent_1px),linear-gradient(90deg,rgba(245,166,35,0.12)_1px,transparent_1px)] bg-[size:48px_48px]" />
         <div className="relative z-10">
           <PublicNav
             programs={all.map((p) => ({ name: p.name, slug: p.slug }))}
@@ -182,19 +184,49 @@ export default async function ProgramPage({
                   </p>
                 </div>
 
-                {/* Show the product, not an empty box: the real app with the program cover on top. */}
-                <div className="relative mx-auto w-full max-w-[340px]">
-                  <div className="absolute -inset-10 bg-[radial-gradient(circle_at_50%_45%,rgba(245,166,35,0.25),transparent_65%)]" />
-                  <div className="relative rounded-[2.6rem] border-[6px] border-black bg-black shadow-[0_40px_120px_rgba(0,0,0,0.8)] overflow-hidden aspect-[9/19]">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src="/landing/app-training.webp" alt="The program inside the Warfare Fitness app" className="w-full h-full object-cover object-top" />
-                  </div>
-                  {program.imageUrl && (
-                    <div className="absolute -left-6 bottom-10 w-28 h-28 rounded-2xl border border-accent/40 bg-surface-elevated overflow-hidden shadow-2xl">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={program.imageUrl} alt={program.name} className="w-full h-full object-cover" />
+                {/* Program HUD — built only from this program's own data and cover, so no page can ever show another program. */}
+                <div className="relative mx-auto w-full max-w-[440px]">
+                  <div className="relative aspect-square">
+                    <div className="absolute inset-[-12%] bg-[radial-gradient(circle_at_50%_50%,rgba(245,166,35,0.28),transparent_62%)]" />
+                    <div className="absolute inset-[4%] rounded-full border border-accent/25" style={{ animation: 'wfspin 60s linear infinite' }}>
+                      <span className="absolute left-1/2 -top-1 w-2 h-2 -ml-1 rounded-full bg-accent shadow-[0_0_12px_#f5a623]" />
                     </div>
-                  )}
+                    <div className="absolute inset-[10%] rounded-full border border-dashed border-accent/35" style={{ animation: 'wfspin 40s linear infinite reverse' }} />
+                    <div className="absolute inset-[16%] rounded-full border-2 border-accent/60 shadow-[0_0_60px_rgba(245,166,35,0.35),inset_0_0_40px_rgba(245,166,35,0.25)] overflow-hidden bg-black">
+                      {program.imageUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={program.imageUrl} alt={program.name} className="w-full h-full object-cover scale-110" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center"><Dumbbell className="w-20 h-20 text-accent/40" /></div>
+                      )}
+                      <div className="absolute inset-0 bg-[repeating-linear-gradient(0deg,rgba(0,0,0,0.18)_0px,rgba(0,0,0,0.18)_1px,transparent_1px,transparent_3px)]" />
+                      <div className="absolute inset-x-0 h-1/4 bg-gradient-to-b from-transparent via-accent/25 to-transparent" style={{ animation: 'wfscan 3.5s ease-in-out infinite' }} />
+                    </div>
+                    {[['left-0 top-0', 'border-l-2 border-t-2'], ['right-0 top-0', 'border-r-2 border-t-2'], ['left-0 bottom-0', 'border-l-2 border-b-2'], ['right-0 bottom-0', 'border-r-2 border-b-2']].map(([pos, b]) => (
+                      <span key={pos} className={`absolute ${pos} w-8 h-8 ${b} border-accent/70`} />
+                    ))}
+                    <div className="absolute left-3 top-3 font-mono text-[10px] leading-tight text-accent/90">PROGRAM<br /><span className="text-white text-xs font-bold">{shortName.toUpperCase()}</span></div>
+                    <div className="absolute right-3 top-3 text-right font-mono text-[10px] leading-tight text-accent/90">LEVEL<br /><span className="text-white text-xs font-bold">{program.level.toUpperCase()}</span></div>
+                    <div className="absolute left-3 bottom-3 font-mono text-[10px] leading-tight text-accent/90">SESSIONS<br /><span className="text-white text-xs font-bold">{m.ongoing ? `${program.daysPerWeek}/WK` : m.totalSessions}</span></div>
+                    <div className="absolute right-3 bottom-3 text-right font-mono text-[10px] leading-tight text-accent/90">AI PROGRESSION<br />
+                      <span className="inline-flex items-center gap-1.5 text-white text-xs font-bold"><span className="w-1.5 h-1.5 rounded-full bg-accent" style={{ animation: 'wfpulse 1.4s ease-in-out infinite' }} />ACTIVE</span></div>
+                  </div>
+                  {m.phases.length > 0 && (() => {
+                    const span = (w: string) => { const n = (w.match(/\d+/g) ?? []).map(Number); return n.length >= 2 ? n[1] - n[0] + 1 : 1; };
+                    return (
+                      <div className="mt-5">
+                        <p className="font-mono text-[10px] text-text-tertiary tracking-widest">MISSION TIMELINE</p>
+                        <div className="mt-2 flex gap-1.5">
+                          {m.phases.map((ph, i) => (
+                            <div key={i} style={{ flexGrow: span(ph.weeks) }} className="min-w-0">
+                              <div className="h-1.5 rounded-full bg-gradient-to-r from-accent to-accent/50 shadow-[0_0_10px_rgba(245,166,35,0.5)]" style={{ opacity: 1 - i * 0.15 }} />
+                              <p className="mt-1.5 font-mono text-[9px] text-text-tertiary truncate">{ph.weeks.toUpperCase()}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
             </Reveal>
@@ -202,13 +234,15 @@ export default async function ProgramPage({
         </div>
       </div>
 
-      {/* Stats strip — the facts in one glance. */}
-      <div className="relative z-10 border-y border-white/8 bg-surface/60 backdrop-blur-sm">
-        <div className="max-w-6xl mx-auto px-5 py-5 grid grid-cols-2 sm:grid-cols-4 gap-4">
+      {/* Stats as HUD tiles. */}
+      <div className="relative z-10 max-w-6xl mx-auto px-5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           {m.stats.map((s) => (
-            <div key={s.label} className="text-center sm:text-left">
-              <p className="text-[10px] uppercase tracking-[0.18em] text-text-tertiary">{s.label}</p>
-              <p className="text-xl sm:text-2xl font-black text-white mt-1">{s.value}</p>
+            <div key={s.label} className="relative rounded-xl border border-accent/20 bg-black/60 backdrop-blur-md px-4 py-4 overflow-hidden">
+              <span className="absolute left-0 top-0 w-3 h-3 border-l-2 border-t-2 border-accent" />
+              <span className="absolute right-0 bottom-0 w-3 h-3 border-r-2 border-b-2 border-accent" />
+              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-accent/80">{s.label}</p>
+              <p className="text-2xl sm:text-3xl font-black text-white mt-1">{s.value}</p>
             </div>
           ))}
         </div>
@@ -218,18 +252,18 @@ export default async function ProgramPage({
         {/* Inside the app — the product, shown. */}
         <Reveal>
           <section className="py-14">
-            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-accent text-center">Inside the app</p>
+            <p className="font-mono text-[11px] font-bold uppercase tracking-[0.3em] text-accent text-center">{"// Inside the app"}</p>
             <h2 className="text-3xl sm:text-5xl font-black text-white tracking-tight text-center mt-3">Open it. Do what it says.</h2>
             <div className="grid sm:grid-cols-3 gap-6 mt-10">
               {[
-                { img: '/landing/app-training.webp', icon: Smartphone, t: 'Every session written', d: 'Exercises, sets, reps and rest laid out for each day. No planning, no guessing.' },
+                { img: '/landing/app-coach.webp', icon: Smartphone, t: 'An AI coach in your pocket', d: 'A weekly review of your training and food, with your next move written out for you.' },
                 { img: '/landing/card-tracking.webp', icon: TrendingUp, t: 'It tells you when to add weight', d: 'Hit your reps and the app moves you up. Miss them and it holds you there.' },
                 { img: '/landing/app-nutrition.webp', icon: Utensils, t: 'Food that matches the goal', d: 'Calorie and macro targets calculated for your body, tracked next to your training.' },
               ].map((c) => (
                 <div key={c.t} className="rounded-3xl border border-white/8 bg-surface overflow-hidden">
                   <div className="h-72 overflow-hidden bg-black">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={c.img} alt={c.t} loading="lazy" className={`w-full h-full object-cover ${c.img.includes('card-') ? 'object-center' : 'object-top'}`} />
+                    <img src={c.img} alt={c.t} loading="lazy" className={`w-full h-full object-cover ${c.img.includes('card-') ? 'object-center' : c.img.includes('coach') ? 'object-[center_22%]' : 'object-top'}`} />
                   </div>
                   <div className="p-5">
                     <c.icon className="w-5 h-5 text-accent" />
