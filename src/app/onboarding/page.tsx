@@ -25,6 +25,7 @@ import { funnelHit } from '@/lib/funnel';
 import { MOCK_PROGRAMS, pickBestProgram } from '@/lib/programs';
 import { buildProgramMarketing, type ProgramMarketing } from '@/lib/programMarketing';
 import type { MatchedProgram } from '@/lib/programMatch';
+import { goalFromWeight } from '@/lib/goalFromWeight';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Medallion } from '@/components/dashboard/Medallion';
@@ -493,6 +494,14 @@ function OnboardingPageInner() {
   // no timeline to estimate and no accurate program-duration match, which
   // was the whole point of asking (see estimateWeightGoalTimeline in
   // lib/tdee.ts and the weight-goal scoring bonus in pickBestProgram).
+  // Visitors from a program's page are not asked for a goal (skipGoal): it
+  // follows the weight they want to reach, so their calories match it.
+  useEffect(() => {
+    if (!skipGoal) return;
+    const fromProgram = searchParams.get('goal') as FitnessGoal;
+    setGoal(goalFromWeight(weightNum, targetWeightNum, fromProgram));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [skipGoal, weightNum, targetWeightNum]);
   const biometricsValid = sexAgeAnswered && heightNum >= 100 && heightNum <= 250
     && weightNum >= 30 && weightNum <= 300 && targetWeightNum >= 30 && targetWeightNum <= 300;
   const emailValid = name.trim().length >= 2 && /^\S+@\S+\.\S+$/.test(email);
