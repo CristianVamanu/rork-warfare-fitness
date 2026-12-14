@@ -55,10 +55,13 @@ export default async function ProgramPage({
   params, searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ ref?: string }>;
+  searchParams: Promise<{ ref?: string; ad?: string }>;
 }) {
   const { slug } = await params;
-  const { ref } = await searchParams;
+  const { ref, ad } = await searchParams;
+  // Ad mode (?ad=1), for links in paid ads and the Instagram bio: the same page with every exit
+  // removed, so the only thing to do is start. Search visitors keep the full page.
+  const adMode = ad === '1';
   const program = await getPublicProgramBySlug(slug);
   if (!program) notFound();
 
@@ -163,11 +166,18 @@ export default async function ProgramPage({
   return (
     <div className="min-h-screen bg-[#0a0a0a] text-[#F5F5F5] overflow-x-hidden">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
-      <PublicNav programs={all.map((p) => ({ name: p.name, slug: p.slug }))} logoUrl={brand.logoUrl} appName={brand.appName} />
+      {adMode ? (
+        <div className="max-w-5xl mx-auto px-5 py-5 flex justify-center">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/logo-wf.webp" alt={brand.appName} width={920} height={155} className="w-auto" style={{ height: 28 }} />
+        </div>
+      ) : (
+        <PublicNav programs={all.map((p) => ({ name: p.name, slug: p.slug }))} logoUrl={brand.logoUrl} appName={brand.appName} />
+      )}
 
       <main>
         {/* 1 — HERO: name, three facts, pick gender to start */}
-        <section id="start" className="max-w-4xl mx-auto px-4 pt-8 sm:pt-14 pb-12 text-center scroll-mt-20">
+        <section id="start" className={`max-w-4xl mx-auto px-4 ${adMode ? 'pt-1 sm:pt-4' : 'pt-8 sm:pt-14'} pb-12 text-center scroll-mt-20`}>
           {referrerName && (
             <p className="inline-flex items-center gap-2 text-sm font-semibold text-[#F5A623] bg-[#F5A623]/10 border border-[#F5A623]/25 rounded px-3 py-1.5 mb-4">
               <Users className="w-3.5 h-3.5" /> {referrerName} is training on this — join them
@@ -175,11 +185,11 @@ export default async function ProgramPage({
           )}
           <p className="wf-cond font-bold uppercase tracking-[.28em] text-[13px] text-[#F5A623]">{goalTag} program</p>
           <h1 className={`${head} text-[46px] sm:text-[76px] text-white mt-2`}>{shortName}</h1>
-          <p className="text-[15px] sm:text-[17px] text-[#BDBDBD] mt-3 max-w-[560px] mx-auto leading-relaxed">{m.hook}</p>
+          {!adMode && <p className="text-[15px] sm:text-[17px] text-[#BDBDBD] mt-3 max-w-[560px] mx-auto leading-relaxed">{m.hook}</p>}
           <p className="mt-4 wf-cond font-bold uppercase tracking-[.08em] text-[15px] sm:text-[17px] text-white">
             {facts.map((f, i) => <span key={f.u}>{i > 0 && <span className="text-[#F5A623] mx-2">•</span>}{f.v} {f.u}</span>)}
           </p>
-          <p className={`${head} text-[22px] sm:text-[28px] text-[#BDBDBD] mt-8`}>Select your <span className="text-white">gender</span> to start</p>
+          <p className={`${head} text-[22px] sm:text-[28px] text-[#BDBDBD] ${adMode ? 'mt-5' : 'mt-8'}`}>Select your <span className="text-white">gender</span> to start</p>
           <Picker where="hero" />
           <p className="mt-5 flex items-start justify-center gap-2 text-[13px] text-[#8f8f8f] max-w-[520px] mx-auto">
             <ShieldCheck className="w-4 h-4 text-[#F5A623] shrink-0 mt-0.5" /><span>1-minute quiz, then your plan. {terms.disclosure}</span>
@@ -248,7 +258,7 @@ export default async function ProgramPage({
         </section>
 
         {/* 6 — SIMILAR PROGRAMS */}
-        {related.length > 0 && (
+        {!adMode && related.length > 0 && (
           <section className="max-w-6xl mx-auto px-5 pb-32 lg:pb-24">
             <div className="flex items-end justify-between gap-4">
               <h2 className={`${head} text-[30px] sm:text-[40px] text-white`}>Similar programs</h2>
@@ -268,7 +278,13 @@ export default async function ProgramPage({
         </ProgramCta>
       </div>
 
-      <PublicFooter appName={brand.appName} />
+      {adMode ? (
+        <footer className="border-t border-white/10 px-5 pt-6 pb-28 lg:pb-8 text-center text-xs text-[#8f8f8f]">
+          © {new Date().getFullYear()} {brand.appName} · <Link href="/privacy" className="hover:text-white">Privacy</Link> · <Link href="/terms" className="hover:text-white">Terms</Link>
+        </footer>
+      ) : (
+        <PublicFooter appName={brand.appName} />
+      )}
     </div>
   );
 }
