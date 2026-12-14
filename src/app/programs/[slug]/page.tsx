@@ -141,21 +141,25 @@ export default async function ProgramPage({
   const QUIZ_GOAL: Record<string, string> = { hypertrophy: 'build-muscle', strength: 'strength', 'weight-loss': 'lose-fat', endurance: 'military-prep' };
   const quizGoal = QUIZ_GOAL[program.goal] ?? 'recomposition';
   const withSex = (sex: 'male' | 'female') => `${onboardingHref}&sex=${sex}&goal=${quizGoal}`;
-  const head = 'wf-cond font-bold uppercase tracking-[.02em] leading-[.95]';
-  const btn = 'inline-flex items-center justify-center gap-2 min-h-[54px] px-7 rounded-[10px] bg-gradient-to-b from-[#FFB43A] to-[#E8941A] text-[#140a00] wf-cond font-bold uppercase tracking-[.06em] text-[18px] hover:brightness-110 transition-all';
+  const head = 'pl-h';
+  const btn = 'wx-cta';
+  // Homepage headline treatment: the last word in orange, the rest in white.
+  const nameWords = shortName.split(' ');
+  const nameLead = nameWords.length > 1 ? nameWords.slice(0, -1).join(' ') : '';
+  const nameLast = nameWords[nameWords.length - 1];
 
   // The gender picker IS the call to action: one tap starts the quiz with that answer already filled in.
   const Picker: React.FC<{ where: 'hero' | 'final' }> = ({ where }) => (
     <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-5 max-w-[640px] mx-auto">
       {(['male', 'female'] as const).map((sex) => (
         <ProgramCta key={sex} href={withSex(sex)} placement={`${where}-${sex}`} program={program.id}
-          className="group relative block rounded-2xl overflow-hidden bg-[#000] border border-white/10 hover:border-[#F5A623] transition-colors">
+          className="group relative block pl-card">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={`/home/hero-${sex}-signature.webp`} alt={sex === 'male' ? 'Male athlete' : 'Female athlete'}
             {...(where === 'hero' ? { fetchPriority: 'high' as const } : { loading: 'lazy' as const })}
             className="w-full aspect-[5/6] object-cover object-[57%_0%] group-hover:scale-[1.03] transition-transform duration-500" />
-          <span className="relative flex items-center justify-between m-2 sm:m-3 rounded-xl bg-gradient-to-b from-[#FFB43A] to-[#E8941A] text-[#140a00] px-4 py-3 sm:py-3.5">
-            <span className="wf-cond font-bold uppercase tracking-[.06em] text-[19px] sm:text-[22px]">{sex === 'male' ? 'Male' : 'Female'}</span>
+          <span className="wx-cta !flex !justify-between !h-[50px] sm:!h-[58px] m-2 sm:m-3 !px-4 sm:!px-5">
+            <span className="pl-h text-[18px] sm:text-[22px]">{sex === 'male' ? 'Male' : 'Female'}</span>
             <span className="w-8 h-8 rounded-full bg-[#140a00] text-[#FFB43A] flex items-center justify-center"><ArrowRight className="w-4 h-4" /></span>
           </span>
         </ProgramCta>
@@ -164,7 +168,10 @@ export default async function ProgramPage({
   );
 
   return (
-    <div className="min-h-screen bg-[#0a0a0a] text-[#F5F5F5] overflow-x-hidden">
+    <div className="pl relative isolate min-h-screen text-[#F5F5F5] overflow-x-hidden">
+      <div className="pl-hero-bg" aria-hidden>
+        <picture><source media="(min-width: 1024px)" srcSet="/landing/hero-battlefield.webp" /><img src="/landing/hero-mobile.webp" alt="" /></picture>
+      </div>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       {adMode ? (
         <div className="max-w-5xl mx-auto px-5 py-5 flex justify-center">
@@ -183,13 +190,13 @@ export default async function ProgramPage({
               <Users className="w-3.5 h-3.5" /> {referrerName} is training on this — join them
             </p>
           )}
-          <p className="wf-cond font-bold uppercase tracking-[.28em] text-[13px] text-[#F5A623]">{goalTag} program</p>
-          <h1 className={`${head} text-[46px] sm:text-[76px] text-white mt-2`}>{shortName}</h1>
+          <p className="wx-eyebrow !text-[13px]">{goalTag} program</p>
+          <h1 className={`${head} text-[50px] sm:text-[84px] mt-2`}>{nameLead && <span className="pl-w">{nameLead} </span>}<span className="wx-o">{nameLast}</span></h1>
           {!adMode && <p className="text-[15px] sm:text-[17px] text-[#BDBDBD] mt-3 max-w-[560px] mx-auto leading-relaxed">{m.hook}</p>}
-          <p className="mt-4 wf-cond font-bold uppercase tracking-[.08em] text-[15px] sm:text-[17px] text-white">
+          <p className="mt-4 wf-cond font-bold uppercase tracking-[.08em] text-[15px] sm:text-[17px] text-white [text-shadow:0_1px_8px_rgba(0,0,0,.9)]">
             {facts.map((f, i) => <span key={f.u}>{i > 0 && <span className="text-[#F5A623] mx-2">•</span>}{f.v} {f.u}</span>)}
           </p>
-          <p className={`${head} text-[22px] sm:text-[28px] text-[#BDBDBD] ${adMode ? 'mt-5' : 'mt-8'}`}>Select your <span className="text-white">gender</span> to start</p>
+          <p className={`${head} text-[20px] sm:text-[28px] text-white ${adMode ? 'mt-5' : 'mt-8'}`}>Select your <span className="wx-o">gender</span> to start</p>
           <Picker where="hero" />
           <p className="mt-5 flex items-start justify-center gap-2 text-[13px] text-[#8f8f8f] max-w-[520px] mx-auto">
             <ShieldCheck className="w-4 h-4 text-[#F5A623] shrink-0 mt-0.5" /><span>1-minute quiz, then your plan. {terms.disclosure}</span>
@@ -197,14 +204,14 @@ export default async function ProgramPage({
         </section>
 
         {/* 2 — WHAT YOU GET */}
-        <section className="border-y border-white/10 bg-[#101010]">
-          <div className="max-w-5xl mx-auto px-5 py-14 sm:py-20 grid md:grid-cols-2 gap-10 items-center">
+        <section className="px-3 sm:px-5">
+          <div className="pl-panel max-w-5xl mx-auto px-5 sm:px-10 py-10 sm:py-14 grid md:grid-cols-2 gap-10 items-center">
             <div>
-              <h2 className={`${head} text-[34px] sm:text-[46px] text-white`}>What you get</h2>
+              <h2 className={`${head} text-[34px] sm:text-[46px] text-white`}>What you <span className="wx-o">get</span></h2>
               <ul className="mt-6 space-y-3.5">
-                {included.map((t) => <li key={t} className="flex gap-3 text-[16px] text-[#E5E5E5]"><Check className="w-5 h-5 text-[#F5A623] shrink-0 mt-0.5" />{t}</li>)}
+                {included.map((t) => <li key={t} className="flex gap-3 text-[16px] text-[#E5E5E5]"><Check className="pl-tick" />{t}</li>)}
               </ul>
-              <div className="mt-8 grid grid-cols-3 rounded-xl border border-white/10 divide-x divide-white/10 text-center">
+              <div className="mt-8 grid grid-cols-3 rounded-2xl border border-[rgb(var(--accent-light-rgb)/.3)] divide-x divide-white/10 text-center">
                 {facts.map((f) => <div key={f.u} className="py-4"><p className={`${head} text-[30px] sm:text-[38px] text-white`}>{f.v}</p><p className="wf-cond font-bold uppercase tracking-[.1em] text-[12px] text-[#F5A623]">{f.u}</p></div>)}
               </div>
             </div>
@@ -219,11 +226,11 @@ export default async function ProgramPage({
         <section className="max-w-5xl mx-auto px-5 py-14 sm:py-20 grid md:grid-cols-2 gap-10">
           {m.phases.length > 0 && (
             <div>
-              <h2 className={`${head} text-[34px] sm:text-[46px] text-white`}>The plan</h2>
+              <h2 className={`${head} text-[34px] sm:text-[46px] text-white`}>The <span className="wx-o">plan</span></h2>
               <ol className="mt-6 space-y-3">
                 {m.phases.map((ph, i) => (
-                  <li key={i} className="flex items-center gap-4 rounded-xl border border-white/10 bg-[#141414] px-4 py-3.5">
-                    <span className={`${head} text-[26px] text-[#F5A623] w-8`}>{i + 1}</span>
+                  <li key={i} className="flex items-center gap-4 rounded-2xl border border-[rgb(var(--accent-light-rgb)/.3)] bg-[linear-gradient(180deg,rgba(22,18,14,.96),rgba(10,9,8,.98))] px-4 py-3.5">
+                    <span className={`${head} text-[26px] wx-o w-8`}>{i + 1}</span>
                     <span><span className={`${head} text-[19px] text-white block`}>{ph.label.replace(/^Phase \d+:\s*/i, '')}</span><span className="text-[13.5px] text-[#A3A3A3]">{ph.weeks}</span></span>
                   </li>
                 ))}
@@ -231,19 +238,19 @@ export default async function ProgramPage({
             </div>
           )}
           <div>
-            <h2 className={`${head} text-[34px] sm:text-[46px] text-white`}>What you need</h2>
+            <h2 className={`${head} text-[34px] sm:text-[46px] text-white`}>What you <span className="wx-o">need</span></h2>
             <ul className="mt-6 space-y-3">
-              {m.equipment.map((e) => <li key={e} className="flex gap-3 text-[16px] text-[#E5E5E5]"><Check className="w-5 h-5 text-[#F5A623] shrink-0 mt-0.5" />{e}</li>)}
+              {m.equipment.map((e) => <li key={e} className="flex gap-3 text-[16px] text-[#E5E5E5]"><Check className="pl-tick" />{e}</li>)}
             </ul>
             <p className="mt-6 text-[15px] text-[#A3A3A3]">{lengthLabel(program)}. {m.sessionsLine}. {m.rhythm.trainingDays} training days and {m.rhythm.restDays} rest days each week.</p>
           </div>
         </section>
 
         {/* 4 — SECOND PICKER */}
-        <section className="border-y border-white/10 bg-[#101010]">
-          <div className="max-w-4xl mx-auto px-4 py-14 sm:py-20 text-center">
-            <h2 className={`${head} text-[36px] sm:text-[54px] text-white`}>Start {shortName} today</h2>
-            <p className={`${head} text-[20px] sm:text-[24px] text-[#BDBDBD] mt-3`}>Select your <span className="text-white">gender</span> to start</p>
+        <section className="px-3 sm:px-5">
+          <div className="pl-panel max-w-4xl mx-auto px-4 py-10 sm:py-14 text-center">
+            <h2 className={`${head} text-[36px] sm:text-[54px] text-white`}>Start {shortName} <span className="wx-o">today</span></h2>
+            <p className={`${head} text-[18px] sm:text-[24px] text-white mt-3`}>Select your <span className="wx-o">gender</span> to start</p>
             <Picker where="final" />
             <p className="mt-5 text-[13px] text-[#8f8f8f]">{terms.disclosure}</p>
           </div>
@@ -272,7 +279,7 @@ export default async function ProgramPage({
       </main>
 
       {/* Sticky CTA on phones: jumps back to the picker */}
-      <div className="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#0a0a0a]/90 backdrop-blur-md px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div className="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-[rgb(var(--accent-light-rgb)/.25)] bg-[#080808]/90 backdrop-blur-md px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <ProgramCta href="#start" placement="sticky" program={program.id} className={`${btn} w-full`}>
           {terms.ctaLabel}<ArrowRight className="w-5 h-5" />
         </ProgramCta>
