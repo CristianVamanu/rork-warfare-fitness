@@ -1,4 +1,5 @@
 'use client';
+import { accountStatus, type AccountStatusInput } from '@/lib/accountStatus';
 import { THEMES, DEFAULT_THEME } from '@/lib/themes';
 import { OverviewDash } from '@/components/admin/OverviewDash';
 export const dynamic = 'force-dynamic';
@@ -3151,6 +3152,17 @@ function AdminPageInner() {
                         </div>
                         <p className="text-xs text-text-secondary truncate">{u.email}</p>
                         <p className="text-xs text-text-tertiary mt-0.5">Last login: {formatLastLogin(u.lastLoginAt)}</p>
+                        {/* Where the account stands with money: see lib/accountStatus. Staff are not customers. */}
+                        {u.role !== 'admin' && (() => {
+                          const st = accountStatus(u as unknown as AccountStatusInput);
+                          const tone = { good: 'text-green-400 border-green-400/40', trial: 'text-accent border-accent/40', granted: 'text-sky-300 border-sky-300/40', warn: 'text-amber-300 border-amber-300/40', muted: 'text-text-secondary border-white/15' }[st.tone];
+                          return (
+                            <p className="text-xs mt-1 flex items-center gap-2 flex-wrap">
+                              <span className={`font-semibold border rounded px-1.5 py-0.5 ${tone}`}>{st.label}</span>
+                              <span className="text-text-tertiary">{st.detail}</span>
+                            </p>
+                          );
+                        })()}
                         {u.activeProgram && (
                           <p className="text-xs text-text-tertiary mt-0.5">
                             {u.activeProgram.programName} · {u.activeProgram.totalWorkouts ? `${u.activeProgram.completedWorkouts}/${u.activeProgram.totalWorkouts}` : u.activeProgram.completedWorkouts} sessions
