@@ -430,9 +430,15 @@ function OnboardingPageInner() {
   // (landing quick-start box, /register form), in which case asking again
   // reads as not listening. Biometrics still shows them with a "Not you?".
   const skipYou = hadPrefilledSex && hadPrefilledAge;
+  // A program's own page sends its goal along with the program: someone who
+  // chose Alpha Bulk has already said they want to build muscle.
+  const [skipGoal] = useState(() => {
+    const qGoal = searchParams.get('goal');
+    return !!searchParams.get('programId') && !!qGoal && GOALS.some((g) => g.value === qGoal);
+  });
   const STEPS = useMemo(
-    () => (needsAccount === false ? STEPS_AUTHED : STEPS_ANON).filter((id) => id !== 'you' || !skipYou),
-    [needsAccount, skipYou],
+    () => (needsAccount === false ? STEPS_AUTHED : STEPS_ANON).filter((id) => (id !== 'you' || !skipYou) && (id !== 'goal' || !skipGoal)),
+    [needsAccount, skipYou, skipGoal],
   );
   const TOTAL_STEPS = STEPS.length;
   const stepId: StepId = STEPS[Math.min(step, TOTAL_STEPS - 1)];

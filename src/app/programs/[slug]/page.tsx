@@ -133,7 +133,10 @@ export default async function ProgramPage({
     'Calorie and macro targets for your body and goal',
     'Swap any exercise when equipment is taken',
   ];
-  const withSex = (sex: 'male' | 'female') => `${onboardingHref}&sex=${sex}`;
+  // The quiz skips its goal question when the program already answers it. 'general' has no single quiz goal, so it is still asked.
+  const QUIZ_GOAL: Record<string, string> = { hypertrophy: 'build-muscle', strength: 'strength', 'weight-loss': 'lose-fat', endurance: 'military-prep' };
+  const quizGoal = QUIZ_GOAL[program.goal];
+  const withSex = (sex: 'male' | 'female') => `${onboardingHref}&sex=${sex}${quizGoal ? `&goal=${quizGoal}` : ''}`;
   const head = 'wf-cond font-bold uppercase tracking-[.02em] leading-[.95]';
   const btn = 'inline-flex items-center justify-center gap-2 min-h-[54px] px-7 rounded-[10px] bg-gradient-to-b from-[#FFB43A] to-[#E8941A] text-[#140a00] wf-cond font-bold uppercase tracking-[.06em] text-[18px] hover:brightness-110 transition-all';
 
