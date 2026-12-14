@@ -40,6 +40,8 @@ export interface RevealOfferProps {
   blocker: Blocker | null;
   trainingFor: import('@/lib/onboardingIntake').TrainingFor | null;
   match: MatchedProgram | null;
+  /** True when the visitor came from a program's own page: the offer names that program as theirs, not as a match. */
+  chosen?: boolean;
   matchState: 'idle' | 'loading' | 'ready' | 'failed';
   options: MatchedProgram[];
   onPick: (p: MatchedProgram) => void;
@@ -346,7 +348,7 @@ export function RevealOffer(p: RevealOfferProps) {
     <div className="mx-auto w-full max-w-lg px-4 pt-1 pb-32 wf-rise">
       {/* Headline: the person, then the verdict. */}
       <p className="wf-readout text-[10px] font-bold text-accent text-center flex items-center justify-center gap-1.5">
-        <Sparkles className="w-3 h-3" /> Matched to how you train
+        <Sparkles className="w-3 h-3" /> {p.chosen ? 'Your program is ready' : 'Matched to how you train'}
       </p>
       <h1 className="text-[28px] sm:text-4xl font-black text-white tracking-tight leading-[1.08] text-center mt-3 text-balance">
         {showing && p.match
@@ -374,7 +376,7 @@ export function RevealOffer(p: RevealOfferProps) {
             <>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="wf-readout text-[10px] font-bold text-accent">{p.options[0] && p.match.id !== p.options[0].id ? 'Your pick' : 'Your match'}</p>
+                  <p className="wf-readout text-[10px] font-bold text-accent">{p.chosen ? 'Your program' : p.options[0] && p.match.id !== p.options[0].id ? 'Your pick' : 'Your match'}</p>
                   <p className="text-2xl font-black text-white leading-tight mt-1">{p.match.name}</p>
                 </div>
                 <span className="text-[10px] font-bold uppercase tracking-wide text-text-secondary border border-white/15 rounded-lg px-2 py-1 flex-shrink-0">

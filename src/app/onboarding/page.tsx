@@ -562,9 +562,8 @@ function OnboardingPageInner() {
     if (stepId !== 'analysing' && stepId !== 'email' && phase !== 'reveal') return;
     if (!goal || !experience || !trainingDays || !equipment) return;
     // Someone who picked a specific program on the landing page already
-    // knows what they are getting; re-announcing a different match would be
-    // the opposite of reassuring.
-    if (preselectedProgramId) return;
+    // knows what they are getting. The list is still fetched, but only to
+    // name THEIR program on the offer (see below), never a different match.
 
     const timeline = biometricsValid ? goalTimelineFor(ageNum, weightNum, targetWeightNum) : null;
     const payload = {
@@ -604,6 +603,13 @@ function OnboardingPageInner() {
           // alternatives is split off here so it never travels with the
           // selected program into enrolment.
           const { alternatives = [], all, ...top } = d.program;
+          if (preselectedProgramId) {
+            // The offer names the program they came for, whatever the quiz answers would have matched.
+            const chosen = [top, ...(all ?? []), ...alternatives].find((x) => x.id === preselectedProgramId);
+            if (chosen) { setPreviewProgram(chosen); setPreviewOptions([chosen]); setPreviewState('ready'); }
+            else { setPreviewState('failed'); setPreviewProgram(null); setPreviewOptions([]); }
+            return;
+          }
           setPreviewProgram(top);
           // Every program, recommendation first; the member chooses from these.
           setPreviewOptions(all?.length ? all : [top, ...alternatives]);
@@ -1397,7 +1403,7 @@ function OnboardingPageInner() {
               // Back to the last screen that asks something; the "building"
               // screen would only bounce straight forward again.
               setError(null);
-              if (briefSeen && previewProgram) { setBriefSeen(false); return; }
+              if (briefSeen && previewProgram && !preselectedProgramId) { setBriefSeen(false); return; }
               const last = STEPS.length - 1;
               setStep(STEPS[last] === 'analysing' ? Math.max(0, last - 1) : last);
               setPhase('quiz');
@@ -1413,7 +1419,7 @@ function OnboardingPageInner() {
           name={name}
           goal={goal} equipment={equipment} experience={experience} trainingDays={trainingDays}
           blocker={blocker} trainingFor={trainingFor}
-          match={previewProgram} matchState={previewState} options={previewOptions} onPick={setPreviewProgram}
+          match={previewProgram} chosen={!!preselectedProgramId} matchState={previewState} options={previewOptions} onPick={setPreviewProgram}
           timeline={biometricsValid ? goalTimelineFor(ageNum, weightNum, targetWeightNum) : null}
           weightUnit={weightUnit}
           busy={isGenerating}
