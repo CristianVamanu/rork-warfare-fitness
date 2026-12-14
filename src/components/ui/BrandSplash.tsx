@@ -107,13 +107,13 @@ export function BrandSplash({ label = 'Loading', gated = false }: { label?: stri
       </div>
       {/* The burning logo. Its still frame is a 20 KB image that paints at
           once; the clip (the small 400px file) fades in over it when ready. */}
-      <BrandVideo small eager className="relative w-40 h-40 rounded-[30px] shadow-[0_22px_44px_-20px_rgba(120,80,20,0.6)]" />
+      <BrandVideo small eager inline={!gated} className="relative w-52 h-52 rounded-[34px] shadow-[0_22px_44px_-20px_rgba(120,80,20,0.6)]" />
       {/* Sitting just under the logo. The track is faint;
           the fill is the brand accent with a soft glow so it reads on the
           dark ground without shouting. */}
       <div
         ref={track}
-        className="relative mt-7 w-44 h-[4px] rounded-full overflow-hidden"
+        className="relative mt-7 w-52 h-[4px] rounded-full overflow-hidden"
         style={{ background: 'rgba(43,27,18,0.10)' }}
         role="progressbar"
         aria-label={label}

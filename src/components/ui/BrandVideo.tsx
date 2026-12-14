@@ -31,6 +31,7 @@ export function BrandVideo({
   still = false,
   small = false,
   eager = false,
+  inline = false,
 }: {
   className?: string;
   ariaHidden?: boolean;
@@ -42,6 +43,9 @@ export function BrandVideo({
   /** Start loading at once instead of waiting for the page to settle. For
    *  the loading screen, which is gone by the time the page has settled. */
   eager?: boolean;
+  /** The loading screen: the clip is written into the page's HTML as a short, light loop (about 130 KB), so the
+   *  browser starts it while the page is still loading instead of waiting for the app's code to run. */
+  inline?: boolean;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   // Safari can blank the poster once a src is attached (and never paints it
@@ -51,7 +55,7 @@ export function BrandVideo({
 
   useEffect(() => {
     const v = ref.current;
-    if (!v || still) return;
+    if (!v || still || inline) return;
 
     let attached = false;
     const attach = () => {
@@ -67,7 +71,7 @@ export function BrandVideo({
       v.setAttribute('webkit-playsinline', '');
       v.autoplay = true;
       v.preload = 'auto';
-      v.src = small ? '/videos/hero-logo-sm.mp4' : '/videos/hero-logo.mp4';
+      v.src = small ? '/videos/hero-logo-loop.mp4' : '/videos/hero-logo.mp4';
       v.load();
       // Safari can reject a play() issued before any data arrives; try again
       // once it can play, and on the first touch if autoplay was refused.
@@ -99,7 +103,7 @@ export function BrandVideo({
     io.observe(v);
 
     return () => io.disconnect();
-  }, [still, small, eager]);
+  }, [still, small, eager, inline]);
 
   return (
     // iPhone web views ignore overflow-hidden + border-radius on a <video>
@@ -116,16 +120,25 @@ export function BrandVideo({
         aria-hidden={ariaHidden || undefined}
         className="absolute inset-0 w-full h-full object-cover"
       />
+      {inline ? (
+        // Raw HTML on purpose: React leaves the `muted` attribute out of server-rendered markup, and without it
+        // phones refuse to autoplay. Written this way the clip plays before any JavaScript has loaded.
+        <span
+          className="absolute inset-0 block"
+          dangerouslySetInnerHTML={{ __html: '<video src="/videos/hero-logo-loop.mp4" autoplay muted loop playsinline webkit-playsinline preload="auto" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit"></video>' }}
+        />
+      ) : (
       <video
-        ref={ref}
-        className={`absolute inset-0 w-full h-full object-cover rounded-[inherit] transition-opacity duration-500 ${live ? 'opacity-100' : 'opacity-0'}`}
-        muted
-        loop
-        playsInline
-        preload="none"
-        onPlaying={() => setLive(true)}
-        aria-hidden
-      />
+          ref={ref}
+          className={`absolute inset-0 w-full h-full object-cover rounded-[inherit] transition-opacity duration-500 ${live ? 'opacity-100' : 'opacity-0'}`}
+          muted
+          loop
+          playsInline
+          preload="none"
+          onPlaying={() => setLive(true)}
+          aria-hidden
+        />
+      )}
     </span>
   );
 }
