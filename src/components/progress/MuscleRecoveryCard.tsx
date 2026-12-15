@@ -64,7 +64,9 @@ export function MuscleRecoveryCard({ states }: { states: MuscleState[] }) {
           </li>))}
       </ul>
       <p data-testid="recovery-disclaimer" className="text-[10px] text-text-tertiary mt-3 leading-snug">
-        Estimated from the sets you logged in the last 7 days, not measured. A rough guide only: it does not know your sleep, food or soreness.
+        Estimated from the sets you logged in the last 7 days, not measured. A set counts fully for the main muscle and half for the ones helping.
+        About 10 sets counts as fully fatigued, then recovery is spread over 48 hours (72 for chest, back, quads, hamstrings and glutes).
+        These are rules of thumb that do not know your sleep, food or soreness. A guide only, not medical advice.
         {!trained && ' Log a workout and this will update.'}
       </p>
     </Hud>
