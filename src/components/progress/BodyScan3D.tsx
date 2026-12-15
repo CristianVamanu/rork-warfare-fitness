@@ -15,7 +15,8 @@
  *               cloth untouched; the glutes a quiet graphite
  *   recovering  a region whose muscle is still recovering pulses gently
  *               (`fatigue`, 0 to 1); neutral regions never do
- *   selected    the tapped muscle is tinted with the brand amber; clearing the
+ *   selected    the tapped muscle is lifted and the others step back (the
+ *               neutral glutes take the brand amber); clearing the
  *               selection returns it to exactly its default, because nothing
  *               is stored on the model: every state is a value passed per frame
  *
@@ -53,7 +54,7 @@ const FS = `
 precision highp float;
 uniform sampler2D uBaseTex, uNrmTex, uMuscleTex, uIdTex;
 uniform vec3 uCol[16]; uniform float uPulse[16]; uniform float uSelect[16];
-uniform vec3 uSelCol; uniform float uTime, uPick, uDeriv;
+uniform vec3 uSelCol; uniform float uTime, uPick, uDeriv, uAnySel;
 varying vec3 vN, vP; varying vec2 vUv;
 float ggx(float nh, float r) { float a = r * r; float d = nh * nh * (a * a - 1.0) + 1.0; return a * a / (3.14159 * d * d); }
 void main() {
@@ -95,8 +96,12 @@ void main() {
     float light = 0.46 + 0.50 * d1 + 0.14 * d2;
     float beat = 1.0 + pulse * (0.06 + 0.12 * sin(uTime * 3.0));
     vec3 paint = mus.r * mix(mix(col, vec3(1.0), 0.10), col, smoothstep(0.05, 0.42, mus.g)) * light * beat + col * fres * 0.08;
-    // Selected: a restrained amber wash and edge, the same for every muscle.
-    paint = mix(paint, uSelCol * (0.30 + 0.80 * mus.r * light), sel * (0.52 + 0.08 * sin(uTime * 4.0))) + uSelCol * fres * 0.18 * sel;
+    // Selected: the tapped muscle is lifted and every other muscle steps back, so it reads on any
+    // colour (an amber tint alone cannot show on an amber muscle). A dark, neutral region has no
+    // colour of its own to lift, so it takes the brand amber instead.
+    float dark = 1.0 - smoothstep(0.02, 0.10, dot(col, vec3(0.3, 0.6, 0.1)));
+    vec3 lifted = mix(paint * 1.28 + col * 0.10, uSelCol * (0.30 + 0.80 * mus.r * light), dark);
+    paint = mix(paint * mix(1.0, 0.38, uAnySel), lifted * (0.96 + 0.06 * sin(uTime * 4.0)), sel) + uSelCol * fres * 0.22 * sel;
     c = mix(c, paint, isMuscle);
   }
   gl_FragColor = vec4(pow(c, vec3(1.0 / 2.2)), 1.0);
@@ -182,7 +187,7 @@ export function BodyScan3D({ src, fatigue, selected, onSelect, onFail, startAngl
       gl.uniform1f(U('uScale'), Math.min(1.8, 1.72 * aspect / 0.5)); // fit the height, or the arm span on narrow boxes
       gl.uniform1f(U('uTime'), still ? 0 : performance.now() / 1000); gl.uniform1f(U('uPick'), pick ? 1 : 0); gl.uniform1f(U('uDeriv'), deriv ? 1 : 0);
       gl.uniform1fv(U('uPulse[0]'), regionPulseArray(live.current.fatigue));
-      gl.uniform1fv(U('uSelect[0]'), regionSelectArray(live.current.selected));
+      gl.uniform1fv(U('uSelect[0]'), regionSelectArray(live.current.selected)); gl.uniform1f(U('uAnySel'), live.current.selected ? 1 : 0);
       gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
       return true;
     };
