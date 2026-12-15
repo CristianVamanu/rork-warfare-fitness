@@ -98,7 +98,7 @@ async function overlap(p,ms){ const end=Date.now()+ms; let both=false, sawV=fals
   t2=await text2();
   ok('known answers · Next goes past equipment to the details', /Set your workout details/.test(t2) && !/What equipment do you have/.test(t2), t2.slice(0,200).replace(/\s+/g,' '));
   await p2.goBack().catch(()=>{}); await p2.goto('http://localhost:3000/training/build',{waitUntil:'domcontentloaded',timeout:120000}); await p2.getByText('Customise your workout style').waitFor({timeout:60000});
-  await p2.getByRole('button',{name:'Change'}).click(); await p2.waitForTimeout(500);
+  await p2.getByTestId('known-answers').getByRole('button',{name:'Change'}).click(); await p2.waitForTimeout(500);
   t2=await text2();
   ok('known answers · Change shows the goal question, with the sign-up goal already chosen', /What.s your goal/.test(t2) && await p2.getByRole('radio',{name:/Build muscle/}).getAttribute('aria-checked')==='true', t2.slice(0,200).replace(/\s+/g,' '));
   await p2.getByRole('button',{name:/^Next/}).click(); await p2.getByText('Full Body',{exact:true}).first().click(); await p2.getByRole('button',{name:/^Next/}).click(); await p2.waitForTimeout(500);
