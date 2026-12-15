@@ -11,8 +11,10 @@
  *   surface, it is complete from every angle; nothing is projected at draw time.
  *
  * Colours and states (all from lib/muscleMap, the single table of regions)
- *   default     each region in its own colour; skin, hands, feet, head and
- *               cloth untouched; the glutes a quiet graphite
+ *   default     each region is a material of its own: a deep, saturated,
+ *               half-metallic colour with the muscle's fibres carved into it,
+ *               lit by the same studio lights as the skin. Skin, hands, feet,
+ *               head and cloth untouched; the glutes a quiet graphite
  *   recovering  a region whose muscle is still recovering pulses gently
  *               (`fatigue`, 0 to 1); neutral regions never do
  *   selected    the tapped muscle is lifted and the others step back (the
@@ -92,17 +94,43 @@ void main() {
     vec3 col = vec3(0.0); float pulse = 0.0, sel = 0.0;
     int id = int(region + 0.5);
     for (int i = 1; i < 16; i++) if (i == id) { col = uCol[i]; pulse = uPulse[i]; sel = uSelect[i]; }
-    // The region's colour, shaded by the painting's light and dark and by the scene lights.
-    float light = 0.46 + 0.50 * d1 + 0.14 * d2;
+    // The muscle is a material of its own, not a tint over the skin. The baked light-and-dark map
+    // is read as height: it carves the fibres and grooves into the surface (nm), and its low
+    // places are shaded as hollows (ao).
+    float h = mus.r; vec3 nm = n;
+    if (uDeriv > 0.5) {
+      vec3 sS = dFdx(vP), sT = dFdy(vP); vec3 r1 = cross(sT, n), r2 = cross(n, sS); float det = dot(sS, r1);
+      // Height is read a little blurred, one screen pixel across and one down, so the relief is smooth.
+      vec2 ux = dFdx(vUv) * 1.5, uy = dFdy(vUv) * 1.5; float h0 = texture2D(uMuscleTex, vUv, 0.5).r;
+      float hx = clamp(texture2D(uMuscleTex, vUv + ux, 0.5).r - h0, -0.10, 0.10), hy = clamp(texture2D(uMuscleTex, vUv + uy, 0.5).r - h0, -0.10, 0.10);
+      nm = normalize(abs(det) * n - 0.0045 * sign(det) * (hx * r1 + hy * r2));
+    }
+    float ao = mix(0.30, 1.0, smoothstep(0.30, 0.86, h));
+    // Colour runs from a deeper, richer shade in the grooves to the full colour on the raised
+    // fibres; it is never mixed with white or grey, so it cannot wash out.
+    vec3 deep = col * col * 1.15 + col * 0.10;
+    vec3 base = mix(deep, col, smoothstep(0.28, 0.92, h));
+    float k1 = max(dot(nm, L1), 0.0), k2 = max(dot(nm, L2), 0.0), kw = max((dot(nm, L1) + 0.3) / 1.3, 0.0);
+    vec3 lit = base * (vec3(1.0, 0.94, 0.86) * (0.80 * k1 + 0.22 * kw) + vec3(0.50, 0.66, 1.0) * k2 * 0.30 + vec3(0.06, 0.07, 0.09) * (0.6 + 0.4 * nm.y)) * ao;
+    // A half-metal: highlights take the muscle's own colour, with a soft overhead panel
+    // reflected in it and a cool edge light from behind.
+    vec3 f0 = mix(vec3(0.04), col, 0.62);
+    vec3 R = reflect(-V, nm);
+    float panel = smoothstep(0.25, 0.85, R.y) * (0.55 + 0.45 * smoothstep(-0.2, 0.6, R.x));
+    float fr = pow(1.0 - max(dot(nm, V), 0.0), 4.0);
+    lit += (f0 + (1.0 - f0) * fr * 0.35) * (ggx(max(dot(nm, normalize(L1 + V)), 0.0), 0.34) * k1 * 0.20 + ggx(max(dot(nm, normalize(L2 + V)), 0.0), 0.44) * k2 * 0.06 + panel * 0.16) * ao * (1.0 - 0.75 * (1.0 - smoothstep(0.03, 0.07, max(col.r, max(col.g, col.b)))));
+    lit += (vec3(0.55, 0.70, 1.0) * 0.30 + col * 0.7) * (max(dot(ng, L3), 0.0) * 0.4 + fres * 0.40) * (0.4 + 0.6 * ao);
     float beat = 1.0 + pulse * (0.06 + 0.12 * sin(uTime * 3.0));
-    vec3 paint = mus.r * mix(mix(col, vec3(1.0), 0.10), col, smoothstep(0.05, 0.42, mus.g)) * light * beat + col * fres * 0.08;
+    lit *= beat * 0.80;
     // Selected: the tapped muscle is lifted and every other muscle steps back, so it reads on any
-    // colour (an amber tint alone cannot show on an amber muscle). A dark, neutral region has no
-    // colour of its own to lift, so it takes the brand amber instead.
-    float dark = 1.0 - smoothstep(0.02, 0.10, dot(col, vec3(0.3, 0.6, 0.1)));
-    vec3 lifted = mix(paint * 1.28 + col * 0.10, uSelCol * (0.30 + 0.80 * mus.r * light), dark);
-    paint = mix(paint * mix(1.0, 0.38, uAnySel), lifted * (0.96 + 0.06 * sin(uTime * 4.0)), sel) + uSelCol * fres * 0.22 * sel;
-    c = mix(c, paint, isMuscle);
+    // colour. A dark, neutral region has no colour of its own to lift, so it takes the brand amber.
+    float dark = 1.0 - smoothstep(0.03, 0.07, max(col.r, max(col.g, col.b)));
+    vec3 lifted = mix(lit * 1.7 + col * 0.12, uSelCol * (0.25 + 1.1 * dot(lit, vec3(4.0)) ), dark);
+    lit = mix(lit * mix(1.0, 0.30, uAnySel), lifted * (0.96 + 0.06 * sin(uTime * 4.0)), sel) + uSelCol * fres * 0.35 * sel;
+    // Filmic exposure: bright parts roll off without bleaching, dark parts stay deep.
+    vec3 paint = clamp(lit * (2.51 * lit + 0.03) / (lit * (2.43 * lit + 0.59) + 0.14), 0.0, 1.0);
+    // A neutral region stays quiet: the cloth over it shows through until it is tapped.
+    c = mix(c, paint, isMuscle * mix(1.0, mix(0.40, 1.0, sel), dark));
   }
   gl_FragColor = vec4(pow(c, vec3(1.0 / 2.2)), 1.0);
 }`;
@@ -231,5 +259,19 @@ export function BodyScan3D({ src, fatigue, selected, onSelect, onFail, startAngl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src]);
 
-  return <canvas ref={ref} role="img" aria-label="3D body scan. Drag to turn it, tap a muscle for details." className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing" style={{ touchAction: 'pan-y' }} />;
+  // The platform under the feet: a soft shadow where the figure stands and a lit ring around it.
+  // It follows the figure's size the same way the drawing does (height-limited, or width-limited
+  // in a narrow box), using the box's own dimensions.
+  const feet = 'min(95.5cqh, calc(50cqh + 87cqw))', ringW = 'min(66cqw, 36cqh)';
+  return (
+    <div className="absolute inset-0" style={{ containerType: 'size' }}>
+      <div aria-hidden className="absolute left-1/2 pointer-events-none" style={{ top: feet, width: ringW, aspectRatio: '1 / 0.24', transform: 'translate(-50%, -50%)' }}>
+        <div className="absolute inset-0 rounded-[50%]" style={{ background: 'radial-gradient(closest-side, rgb(var(--accent-rgb) / 0.16), rgb(var(--accent-rgb) / 0.05) 62%, transparent 100%)' }} />
+        <div className="absolute inset-0 rounded-[50%]" style={{ border: '1.5px solid rgb(var(--accent-rgb) / 0.85)', boxShadow: '0 0 14px rgb(var(--accent-rgb) / 0.55), inset 0 0 12px rgb(var(--accent-rgb) / 0.30)' }} />
+        <div className="absolute rounded-[50%]" style={{ inset: '16% 14%', border: '1px solid rgb(var(--accent-rgb) / 0.28)' }} />
+        <div className="absolute rounded-[50%]" style={{ inset: '22% 24%', background: 'radial-gradient(closest-side, rgb(0 0 0 / 0.75), rgb(0 0 0 / 0.35) 60%, transparent 100%)' }} />
+      </div>
+      <canvas ref={ref} role="img" aria-label="3D body scan. Drag to turn it, tap a muscle for details." className="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing" style={{ touchAction: 'pan-y' }} />
+    </div>
+  );
 }

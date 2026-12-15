@@ -21,19 +21,19 @@ export interface MuscleRegion {
 }
 
 export const MUSCLE_REGIONS: readonly MuscleRegion[] = [
-  { id: 1, key: 'chest', label: 'Chest', muscle: 'chest', colour: '#E9A12B' },
-  { id: 2, key: 'lats', label: 'Lats', muscle: 'back', colour: '#E7AC36' },
-  { id: 3, key: 'shoulders', label: 'Shoulders', muscle: 'shoulders', colour: '#F2A52E' },
-  { id: 4, key: 'biceps', label: 'Biceps', muscle: 'biceps', colour: '#388DE0' },
-  { id: 5, key: 'triceps', label: 'Triceps', muscle: 'triceps', colour: '#287BC8' },
-  { id: 6, key: 'forearms', label: 'Forearms', muscle: 'forearms', colour: '#65A9ED' },
-  { id: 7, key: 'traps', label: 'Traps', muscle: 'traps', colour: '#D99527' },
-  { id: 8, key: 'abdominals', label: 'Abdominals', muscle: 'core', colour: '#A4D8EF' },
-  { id: 9, key: 'glutes', label: 'Glutes', muscle: 'glutes', colour: '#292929', neutral: true },
-  { id: 10, key: 'quadriceps', label: 'Quadriceps', muscle: 'quads', colour: '#DF574B' },
-  { id: 11, key: 'hamstrings', label: 'Hamstrings', muscle: 'hamstrings', colour: '#D94E45' },
-  { id: 12, key: 'calves', label: 'Calves', muscle: 'calves', colour: '#9564D5' },
-  { id: 13, key: 'obliques', label: 'Obliques', muscle: 'core', colour: '#70B9DB' },
+  { id: 1, key: 'chest', label: 'Chest', muscle: 'chest', colour: '#D97A0C' },
+  { id: 2, key: 'lats', label: 'Lats', muscle: 'back', colour: '#CF7E14' },
+  { id: 3, key: 'shoulders', label: 'Shoulders', muscle: 'shoulders', colour: '#C9620A' },
+  { id: 4, key: 'biceps', label: 'Biceps', muscle: 'biceps', colour: '#2A66B4' },
+  { id: 5, key: 'triceps', label: 'Triceps', muscle: 'triceps', colour: '#255CA6' },
+  { id: 6, key: 'forearms', label: 'Forearms', muscle: 'forearms', colour: '#1E4F96' },
+  { id: 7, key: 'traps', label: 'Traps', muscle: 'traps', colour: '#B05A0C' },
+  { id: 8, key: 'abdominals', label: 'Abdominals', muscle: 'core', colour: '#86A9CC' },
+  { id: 9, key: 'glutes', label: 'Glutes', muscle: 'glutes', colour: '#262626', neutral: true },
+  { id: 10, key: 'quadriceps', label: 'Quadriceps', muscle: 'quads', colour: '#B81C26' },
+  { id: 11, key: 'hamstrings', label: 'Hamstrings', muscle: 'hamstrings', colour: '#8E141C' },
+  { id: 12, key: 'calves', label: 'Calves', muscle: 'calves', colour: '#5F36BE' },
+  { id: 13, key: 'obliques', label: 'Obliques', muscle: 'core', colour: '#6890B8' },
 ];
 
 /** The highlight for a muscle the member tapped: the brand amber. */
