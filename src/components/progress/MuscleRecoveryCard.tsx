@@ -2,16 +2,15 @@
 
 /**
  * Muscle recovery and weekly volume, shown under the body scan (which is
- * coloured with the same states): the muscles that are ready to train and the
- * sets each muscle has had in the last seven days. All of it comes from the
+ * coloured with the same states): the sets each muscle has had in the last seven days. All of it comes from the
  * member's own logged workouts (lib/muscleRecovery); the recovery figure is an
  * estimate and the card says so.
  */
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { Hud } from '@/components/progress/Hud';
-import { readyToTrain, type Muscle, type MuscleState } from '@/lib/muscleRecovery';
+import type { Muscle, MuscleState } from '@/lib/muscleRecovery';
 
 const FATIGUED = '#ff4d2e', RECOVERING = '#f5a623', FRESH = '#34c98a';
 export const recoveryTone = (r: number) => (r < 40 ? FATIGUED : r < 85 ? RECOVERING : FRESH);
@@ -22,7 +21,6 @@ const ago = (h: number | null) => (h === null ? 'Not this week' : h < 1 ? 'Just 
 
 export function MuscleRecoveryCard({ states }: { states: MuscleState[] }) {
   const [open, setOpen] = useState<Muscle | null>(null);
-  const ready = useMemo(() => readyToTrain(states, 3), [states]);
   const trained = states.some((s) => s.lastTrainedHours !== null);
   const rows = [...states].sort((a, b) => a.recovery - b.recovery || b.weeklySets - a.weeklySets);
   const maxSets = Math.max(12, ...states.map((s) => s.weeklySets));
@@ -32,7 +30,7 @@ export function MuscleRecoveryCard({ states }: { states: MuscleState[] }) {
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[11px] uppercase tracking-[.18em] font-bold text-accent">Muscle recovery</p>
-          <p className="text-lg font-black text-white leading-tight mt-0.5">{trained ? 'What to train next' : 'Everything is fresh'}</p>
+          <p className="text-lg font-black text-white leading-tight mt-0.5">{trained ? 'How recovered you are' : 'Everything is fresh'}</p>
         </div>
         <div className="flex items-center gap-2.5 text-[10px] text-text-secondary shrink-0 pt-1">
           {[[FRESH, 'Fresh'], [RECOVERING, 'Recovering'], [FATIGUED, 'Fatigued']].map(([c, l]) => (
@@ -40,16 +38,8 @@ export function MuscleRecoveryCard({ states }: { states: MuscleState[] }) {
         </div>
       </div>
 
-      {/* Ready to train */}
-      <div className="mt-4 rounded-xl border border-white/10 p-3">
-        <p className="text-[10px] uppercase tracking-wider text-text-tertiary">Ready to train</p>
-        <div className="flex flex-wrap gap-2 mt-2">
-          {ready.length ? ready.map((s) => (
-            <span key={s.muscle} className="px-3 py-1.5 rounded-full text-sm font-bold text-white border" style={{ borderColor: FRESH, background: 'rgb(52 201 138 / .12)' }}>{s.label}</span>
-          )) : <span className="text-sm text-text-secondary">Everything is still recovering. A rest day or light cardio fits today.</span>}
-        </div>
-        <Link href="/training" className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-accent">Go to training <ArrowRight className="w-4 h-4" /></Link>
-      </div>
+      {/* The member's plan decides what to train; this card only reports recovery, so the link just opens training. */}
+      <Link href="/training" className="mt-4 flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-black text-black" style={{ background: 'var(--accent)' }}>Start a workout <ArrowRight className="w-4 h-4" /></Link>
 
       {/* Sets per muscle, last 7 days */}
       <p className="text-[10px] uppercase tracking-wider text-text-tertiary mt-4">Sets in the last 7 days · tap a muscle for details</p>

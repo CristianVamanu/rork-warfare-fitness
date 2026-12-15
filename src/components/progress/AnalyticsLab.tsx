@@ -228,13 +228,15 @@ export function AnalyticsLab() {
           {!flat ? (
             <>
               <BodyScan3D src={female ? '/progress/body-female.bin' : '/progress/body-male.bin'} fatigue={fatigue} selected={picked} onSelect={setPicked} onFail={() => setFlat(true)} />
+              {/* The hint sits above the head, clear of the figure and the ring under its feet. */}
+              {!pickedState && <p className="absolute inset-x-0 top-1.5 pointer-events-none text-center text-[9px] uppercase tracking-wider text-white/55 whitespace-nowrap">Drag to spin · tap a muscle</p>}
               <div className="absolute inset-x-2 bottom-2 pointer-events-none text-center">
                 {pickedState ? (
                   <div className="inline-block rounded-xl px-3 py-1.5 text-left" style={{ background: 'rgb(0 0 0 / 0.72)', border: `1px solid ${recoveryTone(pickedState.recovery)}` }}>
                     <p className="text-[13px] font-black text-white leading-tight">{pickedState.label} <span style={{ color: recoveryTone(pickedState.recovery) }}>{pickedState.recovery}%</span></p>
                     <p className="text-[10px] text-white/75 leading-tight mt-0.5">{pickedState.weeklySets} sets this week · {pickedState.freshInHours === 0 ? 'ready now' : `fresh in about ${pickedState.freshInHours < 24 ? `${pickedState.freshInHours} h` : `${Math.round(pickedState.freshInHours / 24)} d`}`}</p>
                   </div>
-                ) : <p className="text-[10px] uppercase tracking-wider text-white/55">Drag to spin · tap a muscle</p>}
+                ) : null}
               </div>
             </>
           ) : <HoloScan art={female ? 'scan-female' : 'scan-male'} />}
