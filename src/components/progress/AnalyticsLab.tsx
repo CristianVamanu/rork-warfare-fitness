@@ -224,10 +224,10 @@ export function AnalyticsLab() {
         <Hud dark className="h-[372px]">
           <div aria-hidden className="absolute inset-0 wf-hud-grid" />
           <div aria-hidden className="absolute left-1/2 top-[46%] w-[76%] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ backgroundColor: 'var(--accent)', opacity: 0.14, filter: 'blur(40px)' }} />
-          {/* The 3D figure spins and can be tapped. The flat artwork stays for the female figure (no model yet) and when 3D is unavailable. */}
-          {!female && !flat ? (
+          {/* The 3D figure spins and can be tapped. The flat artwork stays as the fallback when 3D is unavailable. */}
+          {!flat ? (
             <>
-              <BodyScan3D src="/progress/body-male.bin" heat={heat} selected={picked} onSelect={setPicked} onFail={() => setFlat(true)} />
+              <BodyScan3D src={female ? '/progress/body-female.bin' : '/progress/body-male.bin'} heat={heat} selected={picked} onSelect={setPicked} onFail={() => setFlat(true)} />
               <div className="absolute inset-x-2 bottom-2 pointer-events-none text-center">
                 {pickedState ? (
                   <div className="inline-block rounded-xl px-3 py-1.5 text-left" style={{ background: 'rgb(0 0 0 / 0.72)', border: `1px solid ${recoveryTone(pickedState.recovery)}` }}>
