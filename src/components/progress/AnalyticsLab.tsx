@@ -26,6 +26,8 @@ import { Button } from '@/components/ui/Button';
 
 import TrendChart from '@/components/progress/TrendChart';
 import { Hud } from '@/components/progress/Hud';
+import { MuscleRecoveryCard, recoveryTone } from '@/components/progress/MuscleRecoveryCard';
+import { muscleStates, type LoggedWorkout, type Muscle } from '@/lib/muscleRecovery';
 
 const GLOW: React.CSSProperties = { border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' };
 // `load`: how many recent workouts each view needs. Only the month is loaded until a longer view is opened.
@@ -38,11 +40,27 @@ const METRICS: { k: Metric; label: string; Icon: typeof Dumbbell }[] = [{ k: 'st
  * the theme's accent colour on a dark screen. A band of light sweeps down it
  * and the whole figure breathes.
  */
-function HoloScan({ art }: { art: string }) {
+/** Where each muscle sits on the front-view artwork, in percent of the image (both sides). */
+const SPOTS: { m: Muscle; x: number; y: number; w: number; h: number; mid?: boolean }[] = [
+  { m: 'traps', x: 41, y: 19.5, w: 9, h: 4 }, { m: 'shoulders', x: 33, y: 23.5, w: 11, h: 7 },
+  { m: 'chest', x: 42, y: 27, w: 15, h: 8 }, { m: 'biceps', x: 30, y: 31.5, w: 9, h: 9 },
+  { m: 'forearms', x: 27, y: 42, w: 9, h: 11 }, { m: 'core', x: 50, y: 37, w: 19, h: 13, mid: true },
+  { m: 'quads', x: 41, y: 62, w: 15, h: 17 }, { m: 'calves', x: 41, y: 80, w: 11, h: 13 },
+];
+function HoloScan({ art, heat }: { art: string; heat?: Partial<Record<Muscle, string>> | null }) {
   const mask = (f: string): React.CSSProperties => ({ WebkitMaskImage: `url(${f})`, maskImage: `url(${f})`, WebkitMaskSize: 'contain', maskSize: 'contain', WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat', WebkitMaskPosition: 'center', maskPosition: 'center' });
+  const blob = (c: string, x: number, s: typeof SPOTS[number]): React.CSSProperties => ({ position: 'absolute', left: `${x - s.w / 2}%`, top: `${s.y - s.h / 2}%`, width: `${s.w}%`, height: `${s.h}%`, borderRadius: '50%', background: c, filter: 'blur(5px)' });
   return (
-    <div className="absolute inset-0" role="img" aria-label="Body scan hologram">
-      <div className="absolute inset-0 wf-holo-breathe" style={{ ...mask(`/progress/${art}.webp`), background: 'linear-gradient(180deg, var(--accent-light, var(--accent)), var(--accent))' }} />
+    <div className="absolute inset-0" role="img" aria-label={heat ? 'Body scan coloured by muscle recovery' : 'Body scan hologram'}>
+      <div className="absolute inset-0 wf-holo-breathe" style={{ ...mask(`/progress/${art}.webp`), background: heat ? '#aeb8c6' : 'linear-gradient(180deg, var(--accent-light, var(--accent)), var(--accent))' }} />
+      {heat && (
+        // Same box as the artwork (2:3, centred), so the spots land on the muscles; the mask keeps colour on the figure only.
+        <div className="absolute inset-0 flex items-center justify-center" style={{ ...mask(`/progress/${art}.webp`), containerType: 'size' }}>
+          <div className="relative aspect-[2/3]" style={{ width: 'min(100cqw, 66.667cqh)' }}>
+            {SPOTS.flatMap((s) => { const c = heat[s.m]; if (!c) return []; return (s.mid ? [s.x] : [s.x, 100 - s.x]).map((x) => <div key={`${s.m}${x}`} style={blob(c, x, s)} />); })}
+          </div>
+        </div>
+      )}
       <div className="absolute inset-0" style={{ ...mask(`/progress/${art}-hot.webp`), background: '#fff', opacity: 0.6 }} />
       <div className="absolute inset-0 overflow-hidden" style={mask(`/progress/${art}.webp`)}>
         <div className="wf-holo-sweep absolute inset-x-0 h-[28%]" style={{ background: 'linear-gradient(180deg, transparent, rgb(255 255 255 / 0.55) 85%, rgb(255 255 255 / 0.9))' }} />
@@ -190,6 +208,9 @@ export function AnalyticsLab() {
 
   const unit = lbs ? 'lb' : 'kg';
   const metricLabel = METRICS.find((m) => m.k === metric)!.label;
+  const recovery = useMemo(() => muscleStates((workouts ?? []) as unknown as LoggedWorkout[]), [workouts]);
+  // Colour the scan only once something was trained this week; before that it keeps the theme colour.
+  const heat = recovery.some((x) => x.lastTrainedHours !== null) ? Object.fromEntries(recovery.map((x) => [x.muscle, recoveryTone(x.recovery)])) as Record<Muscle, string> : null;
   const female = ((profile as { sex?: string } | null)?.sex ?? profile?.onboarding?.sex) === 'female';
   const fatDelta = fatLog.length >= 2 ? Math.round((fatLog[fatLog.length - 1].v - fatLog[0].v) * 10) / 10 : null;
   return (
@@ -199,7 +220,7 @@ export function AnalyticsLab() {
         <Hud dark className="h-[372px]">
           <div aria-hidden className="absolute inset-0 wf-hud-grid" />
           <div aria-hidden className="absolute left-1/2 top-[46%] w-[76%] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ backgroundColor: 'var(--accent)', opacity: 0.14, filter: 'blur(40px)' }} />
-          <HoloScan art={female ? 'scan-female' : 'scan-male'} />
+          <HoloScan art={female ? 'scan-female' : 'scan-male'} heat={heat} />
         </Hud>
         <Hud className="h-[372px] p-3 flex flex-col">
           <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-text-secondary leading-snug">Body<br />composition</p>
@@ -238,6 +259,8 @@ export function AnalyticsLab() {
           )}
         </Hud>
       </div>
+
+      <div className="wf-rise"><MuscleRecoveryCard states={recovery} /></div>
 
       {/* Insight */}
       {insight && (

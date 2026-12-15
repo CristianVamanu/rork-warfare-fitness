@@ -1,0 +1,70 @@
+'use client';
+
+/**
+ * Muscle recovery and weekly volume, shown under the body scan (which is
+ * coloured with the same states): the muscles that are ready to train and the
+ * sets each muscle has had in the last seven days. All of it comes from the
+ * member's own logged workouts (lib/muscleRecovery); the recovery figure is an
+ * estimate and the card says so.
+ */
+import { useMemo } from 'react';
+import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
+import { Hud } from '@/components/progress/Hud';
+import { readyToTrain, type MuscleState } from '@/lib/muscleRecovery';
+
+const FATIGUED = '#ff4d2e', RECOVERING = '#f5a623', FRESH = '#34c98a';
+export const recoveryTone = (r: number) => (r < 40 ? FATIGUED : r < 85 ? RECOVERING : FRESH);
+const word = (r: number) => (r < 40 ? 'Fatigued' : r < 85 ? 'Recovering' : 'Fresh');
+
+export function MuscleRecoveryCard({ states }: { states: MuscleState[] }) {
+  const ready = useMemo(() => readyToTrain(states, 3), [states]);
+  const trained = states.some((s) => s.lastTrainedHours !== null);
+  const rows = [...states].sort((a, b) => a.recovery - b.recovery || b.weeklySets - a.weeklySets);
+  const maxSets = Math.max(12, ...states.map((s) => s.weeklySets));
+
+  return (
+    <Hud className="p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[11px] uppercase tracking-[.18em] font-bold text-accent">Muscle recovery</p>
+          <p className="text-lg font-black text-white leading-tight mt-0.5">{trained ? 'What to train next' : 'Everything is fresh'}</p>
+        </div>
+        <div className="flex items-center gap-2.5 text-[10px] text-text-secondary shrink-0 pt-1">
+          {[[FRESH, 'Fresh'], [RECOVERING, 'Recovering'], [FATIGUED, 'Fatigued']].map(([c, l]) => (
+            <span key={l} className="flex items-center gap-1"><span className="w-2 h-2 rounded-full" style={{ background: c }} />{l}</span>))}
+        </div>
+      </div>
+
+      {/* Ready to train */}
+      <div className="mt-4 rounded-xl border border-white/10 p-3">
+        <p className="text-[10px] uppercase tracking-wider text-text-tertiary">Ready to train</p>
+        <div className="flex flex-wrap gap-2 mt-2">
+          {ready.length ? ready.map((s) => (
+            <span key={s.muscle} className="px-3 py-1.5 rounded-full text-sm font-bold text-white border" style={{ borderColor: FRESH, background: 'rgb(52 201 138 / .12)' }}>{s.label}</span>
+          )) : <span className="text-sm text-text-secondary">Everything is still recovering. A rest day or light cardio fits today.</span>}
+        </div>
+        <Link href="/training" className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-accent">Go to training <ArrowRight className="w-4 h-4" /></Link>
+      </div>
+
+      {/* Sets per muscle, last 7 days */}
+      <p className="text-[10px] uppercase tracking-wider text-text-tertiary mt-4">Sets in the last 7 days</p>
+      <ul className="mt-2 space-y-1.5">
+        {rows.map((s) => (
+          <li key={s.muscle} className="grid grid-cols-[84px_1fr_128px] items-center gap-2.5">
+            <span className="text-[13px] font-semibold text-white">{s.label}</span>
+            <span className="h-2 rounded-full bg-white/10 overflow-hidden">
+              <span className="block h-full rounded-full" style={{ width: `${Math.min(100, (s.weeklySets / maxSets) * 100)}%`, background: recoveryTone(s.recovery) }} />
+            </span>
+            <span className="text-[12px] tabular-nums text-text-secondary text-right whitespace-nowrap">
+              <span className="text-white font-bold">{s.weeklySets}</span> sets · <span style={{ color: recoveryTone(s.recovery) }}>{word(s.recovery)}</span>
+            </span>
+          </li>))}
+      </ul>
+      <p className="text-[11px] text-text-tertiary mt-3 leading-snug">
+        The body scan above shows the front of the body; back, triceps, glutes and hamstrings are in this list. Recovery is an estimate from the sets you logged in the last few days, not a measurement. A set counts fully for the main muscle and as half for the ones helping.
+        {!trained && ' Log a workout and this will update.'}
+      </p>
+    </Hud>
+  );
+}
