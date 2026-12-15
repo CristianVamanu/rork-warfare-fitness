@@ -221,7 +221,8 @@ export function AnalyticsLab() {
     <div className="space-y-4">
       {/* Body scanner + composition */}
       <div className="grid grid-cols-[1.12fr_1fr] gap-3 wf-rise">
-        <Hud dark className="h-[372px]">
+        {/* The 3D figure stands on the theme's own card colour, with the grid. Only the flat hologram fallback needs a black screen. */}
+        <Hud dark={flat} className="h-[372px]">
           <div aria-hidden className="absolute inset-0 wf-hud-grid" />
           <div aria-hidden className="absolute left-1/2 top-[46%] w-[76%] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ backgroundColor: 'var(--accent)', opacity: 0.14, filter: 'blur(40px)' }} />
           {/* The 3D figure spins and can be tapped. The flat artwork stays as the fallback when 3D is unavailable. */}
@@ -229,12 +230,12 @@ export function AnalyticsLab() {
             <>
               <BodyScan3D src={female ? '/progress/body-female.bin' : '/progress/body-male.bin'} fatigue={fatigue} selected={picked} onSelect={setPicked} onFail={() => setFlat(true)} />
               {/* The hint sits above the head, clear of the figure and the ring under its feet. */}
-              {!pickedState && <p className="absolute inset-x-0 top-1.5 pointer-events-none text-center text-[9px] uppercase tracking-wider text-white/55 whitespace-nowrap">Drag to spin · tap a muscle</p>}
+              {!pickedState && <p className="absolute inset-x-0 top-1.5 pointer-events-none text-center text-[9px] uppercase tracking-wider text-text-secondary whitespace-nowrap">Drag to spin · tap a muscle</p>}
               <div className="absolute inset-x-2 bottom-2 pointer-events-none text-center">
                 {pickedState ? (
                   <div className="inline-block rounded-xl px-3 py-1.5 text-left" style={{ background: 'rgb(0 0 0 / 0.72)', border: `1px solid ${recoveryTone(pickedState.recovery)}` }}>
-                    <p className="text-[13px] font-black text-white leading-tight">{pickedState.label} <span style={{ color: recoveryTone(pickedState.recovery) }}>{pickedState.recovery}%</span></p>
-                    <p className="text-[10px] text-white/75 leading-tight mt-0.5">{pickedState.weeklySets} sets this week · {pickedState.freshInHours === 0 ? 'ready now' : `fresh in about ${pickedState.freshInHours < 24 ? `${pickedState.freshInHours} h` : `${Math.round(pickedState.freshInHours / 24)} d`}`}</p>
+                    <p className="text-[13px] font-black leading-tight" style={{ color: '#fff' }}>{pickedState.label} <span style={{ color: recoveryTone(pickedState.recovery) }}>{pickedState.recovery}%</span></p>
+                    <p className="text-[10px] leading-tight mt-0.5" style={{ color: 'rgb(255 255 255 / 0.75)' }}>{pickedState.weeklySets} sets this week · {pickedState.freshInHours === 0 ? 'ready now' : `fresh in about ${pickedState.freshInHours < 24 ? `${pickedState.freshInHours} h` : `${Math.round(pickedState.freshInHours / 24)} d`}`}</p>
                   </div>
                 ) : null}
               </div>
