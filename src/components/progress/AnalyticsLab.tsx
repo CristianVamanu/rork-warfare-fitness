@@ -26,7 +26,7 @@ import { Button } from '@/components/ui/Button';
 
 import TrendChart from '@/components/progress/TrendChart';
 import { Hud } from '@/components/progress/Hud';
-import { MuscleRecoveryCard, recoveryTone } from '@/components/progress/MuscleRecoveryCard';
+import { MuscleRecoveryCard, recoveryTone, recoveryColor } from '@/components/progress/MuscleRecoveryCard';
 import { muscleStates, type LoggedWorkout, type Muscle } from '@/lib/muscleRecovery';
 import { BodyScan3D } from '@/components/progress/BodyScan3D';
 
@@ -211,7 +211,7 @@ export function AnalyticsLab() {
   const metricLabel = METRICS.find((m) => m.k === metric)!.label;
   const recovery = useMemo(() => muscleStates((workouts ?? []) as unknown as LoggedWorkout[]), [workouts]);
   // Colour the scan only once something was trained this week; before that it keeps the theme colour.
-  const heat = recovery.some((x) => x.lastTrainedHours !== null) ? Object.fromEntries(recovery.map((x) => [x.muscle, recoveryTone(x.recovery)])) as Record<Muscle, string> : null;
+  const heat = recovery.some((x) => x.lastTrainedHours !== null) ? Object.fromEntries(recovery.map((x) => [x.muscle, recoveryColor(x.recovery)])) as Record<Muscle, string> : null;
   const [picked, setPicked] = useState<Muscle | null>(null);
   const [flat, setFlat] = useState(false);
   const pickedState = picked ? recovery.find((x) => x.muscle === picked) ?? null : null;

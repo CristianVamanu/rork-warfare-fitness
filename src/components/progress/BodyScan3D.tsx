@@ -60,15 +60,19 @@ void main() {
   float spec = (ggx(max(dot(n, normalize(L1 + V)), 0.0), 0.55) * d1 * 0.022 + ggx(max(dot(n, normalize(L2 + V)), 0.0), 0.6) * d2 * 0.008) * sheen;
   float fres = pow(1.0 - max(dot(ng, V), 0.0), 3.5);
   vec3 c = diff + vec3(spec) + uAccent * (max(dot(ng, L3), 0.0) * 0.5 + fres * 0.3) * 0.55;      // rim light in the theme colour
+  c = c / (c + vec3(0.62)) * 1.5;                                               // tone map
   if (uUseHeat > 0.5 && vId > 0.5) {
     vec3 h = uAccent; int id = int(vId + 0.5); for (int i = 1; i < 13; i++) if (i == id) h = uHeat[i];
+    // Recovery colour laid into the skin: the lit skin drives its brightness, so every cut
+    // still shows through. Skin only (cloth stays as it is), with a soft feathered edge.
     float lum = dot(c, vec3(0.3, 0.6, 0.1));
-    // A see-through tint: the skin and muscle detail stay visible under the colour.
-    c = mix(c, mix(c, vec3(lum), 0.55) * (h * 1.9 + 0.12), vW * 0.6) + h * (fres * 0.5 + 0.035) * vW;
+    float breathe = 0.95 + 0.05 * sin(uTime * 2.0 + vP.y * 8.0);
+    float inside = smoothstep(0.0, 0.6, vW) * sheen;
+    vec3 body = pow(h, vec3(1.35)) * (0.04 + lum * 1.42) * breathe;
+    c = mix(c, body, inside * 0.86) + h * fres * 0.7 * inside;
   }
   float sel = (uSel > 0.5 && abs(vId - uSel) < 0.5) ? vW : 0.0;
-  c += vec3(1.0) * sel * (0.10 + 0.06 * sin(uTime * 5.0));
-  c = c / (c + vec3(0.62)) * 1.5;                                              // tone map
+  c += vec3(1.0) * sel * (0.16 + 0.08 * sin(uTime * 5.0));
   gl_FragColor = vec4(pow(c, vec3(1.0 / 2.2)), 1.0);
 }`;
 

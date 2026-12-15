@@ -15,6 +15,13 @@ import { readyToTrain, type Muscle, type MuscleState } from '@/lib/muscleRecover
 
 const FATIGUED = '#ff4d2e', RECOVERING = '#f5a623', FRESH = '#34c98a';
 export const recoveryTone = (r: number) => (r < 40 ? FATIGUED : r < 85 ? RECOVERING : FRESH);
+/** A smooth scale for the body scan: deep red when just trained, through orange and yellow, to green when recovered. */
+export const recoveryColor = (r: number) => {
+  const stops: [number, number[]][] = [[0, [255, 38, 38]], [35, [255, 106, 20]], [65, [255, 200, 30]], [85, [140, 226, 60]], [100, [30, 224, 130]]];
+  const x = Math.max(0, Math.min(100, r)); let i = 1; while (i < stops.length - 1 && x > stops[i][0]) i++;
+  const [a0, c0] = stops[i - 1], [a1, c1] = stops[i]; const t = (x - a0) / (a1 - a0);
+  return '#' + c0.map((v, k) => Math.round(v + (c1[k] - v) * t).toString(16).padStart(2, '0')).join('');
+};
 const word = (r: number) => (r < 40 ? 'Fatigued' : r < 85 ? 'Recovering' : 'Fresh');
 
 const span = (h: number) => (h < 24 ? `${h} h` : `${Math.round(h / 24)} day${Math.round(h / 24) === 1 ? '' : 's'}`);
