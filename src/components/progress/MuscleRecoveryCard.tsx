@@ -7,17 +7,21 @@
  * member's own logged workouts (lib/muscleRecovery); the recovery figure is an
  * estimate and the card says so.
  */
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { Hud } from '@/components/progress/Hud';
-import { readyToTrain, type MuscleState } from '@/lib/muscleRecovery';
+import { readyToTrain, type Muscle, type MuscleState } from '@/lib/muscleRecovery';
 
 const FATIGUED = '#ff4d2e', RECOVERING = '#f5a623', FRESH = '#34c98a';
 export const recoveryTone = (r: number) => (r < 40 ? FATIGUED : r < 85 ? RECOVERING : FRESH);
 const word = (r: number) => (r < 40 ? 'Fatigued' : r < 85 ? 'Recovering' : 'Fresh');
 
+const span = (h: number) => (h < 24 ? `${h} h` : `${Math.round(h / 24)} day${Math.round(h / 24) === 1 ? '' : 's'}`);
+const ago = (h: number | null) => (h === null ? 'Not this week' : h < 1 ? 'Just now' : `${span(h)} ago`);
+
 export function MuscleRecoveryCard({ states }: { states: MuscleState[] }) {
+  const [open, setOpen] = useState<Muscle | null>(null);
   const ready = useMemo(() => readyToTrain(states, 3), [states]);
   const trained = states.some((s) => s.lastTrainedHours !== null);
   const rows = [...states].sort((a, b) => a.recovery - b.recovery || b.weeklySets - a.weeklySets);
@@ -48,17 +52,27 @@ export function MuscleRecoveryCard({ states }: { states: MuscleState[] }) {
       </div>
 
       {/* Sets per muscle, last 7 days */}
-      <p className="text-[10px] uppercase tracking-wider text-text-tertiary mt-4">Sets in the last 7 days</p>
+      <p className="text-[10px] uppercase tracking-wider text-text-tertiary mt-4">Sets in the last 7 days · tap a muscle for details</p>
       <ul className="mt-2 space-y-1.5">
         {rows.map((s) => (
-          <li key={s.muscle} className="grid grid-cols-[84px_1fr_128px] items-center gap-2.5">
-            <span className="text-[13px] font-semibold text-white">{s.label}</span>
-            <span className="h-2 rounded-full bg-white/10 overflow-hidden">
-              <span className="block h-full rounded-full" style={{ width: `${Math.min(100, (s.weeklySets / maxSets) * 100)}%`, background: recoveryTone(s.recovery) }} />
-            </span>
-            <span className="text-[12px] tabular-nums text-text-secondary text-right whitespace-nowrap">
-              <span className="text-white font-bold">{s.weeklySets}</span> sets · <span style={{ color: recoveryTone(s.recovery) }}>{word(s.recovery)}</span>
-            </span>
+          <li key={s.muscle}>
+            <button type="button" onClick={() => setOpen(open === s.muscle ? null : s.muscle)} aria-expanded={open === s.muscle} className="w-full grid grid-cols-[84px_1fr_128px] items-center gap-2.5 text-left py-0.5">
+              <span className="text-[13px] font-semibold text-white">{s.label}</span>
+              <span className="h-2 rounded-full bg-white/10 overflow-hidden">
+                <span className="block h-full rounded-full" style={{ width: `${Math.min(100, (s.weeklySets / maxSets) * 100)}%`, background: recoveryTone(s.recovery) }} />
+              </span>
+              <span className="text-[12px] tabular-nums text-text-secondary text-right whitespace-nowrap">
+                <span className="text-white font-bold">{s.weeklySets}</span> sets · <span style={{ color: recoveryTone(s.recovery) }}>{word(s.recovery)}</span>
+              </span>
+            </button>
+            {open === s.muscle && (
+              <div className="grid grid-cols-3 gap-2 mt-1.5 mb-2">
+                {[['Recovered', `${s.recovery}%`], ['Last trained', ago(s.lastTrainedHours)], ['Fresh again', s.freshInHours === 0 ? 'Now' : `in about ${span(s.freshInHours)}`]].map(([k, v]) => (
+                  <div key={k} className="rounded-lg border border-white/10 px-2 py-1.5">
+                    <p className="text-[9px] uppercase tracking-wider text-text-tertiary">{k}</p>
+                    <p className="text-[13px] font-bold text-white leading-tight mt-0.5">{v}</p>
+                  </div>))}
+              </div>)}
           </li>))}
       </ul>
       <p className="text-[11px] text-text-tertiary mt-3 leading-snug">

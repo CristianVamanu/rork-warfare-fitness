@@ -88,7 +88,7 @@ const FULL_FATIGUE_SETS = 10;
 /** Hours until a session's fatigue is gone: three days for the big muscle groups, two for the small ones. */
 const RECOVERY_HOURS: Record<Muscle, number> = { chest: 72, back: 72, quads: 72, hamstrings: 72, glutes: 72, shoulders: 48, biceps: 48, triceps: 48, forearms: 48, traps: 48, core: 48, calves: 48 };
 
-export interface MuscleState { muscle: Muscle; label: string; recovery: number; weeklySets: number; lastTrainedHours: number | null }
+export interface MuscleState { muscle: Muscle; label: string; recovery: number; weeklySets: number; lastTrainedHours: number | null; /** Hours until it counts as fresh again (85%); 0 when it already is. */ freshInHours: number }
 
 /**
  * Where every muscle stands now: recovery 0-100 (100 is fully fresh), sets in
@@ -99,6 +99,7 @@ export function muscleStates(workouts: LoggedWorkout[], now = Date.now()): Muscl
   const fatigue = Object.fromEntries(MUSCLES.map((m) => [m, 0])) as Record<Muscle, number>;
   const weekly = Object.fromEntries(MUSCLES.map((m) => [m, 0])) as Record<Muscle, number>;
   const last = Object.fromEntries(MUSCLES.map((m) => [m, null])) as Record<Muscle, number | null>;
+  const parts = Object.fromEntries(MUSCLES.map((m) => [m, []])) as unknown as Record<Muscle, { d: number; ageH: number }[]>;
   for (const w of workouts) {
     const at = toMs(w.completedAt); if (!Number.isFinite(at) || at > now) continue;
     const ageH = (now - at) / HOUR; if (ageH > 7 * 24) continue;
@@ -115,13 +116,22 @@ export function muscleStates(workouts: LoggedWorkout[], now = Date.now()): Muscl
       if (last[m] === null || ageH < (last[m] as number)) last[m] = ageH;
       const left = Math.max(0, 1 - ageH / RECOVERY_HOURS[m]);
       fatigue[m] += Math.min(1, dose[m] / FULL_FATIGUE_SETS) * left;
+      parts[m].push({ d: Math.min(1, dose[m] / FULL_FATIGUE_SETS), ageH });
     }
   }
+  const freshIn = (m: Muscle) => {
+    for (let h = 0; h <= 96; h++) {
+      const f = parts[m].reduce((a, x) => a + x.d * Math.max(0, 1 - (x.ageH + h) / RECOVERY_HOURS[m]), 0);
+      if (1 - Math.min(1, f) >= 0.85) return h;
+    }
+    return 96;
+  };
   return MUSCLES.map((m) => ({
     muscle: m, label: MUSCLE_LABEL[m],
     recovery: Math.round(100 * (1 - Math.min(1, fatigue[m]))),
     weeklySets: Math.round(weekly[m] * 2) / 2,
     lastTrainedHours: last[m] === null ? null : Math.round(last[m] as number),
+    freshInHours: freshIn(m),
   }));
 }
 

@@ -69,3 +69,16 @@ describe('readyToTrain', () => {
     expect(ready.indexOf('back')).toBeLessThan(ready.indexOf('quads'));
   });
 });
+
+describe('freshInHours', () => {
+  it('is 0 for an untrained muscle and counts down for a trained one', () => {
+    const now = Date.UTC(2026, 0, 10);
+    const sets = Array.from({ length: 10 }, () => ({ reps: 8, completed: true }));
+    const st = muscleStates([{ completedAt: new Date(now - 12 * 3_600_000), exercises: [{ name: 'Barbell Bench Press', sets }] }], now);
+    const chest = st.find((s) => s.muscle === 'chest')!;
+    expect(st.find((s) => s.muscle === 'calves')!.freshInHours).toBe(0);
+    // 10 sets, 72 h window: fresh at 85% means 15% fatigue left, i.e. about 61 h after the session.
+    expect(chest.freshInHours).toBeGreaterThanOrEqual(49);
+    expect(chest.freshInHours).toBeLessThanOrEqual(50);
+  });
+});
