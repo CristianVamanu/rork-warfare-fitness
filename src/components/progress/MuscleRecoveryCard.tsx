@@ -48,10 +48,7 @@ export function MuscleRecoveryCard({ states }: { states: MuscleState[] }) {
             <span key={s.muscle} className="px-3 py-1.5 rounded-full text-sm font-bold text-white border" style={{ borderColor: FRESH, background: 'rgb(52 201 138 / .12)' }}>{s.label}</span>
           )) : <span className="text-sm text-text-secondary">Everything is still recovering. A rest day or light cardio fits today.</span>}
         </div>
-        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5">
-          <Link href="/training" className="inline-flex items-center gap-1.5 text-sm font-bold text-accent">Go to training <ArrowRight className="w-4 h-4" /></Link>
-          {ready.length > 0 && <Link href={`/training/build?focus=${ready.map((r) => r.muscle).join(',')}`} className="inline-flex items-center gap-1.5 text-sm font-bold text-accent">Build a workout for these <ArrowRight className="w-4 h-4" /></Link>}
-        </div>
+        <Link href="/training" className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-accent">Go to training <ArrowRight className="w-4 h-4" /></Link>
       </div>
 
       {/* Sets per muscle, last 7 days */}

@@ -14,7 +14,7 @@ import type { ExerciseVideo } from '@/types';
  * Only one demo plays at a time, and a clip is only requested when its row
  * is opened: a list of sixty autoplaying videos would stall a phone.
  */
-export function ExercisePicker({ open, library, loading, added, onAdd, onClose, dayName, focus }: {
+export function ExercisePicker({ open, library, loading, added, onAdd, onClose, dayName }: {
   open: boolean;
   library: ExerciseVideo[];
   loading: boolean;
@@ -23,36 +23,27 @@ export function ExercisePicker({ open, library, loading, added, onAdd, onClose, 
   onAdd: (name: string) => void;
   onClose: () => void;
   dayName: string;
-  /** Muscles to start filtered on (from Progress: the ones that are ready to train). The first one the library has is used. */
-  focus?: string[];
 }) {
   const [q, setQ] = useState('');
   const [muscle, setMuscle] = useState('all');
   const [playing, setPlaying] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
-  const muscles = useMemo(() => {
-    const count = new Map<string, number>();
-    for (const v of library) for (const m of v.muscleGroups ?? []) { const k = m.trim().toLowerCase(); if (k) count.set(k, (count.get(k) ?? 0) + 1); }
-    return [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([m]) => m);
-  }, [library]);
-  // The library tags thighs as "legs" and upper arms as "arms" on some clips, so try the muscle, then its wider group.
-  const focusMuscle = useMemo(() => {
-    const wider: Record<string, string[]> = { quads: ['quadriceps', 'legs'], hamstrings: ['legs'], glutes: ['legs'], calves: ['legs'], biceps: ['arms'], triceps: ['arms'], forearms: ['arms'], core: ['abs', 'abdominals'], traps: ['trapezius', 'back'] };
-    for (const f of focus ?? []) for (const m of [f, ...(wider[f] ?? [])]) if (muscles.includes(m)) return m;
-    return 'all';
-  }, [focus, muscles]);
-
   useEffect(() => {
     if (!open) return;
-    setQ(''); setMuscle(focusMuscle); setPlaying(null);
+    setQ(''); setMuscle('all'); setPlaying(null);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
     return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', onKey); };
-  }, [open, onClose, focusMuscle]);
+  }, [open, onClose]);
 
+  const muscles = useMemo(() => {
+    const count = new Map<string, number>();
+    for (const v of library) for (const m of v.muscleGroups ?? []) { const k = m.trim().toLowerCase(); if (k) count.set(k, (count.get(k) ?? 0) + 1); }
+    return [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([m]) => m);
+  }, [library]);
 
   const term = q.trim().toLowerCase();
   const shown = useMemo(() => library.filter((v) => {

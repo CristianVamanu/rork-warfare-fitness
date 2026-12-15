@@ -107,6 +107,9 @@ export function BrandSplash({ label = 'Loading', gated = false }: { label?: stri
       style={{ background: 'var(--wf-splash-bg, #FFF9EE)', ['--accent' as string]: 'var(--wf-splash-accent, #F5A623)', ['--accent-rgb' as string]: 'var(--wf-splash-accent-rgb, 245 166 35)' }}
     >
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+        {/* The same faint grid the app pages sit on, in this screen's accent, so
+            the loading screen and the page that follows are one background. */}
+        <div className="app-bg-grid absolute inset-0" />
         <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[440px] h-[440px] rounded-full bg-accent/[0.12] blur-3xl" />
       </div>
       {/* The burning logo. Its still frame is a 20 KB image that paints at
