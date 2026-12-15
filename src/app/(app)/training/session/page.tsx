@@ -19,6 +19,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   X, Check, CheckCircle, Timer, AlertTriangle, ChevronLeft, ChevronRight,
   Copy, SkipForward, Plus, Minus, Dumbbell, Zap, Play, Pause, RotateCcw, Info, Lock, Crown, ArrowLeftRight,
+  Link2,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { resolveProgram, getExerciseHistory, getMembershipConfig, getExerciseVideos } from '@/lib/firestore';
@@ -44,6 +45,7 @@ import { useDoubleTap } from '@/lib/useDoubleTap';
 import { PlateCalculatorButton } from '@/components/workout/PlateCalculator';
 import type { Exercise, Program, ExerciseVideo } from '@/types';
 import { parseDistance, type DistanceUnit } from '@/lib/distance';
+import { supersetRange, supersetStep, detectSupersets, toggleSuperset } from '@/lib/supersets';
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -1542,6 +1544,9 @@ function WorkoutSessionPageInner() {
 
   const [exStates, setExStates] = useState<ExState[]>([]);
   const [currentExIdx, setCurrentExIdx] = useState(0);
+  // Supersets: every index here is an exercise joined to the one after it (see lib/supersets).
+  const [links, setLinks] = useState<Set<number>>(new Set());
+  const supersetJumpRef = useRef<(() => void) | null>(null);
   const [loadingProgram, setLoadingProgram] = useState(true);
 
   // Rest timer
@@ -1693,6 +1698,7 @@ function WorkoutSessionPageInner() {
         exercises = exercises.map((ex) => (isCardioExercise(ex) || ex.isHiit ? ex : { ...ex, sets: easedSets(ex.sets) }));
       }
       setExStates(buildExState(exercises));
+      setLinks(detectSupersets(exercises.map((e) => ({ notes: e.notes, timed: isCardioExercise(e) || !!e.isHiit }))));
       setLoadingProgram(false);
     };
 
@@ -2055,6 +2061,7 @@ function WorkoutSessionPageInner() {
       setTimeout(() => { if (completingSetRef.current === key) completingSetRef.current = null; }, 500);
 
       stopRest();
+      supersetJumpRef.current = null;
 
       setExStates((prev) => {
         const next = [...prev];
@@ -2091,6 +2098,33 @@ function WorkoutSessionPageInner() {
         });
       };
 
+      // In a superset the order is one set of each exercise, then the rest.
+      const range = supersetRange(links, exIdx, exStates.length);
+      if (range[1] > range[0] && !ex.isCardio && !ex.isHiit) {
+        const setsLeft = (j: number) => exStates[j].sets.some((s, i) => !(j === exIdx && i === setIdx) && s.status !== 'completed' && s.status !== 'skipped');
+        const goTo = (j: number) => {
+          supersetJumpRef.current = null; advanceFnRef.current = null;
+          setCurrentExIdx(j);
+          setExStates((prev) => {
+            if (!prev[j] || prev[j].sets.some((s) => s.status === 'active')) return prev;
+            const k = prev[j].sets.findIndex((s) => s.status === 'pending'); if (k < 0) return prev;
+            const next = [...prev]; const e = { ...next[j], sets: [...next[j].sets] };
+            e.sets[k] = { ...e.sets[k], status: 'active' }; next[j] = e; return next;
+          });
+        };
+        const afterRest = (j: number) => {
+          const rest = exStates[range[1]].restSeconds;
+          const jump = () => goTo(j);
+          startRest(rest); advanceFnRef.current = jump; supersetJumpRef.current = jump;
+          advanceTimerRef.current = setTimeout(jump, rest * 1000);
+        };
+        const step = supersetStep(range, exIdx, setsLeft);
+        if (step.kind === 'next') { setTimeout(() => goTo(step.to), 450); return; }   // straight on, no rest
+        if (step.kind === 'round') { afterRest(step.to); return; }
+        if (range[1] === exStates.length - 1) { setTimeout(() => setCompleteModal(true), 900); return; }
+        afterRest(range[1] + 1); return;
+      }
+
       if (allDone) {
         const isLastEx = exIdx === exStates.length - 1;
         if (ex.isCardio) {
@@ -2125,13 +2159,16 @@ function WorkoutSessionPageInner() {
         startRest(ex.restSeconds);
       }
     },
-    [exStates, startRest, stopRest],
+    [exStates, links, startRest, stopRest],
   );
 
   const skipRest = useCallback(() => {
     stopRest();
     clearTimeout(advanceTimerRef.current);
     advanceFnRef.current = null;
+    // In a superset, skipping the rest goes where the rest was heading.
+    const jump = supersetJumpRef.current;
+    if (jump) { supersetJumpRef.current = null; jump(); return; }
     // If all sets in current exercise done, advance to next
     if (currentEx) {
       const allDone = currentEx.sets.every((s) =>
@@ -2156,6 +2193,7 @@ function WorkoutSessionPageInner() {
     (exIdx: number, setIdx: number) => {
       stopRest();
       clearTimeout(advanceTimerRef.current);
+      supersetJumpRef.current = null;
 
       setExStates((prev) => {
         const next = [...prev];
@@ -2330,7 +2368,14 @@ function WorkoutSessionPageInner() {
     ? `Set ${lastDoneIdx + 1} complete${currentEx.isCardio || currentEx.isHiit ? '' : ` · ${lastDone.reps} reps · ${lastDone.weight}${weightUnit}`}`
     : undefined;
   const nextPendingIdx = currentEx ? currentEx.sets.findIndex((st) => st.status === 'pending' || st.status === 'active') : -1;
-  const restNextLabel = nextPendingIdx >= 0
+  // Supersets: which exercises are joined to this one, and whether the next can be joined.
+  const ssRange = supersetRange(links, currentExIdx, exStates.length);
+  const inSuperset = ssRange[1] > ssRange[0];
+  const nextEx = exStates[currentExIdx + 1];
+  const canLinkNext = !!nextEx && !currentEx.isCardio && !currentEx.isHiit && !nextEx.isCardio && !nextEx.isHiit;
+  const restNextLabel = inSuperset && restSeconds !== null
+    ? 'Superset round done. Rest, then the next round.'
+    : nextPendingIdx >= 0
     ? `Get ready for Set ${nextPendingIdx + 1}`
     : exStates[currentExIdx + 1] ? `Up next: ${exStates[currentExIdx + 1].name}` : 'Last set done. Great work.';
 
@@ -2441,6 +2486,22 @@ function WorkoutSessionPageInner() {
               </div>
               {currentEx.swappedFrom && (
                 <p className="text-[11px] text-text-tertiary mt-1">Swapped from {currentEx.swappedFrom} for today</p>
+              )}
+              {/* Superset: one set of each exercise back to back, rest after the last. */}
+              {inSuperset && (
+                <div data-testid="superset-bar" className="mt-2 rounded-xl border border-accent/40 bg-accent/10 px-3 py-2.5">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-accent">Superset · {currentExIdx - ssRange[0] + 1} of {ssRange[1] - ssRange[0] + 1}</p>
+                  <p className="text-xs text-white leading-snug mt-0.5">{exStates.slice(ssRange[0], ssRange[1] + 1).map((e) => e.name).join(' + ')}</p>
+                  <p className="text-[11px] text-text-secondary mt-0.5">One set of each, back to back. You rest after {exStates[ssRange[1]].name}.</p>
+                </div>
+              )}
+              {canLinkNext && (
+                <button type="button" data-testid="superset-toggle" onClick={() => setLinks((l) => toggleSuperset(l, currentExIdx))} aria-pressed={links.has(currentExIdx)}
+                  className="mt-2 w-full flex items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold text-text-secondary hover:text-white" style={{ backgroundColor: 'var(--card-glass-bg)', border: '1px solid var(--card-glass-border)' }}>
+                  <Link2 className="w-3.5 h-3.5 flex-shrink-0 text-accent" />
+                  <span className="flex-1 min-w-0 truncate">{links.has(currentExIdx) ? `Supersetted with ${nextEx.name}` : `Superset with next: ${nextEx.name}`}</span>
+                  <span className="flex-shrink-0 text-accent">{links.has(currentExIdx) ? 'Undo' : 'Link'}</span>
+                </button>
               )}
               {/* An area they asked us to protect. Marked, with a swap offered;
                   the choice stays theirs. */}
