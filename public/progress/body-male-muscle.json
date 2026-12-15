@@ -1,0 +1,24 @@
+{
+ "sex": "male",
+ "texture": 2048,
+ "surfaceTexels": 3018999,
+ "muscleTexels": 1962085,
+ "unlabelledMuscleTexels": 0,
+ "paintedFromViews": 1549663,
+ "filledFromSurface": 254362,
+ "regions": {
+  "chest": 156460,
+  "back": 201096,
+  "shoulders": 137059,
+  "biceps": 57719,
+  "triceps": 122780,
+  "forearms": 226104,
+  "traps": 121431,
+  "core": 75938,
+  "glutes": 158060,
+  "quads": 147204,
+  "hamstrings": 118794,
+  "calves": 355551,
+  "obliques": 83889
+ }
+}

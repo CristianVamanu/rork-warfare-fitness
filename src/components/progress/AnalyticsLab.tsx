@@ -26,7 +26,7 @@ import { Button } from '@/components/ui/Button';
 
 import TrendChart from '@/components/progress/TrendChart';
 import { Hud } from '@/components/progress/Hud';
-import { MuscleRecoveryCard, recoveryTone, MUSCLE_COLOR } from '@/components/progress/MuscleRecoveryCard';
+import { MuscleRecoveryCard, recoveryTone } from '@/components/progress/MuscleRecoveryCard';
 import { muscleStates, type LoggedWorkout, type Muscle } from '@/lib/muscleRecovery';
 import { BodyScan3D } from '@/components/progress/BodyScan3D';
 
@@ -210,9 +210,8 @@ export function AnalyticsLab() {
   const unit = lbs ? 'lb' : 'kg';
   const metricLabel = METRICS.find((m) => m.k === metric)!.label;
   const recovery = useMemo(() => muscleStates((workouts ?? []) as unknown as LoggedWorkout[]), [workouts]);
-  // Every muscle group has its own fixed colour; a muscle that is still recovering pulses, more strongly the more fatigued it is.
-  const heat = MUSCLE_COLOR;
-  const sore = Object.fromEntries(recovery.map((x) => [x.muscle, x.recovery >= 85 ? 0 : 1 - x.recovery / 100])) as Record<Muscle, number>;
+  // How fatigued each muscle is, 0 to 1: a muscle that is still recovering pulses on the scan (lib/muscleMap decides which regions may).
+  const fatigue = Object.fromEntries(recovery.map((x) => [x.muscle, x.recovery >= 85 ? 0 : 1 - x.recovery / 100])) as Record<Muscle, number>;
   const [picked, setPicked] = useState<Muscle | null>(null);
   const [flat, setFlat] = useState(false);
   const pickedState = picked ? recovery.find((x) => x.muscle === picked) ?? null : null;
@@ -228,7 +227,7 @@ export function AnalyticsLab() {
           {/* The 3D figure spins and can be tapped. The flat artwork stays as the fallback when 3D is unavailable. */}
           {!flat ? (
             <>
-              <BodyScan3D src={female ? '/progress/body-female.bin' : '/progress/body-male.bin'} heat={heat} sore={sore} selected={picked} onSelect={setPicked} onFail={() => setFlat(true)} />
+              <BodyScan3D src={female ? '/progress/body-female.bin' : '/progress/body-male.bin'} fatigue={fatigue} selected={picked} onSelect={setPicked} onFail={() => setFlat(true)} />
               <div className="absolute inset-x-2 bottom-2 pointer-events-none text-center">
                 {pickedState ? (
                   <div className="inline-block rounded-xl px-3 py-1.5 text-left" style={{ background: 'rgb(0 0 0 / 0.72)', border: `1px solid ${recoveryTone(pickedState.recovery)}` }}>
@@ -238,7 +237,7 @@ export function AnalyticsLab() {
                 ) : <p className="text-[10px] uppercase tracking-wider text-white/55">Drag to spin · tap a muscle</p>}
               </div>
             </>
-          ) : <HoloScan art={female ? 'scan-female' : 'scan-male'} heat={heat} />}
+          ) : <HoloScan art={female ? 'scan-female' : 'scan-male'} />}
         </Hud>
         <Hud className="h-[372px] p-3 flex flex-col">
           <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-text-secondary leading-snug">Body<br />composition</p>

@@ -1,0 +1,24 @@
+{
+ "sex": "female",
+ "texture": 2048,
+ "surfaceTexels": 2906824,
+ "muscleTexels": 1715302,
+ "unlabelledMuscleTexels": 0,
+ "paintedFromViews": 1337993,
+ "filledFromSurface": 226723,
+ "regions": {
+  "chest": 53007,
+  "back": 98986,
+  "shoulders": 104632,
+  "biceps": 66465,
+  "triceps": 77423,
+  "forearms": 201485,
+  "traps": 69040,
+  "core": 50753,
+  "glutes": 150586,
+  "quads": 268994,
+  "hamstrings": 195972,
+  "calves": 317943,
+  "obliques": 60016
+ }
+}
