@@ -8,7 +8,8 @@
  * The model is a compact file made from the member-facing figure (see
  * public/progress/body-*.bin): per vertex a position, a normal, a texture
  * coordinate, a muscle number and how strongly it belongs to that muscle,
- * plus two images beside it (skin colour and fine surface detail). It is drawn with plain
+ * plus three images beside it (skin colour, fine surface detail, and the
+ * muscle shapes drawn from the front and the back). It is drawn with plain
  * WebGL, so no 3D library is shipped. If WebGL or the file is unavailable,
  * `onFail` lets the caller fall back to the flat artwork.
  */
@@ -18,14 +19,14 @@ import { MUSCLES, type Muscle } from '@/lib/muscleRecovery';
 const VS = `
 attribute vec4 aPos; attribute vec4 aNrm; attribute vec2 aUv;
 uniform float uRot, uTilt, uAspect, uScale;
-varying vec3 vN, vP; varying vec2 vUv; varying float vId, vW;
+varying vec3 vN, vP, vM, vMN; varying vec2 vUv;
 void main() {
-  vec3 p = aPos.xyz * 0.5; vec3 n = aNrm.xyz;
+  vec3 p = aPos.xyz * 0.5; vec3 n = aNrm.xyz; vM = p; vMN = n;
   float c = cos(uRot), s = sin(uRot);
   p = vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c); n = vec3(n.x * c + n.z * s, n.y, -n.x * s + n.z * c);
   float ct = cos(uTilt), st = sin(uTilt);
   p = vec3(p.x, p.y * ct - p.z * st, p.y * st + p.z * ct); n = vec3(n.x, n.y * ct - n.z * st, n.y * st + n.z * ct);
-  vN = n; vP = p; vUv = aUv; vId = floor(aNrm.w * 127.0 + 0.5); vW = aPos.w;
+  vN = n; vP = p; vUv = aUv;
   float persp = 1.0 / (1.0 - p.z * 0.35);
   gl_Position = vec4(p.x * uScale / uAspect * persp, (p.y - 0.01) * uScale * persp, -p.z, 1.0);
 }`;
@@ -34,12 +35,18 @@ void main() {
 const FS = `
 #extension GL_OES_standard_derivatives : enable
 precision highp float;
-uniform sampler2D uBaseTex, uNrmTex;
+uniform sampler2D uBaseTex, uNrmTex, uMaskTex;
 uniform vec3 uAccent; uniform vec3 uHeat[13]; uniform float uUseHeat, uTime, uSel, uPick, uDeriv;
-varying vec3 vN, vP; varying vec2 vUv; varying float vId, vW;
+varying vec3 vN, vP, vM, vMN; varying vec2 vUv;
 float ggx(float nh, float r) { float a = r * r; float d = nh * nh * (a * a - 1.0) + 1.0; return a * a / (3.14159 * d * d); }
 void main() {
-  if (uPick > 0.5) { gl_FragColor = vec4(vId / 255.0, 0.0, 0.0, 1.0); return; }
+  // Which muscle this pixel belongs to: the shapes are drawn once from the front and once from
+  // the back (left and right half of the mask image) and laid onto the body from that side.
+  float back = step(vMN.z, 0.0);
+  vec4 mk = texture2D(uMaskTex, vec2((clamp((vM.x + 0.3) / 0.6, 0.0, 1.0) + back) * 0.5, 0.5 - vM.y));
+  float vId = floor(mk.r * 255.0 / 20.0 + 0.5);
+  float vW = mk.g * smoothstep(0.05, 0.3, abs(normalize(vMN).z));
+  if (uPick > 0.5) { gl_FragColor = vec4((vW > 0.3 ? vId : 0.0) / 255.0, 0.0, 0.0, 1.0); return; }
   vec3 ng = normalize(vN); vec3 n = ng;
   if (uDeriv > 0.5) {
     vec3 dp1 = dFdx(vP), dp2 = dFdy(vP); vec2 du1 = dFdx(vUv), du2 = dFdy(vUv);
@@ -61,15 +68,18 @@ void main() {
   float fres = pow(1.0 - max(dot(ng, V), 0.0), 3.5);
   vec3 c = diff + vec3(spec) + uAccent * (max(dot(ng, L3), 0.0) * 0.5 + fres * 0.3) * 0.55;      // rim light in the theme colour
   c = c / (c + vec3(0.62)) * 1.5;                                               // tone map
+  if (uUseHeat > 0.5) c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.7) * 0.8;
   if (uUseHeat > 0.5 && vId > 0.5) {
     vec3 h = uAccent; int id = int(vId + 0.5); for (int i = 1; i < 13; i++) if (i == id) h = uHeat[i];
-    // Recovery colour laid into the skin: the lit skin drives its brightness, so every cut
-    // still shows through. Skin only (cloth stays as it is), with a soft feathered edge.
+    // Each muscle is a clean shape: recovery colour laid into the skin (the lit skin drives its
+    // brightness, so every cut still shows), a bright line on its edge and a soft glow outside it.
     float lum = dot(c, vec3(0.3, 0.6, 0.1));
     float breathe = 0.95 + 0.05 * sin(uTime * 2.0 + vP.y * 8.0);
-    float inside = smoothstep(0.0, 0.6, vW) * sheen;
-    vec3 body = pow(h, vec3(1.35)) * (0.04 + lum * 1.42) * breathe;
-    c = mix(c, body, inside * 0.86) + h * fres * 0.7 * inside;
+    float fill = smoothstep(0.42, 0.58, vW);
+    float line = smoothstep(0.30, 0.48, vW) * (1.0 - smoothstep(0.52, 0.72, vW));
+    vec3 body = pow(h, vec3(1.3)) * (0.10 + lum * 1.35) * breathe;
+    c = mix(c, body, fill * 0.84);
+    c += mix(h, vec3(1.0), 0.45) * line * 0.85 + h * smoothstep(0.02, 0.4, vW) * (1.0 - fill) * 0.22 + h * fres * 0.5 * fill;
   }
   float sel = (uSel > 0.5 && abs(vId - uSel) < 0.5) ? vW : 0.0;
   c += vec3(1.0) * sel * (0.16 + 0.08 * sin(uTime * 5.0));
@@ -101,17 +111,22 @@ export function BodyScan3D({ src, heat, selected, onSelect, onFail }: {
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { live.current.onFail(); return; }
     gl.useProgram(pr);
     const U = (n: string) => gl.getUniformLocation(pr, n);
-    const tex = (url: string, unit: number, fallback: number[]) => {
+    const tex = (url: string, unit: number, fallback: number[], mip = true) => {
       const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(fallback));
       const im = new Image(); im.decoding = 'async';
-      im.onload = () => { if (dead) return; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); loaded++; };
+      im.onload = () => { if (dead) return; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, im); 
+        if (mip) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
+        else { gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); }
+        loaded++;
+      };
       im.src = url;
     };
     const accent = () => { const v = getComputedStyle(cv).getPropertyValue('--accent-rgb').trim().split(/[\s,]+/).map(Number); return v.length >= 3 && v.every(Number.isFinite) ? [v[0] / 255, v[1] / 255, v[2] / 255] : [1, 0.55, 0.1]; };
 
     tex(src.replace('.bin', '-base.webp'), 0, [150, 120, 105, 255]); tex(src.replace('.bin', '-nrm.webp'), 1, [128, 128, 255, 255]);
-    gl.uniform1i(U('uBaseTex'), 0); gl.uniform1i(U('uNrmTex'), 1);
+    tex(src.replace('.bin', '-mask.png'), 2, [0, 0, 0, 255], false);
+    gl.uniform1i(U('uBaseTex'), 0); gl.uniform1i(U('uNrmTex'), 1); gl.uniform1i(U('uMaskTex'), 2);
     fetch(src).then((r) => { if (!r.ok) throw new Error(); return r.arrayBuffer(); }).then((buf) => {
       if (dead) return;
       const [nv, nt] = new Uint32Array(buf, 0, 2);
@@ -149,7 +164,7 @@ export function BodyScan3D({ src, heat, selected, onSelect, onFail }: {
     };
     const loop = () => {
       if (dead) return;
-      if (ready && loaded >= 2 && !document.hidden) {
+      if (ready && loaded >= 3 && !document.hidden) {
         if (!dragging) { rot += vel; vel *= 0.94; if (!still && Math.abs(vel) < 0.0005 && performance.now() - touched > 2500) rot += 0.004; }
         draw(false);
       }
