@@ -40,7 +40,10 @@ async function api(method: 'POST' | 'DELETE', path: string, body?: unknown) {
 /** Build (or edit) your own program: a weekly plan that repeats for the chosen number of weeks. */
 export default function BuildProgramPage() {
   const router = useRouter();
-  const editId = useSearchParams().get('id');
+  const params = useSearchParams();
+  const editId = params.get('id');
+  // From Progress: the muscles that are ready to train, so the exercise picker opens on them.
+  const focus = useMemo(() => (params.get('focus') ?? '').split(',').map((m) => m.trim().toLowerCase()).filter((m) => /^[a-z]{3,12}$/.test(m)).slice(0, 3), [params]);
   const { user, profile } = useAuth();
   // A new program starts with the AI's questions; editing one goes straight to the week.
   // ask (screens 1-4) → review (screen 5) → saved. "edit" is the full editor,
@@ -320,6 +323,7 @@ export default function BuildProgramPage() {
         dayName={pickFor === null ? '' : DAY_NAMES[pickFor]}
         onAdd={pickExercise}
         onClose={() => setPickFor(null)}
+        focus={focus}
       />
 
       {preview && <ProgramPreview name={name} weeks={weeks} week={week} demos={demos} onDemo={setDemo} onClose={() => setPreview(false)} />}

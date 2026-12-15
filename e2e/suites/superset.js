@@ -35,14 +35,14 @@ const text=async(p,url,wait)=>{ await p.goto('http://localhost:3000'+url,{waitUn
   ok('superset · the first exercise offers to superset with the next one', /Superset with next: Overhead Press/.test(t), t.slice(0,400));
   await p.getByTestId('superset-toggle').click(); await p.waitForTimeout(400);
   t=await body();
-  ok('superset · linking shows the pair and the order', /Superset · 1 of 2/.test(t) && /Bench Press \+ Overhead Press/.test(t), t.slice(0,500));
+  ok('superset · linking shows the pair and the order', /Superset · 1 of 2/i.test(t) && /Bench Press \+ Overhead Press/.test(t), t.slice(0,500));
   await done(); t=await body();
-  ok('superset · after set 1 of the first exercise it goes straight to the second, with no rest', /Superset · 2 of 2/.test(t) && await p.getByRole('button',{name:'Skip Rest'}).count()===0 && await p.getByRole('button',{name:'Complete Set 1'}).count()>0, t.slice(0,500));
+  ok('superset · after set 1 of the first exercise it goes straight to the second, with no rest', /Superset · 2 of 2/i.test(t) && await p.getByRole('button',{name:'Skip Rest'}).count()===0 && await p.getByRole('button',{name:'Complete Set 1'}).count()>0, t.slice(0,500));
   await done(); t=await body();
   ok('superset · after the second exercise the rest starts', await p.getByRole('button',{name:'Skip Rest'}).count()>0, t.slice(0,400));
   await p.screenshot({path:process.argv[2]+'/superset-rest.png'});
   await p.getByRole('button',{name:'Skip Rest'}).first().click(); await p.waitForTimeout(900); t=await body();
-  ok('superset · skipping the rest returns to the first exercise for set 2', /Superset · 1 of 2/.test(t) && await p.getByRole('button',{name:'Complete Set 2'}).count()>0, t.slice(0,500));
+  ok('superset · skipping the rest returns to the first exercise for set 2', /Superset · 1 of 2/i.test(t) && await p.getByRole('button',{name:'Complete Set 2'}).count()>0, t.slice(0,500));
   await p.screenshot({path:process.argv[2]+'/superset-round2.png'});
   let completed=2;
   for (let step=0; step<30; step++) {

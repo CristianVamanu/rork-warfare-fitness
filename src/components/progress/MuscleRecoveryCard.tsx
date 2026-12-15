@@ -61,7 +61,10 @@ export function MuscleRecoveryCard({ states }: { states: MuscleState[] }) {
             <span key={s.muscle} className="px-3 py-1.5 rounded-full text-sm font-bold text-white border" style={{ borderColor: FRESH, background: 'rgb(52 201 138 / .12)' }}>{s.label}</span>
           )) : <span className="text-sm text-text-secondary">Everything is still recovering. A rest day or light cardio fits today.</span>}
         </div>
-        <Link href="/training" className="mt-3 inline-flex items-center gap-1.5 text-sm font-bold text-accent">Go to training <ArrowRight className="w-4 h-4" /></Link>
+        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5">
+          <Link href="/training" className="inline-flex items-center gap-1.5 text-sm font-bold text-accent">Go to training <ArrowRight className="w-4 h-4" /></Link>
+          {ready.length > 0 && <Link href={`/training/build?focus=${ready.map((r) => r.muscle).join(',')}`} className="inline-flex items-center gap-1.5 text-sm font-bold text-accent">Build a workout for these <ArrowRight className="w-4 h-4" /></Link>}
+        </div>
       </div>
 
       {/* Sets per muscle, last 7 days */}
@@ -89,7 +92,7 @@ export function MuscleRecoveryCard({ states }: { states: MuscleState[] }) {
           </li>))}
       </ul>
       <p className="text-[11px] text-text-tertiary mt-3 leading-snug">
-        The body scan above shows the front of the body; back, triceps, glutes and hamstrings are in this list. Recovery is an estimate from the sets you logged in the last few days, not a measurement. A set counts fully for the main muscle and as half for the ones helping.
+        Recovery is an estimate from the sets you logged in the last few days, not a measurement. A set counts fully for the main muscle and as half for the ones helping.
         {!trained && ' Log a workout and this will update.'}
       </p>
     </Hud>
