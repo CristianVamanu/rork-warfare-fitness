@@ -10,7 +10,8 @@
  * public/progress/body-*.bin): per vertex a position, a normal, a texture
  * coordinate, a muscle number and how strongly it belongs to that muscle,
  * plus four images beside it: skin colour, fine surface detail, the muscle
- * painting seen from the front and the back, and each muscle's number. It is drawn with plain
+ * painting seen from the front and the back and from the side, and each
+ * muscle's number for both. It is drawn with plain
  * WebGL, so no 3D library is shipped. If WebGL or the file is unavailable,
  * `onFail` lets the caller fall back to the flat artwork.
  */
@@ -36,7 +37,7 @@ void main() {
 const FS = `
 #extension GL_OES_standard_derivatives : enable
 precision highp float;
-uniform sampler2D uBaseTex, uNrmTex, uArtTex, uIdTex;
+uniform sampler2D uBaseTex, uNrmTex, uArtTex, uIdTex, uSideArtTex, uSideIdTex; uniform vec2 uSide;
 uniform vec3 uAccent; uniform vec3 uHeat[13]; uniform float uSore[13]; uniform float uUseHeat, uTime, uSel, uPick, uDeriv;
 varying vec3 vN, vP, vM, vMN; varying vec2 vUv;
 float ggx(float nh, float r) { float a = r * r; float d = nh * nh * (a * a - 1.0) + 1.0; return a * a / (3.14159 * d * d); }
@@ -49,6 +50,17 @@ void main() {
   vec3 art = texture2D(uArtTex, auv).rgb;
   float vId = floor(texture2D(uIdTex, (floor(auv * vec2(2400.0, 2000.0)) + 0.5) / vec2(2400.0, 2000.0)).r * 255.0 / 20.0 + 0.5);
   float vW = art.b * smoothstep(0.0, 0.06, abs(nz));
+  // Arms and legs seen from the side use a third painting made from the side, so the outer
+  // arm and outer leg are not the stretched edge of the front and back ones.
+  float limb = max(step(uSide.x, abs(vM.x)), step(vM.y + 0.5, uSide.y));
+  float ws = smoothstep(0.5, 0.78, abs(normalize(vMN).x)) * limb;
+  if (ws > 0.0) {
+    vec2 suv = vec2(clamp((vM.z + 0.15) / 0.3, 0.0, 1.0), 0.5 - vM.y);
+    vec3 sa = texture2D(uSideArtTex, suv).rgb;
+    float sid = floor(texture2D(uSideIdTex, (floor(suv * vec2(600.0, 2000.0)) + 0.5) / vec2(600.0, 2000.0)).r * 255.0 / 20.0 + 0.5);
+    if (ws > 0.5) vId = sid;
+    vW = mix(vW, sa.b, ws); art = mix(art, sa, ws);
+  }
   if (uPick > 0.5) { gl_FragColor = vec4((vW > 0.3 ? vId : 0.0) / 255.0, 0.0, 0.0, 1.0); return; }
   vec3 ng = normalize(vN); vec3 n = ng;
   if (uDeriv > 0.5) {
@@ -128,7 +140,10 @@ export function BodyScan3D({ src, heat, sore, selected, onSelect, onFail }: {
 
     tex(src.replace('.bin', '-base.webp'), 0, [150, 120, 105, 255]); tex(src.replace('.bin', '-nrm.webp'), 1, [128, 128, 255, 255]);
     tex(src.replace('.bin', '-art.webp'), 2, [0, 0, 0, 255], false); tex(src.replace('.bin', '-ids.png'), 3, [0, 0, 0, 255], false);
-    gl.uniform1i(U('uBaseTex'), 0); gl.uniform1i(U('uNrmTex'), 1); gl.uniform1i(U('uArtTex'), 2); gl.uniform1i(U('uIdTex'), 3);
+    tex(src.replace('.bin', '-side-art.webp'), 4, [0, 0, 0, 255], false); tex(src.replace('.bin', '-side-ids.png'), 5, [0, 0, 0, 255], false);
+    gl.uniform1i(U('uBaseTex'), 0); gl.uniform1i(U('uNrmTex'), 1); gl.uniform1i(U('uArtTex'), 2); gl.uniform1i(U('uIdTex'), 3); gl.uniform1i(U('uSideArtTex'), 4); gl.uniform1i(U('uSideIdTex'), 5);
+    // Where the arms start (distance from the centre line) and where the legs start (height), per figure.
+    gl.uniform2fv(U('uSide'), src.includes('female') ? [0.108, 0.455] : [0.125, 0.40]);
     fetch(src).then((r) => { if (!r.ok) throw new Error(); return r.arrayBuffer(); }).then((buf) => {
       if (dead) return;
       const [nv, nt] = new Uint32Array(buf, 0, 2);
@@ -167,7 +182,7 @@ export function BodyScan3D({ src, heat, sore, selected, onSelect, onFail }: {
     };
     const loop = () => {
       if (dead) return;
-      if (ready && loaded >= 4 && !document.hidden) {
+      if (ready && loaded >= 6 && !document.hidden) {
         if (!dragging) { rot += vel; vel *= 0.94; if (!still && Math.abs(vel) < 0.0005 && performance.now() - touched > 2500) rot += 0.004; }
         draw(false);
       }
