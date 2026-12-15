@@ -6,7 +6,7 @@ import './globals.css';
 import { AppLinkOpen } from '@/components/app/AppLinkOpen';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
-import { themeBootstrapScript } from '@/lib/theme';
+import { themeBootstrapScript, splashBootstrapScript } from '@/lib/theme';
 import { getSystemConfig } from '@/lib/firestore';
 import { staleCache } from '@/lib/staleCache';
 import { ServiceWorkerUpdater } from '@/components/ui/ServiceWorkerUpdater';
@@ -154,7 +154,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             has the final say once it runs (lib/theme). Nonce'd for the CSP. */}
         <script
           nonce={nonce}
-          dangerouslySetInnerHTML={{ __html: themeBootstrapScript() }}
+          dangerouslySetInnerHTML={{ __html: themeBootstrapScript() + splashBootstrapScript() }}
         />
         {/* Open the connection to Firebase Storage (exercise demo videos,
             uploaded images) as early as possible, so the TLS/DNS handshake

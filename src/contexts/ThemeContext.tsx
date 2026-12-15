@@ -5,7 +5,7 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { getMembershipConfig } from '@/lib/firestore';
 import { useAuth } from '@/contexts/AuthContext';
-import { resolveTheme, type Theme } from '@/lib/theme';
+import { resolveTheme, type Theme, applySplashColours } from '@/lib/theme';
 import { DEFAULT_THEME, normalizeTheme, themeById, type ThemeId } from '@/lib/themes';
 
 /**
@@ -57,6 +57,7 @@ function applyTheme(t: ThemeId) {
   const d = document.documentElement;
   d.setAttribute('data-theme', t);
   d.classList.toggle('light', themeById(t).mode === 'light');
+  applySplashColours(t); // the loading screen follows the same theme
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {

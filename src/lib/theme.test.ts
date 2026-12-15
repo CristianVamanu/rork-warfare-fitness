@@ -81,3 +81,28 @@ describe('stored values', () => {
     expect(normalizeTheme('nope')).toBeNull();
   });
 });
+
+describe('loading screen colours', () => {
+  it('gives a dark theme its dark background and a light theme its light one', async () => {
+    const { splashColours, splashBootstrapScript } = await import('./theme');
+    expect(splashColours('obsidian').bg).toBe('#0A0A0A');
+    expect(splashColours('signature').bg).toBe('#FFF9ED');
+    expect(splashColours('neon').accentRgb).toBe('22 139 255');
+    const s = splashBootstrapScript();
+    expect(s).toContain("--wf-splash-bg");
+    expect(() => new Function('localStorage', 'location', 'document', s)).not.toThrow();
+  });
+  it('sets the stored theme on <html> for a signed-in member, and nothing on the sign-in pages', async () => {
+    const { splashBootstrapScript } = await import('./theme');
+    const run = (path: string, theme: string | null) => {
+      const set: Record<string, string> = {};
+      new Function('localStorage', 'location', 'document', splashBootstrapScript())(
+        { getItem: (k: string) => (k === 'wf:session' ? '1' : theme) }, { pathname: path }, { documentElement: { style: { setProperty: (k: string, v: string) => { set[k] = v; } } } });
+      return set;
+    };
+    expect(run('/', 'obsidian')['--wf-splash-bg']).toBe('#0A0A0A');
+    expect(run('/dashboard', 'dark')['--wf-splash-bg']).toBe('#0A0A0A');
+    expect(run('/', null)['--wf-splash-bg']).toBe('#FFF9ED');
+    expect(run('/login', 'obsidian')['--wf-splash-bg']).toBeUndefined();
+  });
+});

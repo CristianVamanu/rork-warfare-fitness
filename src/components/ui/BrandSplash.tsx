@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { BrandVideo } from './BrandVideo';
 
@@ -59,6 +59,10 @@ export function BrandSplash({ label = 'Loading', gated = false }: { label?: stri
   const ceiling = useRef(AFTER_HYDRATE);
   ceiling.current = !loading && user ? AFTER_REDIRECT : !loading ? AFTER_AUTH : AFTER_HYDRATE;
 
+  // The phone's status bar takes the screen's colour. Read after mount so the server HTML stays the same for everyone.
+  const [statusColour, setStatusColour] = useState('#FFF9EE');
+  useEffect(() => { const c = getComputedStyle(document.documentElement).getPropertyValue('--wf-splash-bg').trim(); if (c) setStatusColour(c); }, []);
+
   useEffect(() => {
     // A gated splash that CSS is hiding (a stranger on the landing) has
     // nothing to report and should not tick in the background.
@@ -94,13 +98,13 @@ export function BrandSplash({ label = 'Loading', gated = false }: { label?: stri
   return (
     <div
       {...(gated ? { 'data-brand-splash': '' } : {})}
-      data-status-colour="#FFF9EE"
+      data-status-colour={statusColour}
       className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden"
-      // The light theme's cream, always: the same ground as the intro, the
-      // sign-in pages and the quiz, so opening the app is one look from the
-      // first screen. Fixed colours, not theme variables: this is on screen
-      // before the member's theme is known.
-      style={{ background: '#FFF9EE', ['--accent' as string]: '#F5A623', ['--accent-rgb' as string]: '245 166 35' }}
+      // The member's own theme, written on <html> before first paint by the
+      // layout's script (see lib/theme splashBootstrapScript). Signed-out
+      // visitors and the sign-in pages have none, and get the cream that the
+      // intro and the quiz use.
+      style={{ background: 'var(--wf-splash-bg, #FFF9EE)', ['--accent' as string]: 'var(--wf-splash-accent, #F5A623)', ['--accent-rgb' as string]: 'var(--wf-splash-accent-rgb, 245 166 35)' }}
     >
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
         <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[440px] h-[440px] rounded-full bg-accent/[0.12] blur-3xl" />
@@ -114,7 +118,7 @@ export function BrandSplash({ label = 'Loading', gated = false }: { label?: stri
       <div
         ref={track}
         className="relative mt-7 w-52 h-[4px] rounded-full overflow-hidden"
-        style={{ background: 'rgba(43,27,18,0.10)' }}
+        style={{ background: 'var(--wf-splash-track, rgba(43,27,18,0.10))' }}
         role="progressbar"
         aria-label={label}
         aria-valuemin={0}

@@ -96,3 +96,32 @@ export function themeBootstrapScript(): string {
     "var d=document.documentElement;d.setAttribute('data-theme',t);if(L.indexOf(t)>=0)d.classList.add('light');break}}}}catch(e){}"
   );
 }
+
+/** The loading screen's colours for a theme: its background, its accent and a faint track for the progress line. */
+export function splashColours(id: ThemeId): { bg: string; accent: string; accentRgb: string; track: string } {
+  const t = THEMES.find((x) => x.id === id) ?? THEMES[0];
+  const n = parseInt(t.swatch[2].slice(1), 16);
+  return { bg: t.swatch[0], accent: t.swatch[2], accentRgb: `${n >> 16} ${(n >> 8) & 255} ${n & 255}`, track: t.mode === 'light' ? 'rgba(43,27,18,0.10)' : 'rgba(255,255,255,0.14)' };
+}
+
+/** Write them on <html>, where the loading screen reads them. Called whenever the theme is applied. */
+export function applySplashColours(id: ThemeId): void {
+  const c = splashColours(id), st = document.documentElement.style;
+  st.setProperty('--wf-splash-bg', c.bg); st.setProperty('--wf-splash-accent', c.accent);
+  st.setProperty('--wf-splash-accent-rgb', c.accentRgb); st.setProperty('--wf-splash-track', c.track);
+}
+
+/**
+ * Inline script for the root layout: gives the loading screen the member's
+ * theme before first paint, on every path (the theme itself is only applied
+ * inside the app shell). Signed-out visitors and the sign-in pages get
+ * nothing, so their loading screen keeps the cream default.
+ */
+export function splashBootstrapScript(): string {
+  const table = JSON.stringify(Object.fromEntries(THEMES.map((t) => { const c = splashColours(t.id); return [t.id, [c.bg, c.accent, c.accentRgb, c.track]]; })));
+  return (
+    "try{if(localStorage.getItem('wf:session')==='1'&&!/^\\/(welcome|onboarding|login|register|forgot-password|auth)(\\/|$)/.test(location.pathname)){" +
+    `var T=${table},t=localStorage.getItem('theme');t=t==='light'?'signature':t==='dark'?'obsidian':T[t]?t:'${DEFAULT_THEME}';` +
+    "var c=T[t],s=document.documentElement.style;s.setProperty('--wf-splash-bg',c[0]);s.setProperty('--wf-splash-accent',c[1]);s.setProperty('--wf-splash-accent-rgb',c[2]);s.setProperty('--wf-splash-track',c[3])}}catch(e){}"
+  );
+}
