@@ -27,16 +27,14 @@ export function MuscleRecoveryCard({ states }: { states: MuscleState[] }) {
 
   return (
     <Hud className="p-4 sm:p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-[11px] uppercase tracking-[.18em] font-bold text-accent">Muscle recovery</p>
-          <p className="text-lg font-black text-white leading-tight mt-0.5">{trained ? 'How recovered you are' : 'Everything is fresh'}</p>
-        </div>
-        <div className="flex items-center gap-2.5 text-[10px] text-text-secondary shrink-0 pt-1">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[11px] uppercase tracking-[.18em] font-bold text-accent whitespace-nowrap">Muscle recovery</p>
+        <div className="flex items-center gap-2.5 text-[10px] text-text-secondary shrink-0">
           {[[FRESH, 'Fresh'], [RECOVERING, 'Recovering'], [FATIGUED, 'Fatigued']].map(([c, l]) => (
             <span key={l} className="flex items-center gap-1"><span className="w-2 h-2 rounded-full" style={{ background: c }} />{l}</span>))}
         </div>
       </div>
+      <p className="text-lg font-black text-white leading-tight mt-1 whitespace-nowrap">{trained ? 'Your muscle recovery' : 'Everything is fresh'}</p>
 
       {/* The member's plan decides what to train; this card only reports recovery, so the link just opens training. */}
       <Link href="/training" className="mt-4 flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-black text-black" style={{ background: 'var(--accent)' }}>Start a workout <ArrowRight className="w-4 h-4" /></Link>
@@ -65,8 +63,11 @@ export function MuscleRecoveryCard({ states }: { states: MuscleState[] }) {
               </div>)}
           </li>))}
       </ul>
-      <p className="text-[11px] text-text-tertiary mt-3 leading-snug">
-        Recovery is an estimate from the sets you logged in the last few days, not a measurement. A set counts fully for the main muscle and as half for the ones helping.
+      <p data-testid="recovery-disclaimer" className="text-[10px] text-text-tertiary mt-3 leading-snug">
+        How this is worked out: it is an estimate from the sets you logged in the last 7 days, not a measurement of your body. Each exercise is matched to its muscles
+        by name; a set counts fully for the main muscle and as half for the ones helping. About 10 sets counts as fully fatigued, and a muscle is then treated as
+        recovering steadily over 48 hours (72 hours for chest, back, quads, hamstrings and glutes). These are general rules of thumb, not figures from a study, and
+        they do not know your sleep, food, stress or soreness. Use it as a guide alongside how you feel; it is not medical advice.
         {!trained && ' Log a workout and this will update.'}
       </p>
     </Hud>
