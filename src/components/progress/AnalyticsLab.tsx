@@ -28,6 +28,7 @@ import TrendChart from '@/components/progress/TrendChart';
 import { Hud } from '@/components/progress/Hud';
 import { MuscleRecoveryCard, recoveryTone } from '@/components/progress/MuscleRecoveryCard';
 import { muscleStates, type LoggedWorkout, type Muscle } from '@/lib/muscleRecovery';
+import { BodyScan3D } from '@/components/progress/BodyScan3D';
 
 const GLOW: React.CSSProperties = { border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' };
 // `load`: how many recent workouts each view needs. Only the month is loaded until a longer view is opened.
@@ -211,6 +212,9 @@ export function AnalyticsLab() {
   const recovery = useMemo(() => muscleStates((workouts ?? []) as unknown as LoggedWorkout[]), [workouts]);
   // Colour the scan only once something was trained this week; before that it keeps the theme colour.
   const heat = recovery.some((x) => x.lastTrainedHours !== null) ? Object.fromEntries(recovery.map((x) => [x.muscle, recoveryTone(x.recovery)])) as Record<Muscle, string> : null;
+  const [picked, setPicked] = useState<Muscle | null>(null);
+  const [flat, setFlat] = useState(false);
+  const pickedState = picked ? recovery.find((x) => x.muscle === picked) ?? null : null;
   const female = ((profile as { sex?: string } | null)?.sex ?? profile?.onboarding?.sex) === 'female';
   const fatDelta = fatLog.length >= 2 ? Math.round((fatLog[fatLog.length - 1].v - fatLog[0].v) * 10) / 10 : null;
   return (
@@ -220,7 +224,20 @@ export function AnalyticsLab() {
         <Hud dark className="h-[372px]">
           <div aria-hidden className="absolute inset-0 wf-hud-grid" />
           <div aria-hidden className="absolute left-1/2 top-[46%] w-[76%] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ backgroundColor: 'var(--accent)', opacity: 0.14, filter: 'blur(40px)' }} />
-          <HoloScan art={female ? 'scan-female' : 'scan-male'} heat={heat} />
+          {/* The 3D figure spins and can be tapped. The flat artwork stays for the female figure (no model yet) and when 3D is unavailable. */}
+          {!female && !flat ? (
+            <>
+              <BodyScan3D src="/progress/body-male.bin" heat={heat} selected={picked} onSelect={setPicked} onFail={() => setFlat(true)} />
+              <div className="absolute inset-x-2 bottom-2 pointer-events-none text-center">
+                {pickedState ? (
+                  <div className="inline-block rounded-xl px-3 py-1.5 text-left" style={{ background: 'rgb(0 0 0 / 0.72)', border: `1px solid ${recoveryTone(pickedState.recovery)}` }}>
+                    <p className="text-[13px] font-black text-white leading-tight">{pickedState.label} <span style={{ color: recoveryTone(pickedState.recovery) }}>{pickedState.recovery}%</span></p>
+                    <p className="text-[10px] text-white/75 leading-tight mt-0.5">{pickedState.weeklySets} sets this week · {pickedState.freshInHours === 0 ? 'ready now' : `fresh in about ${pickedState.freshInHours < 24 ? `${pickedState.freshInHours} h` : `${Math.round(pickedState.freshInHours / 24)} d`}`}</p>
+                  </div>
+                ) : <p className="text-[10px] uppercase tracking-wider text-white/55">Drag to spin · tap a muscle</p>}
+              </div>
+            </>
+          ) : <HoloScan art={female ? 'scan-female' : 'scan-male'} heat={heat} />}
         </Hud>
         <Hud className="h-[372px] p-3 flex flex-col">
           <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-text-secondary leading-snug">Body<br />composition</p>
