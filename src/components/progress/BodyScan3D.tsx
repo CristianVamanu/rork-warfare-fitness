@@ -91,7 +91,8 @@ void main() {
     // A muscle that is still recovering pulses: the more fatigued, the stronger the pulse.
     float breathe = 1.0 + sore * (0.10 + 0.22 * sin(uTime * 3.2));
     vec3 hc = pow(h, vec3(1.25));
-    vec3 paint = art.r * mix(mix(hc, vec3(1.0, 0.94, 0.9), 0.5), hc, smoothstep(0.05, 0.42, art.g)) * light * breathe;
+    // Solid colour everywhere inside a muscle; only a small lift where the painting has a highlight.
+    vec3 paint = art.r * mix(mix(hc, vec3(1.0), 0.16), hc, smoothstep(0.05, 0.42, art.g)) * light * breathe;
     paint += hc * fres * (0.35 + sore * 0.5);
     if (h.r >= 0.0) c = mix(c, paint, vW);
   }
