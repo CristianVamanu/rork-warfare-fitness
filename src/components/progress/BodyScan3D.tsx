@@ -8,8 +8,8 @@
  * The model is a compact file made from the member-facing figure (see
  * public/progress/body-*.bin): per vertex a position, a normal, a texture
  * coordinate, a muscle number and how strongly it belongs to that muscle,
- * plus three images beside it (skin colour, fine surface detail, and the
- * muscle shapes drawn from the front and the back). It is drawn with plain
+ * plus four images beside it: skin colour, fine surface detail, the muscle
+ * painting seen from the front and the back, and each muscle's number. It is drawn with plain
  * WebGL, so no 3D library is shipped. If WebGL or the file is unavailable,
  * `onFail` lets the caller fall back to the flat artwork.
  */
@@ -35,17 +35,19 @@ void main() {
 const FS = `
 #extension GL_OES_standard_derivatives : enable
 precision highp float;
-uniform sampler2D uBaseTex, uNrmTex, uMaskTex;
+uniform sampler2D uBaseTex, uNrmTex, uArtTex, uIdTex;
 uniform vec3 uAccent; uniform vec3 uHeat[13]; uniform float uUseHeat, uTime, uSel, uPick, uDeriv;
 varying vec3 vN, vP, vM, vMN; varying vec2 vUv;
 float ggx(float nh, float r) { float a = r * r; float d = nh * nh * (a * a - 1.0) + 1.0; return a * a / (3.14159 * d * d); }
 void main() {
-  // Which muscle this pixel belongs to: the shapes are drawn once from the front and once from
-  // the back (left and right half of the mask image) and laid onto the body from that side.
-  float back = step(vMN.z, 0.0);
-  vec4 mk = texture2D(uMaskTex, vec2((clamp((vM.x + 0.3) / 0.6, 0.0, 1.0) + back) * 0.5, 0.5 - vM.y));
-  float vId = floor(mk.r * 255.0 / 20.0 + 0.5);
-  float vW = mk.g * smoothstep(0.05, 0.3, abs(normalize(vMN).z));
+  // The muscle painting: drawn once from the front and once from the back (left and right half
+  // of the image) and laid onto the body from whichever side this surface faces.
+  // art = brightness, colour strength, coverage; the second image holds each muscle's number.
+  float nz = normalize(vMN).z; float back = step(nz, 0.0);
+  vec2 auv = vec2((clamp((vM.x + 0.3) / 0.6, 0.0, 1.0) + back) * 0.5, 0.5 - vM.y);
+  vec3 art = texture2D(uArtTex, auv).rgb;
+  float vId = floor(texture2D(uIdTex, (floor(auv * vec2(2400.0, 2000.0)) + 0.5) / vec2(2400.0, 2000.0)).r * 255.0 / 20.0 + 0.5);
+  float vW = art.b * smoothstep(0.0, 0.06, abs(nz));
   if (uPick > 0.5) { gl_FragColor = vec4((vW > 0.3 ? vId : 0.0) / 255.0, 0.0, 0.0, 1.0); return; }
   vec3 ng = normalize(vN); vec3 n = ng;
   if (uDeriv > 0.5) {
@@ -68,18 +70,16 @@ void main() {
   float fres = pow(1.0 - max(dot(ng, V), 0.0), 3.5);
   vec3 c = diff + vec3(spec) + uAccent * (max(dot(ng, L3), 0.0) * 0.5 + fres * 0.3) * 0.55;      // rim light in the theme colour
   c = c / (c + vec3(0.62)) * 1.5;                                               // tone map
-  if (uUseHeat > 0.5) c = mix(vec3(dot(c, vec3(0.3, 0.6, 0.1))), c, 0.7) * 0.8;
   if (uUseHeat > 0.5 && vId > 0.5) {
     vec3 h = uAccent; int id = int(vId + 0.5); for (int i = 1; i < 13; i++) if (i == id) h = uHeat[i];
-    // Each muscle is a clean shape: recovery colour laid into the skin (the lit skin drives its
-    // brightness, so every cut still shows), a bright line on its edge and a soft glow outside it.
-    float lum = dot(c, vec3(0.3, 0.6, 0.1));
-    float breathe = 0.95 + 0.05 * sin(uTime * 2.0 + vP.y * 8.0);
-    float fill = smoothstep(0.42, 0.58, vW);
-    float line = smoothstep(0.30, 0.48, vW) * (1.0 - smoothstep(0.52, 0.72, vW));
-    vec3 body = pow(h, vec3(1.3)) * (0.10 + lum * 1.35) * breathe;
-    c = mix(c, body, fill * 0.84);
-    c += mix(h, vec3(1.0), 0.45) * line * 0.85 + h * smoothstep(0.02, 0.4, vW) * (1.0 - fill) * 0.22 + h * fres * 0.5 * fill;
+    // Recolour the painting with this muscle's recovery colour. Its own shading, fibres and
+    // highlights are kept; the scene lights add a little so it still reads as 3D when turned.
+    float light = 0.50 + 0.42 * d1 + 0.10 * d2;
+    float breathe = 0.96 + 0.04 * sin(uTime * 2.0 + vP.y * 8.0);
+    vec3 hc = pow(h, vec3(1.25));
+    vec3 paint = art.r * mix(mix(hc, vec3(1.0, 0.94, 0.9), 0.5), hc, smoothstep(0.05, 0.42, art.g)) * light * breathe;
+    paint += hc * fres * 0.35;
+    c = mix(c, paint, vW);
   }
   float sel = (uSel > 0.5 && abs(vId - uSel) < 0.5) ? vW : 0.0;
   c += vec3(1.0) * sel * (0.16 + 0.08 * sin(uTime * 5.0));
@@ -125,8 +125,8 @@ export function BodyScan3D({ src, heat, selected, onSelect, onFail }: {
     const accent = () => { const v = getComputedStyle(cv).getPropertyValue('--accent-rgb').trim().split(/[\s,]+/).map(Number); return v.length >= 3 && v.every(Number.isFinite) ? [v[0] / 255, v[1] / 255, v[2] / 255] : [1, 0.55, 0.1]; };
 
     tex(src.replace('.bin', '-base.webp'), 0, [150, 120, 105, 255]); tex(src.replace('.bin', '-nrm.webp'), 1, [128, 128, 255, 255]);
-    tex(src.replace('.bin', '-mask.png'), 2, [0, 0, 0, 255], false);
-    gl.uniform1i(U('uBaseTex'), 0); gl.uniform1i(U('uNrmTex'), 1); gl.uniform1i(U('uMaskTex'), 2);
+    tex(src.replace('.bin', '-art.webp'), 2, [0, 0, 0, 255], false); tex(src.replace('.bin', '-ids.png'), 3, [0, 0, 0, 255], false);
+    gl.uniform1i(U('uBaseTex'), 0); gl.uniform1i(U('uNrmTex'), 1); gl.uniform1i(U('uArtTex'), 2); gl.uniform1i(U('uIdTex'), 3);
     fetch(src).then((r) => { if (!r.ok) throw new Error(); return r.arrayBuffer(); }).then((buf) => {
       if (dead) return;
       const [nv, nt] = new Uint32Array(buf, 0, 2);
@@ -164,7 +164,7 @@ export function BodyScan3D({ src, heat, selected, onSelect, onFail }: {
     };
     const loop = () => {
       if (dead) return;
-      if (ready && loaded >= 3 && !document.hidden) {
+      if (ready && loaded >= 4 && !document.hidden) {
         if (!dragging) { rot += vel; vel *= 0.94; if (!still && Math.abs(vel) < 0.0005 && performance.now() - touched > 2500) rot += 0.004; }
         draw(false);
       }

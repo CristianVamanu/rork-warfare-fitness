@@ -210,8 +210,8 @@ export function AnalyticsLab() {
   const unit = lbs ? 'lb' : 'kg';
   const metricLabel = METRICS.find((m) => m.k === metric)!.label;
   const recovery = useMemo(() => muscleStates((workouts ?? []) as unknown as LoggedWorkout[]), [workouts]);
-  // Colour the scan only once something was trained this week; before that it keeps the theme colour.
-  const heat = recovery.some((x) => x.lastTrainedHours !== null) ? Object.fromEntries(recovery.map((x) => [x.muscle, recoveryColor(x.recovery)])) as Record<Muscle, string> : null;
+  // The muscle map is always shown: with nothing trained this week every muscle reads as recovered.
+  const heat = Object.fromEntries(recovery.map((x) => [x.muscle, recoveryColor(x.recovery)])) as Record<Muscle, string>;
   const [picked, setPicked] = useState<Muscle | null>(null);
   const [flat, setFlat] = useState(false);
   const pickedState = picked ? recovery.find((x) => x.muscle === picked) ?? null : null;
