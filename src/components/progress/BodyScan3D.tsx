@@ -3,7 +3,8 @@
 /**
  * The body scan as a real 3D figure: drag to spin it, tap a muscle to pick it.
  * It is shown with its real skin texture under studio lighting; each muscle
- * is tinted with the colour passed in `heat` (recovery state).
+ * is painted in the colour passed in `heat`, and pulses by the amount in
+ * `sore` (0 to 1) while it is still recovering.
  *
  * The model is a compact file made from the member-facing figure (see
  * public/progress/body-*.bin): per vertex a position, a normal, a texture
@@ -36,7 +37,7 @@ const FS = `
 #extension GL_OES_standard_derivatives : enable
 precision highp float;
 uniform sampler2D uBaseTex, uNrmTex, uArtTex, uIdTex;
-uniform vec3 uAccent; uniform vec3 uHeat[13]; uniform float uUseHeat, uTime, uSel, uPick, uDeriv;
+uniform vec3 uAccent; uniform vec3 uHeat[13]; uniform float uSore[13]; uniform float uUseHeat, uTime, uSel, uPick, uDeriv;
 varying vec3 vN, vP, vM, vMN; varying vec2 vUv;
 float ggx(float nh, float r) { float a = r * r; float d = nh * nh * (a * a - 1.0) + 1.0; return a * a / (3.14159 * d * d); }
 void main() {
@@ -71,15 +72,16 @@ void main() {
   vec3 c = diff + vec3(spec) + uAccent * (max(dot(ng, L3), 0.0) * 0.5 + fres * 0.3) * 0.55;      // rim light in the theme colour
   c = c / (c + vec3(0.62)) * 1.5;                                               // tone map
   if (uUseHeat > 0.5 && vId > 0.5) {
-    vec3 h = uAccent; int id = int(vId + 0.5); for (int i = 1; i < 13; i++) if (i == id) h = uHeat[i];
+    vec3 h = uAccent; float sore = 0.0; int id = int(vId + 0.5); for (int i = 1; i < 13; i++) if (i == id) { h = uHeat[i]; sore = uSore[i]; }
     // Recolour the painting with this muscle's recovery colour. Its own shading, fibres and
     // highlights are kept; the scene lights add a little so it still reads as 3D when turned.
     float light = 0.50 + 0.42 * d1 + 0.10 * d2;
-    float breathe = 0.96 + 0.04 * sin(uTime * 2.0 + vP.y * 8.0);
+    // A muscle that is still recovering pulses: the more fatigued, the stronger the pulse.
+    float breathe = 1.0 + sore * (0.10 + 0.22 * sin(uTime * 3.2));
     vec3 hc = pow(h, vec3(1.25));
     vec3 paint = art.r * mix(mix(hc, vec3(1.0, 0.94, 0.9), 0.5), hc, smoothstep(0.05, 0.42, art.g)) * light * breathe;
-    paint += hc * fres * 0.35;
-    c = mix(c, paint, vW);
+    paint += hc * fres * (0.35 + sore * 0.5);
+    if (h.r >= 0.0) c = mix(c, paint, vW);
   }
   float sel = (uSel > 0.5 && abs(vId - uSel) < 0.5) ? vW : 0.0;
   c += vec3(1.0) * sel * (0.16 + 0.08 * sin(uTime * 5.0));
@@ -88,14 +90,14 @@ void main() {
 
 const rgb = (hex: string): [number, number, number] => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; };
 
-export function BodyScan3D({ src, heat, selected, onSelect, onFail }: {
-  src: string; heat: Partial<Record<Muscle, string>> | null; selected: Muscle | null;
+export function BodyScan3D({ src, heat, sore, selected, onSelect, onFail }: {
+  src: string; heat: Partial<Record<Muscle, string>> | null; sore?: Partial<Record<Muscle, number>>; selected: Muscle | null;
   onSelect: (m: Muscle | null) => void; onFail: () => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   // Latest props, read by the draw loop without restarting it.
-  const live = useRef({ heat, selected, onSelect, onFail });
-  useEffect(() => { live.current = { heat, selected, onSelect, onFail }; });
+  const live = useRef({ heat, sore, selected, onSelect, onFail });
+  useEffect(() => { live.current = { heat, sore, selected, onSelect, onFail }; });
 
   useEffect(() => {
     const cv = ref.current; if (!cv) return;
@@ -152,11 +154,12 @@ export function BodyScan3D({ src, heat, selected, onSelect, onFail }: {
       gl.uniform1f(U('uRot'), rot); gl.uniform1f(U('uTilt'), 0.06); gl.uniform1f(U('uAspect'), aspect);
       gl.uniform1f(U('uScale'), Math.min(1.8, 1.72 * aspect / 0.5)); // fit the height, or the arm span on narrow boxes
       gl.uniform1f(U('uTime'), still ? 0 : performance.now() / 1000); gl.uniform1f(U('uPick'), pick ? 1 : 0);
-      const { heat: ht, selected: sel } = live.current;
+      const { heat: ht, sore: so, selected: sel } = live.current;
+      const sr = new Float32Array(13); MUSCLES.forEach((m, i) => { sr[i + 1] = so?.[m] ?? 0; }); gl.uniform1fv(U('uSore[0]'), sr);
       const base = accent(); gl.uniform3fv(U('uAccent'), base); gl.uniform1f(U('uDeriv'), deriv ? 1 : 0);
       gl.uniform1f(U('uUseHeat'), ht ? 1 : 0);
       const arr = new Float32Array(39);
-      MUSCLES.forEach((m, i) => { arr.set(ht?.[m] ? rgb(ht[m] as string) : base, (i + 1) * 3); });
+      MUSCLES.forEach((m, i) => { arr.set(ht?.[m] ? rgb(ht[m] as string) : [-1, -1, -1], (i + 1) * 3); }); // no colour: that muscle stays plain skin
       gl.uniform3fv(U('uHeat[0]'), arr);
       gl.uniform1f(U('uSel'), sel ? MUSCLES.indexOf(sel) + 1 : 0);
       gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);

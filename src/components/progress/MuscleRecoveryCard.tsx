@@ -15,6 +15,12 @@ import { readyToTrain, type Muscle, type MuscleState } from '@/lib/muscleRecover
 
 const FATIGUED = '#ff4d2e', RECOVERING = '#f5a623', FRESH = '#34c98a';
 export const recoveryTone = (r: number) => (r < 40 ? FATIGUED : r < 85 ? RECOVERING : FRESH);
+/** The body scan's colour for each muscle group, matching the "Classic Performance" muscle map. */
+export const MUSCLE_COLOR: Record<Muscle, string> = {
+  chest: '#f5a01e', shoulders: '#f07818', traps: '#e8601a', back: '#f08a1e',
+  biceps: '#2b7bf0', triceps: '#2b7bf0', forearms: '#2b7bf0', core: '#2f8af5',
+  quads: '#e0301e', hamstrings: '#e0301e', glutes: '#e0301e', calves: '#8e4be0',
+};
 /** A smooth scale for the body scan: deep red when just trained, through orange and yellow, to green when recovered. */
 export const recoveryColor = (r: number) => {
   const stops: [number, number[]][] = [[0, [255, 38, 38]], [35, [255, 106, 20]], [65, [255, 200, 30]], [85, [140, 226, 60]], [100, [30, 224, 130]]];

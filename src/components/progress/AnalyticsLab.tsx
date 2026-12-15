@@ -26,7 +26,7 @@ import { Button } from '@/components/ui/Button';
 
 import TrendChart from '@/components/progress/TrendChart';
 import { Hud } from '@/components/progress/Hud';
-import { MuscleRecoveryCard, recoveryTone, recoveryColor } from '@/components/progress/MuscleRecoveryCard';
+import { MuscleRecoveryCard, recoveryTone, MUSCLE_COLOR } from '@/components/progress/MuscleRecoveryCard';
 import { muscleStates, type LoggedWorkout, type Muscle } from '@/lib/muscleRecovery';
 import { BodyScan3D } from '@/components/progress/BodyScan3D';
 
@@ -210,8 +210,9 @@ export function AnalyticsLab() {
   const unit = lbs ? 'lb' : 'kg';
   const metricLabel = METRICS.find((m) => m.k === metric)!.label;
   const recovery = useMemo(() => muscleStates((workouts ?? []) as unknown as LoggedWorkout[]), [workouts]);
-  // The muscle map is always shown: with nothing trained this week every muscle reads as recovered.
-  const heat = Object.fromEntries(recovery.map((x) => [x.muscle, recoveryColor(x.recovery)])) as Record<Muscle, string>;
+  // Every muscle group has its own fixed colour; a muscle that is still recovering pulses, more strongly the more fatigued it is.
+  const heat = MUSCLE_COLOR;
+  const sore = Object.fromEntries(recovery.map((x) => [x.muscle, x.recovery >= 85 ? 0 : 1 - x.recovery / 100])) as Record<Muscle, number>;
   const [picked, setPicked] = useState<Muscle | null>(null);
   const [flat, setFlat] = useState(false);
   const pickedState = picked ? recovery.find((x) => x.muscle === picked) ?? null : null;
@@ -227,7 +228,7 @@ export function AnalyticsLab() {
           {/* The 3D figure spins and can be tapped. The flat artwork stays as the fallback when 3D is unavailable. */}
           {!flat ? (
             <>
-              <BodyScan3D src={female ? '/progress/body-female.bin' : '/progress/body-male.bin'} heat={heat} selected={picked} onSelect={setPicked} onFail={() => setFlat(true)} />
+              <BodyScan3D src={female ? '/progress/body-female.bin' : '/progress/body-male.bin'} heat={heat} sore={sore} selected={picked} onSelect={setPicked} onFail={() => setFlat(true)} />
               <div className="absolute inset-x-2 bottom-2 pointer-events-none text-center">
                 {pickedState ? (
                   <div className="inline-block rounded-xl px-3 py-1.5 text-left" style={{ background: 'rgb(0 0 0 / 0.72)', border: `1px solid ${recoveryTone(pickedState.recovery)}` }}>
