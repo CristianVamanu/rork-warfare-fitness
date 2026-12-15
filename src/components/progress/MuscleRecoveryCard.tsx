@@ -64,10 +64,7 @@ export function MuscleRecoveryCard({ states }: { states: MuscleState[] }) {
           </li>))}
       </ul>
       <p data-testid="recovery-disclaimer" className="text-[10px] text-text-tertiary mt-3 leading-snug">
-        How this is worked out: it is an estimate from the sets you logged in the last 7 days, not a measurement of your body. Each exercise is matched to its muscles
-        by name; a set counts fully for the main muscle and as half for the ones helping. About 10 sets counts as fully fatigued, and a muscle is then treated as
-        recovering steadily over 48 hours (72 hours for chest, back, quads, hamstrings and glutes). These are general rules of thumb, not figures from a study, and
-        they do not know your sleep, food, stress or soreness. Use it as a guide alongside how you feel; it is not medical advice.
+        Estimated from the sets you logged in the last 7 days, not measured. A rough guide only: it does not know your sleep, food or soreness.
         {!trained && ' Log a workout and this will update.'}
       </p>
     </Hud>
