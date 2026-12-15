@@ -15,7 +15,9 @@ import { GOALS, STYLES, KIT, EXPERIENCE, AREAS, MINUTES, DAYS, cleanAnswers, cle
 import type { CustomProgramInput } from '@/lib/customProgram';
 
 /**
- * The Workout Builder questions: goal, style, equipment, details. Screen 5,
+ * The Workout Builder questions: goal, style, equipment, details. A member
+ * who gave a goal or equipment at sign-up is not asked for it again (a line
+ * shows what is being used, with Change). Screen 5,
  * the review, belongs to the builder page, which receives the checked
  * program from here. Answers start from what the member told us in
  * onboarding and survive going back and forth; nothing is saved here.
@@ -87,7 +89,7 @@ const QUESTIONS: Array<[string, string]> = [
   ['Set your workout details', 'Adjust the settings for your plan.'],
 ];
 
-export function AiProgramWizard({ defaults, initial, step, onStep, onBuilt }: {
+export function AiProgramWizard({ defaults, initial, step, onStep, onBuilt, known, askAll, onAskAll }: {
   /** From the member's profile; anything missing falls back to a sensible default. */
   defaults: Partial<BuildAnswers>;
   /** Answers from a previous build, so "go back" from the review keeps them. */
@@ -96,10 +98,19 @@ export function AiProgramWizard({ defaults, initial, step, onStep, onBuilt }: {
   step: number;
   onStep: (n: number) => void;
   onBuilt: (program: CustomProgramInput, answers: BuildAnswers) => void;
+  /** Which answers the member already gave at sign-up. Those questions are not asked again unless they choose to change them. */
+  known?: { goal: boolean; kit: boolean };
+  /** True once the member chose to change the sign-up answers: every question is then shown. */
+  askAll?: boolean;
+  onAskAll?: () => void;
 }) {
   const [a, setA] = useState<BuildAnswers>(() => initial ?? cleanAnswers(defaults));
-  // Goal and style are asked, not assumed: Next stays off until one is tapped.
-  const [picked, setPicked] = useState({ goal: !!initial, style: !!initial });
+  // Style is asked, not assumed: Next stays off until one is tapped. The goal is too, unless the member already gave it at sign-up.
+  const [picked, setPicked] = useState({ goal: !!initial || !!known?.goal, style: !!initial });
+  // The goal can arrive a moment after this screen (the profile loads): count it as answered then.
+  useEffect(() => { if (known?.goal) { setPicked((p) => (p.goal ? p : { ...p, goal: true })); setA((p) => ({ ...p, goal: cleanAnswers(defaults).goal })); } if (known?.kit) setA((p) => ({ ...p, kit: cleanAnswers(defaults).kit })); /* only when the sign-up answers first arrive */ // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [known?.goal, known?.kit]);
+  const skipping = !askAll && !!known && (known.goal || known.kit);
   const [sheet, setSheet] = useState<null | 'minutes' | 'intensity' | 'days' | 'areas'>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -196,6 +207,17 @@ export function AiProgramWizard({ defaults, initial, step, onStep, onBuilt }: {
       <div className="rounded-[24px] p-4" style={CARD}>
         <h2 className="text-[22px] font-black text-white leading-tight">{title}</h2>
         <p className="text-[14px] text-text-secondary mt-1">{sub}</p>
+        {/* What we already know from sign-up, used without asking again. */}
+        {skipping && step === 1 && (
+          <div data-testid="known-answers" className="mt-3 rounded-2xl px-3.5 py-2.5 flex items-center gap-3" style={OFF}>
+            <p className="flex-1 min-w-0 text-[12px] text-text-secondary leading-snug">
+              Using your sign-up answers.
+              {known?.goal && <> Goal: <span className="font-bold text-white">{GOALS.find((g) => g.id === a.goal)?.label}</span>.</>}
+              {known?.kit && <> Equipment: <span className="font-bold text-white">{a.kit.map((k) => KIT.find((x) => x.id === k)?.label).filter(Boolean).join(', ')}</span>.</>}
+            </p>
+            <button type="button" onClick={() => { onAskAll?.(); onStep(0); }} className="flex-shrink-0 text-[12px] font-bold text-accent">Change</button>
+          </div>
+        )}
 
         <div className="mt-4">
           {step === 0 && (
@@ -248,7 +270,7 @@ export function AiProgramWizard({ defaults, initial, step, onStep, onBuilt }: {
 
       <div className="mt-auto pt-1 space-y-2">
         {step < 3 ? (
-          <button type="button" onClick={() => onStep(step + 1)} disabled={!canNext} className="ws-cta w-full h-14 rounded-full font-black text-[17px] flex items-center justify-center gap-1.5 disabled:opacity-50">
+          <button type="button" onClick={() => onStep(step === 1 && skipping && known?.kit ? 3 : step + 1)} disabled={!canNext} className="ws-cta w-full h-14 rounded-full font-black text-[17px] flex items-center justify-center gap-1.5 disabled:opacity-50">
             Next <ChevronRight className="w-5 h-5" />
           </button>
         ) : (

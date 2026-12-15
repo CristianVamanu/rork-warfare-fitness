@@ -129,6 +129,17 @@ export default function BuildProgramPage() {
     daysPerWeek: (profile as { trainingDays?: number } | null)?.trainingDays,
     kit: profile?.equipment === 'home' ? ['dumbbells', 'barbell'] : profile?.equipment === 'minimal' ? ['bodyweight'] : profile?.equipment === 'full-gym' ? ['dumbbells', 'barbell', 'machines'] : undefined,
   };
+  // Sign-up answers are used, not asked again: the questions start at "how do you want to train",
+  // and equipment is passed over, unless the member taps Change (askAll).
+  const known = { goal: !!defaults.goal, kit: !!defaults.kit };
+  const [askAll, setAskAll] = useState(false);
+  const [jumped, setJumped] = useState(false);
+  useEffect(() => {
+    if (jumped || editId || phase !== 'ask' || !known.goal) return;
+    setJumped(true); if (step === 0) setStep(1);
+  }, [jumped, editId, phase, known.goal, step]);
+  const stepBack = !askAll && step === 3 && known.kit ? 1 : step - 1;
+  const firstStep = !askAll && known.goal ? 1 : 0;
   const onBuilt = (program: { name: string; weeks: number; schedule: CustomDay[] }, answers: BuildAnswers) => {
     setName(program.name); setWeeks(program.weeks);
     setWeek(DAY_NAMES.map((_, i) => { const d = program.schedule[i]; return d && !d.isRest ? { label: d.label, isRest: false, exercises: d.exercises } : { label: '', isRest: true, exercises: [] }; }));
@@ -168,7 +179,7 @@ export default function BuildProgramPage() {
   return (
     <div className="min-h-screen pb-28">
       {/* The app's own header, as on every other screen. */}
-      <Header title={editId ? 'Edit Workout' : 'Workout Builder'} showBack onBack={phase === 'ask' && step > 0 ? () => setStep(step - 1) : phase === 'ask' && built ? backToPlan : phase === 'review' ? () => { setPhase('ask'); setStep(3); } : phase === 'edit' && built ? () => setPhase('review') : undefined} />
+      <Header title={editId ? 'Edit Workout' : 'Workout Builder'} showBack onBack={phase === 'ask' && step > firstStep ? () => setStep(stepBack) : phase === 'ask' && built ? backToPlan : phase === 'review' ? () => { setPhase('ask'); setStep(3); } : phase === 'edit' && built ? () => setPhase('review') : undefined} />
       <div className="px-4 py-3 space-y-2 max-w-2xl mx-auto">
         {/* After "Change my answers" the workout already built is still here, unsaved: one tap returns to it. */}
         {!loading && phase === 'ask' && built && (
@@ -178,7 +189,7 @@ export default function BuildProgramPage() {
           </button>
         )}
         {loading ? <div className="h-40 rounded-[22px] bg-surface-elevated animate-pulse" /> : phase === 'ask' ? (
-          <AiProgramWizard defaults={defaults} initial={lastAnswers} step={step} onStep={(n) => { setStep(n); window.scrollTo({ top: 0 }); }} onBuilt={onBuilt} />
+          <AiProgramWizard defaults={defaults} initial={lastAnswers} known={known} askAll={askAll} onAskAll={() => setAskAll(true)} step={step} onStep={(n) => { setStep(n); window.scrollTo({ top: 0 }); }} onBuilt={onBuilt} />
         ) : phase === 'review' && built ? (
           <PlanReview name={name} answers={built} week={week} weeks={weeks} demos={demos} onDemo={setDemo} busy={busy === 'save'}
             onSave={save} onCustomise={() => setPhase('edit')} onChange={() => { setPhase('ask'); setStep(0); }} />

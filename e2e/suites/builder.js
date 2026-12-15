@@ -85,6 +85,26 @@ async function overlap(p,ms){ const end=Date.now()+ms; let both=false, sawV=fals
   await p.getByText('Workout saved').waitFor({timeout:30000}).catch(()=>{});
   ok('Save Workout still saves, once, only when pressed', /Workout saved/.test(await text()) && saves===1, `saves=${saves}`);
   ok('no page errors', p.errs.length===0, p.errs.join(' | '));
+  // A member who gave a goal and equipment at sign-up is not asked for them again.
+  const u2=await mk({membership:member(),fitnessGoal:'build-muscle',equipment:'full-gym'});
+  const p2=await open(b,u2,null);
+  await p2.route('**/api/ai/build-my-program',async r=>{ if(r.request().method()==='GET') return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({remaining:2,monthlyLimit:2})}); return r.continue(); });
+  const text2=()=>p2.evaluate(()=>document.body.innerText);
+  await p2.goto('http://localhost:3000/training/build',{waitUntil:'domcontentloaded',timeout:120000}); await p2.getByText('Customise your workout style').waitFor({timeout:60000});
+  let t2=await text2();
+  ok('known answers · the builder opens on the training style, not on the goal', /Customise your workout style/.test(t2) && !/What.s your goal/.test(t2), t2.slice(0,200).replace(/\s+/g,' '));
+  ok('known answers · it says which sign-up answers it is using', /Using your sign-up answers/.test(t2) && /Build muscle/.test(t2) && /Dumbbells, Barbell, Machines/.test(t2), t2.slice(0,400).replace(/\s+/g,' '));
+  await p2.getByText('Full Body',{exact:true}).first().click(); await p2.getByRole('button',{name:/^Next/}).click(); await p2.waitForTimeout(500);
+  t2=await text2();
+  ok('known answers · Next goes past equipment to the details', /Set your workout details/.test(t2) && !/What equipment do you have/.test(t2), t2.slice(0,200).replace(/\s+/g,' '));
+  await p2.goBack().catch(()=>{}); await p2.goto('http://localhost:3000/training/build',{waitUntil:'domcontentloaded',timeout:120000}); await p2.getByText('Customise your workout style').waitFor({timeout:60000});
+  await p2.getByRole('button',{name:'Change'}).click(); await p2.waitForTimeout(500);
+  t2=await text2();
+  ok('known answers · Change shows the goal question, with the sign-up goal already chosen', /What.s your goal/.test(t2) && await p2.getByRole('radio',{name:/Build muscle/}).getAttribute('aria-checked')==='true', t2.slice(0,200).replace(/\s+/g,' '));
+  await p2.getByRole('button',{name:/^Next/}).click(); await p2.getByText('Full Body',{exact:true}).first().click(); await p2.getByRole('button',{name:/^Next/}).click(); await p2.waitForTimeout(500);
+  t2=await text2();
+  ok('known answers · after Change, equipment is asked too', /What equipment do you have/.test(t2), t2.slice(0,200).replace(/\s+/g,' '));
+  ok('known answers · no page errors', p2.errs.length===0, p2.errs.join(' | '));
   await b.close();
   console.log(`\n${out.filter(Boolean).length}/${out.length} passed`);
   process.exit(out.every(Boolean)?0:1);
