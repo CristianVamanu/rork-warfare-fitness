@@ -2,6 +2,7 @@ export const runtime = 'nodejs';
 
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
+import { chat, textModels } from '@/lib/aiChat';
 import { getSecret } from '@/lib/secrets';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { checkAndIncrementUsage, refundUsage, resolveLocalDate, ORG_BUDGET_MSG } from '@/lib/usageLimit';
@@ -96,11 +97,9 @@ export async function POST(req: NextRequest) {
     }
     usageApp = app;
 
-    const model = process.env.OPENAI_MODEL ?? 'gpt-4o-mini';
     const openai = new OpenAI({ apiKey, timeout: 45_000, maxRetries: 1 });
 
-    const response = await openai.chat.completions.create({
-      model,
+    const response = await chat(openai, textModels(), {
       max_tokens: 900,
       temperature: 0.8,
       response_format: { type: 'json_object' },

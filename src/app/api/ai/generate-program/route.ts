@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
+import { chat, textModels } from '@/lib/aiChat';
 import { getSecret } from '@/lib/secrets';
 import { verifyAdmin } from '@/lib/verifyAdmin';
 import { withTruncationRetry, parseLooseJson, BREVITY_ADDENDUM, TruncatedError } from '@/lib/aiJson';
@@ -103,7 +104,6 @@ export async function POST(req: NextRequest) {
     if (!apiKey) return NextResponse.json({ error: 'OpenAI not configured. Set OPENAI_API_KEY in Vercel environment variables.' }, { status: 500 });
 
     const openai = new OpenAI({ apiKey, timeout: 120_000, maxRetries: 1 });
-    const model = process.env.OPENAI_MODEL ?? 'gpt-4o-mini';
 
     const fixSchedule = (raw: unknown): BDay[] => {
       const days = Array.isArray(raw) ? raw : [];
@@ -135,8 +135,7 @@ export async function POST(req: NextRequest) {
           // rather than throwing — withTruncationRetry decides what to do
           // about that. `brief` is set on the retry only.
           const complete = async (system: string, user: string, maxTokens: number, brief: boolean) => {
-            const stream = await openai.chat.completions.create({
-              model,
+            const stream = await chat<AsyncIterable<OpenAI.Chat.Completions.ChatCompletionChunk>>(openai, textModels(), {
               max_tokens: maxTokens,
               // Lower on the retry: the first attempt already wandered past
               // the ceiling, and this pass wants compliance, not variety.

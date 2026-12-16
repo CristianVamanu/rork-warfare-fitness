@@ -180,7 +180,7 @@ export async function POST(req: NextRequest) {
     // Settings differ by model family; askAdapting fits them (see lib/visionAsk).
     // Where the model allows it the answer is deterministic: the same photo
     // used to come back with three different portion guesses.
-    const ask = (m: string, timeoutMs: number, signal?: AbortSignal) => askAdapting(m, (tuning) => openai.chat.completions.create({
+    const ask = (m: string, timeoutMs: number, signal?: AbortSignal) => askAdapting(m, { maxTokens: 600, temperature: 0, seed: 7 }, (tuning) => openai.chat.completions.create({
       model: m,
       ...tuning,
       messages: [

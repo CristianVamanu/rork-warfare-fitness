@@ -1,6 +1,7 @@
 import type { Firestore } from 'firebase-admin/firestore';
 import { Timestamp } from 'firebase-admin/firestore';
 import OpenAI from 'openai';
+import { chat, textModels } from '@/lib/aiChat';
 import { getSecret } from '@/lib/secrets';
 
 /**
@@ -105,8 +106,7 @@ export async function generateAndStoreTip(
   const openai = new OpenAI({ apiKey, timeout: 30_000, maxRetries: 1 });
 
   try {
-    const res = await openai.chat.completions.create({
-      model: process.env.OPENAI_MODEL ?? 'gpt-4o-mini',
+    const res = await chat(openai, textModels(), {
       max_tokens: 48,
       temperature: 0.95,
       messages: [

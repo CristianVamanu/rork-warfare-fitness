@@ -2,6 +2,7 @@ export const runtime = 'nodejs';
 
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
+import { chat, sceneModels } from '@/lib/aiChat';
 import { getSecret } from '@/lib/secrets';
 import { getAdminApp } from '@/lib/firebase-admin';
 import { checkAndIncrementUsage, refundUsage, getRemainingUsage, resolveLocalDate, ORG_BUDGET_MSG } from '@/lib/usageLimit';
@@ -89,7 +90,6 @@ export async function POST(req: NextRequest) {
     // gets it wrong on anything but the obvious (a hack squat came back as
     // "leg press + leg extension"). Vision-heavy routes get a stronger
     // model; ten scans a day keeps the cost trivial.
-    const model = process.env.OPENAI_VISION_MODEL ?? 'gpt-4.1';
     const openai = new OpenAI({ apiKey, timeout: 90_000, maxRetries: 1 });
 
     // A single-day, ephemeral workout only — deliberately NOT a multi-week
@@ -157,8 +157,7 @@ Return ONLY valid JSON with this exact structure, no markdown fences:
       image_url: { url, detail: 'high' as const },
     }));
 
-    const response = await openai.chat.completions.create({
-      model,
+    const response = await chat(openai, sceneModels(), {
       max_tokens: 2500,
       // Forces the model to emit strictly valid JSON instead of relying on
       // the prompt's "no markdown fences" instruction, which the model

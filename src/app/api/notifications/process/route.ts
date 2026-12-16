@@ -16,6 +16,7 @@ import { signedUpInStoreApp } from '@/lib/membership';
 import { Timestamp, FieldValue } from 'firebase-admin/firestore';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import OpenAI from 'openai';
+import { chat, textModels } from '@/lib/aiChat';
 import { getSecret } from '@/lib/secrets';
 import { sendEmail, trialEndingEmailHtml, checkoutRecoveryEmailHtml, marketingEmailHtml, dripEmailHtml } from '@/lib/email';
 import { dripDayFor, dripDueNow, sessionSubject } from '@/lib/freePlan';
@@ -42,9 +43,7 @@ async function generateMotivation(userName: string, streak: number): Promise<{ t
     body: `Hey ${userName}, consistency is the key to results. You've got this!`,
   };
   const openai = new OpenAI({ apiKey, timeout: 30_000, maxRetries: 1 });
-  const model = process.env.OPENAI_MODEL ?? 'gpt-4o-mini';
-  const res = await openai.chat.completions.create({
-    model,
+  const res = await chat(openai, textModels(), {
     max_tokens: 120,
     temperature: 0.9,
     response_format: { type: 'json_object' },

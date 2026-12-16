@@ -10,6 +10,7 @@ export const dynamic = 'force-dynamic';
 
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
+import { chat, textModels } from '@/lib/aiChat';
 import { verifyAdmin } from '@/lib/verifyAdmin';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { getSecret } from '@/lib/secrets';
@@ -62,9 +63,7 @@ Return ONLY valid JSON with this exact structure (no markdown, no extra text):
 Include 4-5 meals/snacks covering the full day. Quantities must be realistic and specific (e.g. "150g chicken breast", not "some chicken").`;
 
     const openai = new OpenAI({ apiKey, timeout: 120_000, maxRetries: 1 });
-    const model = process.env.OPENAI_MODEL ?? 'gpt-4o-mini';
-    const response = await openai.chat.completions.create({
-      model,
+    const response = await chat(openai, textModels(), {
       max_tokens: 1500,
       temperature: 0.6,
       messages: [

@@ -18,6 +18,7 @@ export const dynamic = 'force-dynamic';
  */
 import { NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
+import { chat, textModels } from '@/lib/aiChat';
 import { getSecret } from '@/lib/secrets';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { verifyAuthedNotTfaPending } from '@/lib/verifyAdmin';
@@ -107,13 +108,12 @@ async function build(req: NextRequest): Promise<NextResponse> {
 
   try {
     const openai = new OpenAI({ apiKey, timeout: 60_000, maxRetries: 1 });
-    const model = process.env.OPENAI_MODEL ?? 'gpt-4o-mini';
     const prompt = buildPrompt(answers, menu);
     let best: ReturnType<typeof sanitizeAiProgram> | null = null;
     // One retry: a model that slips once usually gets it right when asked again.
     for (let attempt = 0; attempt < 2; attempt++) {
-      const res = await openai.chat.completions.create({
-        model, max_tokens: 2500, temperature: attempt === 0 ? 0.6 : 0.3,
+      const res = await chat(openai, textModels(), {
+        max_tokens: 2500, temperature: attempt === 0 ? 0.6 : 0.3,
         response_format: { type: 'json_object' },
         // The retry is told what the checks found, so it fixes those rather
         // than rolling the dice again.

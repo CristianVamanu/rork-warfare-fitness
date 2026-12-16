@@ -38,12 +38,20 @@ export function adapt(t: Tuning, message: string): Tuning | null {
   return null;
 }
 
-/** The request fields for these settings. Newer models spend part of the limit on reasoning, so they get more room. */
-export function tuningParams(t: Tuning): Record<string, unknown> {
+/** What the caller wants: a length limit, and optionally a fixed temperature and seed. */
+export interface Want { maxTokens: number; temperature?: number; seed?: number }
+
+/**
+ * The request fields for these settings. Newer models count their reasoning
+ * against the limit, so they get extra room: a little when reasoning is at its
+ * lowest, more when the model reasons freely.
+ */
+export function tuningParams(t: Tuning, want: Want): Record<string, unknown> {
+  const room = t.effort === 'none' || t.effort === 'minimal' ? 400 : 2000;
   return {
-    [t.tokens]: t.tokens === 'max_tokens' ? 600 : 2000,
-    ...(t.temperature ? { temperature: 0 } : {}),
-    ...(t.seed ? { seed: 7 } : {}),
+    [t.tokens]: t.tokens === 'max_tokens' ? want.maxTokens : want.maxTokens + room,
+    ...(t.temperature && want.temperature !== undefined ? { temperature: want.temperature } : {}),
+    ...(t.seed && want.seed !== undefined ? { seed: want.seed } : {}),
     ...(t.effort ? { reasoning_effort: t.effort } : {}),
   };
 }
@@ -64,11 +72,11 @@ export interface ApiError { status?: number; message?: string }
  * Asks one model, adjusting settings the API rejects (up to six times).
  * `send` makes the actual request with the given extra fields.
  */
-export async function askAdapting<T>(model: string, send: (params: Record<string, unknown>) => Promise<T>): Promise<T> {
+export async function askAdapting<T>(model: string, want: Want, send: (params: Record<string, unknown>) => Promise<T>): Promise<T> {
   let t = tuningFor(model);
   for (let attempt = 0; ; attempt++) {
     try {
-      const r = await send(tuningParams(t));
+      const r = await send(tuningParams(t, want));
       rememberTuning(model, t);
       return r;
     } catch (e) {

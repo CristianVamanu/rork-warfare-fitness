@@ -12,6 +12,7 @@ export const dynamic = 'force-dynamic';
 import { NextRequest, NextResponse } from 'next/server';
 import { Timestamp } from 'firebase-admin/firestore';
 import OpenAI from 'openai';
+import { chat, textModels } from '@/lib/aiChat';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { verifyAuthedNotTfaPending } from '@/lib/verifyAdmin';
 import { rateLimit } from '@/lib/rateLimit';
@@ -106,8 +107,7 @@ export async function GET(req: NextRequest) {
   if (apiKey && usage.allowed) {
     try {
       const openai = new OpenAI({ apiKey, timeout: 30_000, maxRetries: 1 });
-      const res = await openai.chat.completions.create({
-        model: process.env.OPENAI_MODEL ?? 'gpt-4o-mini',
+      const res = await chat(openai, textModels(), {
         temperature: 0.6,
         max_tokens: 450,
         response_format: { type: 'json_object' },
