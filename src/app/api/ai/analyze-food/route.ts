@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { fetchProduct } from '@/lib/foodFacts';
 import { visionModels } from '@/lib/visionModels';
 import { barcodeInPhoto } from '@/lib/photoBarcode';
+import { askAdapting, isMissing } from '@/lib/visionAsk';
 
 // Bounds are deliberately generous — a whole pizza is ~2,500 kcal — but
 // finite. The point is to reject nonsense, not to second-guess the model.
@@ -170,20 +171,18 @@ export async function POST(req: NextRequest) {
 
     // Which models answer, in what order: see lib/visionModels.
     // OPENAI_FOOD_VISION_MODELS can name a different list, comma separated.
-    const models = visionModels(process.env.OPENAI_FOOD_VISION_MODELS);
+    // Models the API has said are gone are left out (re-checked after an hour).
+    const listed = visionModels(process.env.OPENAI_FOOD_VISION_MODELS);
+    const models = listed.filter((m) => !isMissing(m)).length ? listed.filter((m) => !isMissing(m)) : listed;
     const openai = new OpenAI({ apiKey, maxRetries: 0 });
     const checksMs = Date.now() - t0, tModel = Date.now();
     let model = models[0];
-    const ask = (m: string, timeoutMs: number, signal?: AbortSignal) => openai.chat.completions.create({
+    // Settings differ by model family; askAdapting fits them (see lib/visionAsk).
+    // Where the model allows it the answer is deterministic: the same photo
+    // used to come back with three different portion guesses.
+    const ask = (m: string, timeoutMs: number, signal?: AbortSignal) => askAdapting(m, (tuning) => openai.chat.completions.create({
       model: m,
-      max_tokens: 600,
-      // Deterministic. At the default temperature the same photo of the same
-      // bottle came back three times with three different portion guesses
-      // (100 ml, ~350 ml, 500 ml). The nutrition per 100 ml was consistent
-      // every time; only the assumed amount wandered. With temperature 0 and a
-      // seed the same photo gives the same answer.
-      temperature: 0,
-      seed: 7,
+      ...tuning,
       messages: [
         {
           role: 'user',
@@ -213,7 +212,7 @@ Method:
           ],
         },
       ],
-    }, { timeout: timeoutMs, signal });
+    } as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming, { timeout: timeoutMs, signal }));
 
     // The member is known to have access by now, so the first model is asked
     // straight away, while the daily count is checked and stepped. If the

@@ -1,0 +1,82 @@
+/**
+ * Fits one request to whichever OpenAI model is being asked.
+ *
+ * Model families accept different settings: the GPT-4 family takes
+ * `max_tokens`, `temperature` and `seed`; newer families want
+ * `max_completion_tokens`, may refuse a fixed temperature or seed, and take a
+ * `reasoning_effort` that should be as low as the model allows for a quick
+ * answer. Rather than hard-code a table that goes stale each time a model is
+ * retired, a request starts with the settings we want, and when the API
+ * rejects one by name, that setting is changed and the request is sent again.
+ * What worked is remembered per model for the life of the server process, so
+ * the adjustment costs a fraction of a second once, not on every photo.
+ * A model the API says does not exist is skipped for an hour.
+ */
+export type Effort = 'none' | 'minimal' | 'low' | null;
+export interface Tuning { tokens: 'max_tokens' | 'max_completion_tokens'; temperature: boolean; seed: boolean; effort: Effort }
+
+const EFFORT_LADDER: Effort[] = ['none', 'minimal', 'low', null];
+
+/** The settings to try first for a model nothing is known about yet. */
+export function startTuning(model: string): Tuning {
+  // The GPT-4 family is known: no reasoning setting, the older token limit name.
+  if (/^gpt-4/.test(model)) return { tokens: 'max_tokens', temperature: true, seed: true, effort: null };
+  return { tokens: 'max_completion_tokens', temperature: true, seed: true, effort: 'none' };
+}
+
+/** Given the API's complaint, the next settings to try; null when the complaint is not about a setting we can change. */
+export function adapt(t: Tuning, message: string): Tuning | null {
+  const m = message.toLowerCase();
+  if (m.includes('reasoning_effort') || m.includes('reasoning.effort')) {
+    const i = EFFORT_LADDER.indexOf(t.effort);
+    return i >= 0 && i < EFFORT_LADDER.length - 1 ? { ...t, effort: EFFORT_LADDER[i + 1] } : null;
+  }
+  if (m.includes('max_completion_tokens') && t.tokens === 'max_completion_tokens' && !m.includes("use 'max_completion_tokens'")) return { ...t, tokens: 'max_tokens' };
+  if (m.includes('max_tokens') && t.tokens === 'max_tokens') return { ...t, tokens: 'max_completion_tokens' };
+  if (m.includes('temperature') && t.temperature) return { ...t, temperature: false };
+  if (m.includes('seed') && t.seed) return { ...t, seed: false };
+  return null;
+}
+
+/** The request fields for these settings. Newer models spend part of the limit on reasoning, so they get more room. */
+export function tuningParams(t: Tuning): Record<string, unknown> {
+  return {
+    [t.tokens]: t.tokens === 'max_tokens' ? 600 : 2000,
+    ...(t.temperature ? { temperature: 0 } : {}),
+    ...(t.seed ? { seed: 7 } : {}),
+    ...(t.effort ? { reasoning_effort: t.effort } : {}),
+  };
+}
+
+const learned = new Map<string, Tuning>();
+const missingUntil = new Map<string, number>();
+const MISSING_MS = 60 * 60 * 1000;
+
+export const tuningFor = (model: string) => learned.get(model) ?? startTuning(model);
+export const rememberTuning = (model: string, t: Tuning) => { learned.set(model, t); };
+export const markMissing = (model: string, now = Date.now()) => { missingUntil.set(model, now + MISSING_MS); };
+export const isMissing = (model: string, now = Date.now()) => (missingUntil.get(model) ?? 0) > now;
+export const forgetModels = () => { learned.clear(); missingUntil.clear(); };
+
+export interface ApiError { status?: number; message?: string }
+
+/**
+ * Asks one model, adjusting settings the API rejects (up to six times).
+ * `send` makes the actual request with the given extra fields.
+ */
+export async function askAdapting<T>(model: string, send: (params: Record<string, unknown>) => Promise<T>): Promise<T> {
+  let t = tuningFor(model);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const r = await send(tuningParams(t));
+      rememberTuning(model, t);
+      return r;
+    } catch (e) {
+      const err = e as ApiError;
+      if (err?.status === 404) markMissing(model);
+      const next = err?.status === 400 && attempt < 6 ? adapt(t, err.message ?? '') : null;
+      if (!next) throw e;
+      t = next;
+    }
+  }
+}
