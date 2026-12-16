@@ -2097,8 +2097,8 @@ html.light .hc-root .hc-streak .bg-white\/10 { background-color: rgba(0,0,0,0.08
 
 /* ── Phone hero, third pass against the mobile reference ── */
 @media (max-width: 599px) {
-  /* Brighter, warmer sky; the warrior's back lit on the right. */
-  .wx-hero-bg img { object-position: 70% 0%; filter: brightness(1.25) saturate(1.15); }
+  /* The hologram figure sits on the right, behind the phones. */
+  .wx-hero-bg img { object-position: 70% 0%; }
   .wx-hero-bg::after { background:
     radial-gradient(80% 40% at 75% 42%, rgb(var(--accent-deep-rgb) / .38), transparent 70%),
     linear-gradient(90deg, rgba(8,8,8,.78) 0%, rgba(8,8,8,.35) 48%, rgba(8,8,8,0) 70%),

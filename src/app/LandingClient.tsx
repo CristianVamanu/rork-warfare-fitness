@@ -478,7 +478,6 @@ export default function LandingPage({
   const sectionLinks = [
     { href: '#top', label: 'Home' },
     { href: '#features', label: 'Features' },
-    { href: '#screens', label: 'App Screens' },
     ...(hasPricing ? [{ href: '#pricing', label: 'Pricing' }] : []),
     { href: '#faq', label: 'FAQ' },
   ];

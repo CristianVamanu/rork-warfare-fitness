@@ -79,8 +79,8 @@ export function WxHero({ ctaLabel, ctaNote, disclosure, priceLine, onDemo, facts
     <section id="top" className="wx-hero">
       <div className="wx-hero-bg" aria-hidden>
         <picture>
-          <source media="(min-width: 1024px)" srcSet="/landing/hero-battlefield.webp" />
-          <img src="/landing/hero-mobile.webp" alt="" fetchPriority="high" />
+          <source media="(min-width: 1024px)" srcSet="/landing/hero-holo-desktop.webp" />
+          <img src="/landing/hero-holo-mobile.webp" alt="" fetchPriority="high" />
         </picture>
       </div>
 
