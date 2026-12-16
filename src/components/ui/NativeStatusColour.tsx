@@ -26,7 +26,11 @@ export function NativeStatusColour() {
       // strip takes its colour, not the theme's underneath. Hidden ones (the
       // landing page keeps a gated splash in the HTML) do not count.
       const overlay = [...document.querySelectorAll<HTMLElement>('[data-status-colour]')].find((e) => e.offsetParent !== null || getComputedStyle(e).position === 'fixed' && getComputedStyle(e).display !== 'none');
-      const bg = overlay?.dataset.statusColour ? overlay.dataset.statusColour : solid(getComputedStyle(document.body).backgroundColor) ?? solid(getComputedStyle(document.documentElement).backgroundColor) ?? 'rgb(10, 10, 10)';
+      // The overlay's painted colour, not the one it declares: the declared one
+      // starts as the signed-out cream for a moment on every mount, which showed
+      // as a pale strip flashing above a dark splash.
+      const painted = overlay ? solid(getComputedStyle(overlay).backgroundColor) : null;
+      const bg = painted ?? (overlay?.dataset.statusColour ? overlay.dataset.statusColour : null) ?? solid(getComputedStyle(document.body).backgroundColor) ?? solid(getComputedStyle(document.documentElement).backgroundColor) ?? 'rgb(10, 10, 10)';
       let meta = document.querySelector('meta[name="theme-color"]');
       if (!meta) { meta = document.createElement('meta'); meta.setAttribute('name', 'theme-color'); document.head.appendChild(meta); }
       if (meta.getAttribute('content') !== bg) meta.setAttribute('content', bg);
