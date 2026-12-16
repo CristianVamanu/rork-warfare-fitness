@@ -4,7 +4,7 @@ rng=np.random.default_rng(7)
 ORANGE=np.array([0.02,0.50,1.0],np.float32)   # BGR
 HOT=np.array([0.22,0.68,1.0],np.float32)
 def blur(a,s): return cv2.GaussianBlur(a,(0,0),s)
-def scene(W,H,figH,cx,top,ringc,ringr,out,panels):
+def scene(W,H,figH,cx,top,ringc,ringr,out,panels,fadek=1.15,vx=0.62):
     img=np.zeros((H,W,3),np.float32)
     yy,xx=np.mgrid[0:H,0:W].astype(np.float32)
     # warm haze behind the figure and along the floor
@@ -43,7 +43,7 @@ def scene(W,H,figH,cx,top,ringc,ringr,out,panels):
         ys=slice(max(0,y0),min(H,y0+fh)); xs=slice(max(0,x0),min(W,x0+fw))
         src=layer[ys.start-y0:ys.stop-y0, xs.start-x0:xs.stop-x0]
         img[ys,xs]+=src[...,None]*col*a
-    fade=np.clip(1.25-np.linspace(0,1,fh)*1.15,0,1)[:,None].astype(np.float32)  # dissolves toward the legs
+    fade=np.clip(1.25-np.linspace(0,1,fh)*fadek,0,1)[:,None].astype(np.float32)  # dissolves toward the legs
     body=(f>0).astype(np.float32)
     # darken what is behind the body a little so it reads as a solid shape
     ys=slice(max(0,y0),min(H,y0+fh)); xs=slice(max(0,x0),min(W,x0+fw))
@@ -70,7 +70,7 @@ def scene(W,H,figH,cx,top,ringc,ringr,out,panels):
             for j in range(4): cv2.line(hud,(px+int(pw*.1),py+int(ph*(.4+.14*j))),(px+int(pw*(.5+.1*((j*3)%4))),py+int(ph*(.4+.14*j))),0.5,t,cv2.LINE_AA)
     img+=hud[...,None]*HOT*0.75+blur(hud,W*0.004)[...,None]*ORANGE*0.9
     # vignette and darker left side for the headline
-    v=1-0.55*np.clip(((xx-W*0.62)/(W*0.75))**2+((yy-H*0.42)/(H*0.8))**2,0,1); img*=v[...,None]
+    v=1-0.55*np.clip(((xx-W*vx)/(W*0.75))**2+((yy-H*0.42)/(H*0.8))**2,0,1); img*=v[...,None]
     img+=np.array([0.028,0.030,0.034],np.float32)
     img+=rng.normal(0,0.006,img.shape).astype(np.float32)
     o=(np.clip(img,0,1)**0.9*255).astype(np.uint8)
@@ -79,4 +79,4 @@ which=sys.argv[2]
 if which in('m','both'):
     scene(1170,1380,1500,900,95,(850,1010),330,sys.argv[3]+'/hero-mobile.webp',[(0.44,0.085,0.125,0.085,'bars'),(0.865,0.13,0.115,0.075,'line'),(0.50,0.215,0.10,0.05,'rows'),(0.88,0.25,0.10,0.055,'rows')])
 if which in('d','both'):
-    scene(2752,1536,1750,2210,70,(2180,1290),640,sys.argv[3]+'/hero-battlefield.webp',[(0.665,0.12,0.062,0.11,'bars'),(0.905,0.16,0.06,0.10,'line'),(0.68,0.30,0.05,0.07,'rows'),(0.915,0.33,0.05,0.07,'rows')])
+    scene(2752,1536,1180,1467,235,(1467,1368),430,sys.argv[3]+'/hero-battlefield.webp',[(0.592,0.13,0.05,0.09,'bars'),(0.60,0.27,0.042,0.06,'rows'),(0.43,0.335,0.042,0.065,'line')],fadek=0.45,vx=0.55)
