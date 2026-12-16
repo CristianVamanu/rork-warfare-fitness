@@ -10,7 +10,7 @@
  * Numbers are real product figures passed in, never invented.
  */
 import Link from 'next/link';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { ArrowRight, Play, ShieldCheck, Dumbbell, BarChart3, Target, Trophy, Flame, Check, UserRound, ClipboardList, TrendingUp } from 'lucide-react';
 import { GooglePlayBadge } from '@/components/ui/GooglePlayBadge';
 
@@ -30,6 +30,44 @@ const STEPS = [
   { Icon: ClipboardList, title: 'Get your program', text: 'A full training plan and a calorie target, built around your answers.' },
   { Icon: TrendingUp, title: 'Train and track', text: 'Log your sets, keep your streak and watch the numbers climb.' },
 ];
+
+/**
+ * A round fired down the left edge: a muzzle flash on load, then the bullet
+ * travels with the scroll and leaves a thin brand-coloured trail behind it.
+ * Written straight to the DOM on each frame, so scrolling never re-renders React.
+ */
+function ScrollBullet() {
+  const trail = useRef<HTMLDivElement>(null), round = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let raf = 0;
+    const paint = () => {
+      raf = 0;
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const p = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0;
+      const track = window.innerHeight - 64 - 40;
+      if (trail.current) trail.current.style.transform = `scaleY(${p})`;
+      if (round.current) round.current.style.transform = `translate(-50%, ${p * track}px)`;
+    };
+    const on = () => { if (!raf) raf = requestAnimationFrame(paint); };
+    paint();
+    window.addEventListener('scroll', on, { passive: true });
+    window.addEventListener('resize', on);
+    return () => { window.removeEventListener('scroll', on); window.removeEventListener('resize', on); cancelAnimationFrame(raf); };
+  }, []);
+  return (
+    <div className="mh-shot-rail" aria-hidden>
+      <div className="mh-flash" />
+      <div ref={trail} className="mh-trail" />
+      <div ref={round} className="mh-round">
+        <svg viewBox="0 0 12 30" width="12" height="30">
+          <defs><linearGradient id="mhb" x1="0" x2="1"><stop offset="0" stopColor="#7a4a12" /><stop offset=".45" stopColor="#ffd27a" /><stop offset="1" stopColor="#b8741c" /></linearGradient></defs>
+          <path d="M2 0h8v15H2z" fill="url(#mhb)" opacity=".85" />
+          <path d="M2 15h8v4c0 5-2 9-4 11-2-2-4-6-4-11z" fill="url(#mhb)" />
+        </svg>
+      </div>
+    </div>
+  );
+}
 
 const same = (s: string) => s.replace(/[^a-z0-9]/gi, '').toLowerCase();
 
@@ -63,8 +101,8 @@ export function MobileHome({ ctaLabel, ctaNote, disclosure, priceLine, facts, on
   );
   return (
     <div className="mh">
+      <ScrollBullet />
       <section id="mh-top" className="mh-hero">
-        <img src="/landing/hero-holo-mobile.webp" alt="" aria-hidden className="mh-hero-bg" fetchPriority="high" />
         <div className="mh-hero-in">
           <p className="mh-eyebrow">Train · Progress · Have fun</p>
           <h1 className="mh-h1">Build your <span>perfect body</span></h1>
