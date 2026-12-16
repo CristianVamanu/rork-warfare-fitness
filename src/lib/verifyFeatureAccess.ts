@@ -27,14 +27,18 @@ export async function verifyFeatureAccess(
 ): Promise<{ allowed: true; tasteUsed?: boolean } | { allowed: false; error: string; status: number }> {
   const db = getAdminDb(app);
 
-  const userSnap = await db.collection('users').doc(uid).get();
+  // The member's record and the membership settings are independent reads, so
+  // they are fetched together: one wait instead of two on every gated call.
+  const [userSnap, configSnap] = await Promise.all([
+    db.collection('users').doc(uid).get(),
+    db.collection('config').doc('membership').get(),
+  ]);
   const profile = userSnap.data() ?? {};
 
   // Admins/trainers manage the platform, they don't subscribe to their own
   // plans — same exception MembershipGuard/useFeatureAccess already make.
   if (profile.role === 'admin' || profile.role === 'trainer') return { allowed: true };
 
-  const configSnap = await db.collection('config').doc('membership').get();
   const config = configSnap.data() as { enabled?: boolean; trialDays?: number; paidTrialEnabled?: boolean; fullLock?: boolean; lockedFeatures?: string[] } | undefined;
 
   // Membership gating disabled entirely — every feature is free.

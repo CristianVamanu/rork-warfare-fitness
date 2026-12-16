@@ -10,6 +10,7 @@ import { verifyFeatureAccess, refundTaste } from '@/lib/verifyFeatureAccess';
 import { z } from 'zod';
 import { fetchProduct } from '@/lib/foodFacts';
 import { visionModels } from '@/lib/visionModels';
+import { barcodeInPhoto } from '@/lib/photoBarcode';
 
 // Bounds are deliberately generous — a whole pizza is ~2,500 kcal — but
 // finite. The point is to reject nonsense, not to second-guess the model.
@@ -165,16 +166,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid image data' }, { status: 400 });
     }
 
-    const usage = await checkAndIncrementUsage(app, uid, 'food-analysis', dailyLimit, resolveLocalDate(req));
-    if (!usage.allowed) {
-      if (tasteApp) await refundTaste(tasteApp, uid, 'nutrition-ai');
-      return NextResponse.json(
-        { error: usage.orgLimitReached ? ORG_BUDGET_MSG : `Daily analysis limit reached (${dailyLimit}/day). Try again tomorrow.`, remaining: 0 },
-        { status: 429 }
-      );
-    }
-    usageApp = app;
-
     // Which model answers, and how long each gets. The server log showed the
     // large model (gpt-4.1) taking 42 to 66 seconds per photo and timing out,
     // which the member saw as a spinner that never ended. The smaller model of
@@ -185,7 +176,7 @@ export async function POST(req: NextRequest) {
     const openai = new OpenAI({ apiKey, maxRetries: 0 });
     const checksMs = Date.now() - t0, tModel = Date.now();
     let model = models[0];
-    const ask = (m: string, timeoutMs: number) => openai.chat.completions.create({
+    const ask = (m: string, timeoutMs: number, signal?: AbortSignal) => openai.chat.completions.create({
       model: m,
       max_tokens: 600,
       // Deterministic. At the default temperature the same photo of the same
@@ -224,11 +215,63 @@ Method:
           ],
         },
       ],
-    }, { timeout: timeoutMs });
+    }, { timeout: timeoutMs, signal });
+
+    // The member is known to have access by now, so the first model is asked
+    // straight away, while the daily count is checked and stepped. If the
+    // count says no, the request is cancelled. This takes the count's half
+    // second or so off every analysis.
+    // A pack photographed with its barcode in view needs no model at all: the
+    // barcode is read from the photo here (tens of milliseconds) and, when the
+    // product and its pack size are on record, that record is the answer.
+    const code = await barcodeInPhoto(Buffer.from(base64Image, 'base64'));
+    if (code) {
+      const [label, counted] = await Promise.all([lookupBarcode(code), checkAndIncrementUsage(app, uid, 'food-analysis', dailyLimit, resolveLocalDate(req))]);
+      if (!counted.allowed) {
+        if (tasteApp) await refundTaste(tasteApp, uid, 'nutrition-ai');
+        return NextResponse.json(
+          { error: counted.orgLimitReached ? ORG_BUDGET_MSG : `Daily analysis limit reached (${dailyLimit}/day). Try again tomorrow.`, remaining: 0 },
+          { status: 429 }
+        );
+      }
+      usageApp = app;
+      if (label?.name && label.packGrams) {
+        const fromPack = totals({ name: label.name, packaged: true, labelRead: true, portion: '1 pack', portionGrams: label.packGrams, kcalPer100: label.kcal, proteinPer100: label.p, carbsPer100: label.c, fatPer100: label.f }, label);
+        const ok = NutritionEstimate.safeParse(fromPack);
+        if (ok.success) {
+          console.log(`[analyze-food] barcode in photo ${code} total ${Date.now() - t0}ms (no model)`);
+          return NextResponse.json({ ...ok.data, source: fromPack.source, portionGrams: Math.round(label.packGrams), remaining: counted.remaining });
+        }
+      }
+      // The product is not on record, or its pack size is not: the model takes over.
+      // The scan is already counted, so the count below is skipped.
+    }
+    const alreadyCounted = code ? { allowed: true as const, remaining: await getRemainingUsage(app, uid, 'food-analysis', dailyLimit, resolveLocalDate(req)) } : null;
+
+    const early = new AbortController();
+    const firstStarted = Date.now();
+    const first = ask(models[0], MODEL_TIMEOUT_MS, early.signal).then((r) => ({ ok: true as const, r }), (e: unknown) => ({ ok: false as const, e }));
+
+    const usage = alreadyCounted ?? await checkAndIncrementUsage(app, uid, 'food-analysis', dailyLimit, resolveLocalDate(req)).catch((e) => { early.abort(); throw e; });
+    if (!usage.allowed) {
+      early.abort();
+      if (tasteApp) await refundTaste(tasteApp, uid, 'nutrition-ai');
+      return NextResponse.json(
+        { error: usage.orgLimitReached ? ORG_BUDGET_MSG : `Daily analysis limit reached (${dailyLimit}/day). Try again tomorrow.`, remaining: 0 },
+        { status: 429 }
+      );
+    }
+    usageApp = app;
+
 
     let response: Awaited<ReturnType<typeof ask>> | null = null;
     let lastError: unknown = null;
-    for (let i = 0; i < models.length && !response; i++) {
+    {
+      const f = await first;
+      if (f.ok) response = f.r;
+      else { lastError = f.e; console.warn(`[analyze-food] ${models[0]} failed after ${Date.now() - firstStarted}ms: ${(f.e as Error)?.message}`); }
+    }
+    for (let i = 1; i < models.length && !response; i++) {
       model = models[i];
       const tTry = Date.now();
       // The last model in the list gets longer: there is nothing after it.

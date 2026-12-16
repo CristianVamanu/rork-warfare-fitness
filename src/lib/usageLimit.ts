@@ -148,10 +148,11 @@ export async function checkAndIncrementUsage(
   // opens — two calls passing the check at the same instant when the budget
   // has one slot left — overshoots a soft daily spend cap by one call, which
   // is not worth serialising every AI request in the product to prevent.
-  const cfgSnap = await configRef.get();
+  // The ceiling and today's total are independent reads: fetched together.
+  const [cfgSnap, orgUsage] = await Promise.all([configRef.get(), readOrgUsage(db, date)]);
   const orgLimit = resolveOrgDailyLimit(cfgSnap.data()?.aiOrgDailyLimit);
   {
-    const { count } = await readOrgUsage(db, date);
+    const { count } = orgUsage;
     if (count >= orgLimit) {
       return { allowed: false, remaining: 0, orgLimitReached: true };
     }
@@ -174,8 +175,12 @@ export async function checkAndIncrementUsage(
     // literal field name (only update() parses paths), so the admin panel's
     // per-feature breakdown read an always-empty `byFeature` map while the
     // counts piled up in top-level fields nobody looked at.
+    // Not waited for: this is bookkeeping for the admin dashboard and the
+    // soft company-wide cap, and the member's answer should not queue behind
+    // it. A refund is a matching decrement, so the order the two land in
+    // does not change the total.
     const shard = Math.floor(Math.random() * ORG_SHARDS);
-    await db.collection(ORG_USAGE_DOC).doc(orgShardId(date, shard)).set({
+    void db.collection(ORG_USAGE_DOC).doc(orgShardId(date, shard)).set({
       count: FieldValue.increment(1),
       updatedAt: Timestamp.now(),
       byFeature: { [feature]: FieldValue.increment(1) },
