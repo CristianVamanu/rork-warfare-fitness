@@ -2622,6 +2622,7 @@ html.light .hc-streak .hc-flame + div span + span { color: color-mix(in srgb, va
 
 /* Landing demo film player (DemoPlayer.tsx): brand-coloured, no native controls. */
 .wf-demo-player { position: relative; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: #000; outline: none; border: 1px solid rgb(var(--accent-light-rgb) / .35); box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 0 44px rgb(var(--accent-deep-rgb) / .22); user-select: none; -webkit-tap-highlight-color: transparent; }
+.wf-demo-player[data-portrait] { aspect-ratio: 9 / 16; max-height: 74vh; margin: 0 auto; }
 .wf-demo-player:fullscreen { border-radius: 0; border: 0; }
 .wf-demo-player video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; cursor: pointer; }
 .wf-demo-player button { background: none; border: 0; padding: 0; color: #fff; cursor: pointer; display: grid; place-items: center; }

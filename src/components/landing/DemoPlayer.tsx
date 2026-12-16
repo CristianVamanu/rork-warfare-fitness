@@ -5,7 +5,7 @@ import { Maximize, Pause, Play, Volume2, VolumeX } from 'lucide-react';
 
 /** Branded player for the landing demo film: no native browser controls, so it
  *  looks the same on every phone and desktop. Tap toggles play; the bar scrubs. */
-export function DemoPlayer({ src, poster }: { src: string; poster?: string }) {
+export function DemoPlayer({ src, poster, portrait = false }: { src: string; poster?: string; portrait?: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -27,8 +27,10 @@ export function DemoPlayer({ src, poster }: { src: string; poster?: string }) {
   useEffect(() => {
     const v = video.current;
     if (!v) return;
-    // Autoplay with sound is often refused; fall back to muted so it still starts.
-    v.play().catch(() => { v.muted = true; setMuted(true); v.play().catch(() => {}); });
+    // Autoplay with sound is often refused (always on iPhone). Starting muted
+    // made the film look like it had no voiceover or music, so wait for a tap
+    // on the play button instead: that tap starts it with sound.
+    v.play().catch(() => {});
   }, [src]);
 
   const toggle = () => {
@@ -70,6 +72,7 @@ export function DemoPlayer({ src, poster }: { src: string; poster?: string }) {
     <div
       ref={wrap}
       className="wf-demo-player"
+      data-portrait={portrait ? '' : undefined}
       data-ui={visible ? 'on' : 'off'}
       onMouseMove={wake}
       onKeyDown={(e) => {

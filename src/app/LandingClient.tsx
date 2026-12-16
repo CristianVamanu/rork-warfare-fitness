@@ -280,6 +280,8 @@ export default function LandingPage({
   const [programs, setPrograms] = useState<PublicProgram[]>([]);
   const [selectedProgram, setSelectedProgram] = useState<PublicProgram | null>(null);
   const [demoOpen, setDemoOpen] = useState(false);
+  // Phones get the upright cut of the demo film, with voiceover and music.
+  const [demoPortrait, setDemoPortrait] = useState(false);
   const [exitIntentOpen, setExitIntentOpen] = useState(false);
   const [exitEmail, setExitEmail] = useState('');
   const [exitSubmitting, setExitSubmitting] = useState(false);
@@ -517,7 +519,7 @@ export default function LandingPage({
         disclosure={noCardTrial ? null : paidTrialDisclosure}
         priceLine={priceLine}
         facts={facts}
-        onDemo={() => setDemoOpen(true)}
+        onDemo={() => { setDemoPortrait(window.matchMedia('(max-width: 767px)').matches); setDemoOpen(true); }}
       />
       <div className="wx-mid">
         <WxStrip />
@@ -823,9 +825,10 @@ export default function LandingPage({
       <Modal open={demoOpen} onClose={() => setDemoOpen(false)} title="See it in action" className="lg:max-w-5xl">
         {demoUrl && (
           <DemoPlayer
-            key={demoUrl}
-            src={demoUrl}
-            poster={landing.heroDemoVideoUrl ? (landing.heroDemoPosterUrl || undefined) : '/videos/demo-poster.jpg'}
+            key={demoUrl + (demoPortrait ? 'v' : '')}
+            src={!landing.heroDemoVideoUrl && demoPortrait ? '/videos/demo-vertical.mp4' : demoUrl}
+            poster={landing.heroDemoVideoUrl ? (landing.heroDemoPosterUrl || undefined) : demoPortrait ? '/videos/demo-vertical-poster.jpg' : '/videos/demo-poster.jpg'}
+            portrait={!landing.heroDemoVideoUrl && demoPortrait}
           />
         )}
       </Modal>
