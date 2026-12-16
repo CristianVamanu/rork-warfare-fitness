@@ -1,9 +1,11 @@
 /**
- * The models the food-photo analyser tries, in order. The faster model goes
- * first; the large one is the fallback. A comma-separated setting
+ * The models the food-photo analyser tries, in order. The smallest and fastest
+ * goes first; the next size up is the fallback when it fails or is too slow.
+ * The large model (gpt-4.1) is not in the list: on the live server it took 42
+ * to 66 seconds per photo. A comma-separated setting
  * (OPENAI_FOOD_VISION_MODELS) replaces the list, first choice first.
  */
-export const DEFAULT_VISION_MODELS = ['gpt-4.1-mini', 'gpt-4.1'];
+export const DEFAULT_VISION_MODELS = ['gpt-4.1-nano', 'gpt-4.1-mini'];
 
 export function visionModels(setting: string | undefined): string[] {
   const named = (setting ?? '').split(',').map((m) => m.trim()).filter(Boolean);

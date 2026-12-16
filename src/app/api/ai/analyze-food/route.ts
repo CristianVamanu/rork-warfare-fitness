@@ -85,7 +85,9 @@ function totals(m: ModelEstimate, label: { name: string; kcal: number; p: number
 /** An error whose message is written for the member and safe to show as is. */
 class UserFacingError extends Error {}
 
-const MODEL_TIMEOUT_MS = 25_000, LAST_MODEL_TIMEOUT_MS = 40_000;
+// The first model gets 12 seconds: it normally answers in a few, and a slow
+// one should hand over quickly. The last gets 30, since nothing follows it.
+const MODEL_TIMEOUT_MS = 12_000, LAST_MODEL_TIMEOUT_MS = 30_000;
 
 const DEFAULT_DAILY_ANALYSIS_LIMIT = 20;
 const resolveDailyLimit = (app: NonNullable<ReturnType<typeof getAdminApp>>) =>
@@ -166,12 +168,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid image data' }, { status: 400 });
     }
 
-    // Which model answers, and how long each gets. The server log showed the
-    // large model (gpt-4.1) taking 42 to 66 seconds per photo and timing out,
-    // which the member saw as a spinner that never ended. The smaller model of
-    // the same family goes first with a 25 second limit; the large one is the
-    // fallback if the first fails or runs out of time. OPENAI_FOOD_VISION_MODELS can
-    // name a different list, comma separated, first choice first.
+    // Which models answer, in what order: see lib/visionModels.
+    // OPENAI_FOOD_VISION_MODELS can name a different list, comma separated.
     const models = visionModels(process.env.OPENAI_FOOD_VISION_MODELS);
     const openai = new OpenAI({ apiKey, maxRetries: 0 });
     const checksMs = Date.now() - t0, tModel = Date.now();
