@@ -160,10 +160,13 @@ function AnalyzeFoodPageInner() {
     setResult(null);
     try {
       const token = await getIdToken(user);
+      // The server gives up after about 65 seconds at worst. If no answer has
+      // come back by 75, stop waiting and say so, rather than spin forever.
       const res = await fetch('/api/ai/analyze-food', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...localDateHeader() },
         body: JSON.stringify({ base64Image }),
+        signal: AbortSignal.timeout(75_000),
       });
       const text = await res.text();
       const data = text ? JSON.parse(text) : {};
@@ -173,7 +176,8 @@ function AnalyzeFoodPageInner() {
       setPortionPct(100);
       if (tasteAvailable) consumeAiTaste(user.uid, 'nutrition-ai').catch(console.error);
     } catch (err: unknown) {
-      const msg = (err as Error)?.message || String(err);
+      const timedOut = (err as Error)?.name === 'TimeoutError' || (err as Error)?.name === 'AbortError';
+      const msg = timedOut ? 'That took too long. Your scan was not used. Please try again.' : (err as Error)?.message || String(err);
       toast.error(msg, { duration: 8000 });
     } finally {
       setAnalyzing(false);

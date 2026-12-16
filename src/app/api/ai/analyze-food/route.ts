@@ -9,6 +9,7 @@ import { verifyAuthed } from '@/lib/verifyAdmin';
 import { verifyFeatureAccess, refundTaste } from '@/lib/verifyFeatureAccess';
 import { z } from 'zod';
 import { fetchProduct } from '@/lib/foodFacts';
+import { visionModels } from '@/lib/visionModels';
 
 // Bounds are deliberately generous — a whole pizza is ~2,500 kcal — but
 // finite. The point is to reject nonsense, not to second-guess the model.
@@ -82,6 +83,8 @@ function totals(m: ModelEstimate, label: { name: string; kcal: number; p: number
 
 /** An error whose message is written for the member and safe to show as is. */
 class UserFacingError extends Error {}
+
+const MODEL_TIMEOUT_MS = 25_000, LAST_MODEL_TIMEOUT_MS = 40_000;
 
 const DEFAULT_DAILY_ANALYSIS_LIMIT = 20;
 const resolveDailyLimit = (app: NonNullable<ReturnType<typeof getAdminApp>>) =>
@@ -172,13 +175,18 @@ export async function POST(req: NextRequest) {
     }
     usageApp = app;
 
-    // The stronger vision model: label text and pack sizes need it.
-    const model = process.env.OPENAI_VISION_MODEL ?? 'gpt-4.1';
-    const openai = new OpenAI({ apiKey, timeout: 60_000, maxRetries: 1 });
+    // Which model answers, and how long each gets. The server log showed the
+    // large model (gpt-4.1) taking 42 to 66 seconds per photo and timing out,
+    // which the member saw as a spinner that never ended. The smaller model of
+    // the same family goes first with a 25 second limit; the large one is the
+    // fallback if the first fails or runs out of time. OPENAI_FOOD_VISION_MODELS can
+    // name a different list, comma separated, first choice first.
+    const models = visionModels(process.env.OPENAI_FOOD_VISION_MODELS);
+    const openai = new OpenAI({ apiKey, maxRetries: 0 });
     const checksMs = Date.now() - t0, tModel = Date.now();
-
-    const response = await openai.chat.completions.create({
-      model,
+    let model = models[0];
+    const ask = (m: string, timeoutMs: number) => openai.chat.completions.create({
+      model: m,
       max_tokens: 600,
       // Deterministic. At the default temperature the same photo of the same
       // bottle came back three times with three different portion guesses
@@ -216,7 +224,18 @@ Method:
           ],
         },
       ],
-    });
+    }, { timeout: timeoutMs });
+
+    let response: Awaited<ReturnType<typeof ask>> | null = null;
+    let lastError: unknown = null;
+    for (let i = 0; i < models.length && !response; i++) {
+      model = models[i];
+      const tTry = Date.now();
+      // The last model in the list gets longer: there is nothing after it.
+      try { response = await ask(model, i === models.length - 1 ? LAST_MODEL_TIMEOUT_MS : MODEL_TIMEOUT_MS); }
+      catch (e) { lastError = e; console.warn(`[analyze-food] ${model} failed after ${Date.now() - tTry}ms: ${(e as Error)?.message}`); }
+    }
+    if (!response) throw lastError ?? new Error('No vision model answered');
 
     const modelMs = Date.now() - tModel;
     const content = response.choices[0]?.message?.content?.trim() || '{}';
