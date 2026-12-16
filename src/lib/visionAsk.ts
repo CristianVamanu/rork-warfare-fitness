@@ -38,8 +38,13 @@ export function adapt(t: Tuning, message: string): Tuning | null {
   return null;
 }
 
-/** What the caller wants: a length limit, and optionally a fixed temperature and seed. */
-export interface Want { maxTokens: number; temperature?: number; seed?: number }
+/**
+ * What the caller wants: a length limit, optionally a fixed temperature and
+ * seed, and optionally more thinking than the minimum. `effort` is for work
+ * where a quick glance gets it wrong (naming food in a photo); it is only sent
+ * to models that take a reasoning setting at all.
+ */
+export interface Want { maxTokens: number; temperature?: number; seed?: number; effort?: 'low' | 'medium' }
 
 /**
  * The request fields for these settings. Newer models count their reasoning
@@ -47,12 +52,13 @@ export interface Want { maxTokens: number; temperature?: number; seed?: number }
  * lowest, more when the model reasons freely.
  */
 export function tuningParams(t: Tuning, want: Want): Record<string, unknown> {
-  const room = t.effort === 'none' || t.effort === 'minimal' ? 400 : 2000;
+  const effort = t.effort ? (want.effort ?? t.effort) : null;
+  const room = effort === 'none' || effort === 'minimal' ? 400 : 2000;
   return {
     [t.tokens]: t.tokens === 'max_tokens' ? want.maxTokens : want.maxTokens + room,
     ...(t.temperature && want.temperature !== undefined ? { temperature: want.temperature } : {}),
     ...(t.seed && want.seed !== undefined ? { seed: want.seed } : {}),
-    ...(t.effort ? { reasoning_effort: t.effort } : {}),
+    ...(effort ? { reasoning_effort: effort } : {}),
   };
 }
 

@@ -86,6 +86,12 @@ function totals(m: ModelEstimate, label: { name: string; kcal: number; p: number
 /** An error whose message is written for the member and safe to show as is. */
 class UserFacingError extends Error {}
 
+// How hard the model thinks before answering. At the minimum it answered in
+// about 2 seconds but named things that were not there (a bottle of water as
+// Pringles, plain pretzels as chocolate ones). 'low' makes it look properly.
+// OPENAI_FOOD_REASONING can set 'medium' (slower, more careful) without a code change.
+const FOOD_EFFORT: 'low' | 'medium' = process.env.OPENAI_FOOD_REASONING === 'medium' ? 'medium' : 'low';
+
 // The first model gets 12 seconds: it normally answers in a few, and a slow
 // one should hand over quickly. The last gets 30, since nothing follows it.
 const MODEL_TIMEOUT_MS = 12_000, LAST_MODEL_TIMEOUT_MS = 30_000;
@@ -180,7 +186,7 @@ export async function POST(req: NextRequest) {
     // Settings differ by model family; askAdapting fits them (see lib/visionAsk).
     // Where the model allows it the answer is deterministic: the same photo
     // used to come back with three different portion guesses.
-    const ask = (m: string, timeoutMs: number, signal?: AbortSignal) => askAdapting(m, { maxTokens: 600, temperature: 0, seed: 7 }, (tuning) => openai.chat.completions.create({
+    const ask = (m: string, timeoutMs: number, signal?: AbortSignal) => askAdapting(m, { maxTokens: 600, temperature: 0, seed: 7, effort: FOOD_EFFORT }, (tuning) => openai.chat.completions.create({
       model: m,
       ...tuning,
       messages: [
@@ -203,7 +209,10 @@ If the photo shows no food or drink at all (a person, a room, a blank or unreada
 Method:
 1. Per-100 g values: if a nutrition label is readable, copy its per-100 g column exactly (labelRead: true). Otherwise use standard food-composition values for that food (e.g. potato crisps ~530 kcal, cooked white rice ~130, grilled chicken breast ~165, cola ~42 per 100 ml).
 2. Portion weight: if the pack shows a net weight (e.g. "40g", "150 g", "330 ml"), use it. Otherwise judge from size cues (hands, plate, cutlery, can). Typical sizes: single-serve crisp bag 25-45 g, sharing bag 120-200 g, chocolate bar 40-50 g, can 330 ml, dinner plate of food 300-500 g.
-3. Never invent extra food that is not visible. Be consistent: the same photo must give the same answer.`,
+3. Never invent extra food that is not visible. Be consistent: the same photo must give the same answer.
+4. Name only what you can see. Give a brand or product name only when you can read it on the pack; if you cannot read it, describe the item plainly ("bottle of water", "pretzels", "crisps"). Do not guess from the shape or colour of the container.
+5. Do not add a flavour, coating or filling (chocolate, cheese, cream) unless it is visible or printed on the pack.
+6. Plain water, sparkling water, black coffee and plain tea are 0 kcal with 0 g of protein, carbs and fat.`,
             },
             {
               type: 'image_url',
