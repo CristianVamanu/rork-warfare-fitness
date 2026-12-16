@@ -108,8 +108,8 @@ export function WxHero({ ctaLabel, ctaNote, disclosure, priceLine, onDemo, facts
       {/* Phone: the headline and two buttons, the app beside them. */}
       <div className="wx-hero-mob wx-enter">
         <p className="wx-eyebrow">Train • Progress • Have fun</p>
-        <h1 className="wx-h1" aria-hidden><span>Build your</span><span className="wx-o">Perfect body</span></h1>
-        <p className="wx-hero-sub">Most apps hand you random workouts. We give you a real plan built around you, and show you getting stronger every week. No experience needed.</p>
+        <h1 className="wx-h1" aria-hidden><span>Build your</span><span className="wx-o">Perfect <i className="wx-chrome">body</i></span></h1>
+        <p className="wx-hero-sub">Most apps hand you random workouts. We give you a real plan built around you, and show you getting <b>stronger</b> every week.<span className="wx-xp"> No experience needed.</span></p>
         <Link href="/onboarding" className="wx-cta">{ctaLabel} <ArrowRight aria-hidden /></Link>
         {demo}
         <p className="wx-note"><ShieldCheck aria-hidden /> {disclosure || priceLine || ctaNote}</p>
