@@ -3486,7 +3486,7 @@ html.light .onb-warn-body { color: var(--foreground); }
     background-size: 100% 300px, 30px 30px, 30px 30px; background-position: center bottom 60px, center top, center top; background-repeat: no-repeat, repeat, repeat; }
   [data-landing-body] .wx-hero-bg::after { background: radial-gradient(80% 40% at 50% 72%, rgba(255,120,0,.2), transparent 70%), linear-gradient(180deg, rgba(8,8,8,.2), rgba(8,8,8,0) 30%, rgba(8,8,8,.85) 92%, #080808) !important; }
   [data-landing-body] .wx-hero-mob .wx-eyebrow { font-size: 14px; }
-  [data-landing-body] .wx-hero .wx-hero-mob { width: auto !important; max-width: none !important; }
+  [data-landing-body] .wx-hero .wx-hero-mob { width: auto !important; max-width: none !important; margin-right: 22px !important; }
   [data-landing-body] .wx-hero .wx-hero-mob .wx-hero-sub { font-size: 16px !important; line-height: 1.5; max-width: none !important; width: auto !important; }
   /* Phones sit under the copy, centred, instead of beside it. */
   [data-landing-body] .wx-hero .wx-phones3d { position: relative !important; left: auto !important; right: auto !important; top: auto !important; display: block !important; width: 88% !important; margin: 26px auto 0; }
