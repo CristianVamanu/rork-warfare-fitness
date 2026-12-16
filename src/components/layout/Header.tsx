@@ -4,7 +4,7 @@ import { SantaHat } from '@/components/ui/Seasonal';
 import React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronLeft } from 'lucide-react';
+import { LifeBuoy, ChevronLeft } from 'lucide-react';
 import { MetalIcon } from '@/components/ui/MetalIcon';
 import { ThemeSwitcherButton } from '@/components/ui/ThemePicker';
 import Image from 'next/image';
@@ -118,9 +118,9 @@ export function Header({ title, showActions = true, rightElement, showBack = fal
                 <Link
                   href={isAdmin ? '/admin?tab=support' : '/support'}
                   aria-label={unreadSupport > 0 ? `Support, ${unreadSupport} unread` : 'Support'}
-                  className="wf-icon-tile wf-metal-btn"
+                  className="wf-icon-tile"
                 >
-                  <MetalIcon kind="support" />
+                  <LifeBuoy className={overlay ? 'w-[17px] h-[17px]' : 'w-[19px] h-[19px]'} strokeWidth={1.75} />
                   {unreadSupport > 0 && (
                     <span className="wf-icon-badge tabular-nums">
                       {unreadSupport > 9 ? '9+' : unreadSupport}
@@ -138,7 +138,7 @@ export function Header({ title, showActions = true, rightElement, showBack = fal
                 <Link
                   href="/settings"
                   aria-label="Settings"
-                  className="wf-icon-tile wf-metal-rim overflow-hidden"
+                  className="wf-icon-tile overflow-hidden p-[3px]"
                 >
                   <Avatar src={profile?.photoURL} name={profile?.displayName} size="sm" />
                 </Link>
