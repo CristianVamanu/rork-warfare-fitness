@@ -966,6 +966,11 @@ html[data-wf-session="1"] [data-landing-body] { visibility: hidden; }
   --m-lo: color-mix(in srgb, var(--m-a) 52%, #000); --m-lo2: color-mix(in srgb, var(--m-a) 40%, #000);
   --m-edge: color-mix(in srgb, var(--m-a) 28%, #000); --m-edge2: color-mix(in srgb, var(--m-a) 12%, #000); }
 .wf-metal svg { display: block; width: 100%; height: 100%; overflow: visible; }
+/* The profile photo wears the same metal as a rim. */
+.wf-icon-tile.wf-icon-tile.wf-metal-rim { --m-a: rgb(var(--accent-rgb)); padding: 2px; border: 0 !important; border-radius: 9999px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--m-a) 48%, #fff), var(--m-a) 38%, color-mix(in srgb, var(--m-a) 52%, #000) 72%, color-mix(in srgb, var(--m-a) 86%, #000)) !important;
+  box-shadow: 0 1px 2px rgba(0,0,0,.6) !important; }
+.wf-metal-rim > * { border-radius: 9999px; }
 /* The badge is the button's whole face, so the plain tile behind it goes. */
 .wf-icon-tile.wf-icon-tile.wf-metal-btn, html.light .wf-overlay-head .wf-icon-tile.wf-metal-btn { background: none !important; border-color: transparent !important; box-shadow: none !important; padding: 0; }
 

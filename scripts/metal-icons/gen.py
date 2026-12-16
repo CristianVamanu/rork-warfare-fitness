@@ -73,6 +73,12 @@ def glyph(n,p):
         sp=star4(86,20,9)+star4(15,22,6)+star4(88,74,6)+star4(13,76,4.5)+star4(50,10,3.5)
         g=(f'<g transform="translate(50 50) scale(1.2) translate(-50 -50)"><g filter="url(#{p}-glow)" opacity=".7" stroke="#F59E0B" stroke-width="5" fill="none">{lines}</g>'
            f'<g {S}><g stroke="url(#{p}-goldv)" stroke-width="2" stroke-linecap="round" fill="none">{lines}</g>{nodes}<g fill="url(#{p}-gold)" stroke="#FFF7D6" stroke-width=".5">{sp}</g></g></g>')
+    elif n=='support':
+        ring=PE("M50 15 A35 35 0 1 0 50.01 15Z M50 34 A16 16 0 1 1 49.99 34Z")
+        g=(f'<g {S}>{bev(p,[ring])}'
+           f'<circle cx="50" cy="50" r="25.5" fill="none" stroke="url(#{p}-gun)" stroke-width="19" stroke-dasharray="15 25.06" transform="rotate(27.8 50 50)"/>'
+           f'<circle cx="50" cy="50" r="34.2" fill="none" stroke="url(#{p}-ghl)" stroke-width="1.2" stroke-dasharray="20.1 33.62" transform="rotate(27.8 50 50)"/>'
+           f'<circle cx="50" cy="50" r="16" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="1.4"/><path d="M26 34 A29 29 0 0 1 40 23" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2.4" stroke-linecap="round"/></g>')
     elif n=='nutrition':
         fork=['<path d="M40 10 L40 32 C40 39 44 42 47 43 L47 86 C47 90 53 90 53 86 L53 43 C56 42 60 39 60 32 L60 10 L56.4 10 L56.4 31 L52 31 L52 10 L48 10 L48 31 L43.6 31 L43.6 10Z"/>']
         knife=['<path d="M46.5 10 C57 13 60 30 57 48 L53.5 48 L53.5 86 C53.5 90 46.5 90 46.5 86Z"/>']
