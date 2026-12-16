@@ -13,6 +13,7 @@ import { UNIT_STANDARDS, standardFor, formatMinutes } from '@/lib/ptStandards';
 import { DataDivider, SectionEyebrow, CornerBrackets } from '@/components/landing/chrome';
 import { AppShowcase } from '@/components/landing/AppShowcase';
 import { LandingNav } from '@/components/landing/Redesign';
+import { MobileHome } from '@/components/landing/MobileHome';
 import { WxHero, WxStrip, WxFacts, WxCards, WxCentre, WxRipz, WxSteps, WxFinal, WxFooter, WxGuarantee, WxPlans, WxWhy, WxTrial } from '@/components/landing/Warfare';
 
 import {
@@ -509,6 +510,16 @@ export default function LandingPage({
       {/* The owner's reference design. The button label, its note and the
           renewal terms all come from buildTrialTerms, so nothing here can
           promise "no card" on a trial that takes one. */}
+      {/* Phones get their own layout; the desktop sections below are hidden there (globals.css, .mh). */}
+      <MobileHome
+        ctaLabel={primaryCtaLabel}
+        ctaNote={ctaNote}
+        disclosure={noCardTrial ? null : paidTrialDisclosure}
+        priceLine={priceLine}
+        facts={facts}
+        onDemo={() => setDemoOpen(true)}
+        playUrl={storeUrls.android}
+      />
       <WxHero
         ctaLabel={primaryCtaLabel}
         ctaNote={ctaNote}
