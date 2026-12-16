@@ -4,7 +4,8 @@ import { SantaHat } from '@/components/ui/Seasonal';
 import React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Bell, MessageCircle, LifeBuoy, ChevronLeft, Settings } from 'lucide-react';
+import { LifeBuoy, ChevronLeft } from 'lucide-react';
+import { MetalIcon } from '@/components/ui/MetalIcon';
 import { ThemeSwitcherButton } from '@/components/ui/ThemePicker';
 import Image from 'next/image';
 import { Avatar } from '@/components/ui/Avatar';
@@ -78,13 +79,13 @@ export function Header({ title, showActions = true, rightElement, showBack = fal
           {showActions && (
             <>
               {/* Theme: one tap from any page, same state as Profile → Appearance. */}
-              <ThemeSwitcherButton className="wf-icon-tile" iconClass={overlay ? 'w-[17px] h-[17px]' : 'w-[19px] h-[19px]'} />
+              <ThemeSwitcherButton className="wf-icon-tile" />
               <Link
                 href="/notifications"
                 aria-label={unreadNotifs > 0 ? `Notifications, ${unreadNotifs} unread` : 'Notifications'}
-                className="wf-icon-tile"
+                className="wf-icon-tile wf-metal-btn"
               >
-                <Bell className="w-[19px] h-[19px]" strokeWidth={1.75} />
+                <MetalIcon kind="bell" />
                 {unreadNotifs > 0 && (
                   <span className="wf-icon-badge tabular-nums">
                     {unreadNotifs > 9 ? '9+' : unreadNotifs}
@@ -99,9 +100,9 @@ export function Header({ title, showActions = true, rightElement, showBack = fal
                   type="button"
                   onClick={openChat}
                   aria-label={unreadMessages > 0 ? `Messages, ${unreadMessages} unread` : 'Messages'}
-                  className="wf-icon-tile"
+                  className="wf-icon-tile wf-metal-btn"
                 >
-                  <MessageCircle className="w-[19px] h-[19px]" strokeWidth={1.75} />
+                  <MetalIcon kind="chat" />
                   {unreadMessages > 0 && (
                     <span className="wf-icon-badge tabular-nums">
                       {unreadMessages > 9 ? '9+' : unreadMessages}
@@ -130,8 +131,8 @@ export function Header({ title, showActions = true, rightElement, showBack = fal
               {/* The avatar keeps its photo but sits in the same tile as the
                   rest of the row, so the four actions read as one set. */}
               {overlay ? (
-                <Link href="/settings" aria-label="Settings" className="wf-icon-tile">
-                  <Settings className="w-[18px] h-[18px]" strokeWidth={1.75} />
+                <Link href="/settings" aria-label="Settings" className="wf-icon-tile wf-metal-btn">
+                  <MetalIcon kind="gear" />
                 </Link>
               ) : (
                 <Link

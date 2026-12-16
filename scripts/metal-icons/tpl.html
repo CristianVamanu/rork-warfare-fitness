@@ -1,0 +1,76 @@
+<title>Warfare Fitness 3D icons</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Preview of twelve 3D-styled metallic gold and gunmetal SVG icons for the Warfare Fitness app: six circular header icons and six rounded-square dashboard icons. Includes header bar and dashboard tile mockups, a 1x and 3x size toggle, and a button to copy each SVG. An icon set, design system sheet or icon specimen.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=DM+Sans:wght@400;500;700&display=swap">
+<style>
+/* Layout: a spec sheet. Mockups first (how it looks in the app), then the two icon families as specimen grids. */
+:root {
+  color-scheme: dark;
+  --bg: #161618; --panel: #1E1E22; --line: #2E2E34; --gold: #F59E0B; --gold-hi: #FDE68A;
+  --fg: #F4F2EC; --dim: #9C9A93;
+  --display: 'Barlow Condensed', 'Arial Narrow', sans-serif; --body: 'DM Sans', system-ui, sans-serif;
+  --z: 1;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--body); line-height: 1.5; }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 28px 56px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 36px; }
+header.top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); padding-bottom: 18px; }
+h1 { font-family: var(--display); font-weight: 700; font-size: 2.3rem; line-height: 1; letter-spacing: .02em; text-transform: uppercase; margin: 0; text-wrap: balance; }
+.sub { color: var(--dim); margin: 6px 0 0; font-size: .92rem; max-width: 60ch; }
+h2 { font-family: var(--display); font-weight: 600; font-size: 1.15rem; letter-spacing: .1em; text-transform: uppercase; margin: 0 0 4px; }
+h2 span { color: var(--gold); }
+.note { color: var(--dim); font-size: .85rem; margin: 0 0 16px; }
+.toggle { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: var(--panel); }
+.toggle button { font: 600 .85rem var(--body); color: var(--dim); background: none; border: 0; padding: 7px 16px; border-radius: 999px; cursor: pointer; }
+.toggle button[aria-pressed="true"] { background: var(--gold); color: #1A1204; }
+button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
+.mock { display: grid; gap: 14px; }
+.mock h3 { font: 600 .8rem var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); margin: 0 0 6px; }
+.mock h3 b { color: var(--gold); font-weight: 600; }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: linear-gradient(#1F1F23, #17171A); border: 1px solid var(--line); border-radius: 22px 22px 0 0; border-bottom-color: transparent; padding: 14px 16px; max-width: 430px; }
+.bar .logo { height: 30px; width: auto; min-width: 0; }
+.acts { display: flex; gap: 8px; flex-shrink: 0; }
+.acts svg, .tile svg { display: block; overflow: visible; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; max-width: 640px; }
+.tile { display: flex; align-items: center; gap: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 10px 12px; min-width: 0; }
+.tile b { display: block; font-size: .92rem; } .tile span { color: var(--dim); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.spec { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.stage { display: grid; place-items: center; height: 76px; background-color: var(--bg); background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 16px 16px; background-position: center; border-radius: 10px; }
+.stage svg { width: calc(var(--s) * var(--z)); height: calc(var(--s) * var(--z)); overflow: visible; }
+.spec[data-size="40"] { --s: 40px; } .spec[data-size="64"] { --s: 64px; }
+.zoom .grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.zoom .stage { height: 220px; }
+figcaption { display: grid; gap: 2px; font-size: .9rem; }
+figcaption .no { font: 600 .78rem var(--display); letter-spacing: .1em; color: var(--gold); }
+figcaption small { color: var(--dim); font-size: .78rem; }
+.copy { justify-self: start; margin-top: 8px; font: 600 .76rem var(--body); color: var(--gold-hi); background: none; border: 1px solid #5c4a1c; border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+.copy:hover { background: #2a2414; }
+#out { width: 100%; min-height: 90px; background: #0f0f11; color: var(--dim); border: 1px solid var(--line); border-radius: 10px; font: .72rem ui-monospace, monospace; padding: 10px; }
+</style>
+<div class="wrap" id="root">
+  <header class="top">
+    <div><h1>Warfare Fitness 3D icons</h1><p class="sub">Twelve vector icons drawn as layered metal: brushed gold and gunmetal, lit from the top left. Mockups only; nothing in the app has changed.</p></div>
+    <div class="toggle" role="group" aria-label="Icon size"><button type="button" id="z1" aria-pressed="true">1x actual</button><button type="button" id="z3" aria-pressed="false">3x inspect</button></div>
+  </header>
+  <section class="mock">
+    <div><h2><span>In the app</span> · header bar</h2><p class="note">Your real logo with the new icons at 40px.</p></div>
+    <div><h3><b>Option A</b> · three icons</h3>%%BARA%%</div>
+    <div><h3><b>Option B</b> · four icons</h3>%%BARB%%</div>
+    <div><h3><b>Dashboard</b> · tiles at 64px (figures are examples)</h3><div class="tiles">%%TILES%%</div></div>
+  </section>
+  <section><h2><span>Header icons</span> · 40px circular badges</h2><p class="note">Gold bevelled rim, dark domed face.</p><div class="grid">%%HEAD%%</div></section>
+  <section><h2><span>Dashboard icons</span> · 64px rounded-square badges</h2><p class="note">Same lighting and metals at the larger size.</p><div class="grid">%%DASH%%</div></section>
+  <section><h2><span>Copied SVG</span></h2><p class="note" id="status">Press Copy SVG on any icon. Each one carries its own gradient and filter IDs, so they can sit on the same page.</p><textarea id="out" readonly aria-label="SVG code of the last icon copied"></textarea></section>
+</div>
+<script>
+const root = document.getElementById('root'), z1 = document.getElementById('z1'), z3 = document.getElementById('z3');
+function zoom(on) { root.classList.toggle('zoom', on); root.style.setProperty('--z', on ? 3 : 1); z1.setAttribute('aria-pressed', String(!on)); z3.setAttribute('aria-pressed', String(on)); }
+z1.addEventListener('click', () => zoom(false)); z3.addEventListener('click', () => zoom(true));
+const out = document.getElementById('out'), status = document.getElementById('status');
+document.querySelectorAll('.copy').forEach((b) => b.addEventListener('click', () => {
+  const fig = b.closest('.spec'), code = fig.querySelector('svg').outerHTML, name = fig.querySelector('strong').textContent;
+  out.value = code;
+  const done = (ok) => { status.textContent = ok ? name + ' copied to the clipboard.' : name + ' is in the box below. Select it and copy.'; if (!ok) { out.focus(); out.select(); } };
+  try { navigator.clipboard.writeText(code).then(() => done(true), () => done(false)); } catch (e) { done(false); }
+}));
+</script>
