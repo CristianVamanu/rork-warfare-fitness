@@ -13,15 +13,15 @@
  * A model the API says does not exist is skipped for an hour.
  */
 export type Effort = 'none' | 'minimal' | 'low' | null;
-export interface Tuning { tokens: 'max_tokens' | 'max_completion_tokens'; temperature: boolean; seed: boolean; effort: Effort }
+export interface Tuning { tokens: 'max_tokens' | 'max_completion_tokens'; temperature: boolean; seed: boolean; effort: Effort; json: boolean }
 
 const EFFORT_LADDER: Effort[] = ['none', 'minimal', 'low', null];
 
 /** The settings to try first for a model nothing is known about yet. */
 export function startTuning(model: string): Tuning {
   // The GPT-4 family is known: no reasoning setting, the older token limit name.
-  if (/^gpt-4/.test(model)) return { tokens: 'max_tokens', temperature: true, seed: true, effort: null };
-  return { tokens: 'max_completion_tokens', temperature: true, seed: true, effort: 'none' };
+  if (/^gpt-4/.test(model)) return { tokens: 'max_tokens', temperature: true, seed: true, effort: null, json: true };
+  return { tokens: 'max_completion_tokens', temperature: true, seed: true, effort: 'none', json: true };
 }
 
 /** Given the API's complaint, the next settings to try; null when the complaint is not about a setting we can change. */
@@ -33,6 +33,7 @@ export function adapt(t: Tuning, message: string): Tuning | null {
   }
   if (m.includes('max_completion_tokens') && t.tokens === 'max_completion_tokens' && !m.includes("use 'max_completion_tokens'")) return { ...t, tokens: 'max_tokens' };
   if (m.includes('max_tokens') && t.tokens === 'max_tokens') return { ...t, tokens: 'max_completion_tokens' };
+  if (m.includes('response_format') && t.json) return { ...t, json: false };
   if (m.includes('temperature') && t.temperature) return { ...t, temperature: false };
   if (m.includes('seed') && t.seed) return { ...t, seed: false };
   return null;
@@ -44,7 +45,7 @@ export function adapt(t: Tuning, message: string): Tuning | null {
  * where a quick glance gets it wrong (naming food in a photo); it is only sent
  * to models that take a reasoning setting at all.
  */
-export interface Want { maxTokens: number; temperature?: number; seed?: number; effort?: 'low' | 'medium' }
+export interface Want { maxTokens: number; temperature?: number; seed?: number; effort?: 'low' | 'medium'; /** Ask the API to guarantee the reply is one JSON object. */ json?: boolean }
 
 /**
  * The request fields for these settings. Newer models count their reasoning
@@ -59,6 +60,7 @@ export function tuningParams(t: Tuning, want: Want): Record<string, unknown> {
     ...(t.temperature && want.temperature !== undefined ? { temperature: want.temperature } : {}),
     ...(t.seed && want.seed !== undefined ? { seed: want.seed } : {}),
     ...(effort ? { reasoning_effort: effort } : {}),
+    ...(t.json && want.json ? { response_format: { type: 'json_object' } } : {}),
   };
 }
 

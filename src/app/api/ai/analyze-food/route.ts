@@ -87,6 +87,16 @@ function totals(m: ModelEstimate, label: { name: string; kcal: number; p: number
 /** An error whose message is written for the member and safe to show as is. */
 class UserFacingError extends Error {}
 
+// One client per API key for the life of the process, so its connection to OpenAI is reused.
+let cachedClient: { key: string; client: OpenAI } | null = null;
+function clientFor(apiKey: string): OpenAI {
+  if (cachedClient?.key !== apiKey) cachedClient = { key: apiKey, client: new OpenAI({ apiKey, maxRetries: 0 }) };
+  return cachedClient.client;
+}
+
+/** Stage times for the page, in the standard Server-Timing header (kept out of the JSON so nothing extra is saved with a meal). */
+const timingHeader = (stages: Record<string, number>) => ({ 'Server-Timing': Object.entries(stages).map(([k, v]) => `${k};dur=${Math.round(v)}`).join(', ') });
+
 // How hard the model thinks before answering. At the minimum it answered in
 // about 2 seconds but named things that were not there (a bottle of water as
 // Pringles, plain pretzels as chocolate ones). 'low' makes it look properly.
@@ -140,11 +150,15 @@ export async function POST(req: NextRequest) {
     // The membership check, the API key, the daily limit and the upload are
     // independent, so they run together instead of one after another.
     const t0 = Date.now();
+    // How long the photo took to arrive, and how long the phone spent shrinking it
+    // before sending (reported by the page), so a slow scan can be traced end to end.
+    let uploadMs = 0;
+    const prepMs = Math.min(60_000, Math.max(0, Number(req.headers.get('x-wf-prep-ms')) || 0));
     const [access, apiKey, dailyLimit, body] = await Promise.all([
       verifyFeatureAccess(app, uid, 'nutrition-ai'),
       getSecret('OPENAI_API_KEY'),
       resolveDailyLimit(app),
-      req.json().catch(() => null) as Promise<{ base64Image?: unknown } | null>,
+      req.json().then((b) => { uploadMs = Date.now() - t0; return b; }).catch(() => null) as Promise<{ base64Image?: unknown } | null>,
     ]);
     if (!access.allowed) return NextResponse.json({ error: access.error }, { status: access.status });
     if (access.tasteUsed) tasteApp = app;
@@ -181,13 +195,13 @@ export async function POST(req: NextRequest) {
     // Models the API has said are gone are left out (re-checked after an hour).
     const listed = visionModels(process.env.OPENAI_FOOD_VISION_MODELS);
     const models = listed.filter((m) => !isMissing(m)).length ? listed.filter((m) => !isMissing(m)) : listed;
-    const openai = new OpenAI({ apiKey, maxRetries: 0 });
+    const openai = clientFor(apiKey);
     const checksMs = Date.now() - t0, tModel = Date.now();
     let model = models[0];
     // Settings differ by model family; askAdapting fits them (see lib/visionAsk).
     // Where the model allows it the answer is deterministic: the same photo
     // used to come back with three different portion guesses.
-    const ask = (m: string, timeoutMs: number, signal?: AbortSignal) => askAdapting(m, { maxTokens: 600, temperature: 0, seed: 7, effort: FOOD_EFFORT }, (tuning) => openai.chat.completions.create({
+    const ask = (m: string, timeoutMs: number, signal?: AbortSignal) => askAdapting(m, { maxTokens: 600, temperature: 0, seed: 7, effort: FOOD_EFFORT, json: true }, (tuning) => openai.chat.completions.create({
       model: m,
       ...tuning,
       messages: [
@@ -229,8 +243,8 @@ export async function POST(req: NextRequest) {
         const fromPack = totals({ name: label.name, packaged: true, labelRead: true, portion: '1 pack', portionGrams: label.packGrams, kcalPer100: label.kcal, proteinPer100: label.p, carbsPer100: label.c, fatPer100: label.f }, label);
         const ok = NutritionEstimate.safeParse(fromPack);
         if (ok.success) {
-          console.log(`[analyze-food] barcode in photo ${code} total ${Date.now() - t0}ms (no model)`);
-          return NextResponse.json({ ...ok.data, source: fromPack.source, portionGrams: Math.round(label.packGrams), remaining: counted.remaining });
+          console.log(`[analyze-food] barcode in photo ${code} prep ${prepMs}ms upload ${uploadMs}ms total ${Date.now() - t0}ms (no model)`);
+          return NextResponse.json({ ...ok.data, source: fromPack.source, portionGrams: Math.round(label.packGrams), remaining: counted.remaining }, { headers: timingHeader({ upload: uploadMs, total: Date.now() - t0 }) });
         }
       }
       // The product is not on record, or its pack size is not: the model takes over.
@@ -300,13 +314,13 @@ export async function POST(req: NextRequest) {
     const tLabel = Date.now();
     const label = raw.data.barcode ? await lookupBarcode(raw.data.barcode) : null;
     // One line per analysis in the server log, so a slow one can be traced to its cause.
-    console.log(`[analyze-food] ${model} checks ${checksMs}ms model ${modelMs}ms barcode ${raw.data.barcode ? Date.now() - tLabel : 0}ms total ${Date.now() - t0}ms`);
+    console.log(`[analyze-food] ${model} prep ${prepMs}ms upload ${uploadMs}ms checks ${checksMs}ms model ${modelMs}ms barcode ${raw.data.barcode ? Date.now() - tLabel : 0}ms total ${Date.now() - t0}ms`);
     const parsed = NutritionEstimate.safeParse(totals(raw.data, label));
     if (!parsed.success) {
       throw new UserFacingError('Could not get a usable estimate from that photo. Try another angle or better light.');
     }
     const t = totals(raw.data, label);
-    return NextResponse.json({ ...parsed.data, source: t.source, portionGrams: Math.round(label?.packGrams && raw.data.packaged ? label.packGrams : raw.data.portionGrams), remaining: usage.remaining });
+    return NextResponse.json({ ...parsed.data, source: t.source, portionGrams: Math.round(label?.packGrams && raw.data.packaged ? label.packGrams : raw.data.portionGrams), remaining: usage.remaining }, { headers: timingHeader({ upload: uploadMs, checks: checksMs, model: modelMs, total: Date.now() - t0 }) });
   } catch (err: unknown) {
     console.error('[analyze-food] Error:', err);
     let remaining: number | undefined;

@@ -19,11 +19,17 @@ describe('settings per model', () => {
     expect(adapt(t, 'You exceeded your current quota')).toBeNull();
   });
   it('leaves out a temperature the caller did not ask for, and gives a freely reasoning model more room', () => {
-    expect(tuningParams({ tokens: 'max_completion_tokens', temperature: true, seed: true, effort: null }, { maxTokens: 48 })).toEqual({ max_completion_tokens: 2048 });
+    expect(tuningParams({ tokens: 'max_completion_tokens', temperature: true, seed: true, effort: null, json: true }, { maxTokens: 48 })).toEqual({ max_completion_tokens: 2048 });
   });
   it('asks for more thinking when the caller wants it, but only from models that take the setting', () => {
     expect(tuningParams(startTuning('gpt-5.6-luna'), { maxTokens: 600, effort: 'low' })).toEqual({ max_completion_tokens: 2600, reasoning_effort: 'low' });
     expect(tuningParams(startTuning('gpt-4.1-mini'), { maxTokens: 600, effort: 'low' })).toEqual({ max_tokens: 600 });
+  });
+  it('asks for guaranteed JSON when wanted, and drops the request if the model refuses it', () => {
+    const t = startTuning('gpt-5.6-luna');
+    expect(tuningParams(t, { maxTokens: 600, json: true })).toMatchObject({ response_format: { type: 'json_object' } });
+    const next = adapt(t, "Invalid parameter: 'response_format' of type 'json_object' is not supported with this model.")!;
+    expect(tuningParams(next, { maxTokens: 600, json: true })).not.toHaveProperty('response_format');
   });
   it('walks reasoning effort down to none at all, then gives up on that setting', () => {
     let t = startTuning('x'); const seen = [t.effort];

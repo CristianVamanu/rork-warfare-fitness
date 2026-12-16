@@ -117,6 +117,7 @@ function AnalyzeFoodPageInner() {
   const [analyzing, setAnalyzing] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const [result, setResult] = useState<NutritionAnalysis | null>(null);
+  const [took, setTook] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   // Fall back to the time of day rather than a hardcoded 'lunch' — food
   // photographed at 8pm is not lunch.
@@ -154,17 +155,19 @@ function AnalyzeFoodPageInner() {
   // hard refresh or direct navigation to this page — called that frozen
   // closure's copy of analyzeImage, which still saw user=null and just
   // showed "Not signed in" forever, never actually analyzing anything.
-  const analyzeImage = useCallback(async (base64Image: string) => {
+  const analyzeImage = useCallback(async (base64Image: string, prepMs = 0) => {
     if (!user) { toast.error('Not signed in'); return; }
     setAnalyzing(true);
     setResult(null);
+    setTook(null);
+    const started = performance.now();
     try {
       const token = await getIdToken(user);
       // The server gives up after about 65 seconds at worst. If no answer has
       // come back by 75, stop waiting and say so, rather than spin forever.
       const res = await fetch('/api/ai/analyze-food', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...localDateHeader() },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, 'x-wf-prep-ms': String(Math.round(prepMs)), ...localDateHeader() },
         body: JSON.stringify({ base64Image }),
         signal: AbortSignal.timeout(75_000),
       });
@@ -173,6 +176,9 @@ function AnalyzeFoodPageInner() {
       if (typeof data.remaining === 'number') setRemaining(data.remaining);
       if (!res.ok) throw new Error(data.error || text || `HTTP ${res.status}`);
       setResult(data);
+      // From choosing the photo to having the answer, for the line under the result.
+      setTook((prepMs + performance.now() - started) / 1000);
+      console.info('[food scan]', { prepMs: Math.round(prepMs), requestMs: Math.round(performance.now() - started), server: res.headers.get('Server-Timing') });
       setPortionPct(100);
       if (tasteAvailable) consumeAiTaste(user.uid, 'nutrition-ai').catch(console.error);
     } catch (err: unknown) {
@@ -188,11 +194,12 @@ function AnalyzeFoodPageInner() {
     // Show something the instant the camera hands the photo back; the resize
     // and upload follow. The gap used to be a blank box.
     setPreparing(true);
+    const t0 = performance.now();
     const fast = await resizeFile(file, 1024, 0.75);
     if (fast) {
       setPreview(fast);
       setPreparing(false);
-      analyzeImage(fast.split(',')[1]);
+      analyzeImage(fast.split(',')[1], performance.now() - t0);
       return;
     }
     const reader = new FileReader();
@@ -201,11 +208,11 @@ function AnalyzeFoodPageInner() {
       try {
         const resized = await resizeImage(original, 1024, 0.75);
         setPreview(resized);
-        analyzeImage(resized.split(',')[1]);
+        analyzeImage(resized.split(',')[1], performance.now() - t0);
       } catch {
         // Fallback to the original if resizing fails for any reason
         setPreview(original);
-        analyzeImage(original.split(',')[1]);
+        analyzeImage(original.split(',')[1], performance.now() - t0);
       } finally {
         setPreparing(false);
       }
@@ -348,6 +355,7 @@ function AnalyzeFoodPageInner() {
                 <div className="flex items-start justify-between">
                   <div>
                     <h3 className="text-lg font-black text-white">{scaledResult.name}</h3>
+                    {took !== null && <p data-testid="scan-time" className="text-[11px] text-text-tertiary">Analysed in {took.toFixed(1)} s</p>}
                     <p className="text-2xl font-black text-accent mt-1">
                       {scaledResult.calories} kcal
                       {/* A vision model guessing portion and ingredients from one
