@@ -104,7 +104,7 @@ export function BrandSplash({ label = 'Loading', gated = false }: { label?: stri
       // layout's script (see lib/theme splashBootstrapScript). Signed-out
       // visitors and the sign-in pages have none, and get the cream that the
       // intro and the quiz use.
-      style={{ background: 'var(--wf-splash-bg, #FFF9EE)', ['--accent' as string]: 'var(--wf-splash-accent, #F5A623)', ['--accent-rgb' as string]: 'var(--wf-splash-accent-rgb, 245 166 35)' }}
+      style={{ background: 'var(--wf-splash-bg, #FFF9EE)', ['--accent' as string]: 'var(--wf-splash-accent, #F5A623)', ['--accent-rgb' as string]: 'var(--wf-splash-accent-rgb, 245 166 35)', ['--grid-a' as string]: 'var(--wf-splash-grid, 0.22)' }}
     >
       <div aria-hidden="true" className="pointer-events-none absolute inset-0">
         {/* The same faint grid the app pages sit on, in this screen's accent, so

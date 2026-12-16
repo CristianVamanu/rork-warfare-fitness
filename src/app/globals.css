@@ -415,9 +415,11 @@ html.light .chat-bg {
 }
 
 .app-bg-grid {
+  /* --grid-a is the line strength. Pale themes need much more than dark ones,
+     or the grid cannot be seen at all. */
   background-image:
-    linear-gradient(rgb(var(--accent-rgb) / 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(var(--accent-rgb) / 0.06) 1px, transparent 1px);
+    linear-gradient(rgb(var(--accent-rgb) / var(--grid-a, 0.06)) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--accent-rgb) / var(--grid-a, 0.06)) 1px, transparent 1px);
   background-size: 56px 56px;
   /* Softly fades the grid toward the center so it never competes with
      dense/colorful content, while still letting a faint trace of it bleed
@@ -428,6 +430,8 @@ html.light .chat-bg {
   mask-image: radial-gradient(ellipse 70% 70% at center, transparent 10%, black 85%);
   -webkit-mask-image: radial-gradient(ellipse 70% 70% at center, transparent 10%, black 85%);
 }
+
+.light .app-bg-grid { --grid-a: 0.2; }
 
 .app-bg-orb {
   position: absolute;
