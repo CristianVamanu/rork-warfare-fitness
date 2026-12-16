@@ -957,18 +957,6 @@ html[data-wf-session="1"] [data-landing-body] { visibility: hidden; }
 /* An unread count is the one thing here allowed to shout. The ring is the
    header's own backdrop, so the badge reads as notched into the tile edge
    rather than stuck on top of it. */
-/* Header icons as bevelled metal badges. The metal is the theme's accent:
-   lighter mixes for the lit edges, darker ones for the shaded side. */
-.wf-metal { display: block; width: 100%; height: 100%;
-  --m-a: rgb(var(--accent-rgb));
-  --m-hi2: color-mix(in srgb, var(--m-a) 18%, #fff); --m-hi: color-mix(in srgb, var(--m-a) 48%, #fff);
-  --m-mid: var(--m-a); --m-mid2: color-mix(in srgb, var(--m-a) 86%, #000);
-  --m-lo: color-mix(in srgb, var(--m-a) 52%, #000); --m-lo2: color-mix(in srgb, var(--m-a) 40%, #000);
-  --m-edge: color-mix(in srgb, var(--m-a) 28%, #000); --m-edge2: color-mix(in srgb, var(--m-a) 12%, #000); }
-.wf-metal svg { display: block; width: 100%; height: 100%; overflow: visible; }
-/* The badge is the button's whole face, so the plain tile behind it goes. */
-.wf-icon-tile.wf-icon-tile.wf-metal-btn, html.light .wf-overlay-head .wf-icon-tile.wf-metal-btn { background: none !important; border-color: transparent !important; box-shadow: none !important; padding: 0; }
-
 .wf-icon-badge {
   position: absolute;
   top: -3px;

@@ -2,8 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, X } from 'lucide-react';
-import { MetalIcon } from '@/components/ui/MetalIcon';
+import { Check, Palette, X } from 'lucide-react';
 import { useTheme } from '@/contexts/ThemeContext';
 import { THEMES, type ThemeDef } from '@/lib/themes';
 
@@ -53,7 +52,7 @@ export function ThemeGrid({ onPick, cols = 2 }: { onPick?: () => void; cols?: 2 
  * bottom sheet. Both use ThemeGrid, which uses the one theme state that
  * Profile → Appearance uses too.
  */
-export function ThemeSwitcherButton({ className = '' }: { className?: string }) {
+export function ThemeSwitcherButton({ className = '', iconClass = 'w-[19px] h-[19px]' }: { className?: string; iconClass?: string }) {
   const [open, setOpen] = useState(false);
   const [wide, setWide] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
@@ -69,8 +68,8 @@ export function ThemeSwitcherButton({ className = '' }: { className?: string }) 
   }, [open]);
   return (
     <>
-      <button ref={btn} data-tour="theme" type="button" onClick={() => setOpen((v) => !v)} aria-label="Change theme" title="Theme" aria-haspopup="dialog" aria-expanded={open} className={`${className} wf-metal-btn`}>
-        <MetalIcon kind="palette" />
+      <button ref={btn} data-tour="theme" type="button" onClick={() => setOpen((v) => !v)} aria-label="Change theme" title="Theme" aria-haspopup="dialog" aria-expanded={open} className={className}>
+        <Palette className={iconClass} strokeWidth={1.75} />
       </button>
       {open && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-[200]" onClick={() => setOpen(false)}>
