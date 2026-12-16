@@ -101,10 +101,10 @@ const timingHeader = (stages: Record<string, number>) => ({ 'Server-Timing': Obj
 // about 2 seconds but named things that were not there (a bottle of water as
 // Pringles, plain pretzels as chocolate ones). 'low' makes it look properly.
 // OPENAI_FOOD_REASONING can set 'medium' (slower, more careful) without a code change.
-// On trial (16 Dec 2026): no thinking again, now with the stricter prompt, to see
-// whether it stays accurate at about half the time. Set OPENAI_FOOD_REASONING to
-// 'low' or 'medium' to bring the thinking back without a code change.
-const FOOD_EFFORT: 'low' | 'medium' | undefined = process.env.OPENAI_FOOD_REASONING === 'medium' ? 'medium' : process.env.OPENAI_FOOD_REASONING === 'low' ? 'low' : undefined;
+// No thinking was tried again on 16 Dec 2026 with the stricter prompt: about 2 s
+// faster, but it called an apple a nectarine, so it stays on 'low'.
+// OPENAI_FOOD_REASONING can set 'medium' (slower, more careful) without a code change.
+const FOOD_EFFORT: 'low' | 'medium' = process.env.OPENAI_FOOD_REASONING === 'medium' ? 'medium' : 'low';
 
 // The first model gets 12 seconds: it normally answers in a few, and a slow
 // one should hand over quickly. The last gets 30, since nothing follows it.
