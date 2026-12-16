@@ -8,6 +8,7 @@ import { checkAndIncrementUsage, getRemainingUsage, refundUsage, resolveConfigur
 import { verifyAuthed } from '@/lib/verifyAdmin';
 import { verifyFeatureAccess, refundTaste } from '@/lib/verifyFeatureAccess';
 import { z } from 'zod';
+import { fetchProduct } from '@/lib/foodFacts';
 
 // Bounds are deliberately generous — a whole pizza is ~2,500 kcal — but
 // finite. The point is to reject nonsense, not to second-guess the model.
@@ -48,8 +49,8 @@ type ModelEstimate = z.infer<typeof ModelEstimate>;
 /** Exact per-100 g values from Open Food Facts when the photo shows a readable barcode. */
 async function lookupBarcode(code: string): Promise<{ name: string; kcal: number; p: number; c: number; f: number; packGrams: number | null } | null> {
   try {
-    const res = await fetch(`https://world.openfoodfacts.org/api/v0/product/${code}.json`, { headers: { 'User-Agent': 'WarfareFitness/1.0' }, signal: AbortSignal.timeout(6_000) });
-    const d = await res.json() as { status?: number; product?: { product_name?: string; product_quantity?: number | string; nutriments?: Record<string, number> } };
+    // Three seconds at most: this is a bonus on top of the photo estimate, not worth a long wait.
+    const { data: d } = await fetchProduct<{ status?: number; product?: { product_name?: string; product_quantity?: number | string; nutriments?: Record<string, number> } }>(code, 3_000);
     const n = d.product?.nutriments;
     if (d.status !== 1 || !n || !(n['energy-kcal_100g'] > 0)) return null;
     const q = Number(d.product?.product_quantity);
@@ -122,11 +123,18 @@ export async function POST(req: NextRequest) {
     // UI-only — this endpoint never checked membership/plan access, only
     // a daily count, so anyone with a valid token could call it directly
     // regardless of plan. See verifyFeatureAccess.
-    const access = await verifyFeatureAccess(app, uid, 'nutrition-ai');
+    // The membership check, the API key, the daily limit and the upload are
+    // independent, so they run together instead of one after another.
+    const t0 = Date.now();
+    const [access, apiKey, dailyLimit, body] = await Promise.all([
+      verifyFeatureAccess(app, uid, 'nutrition-ai'),
+      getSecret('OPENAI_API_KEY'),
+      resolveDailyLimit(app),
+      req.json().catch(() => null) as Promise<{ base64Image?: unknown } | null>,
+    ]);
     if (!access.allowed) return NextResponse.json({ error: access.error }, { status: access.status });
     if (access.tasteUsed) tasteApp = app;
 
-    const apiKey = await getSecret('OPENAI_API_KEY');
     if (!apiKey) {
       if (tasteApp) await refundTaste(tasteApp, uid, 'nutrition-ai');
       console.error('[analyze-food] OPENAI_API_KEY not configured');
@@ -136,7 +144,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { base64Image } = await req.json();
+    const base64Image = body?.base64Image;
     if (!base64Image || typeof base64Image !== 'string') {
       if (tasteApp) await refundTaste(tasteApp, uid, 'nutrition-ai');
       return NextResponse.json({ error: 'No image provided' }, { status: 400 });
@@ -154,7 +162,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid image data' }, { status: 400 });
     }
 
-    const dailyLimit = await resolveDailyLimit(app);
     const usage = await checkAndIncrementUsage(app, uid, 'food-analysis', dailyLimit, resolveLocalDate(req));
     if (!usage.allowed) {
       if (tasteApp) await refundTaste(tasteApp, uid, 'nutrition-ai');
@@ -168,6 +175,7 @@ export async function POST(req: NextRequest) {
     // The stronger vision model: label text and pack sizes need it.
     const model = process.env.OPENAI_VISION_MODEL ?? 'gpt-4.1';
     const openai = new OpenAI({ apiKey, timeout: 60_000, maxRetries: 1 });
+    const checksMs = Date.now() - t0, tModel = Date.now();
 
     const response = await openai.chat.completions.create({
       model,
@@ -210,6 +218,7 @@ Method:
       ],
     });
 
+    const modelMs = Date.now() - tModel;
     const content = response.choices[0]?.message?.content?.trim() || '{}';
     const jsonMatch = content.match(/\{[\s\S]*\}/);
     if (!jsonMatch) throw new UserFacingError('Could not read that photo. Try again with the food clearly in view.');
@@ -236,7 +245,10 @@ Method:
     if (!raw.success) {
       throw new UserFacingError('Could not get a usable estimate from that photo. Try another angle or better light.');
     }
+    const tLabel = Date.now();
     const label = raw.data.barcode ? await lookupBarcode(raw.data.barcode) : null;
+    // One line per analysis in the server log, so a slow one can be traced to its cause.
+    console.log(`[analyze-food] ${model} checks ${checksMs}ms model ${modelMs}ms barcode ${raw.data.barcode ? Date.now() - tLabel : 0}ms total ${Date.now() - t0}ms`);
     const parsed = NutritionEstimate.safeParse(totals(raw.data, label));
     if (!parsed.success) {
       throw new UserFacingError('Could not get a usable estimate from that photo. Try another angle or better light.');

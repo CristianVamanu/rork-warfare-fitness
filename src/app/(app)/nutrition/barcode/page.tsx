@@ -164,6 +164,21 @@ export default function BarcodePage() {
     }
 
     try {
+      // The fast scanner first (WebAssembly engine, several reads a second).
+      // Where that engine cannot load, the older JavaScript reader below runs.
+      const fast = await import('@/lib/webBarcodeScanner');
+      const engine = await fast.loadBarcodeEngine();
+      if (engine) {
+        setCameraState('scanning');
+        controlsRef.current = await fast.startWebBarcodeScan(engine, videoRef.current, (code) => {
+          if (scannedRef.current) return;
+          scannedRef.current = true;
+          stopScanner();
+          lookupBarcodeRef.current(code);
+        });
+        return;
+      }
+
       // Dynamic import keeps ZXing out of the server bundle
       const { BrowserMultiFormatReader } = await import('@zxing/browser');
       const { NotFoundException } = await import('@zxing/library');

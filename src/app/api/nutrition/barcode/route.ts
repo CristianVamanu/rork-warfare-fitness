@@ -5,6 +5,7 @@ import { getAdminApp } from '@/lib/firebase-admin';
 import { checkAndIncrementUsage, refundUsage, getRemainingUsage, resolveConfiguredDailyLimit, resolveLocalDate, ORG_BUDGET_MSG } from '@/lib/usageLimit';
 import { verifyAuthed } from '@/lib/verifyAdmin';
 import { verifyFeatureAccess, refundTaste } from '@/lib/verifyFeatureAccess';
+import { fetchProduct } from '@/lib/foodFacts';
 
 const DEFAULT_DAILY_SCAN_LIMIT = 20;
 
@@ -70,18 +71,36 @@ export async function GET(req: NextRequest) {
     const code = req.nextUrl.searchParams.get('code');
     if (!code) return NextResponse.json({ error: 'Barcode required' }, { status: 400 });
 
+    // Product barcodes are numeric only (EAN-8/13, UPC-A/E). Anything else
+    // (a stray QR scan, say) is turned away before any other work is done:
+    // nothing has been counted yet, so there is nothing to refund.
+    if (!/^\d{6,14}$/.test(code)) return NextResponse.json({ error: 'Invalid barcode format' }, { status: 400 });
+
     const app = getAdminApp();
     if (!app) return NextResponse.json({ error: 'Server not configured' }, { status: 500 });
+
+    // The product lookup starts now and runs while the membership and
+    // daily-limit checks below are made, instead of after them: the member
+    // waits for the slower of the two, not the sum. The lookup is free and the
+    // caller is already signed in; its result is only handed over once the
+    // checks pass. Errors are held and raised where the result is used.
+    const t0 = Date.now();
+    let lookupMs = 0;
+    const lookup = fetchProduct<OpenFoodFactsResponse>(code, 8_000)
+      .then((r) => { lookupMs = Date.now() - t0; return { ok: true as const, ...r }; })
+      .catch((error: unknown) => { lookupMs = Date.now() - t0; return { ok: false as const, error }; });
 
     // The PaywallGate on this tool client-side ('barcode') was UI-only —
     // this endpoint itself never checked membership/plan access, only a
     // daily count. Anyone with a valid Firebase token could call it
     // directly regardless of plan. See verifyFeatureAccess for the details.
-    const access = await verifyFeatureAccess(app, uid, 'barcode');
+    const [access, dailyLimit] = await Promise.all([
+      verifyFeatureAccess(app, uid, 'barcode'),
+      resolveConfiguredDailyLimit(app, 'barcodeScanDailyLimit', DEFAULT_DAILY_SCAN_LIMIT),
+    ]);
     if (!access.allowed) return NextResponse.json({ error: access.error }, { status: access.status });
     if (access.tasteUsed) tasteApp = app;
 
-    const dailyLimit = await resolveConfiguredDailyLimit(app, 'barcodeScanDailyLimit', DEFAULT_DAILY_SCAN_LIMIT);
     const usage = await checkAndIncrementUsage(app, uid, 'barcode', dailyLimit, resolveLocalDate(req));
     if (!usage.allowed) {
       if (tasteApp) await refundTaste(tasteApp, uid, 'barcode');
@@ -91,29 +110,13 @@ export async function GET(req: NextRequest) {
       );
     }
     usageApp = app;
+    const checksMs = Date.now() - t0;
 
-    // Product barcodes are numeric only (EAN-8/13, UPC-A/E). Reject anything
-    // else before it reaches the external request — a malformed/non-numeric
-    // "code" (e.g. from a stray QR scan) breaks the OpenFoodFacts URL and
-    // surfaces as a confusing low-level fetch/URL error to the user.
-    if (!/^\d{6,14}$/.test(code)) {
-      await refundUsage(app, uid, 'barcode', resolveLocalDate(req));
-      if (tasteApp) await refundTaste(tasteApp, uid, 'barcode');
-      return NextResponse.json({ error: 'Invalid barcode format', remaining: usage.remaining + 1 }, { status: 400 });
-    }
-
-    const res = await fetch(
-      `https://world.openfoodfacts.org/api/v0/product/${code}.json`,
-      {
-        headers: { 'User-Agent': 'WarfareFitness/1.0' },
-        next: { revalidate: 3600 },
-        // OpenFoodFacts is a volunteer-run service and does stall. Without a
-        // bound, a hung lookup held one of the two pm2 workers indefinitely.
-        signal: AbortSignal.timeout(8_000),
-      }
-    );
-
-    const data: OpenFoodFactsResponse = await res.json();
+    const found = await lookup;
+    // One line per scan in the server log, so a slow scan can be traced to its cause.
+    console.log(`[barcode] ${code} checks ${checksMs}ms lookup ${lookupMs}ms${found.ok && found.cached ? ' (remembered)' : ''} total ${Date.now() - t0}ms`);
+    if (!found.ok) throw found.error;
+    const data = found.data;
 
     if (data.status !== 1 || !data.product) {
       // Not found is a common, non-error outcome (OpenFoodFacts' database
