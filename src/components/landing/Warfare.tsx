@@ -109,7 +109,7 @@ export function WxHero({ ctaLabel, ctaNote, disclosure, priceLine, onDemo, facts
       <div className="wx-hero-mob wx-enter">
         <p className="wx-eyebrow">Train • Progress • Have fun</p>
         <h1 className="wx-h1" aria-hidden><span>Build your</span><span className="wx-o">Perfect <i className="wx-chrome">body</i></span></h1>
-        <p className="wx-hero-sub">Most apps hand you random workouts. We give you a real plan built around you, and show you getting <b>stronger</b> every week.<span className="wx-xp"> No experience needed.</span></p>
+        <p className="wx-hero-sub">Stop guessing in the gym. Get a plan built for your body and goal, and watch yourself get <b>stronger</b> week after week.<span className="wx-xp"> No experience needed.</span></p>
         <Link href="/onboarding" className="wx-cta">{ctaLabel} <ArrowRight aria-hidden /></Link>
         {demo}
         <p className="wx-note"><ShieldCheck aria-hidden /> {disclosure || priceLine || ctaNote}</p>
@@ -130,7 +130,7 @@ export function WxHero({ ctaLabel, ctaNote, disclosure, priceLine, onDemo, facts
         <div className="wx-m2-in">
           <h1 className="wx-h1 wx-m2-h1" aria-hidden><span>Build your</span><span className="wx-o">Perfect body</span></h1>
           <p className="wx-m2-tag">Train <i>•</i> Progress <i>•</i> Have fun</p>
-          <p className="wx-m2-sub">Most apps hand you random workouts. We give you a real plan built around you, and show you getting stronger every week. No experience needed.</p>
+          <p className="wx-m2-sub">Stop guessing in the gym. Get a plan built for your body and goal, and watch yourself get stronger week after week. No experience needed.</p>
           <ul className="wx-m2-icons">
             <li><Dumbbell aria-hidden /><span>A plan built<br />for you</span></li>
             <li><TrendingUp aria-hidden /><span>See yourself<br />get stronger</span></li>
