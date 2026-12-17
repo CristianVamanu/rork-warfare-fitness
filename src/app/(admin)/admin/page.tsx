@@ -531,6 +531,8 @@ function AdminPageInner() {
 
   // ── Coaching applications state ────────────────────────────────────────────
   const [coachingApplications, setCoachingApplications] = useState<CoachingApplication[]>([]);
+  // The coach picked for each pending application, by application id.
+  const [appCoach, setAppCoach] = useState<Record<string, string>>({});
   const [loadingApplications, setLoadingApplications] = useState(false);
   const [deletingApp, setDeletingApp] = useState<string | null>(null);
   const [resettingTrial, setResettingTrial] = useState<string | null>(null);
@@ -747,7 +749,8 @@ function AdminPageInner() {
         .catch(() => {});
     }
     if (tab === 'membership') { loadMembership(); loadCoachingPlans(); loadMembershipPlans(); }
-    if (tab === 'coaching') loadCoachingApplications();
+    // The coach picker on each application needs the member list too.
+    if (tab === 'coaching') { loadCoachingApplications(); if (users.length === 0) loadUsers(); }
     if (tab === 'notifications') loadNotifConfig();
     if (tab === 'community') loadChannels();
     if (tab === 'library' && exerciseLibrary.length === 0) loadExerciseLibrary();
@@ -1632,8 +1635,16 @@ function AdminPageInner() {
     if (!user) return;
     setReviewingApp(app.id);
     try {
+      // The coach is chosen in the same step. Approving used to leave the
+      // member on nobody's dashboard until someone remembered the dropdown
+      // in Users, so a paying coaching client could go unseen.
+      const coachId = appCoach[app.id] && appCoach[app.id] !== 'none' ? appCoach[app.id] : null;
+      if (coachId) {
+        await setUserTrainer(app.userId, coachId);
+        setUsers(prev => prev.map(x => x.id === app.userId ? { ...x, trainerId: coachId } : x));
+      }
       await approveCoachingApplication(app, user.uid);
-      toast.success(`${app.userName} approved — they've been notified to pay`);
+      toast.success(coachId ? `${app.userName} approved and assigned to their coach` : `${app.userName} approved — they've been notified to pay`);
       setCoachingApplications(prev => prev.map(a => a.id === app.id ? { ...a, status: 'approved' } : a));
       notifyCoachingStatusEmail(app.id);
     } catch { toast.error('Failed to approve application'); }
@@ -2837,6 +2848,8 @@ function AdminPageInner() {
   const accessPageSafe = Math.min(accessPage, accessTotalPages);
   const pagedAccess = clients.slice((accessPageSafe - 1) * accessPerPage, accessPageSafe * accessPerPage);
   const trainers = users.filter(u => u.role === 'trainer');
+  // Who can coach a 1:1 client: trainers, and admins who coach themselves.
+  const coaches = users.filter(u => u.role === 'trainer' || u.role === 'admin');
 
   // Exports the currently-loaded client list as a CSV — client-side only,
   // no new API surface, since the admin panel already has this exact data
@@ -4594,6 +4607,22 @@ function AdminPageInner() {
                     )}
                   </div>
 
+                  {app.status === 'pending' && coaches.length > 0 && (
+                    <label className="block text-xs text-text-secondary pt-1">
+                      Coach for this member
+                      <select
+                        className="mt-1 w-full bg-surface border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-accent/50"
+                        value={appCoach[app.id] ?? ''}
+                        onChange={(e) => setAppCoach(prev => ({ ...prev, [app.id]: e.target.value }))}
+                      >
+                        <option value="">Choose a coach…</option>
+                        {coaches.map((t) => (
+                          <option key={t.id} value={t.id}>{t.displayName || t.email}{t.role === 'admin' ? ' (admin)' : ''}</option>
+                        ))}
+                        <option value="none">Decide later</option>
+                      </select>
+                    </label>
+                  )}
                   {app.status === 'pending' && (
                     <div className="flex gap-2 pt-1">
                       <Button
@@ -4601,6 +4630,7 @@ function AdminPageInner() {
                         fullWidth
                         onClick={() => handleApproveApplication(app)}
                         loading={reviewingApp === app.id}
+                        disabled={coaches.length > 0 && !appCoach[app.id]}
                       >
                         <CheckCircle className="w-3.5 h-3.5" /> Approve
                       </Button>

@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic';
 
 import { useState, useEffect, useRef, Suspense } from 'react';
 import { motion } from 'framer-motion';
-import { Edit2, Camera, Dumbbell, Flame, Zap, Trophy, MessageSquare, Crown, CheckCircle, ExternalLink, Sun, Moon, ChevronRight, TrendingUp, LifeBuoy, Smartphone, Compass, Swords, CalendarCheck, Palette, Users } from 'lucide-react';
+import { Edit2, Camera, Dumbbell, Flame, Zap, Trophy, MessageSquare, Crown, CheckCircle, ExternalLink, Sun, Moon, ChevronRight, TrendingUp, LifeBuoy, Smartphone, Compass, Swords, CalendarCheck, Palette, Users, Medal } from 'lucide-react';
 import Link from 'next/link';
 import { HeroBadge, isHeroMember } from '@/components/ui/HeroBadge';
 import { useSearchParams } from 'next/navigation';
@@ -818,8 +818,7 @@ export default function ProfilePage() {
           <Link href="/strength">
             <Card className="pf-card p-4 flex items-center gap-3 hover:bg-white/5 transition-colors">
               <div className="pf-ic">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/strength/badges/wf_rank_4_gold_sm.webp?v=2" alt="" className="w-9 h-9" />
+                <Medal className="w-6 h-6 text-accent" />
               </div>
               <div className="flex-1">
                 <p className="text-base font-bold text-white">My strength</p>
