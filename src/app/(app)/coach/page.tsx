@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic';
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, Trophy, Users } from 'lucide-react';
+import { ChevronDown, ChevronRight, Trophy, Users } from 'lucide-react';
 import { Header } from '@/components/layout/Header';
 import { Card } from '@/components/ui/Card';
 import { strengthCall } from '@/lib/strength/client';
@@ -30,7 +30,7 @@ export default function CoachPage() {
 
   return (
     <div className="min-h-screen pb-28">
-      <Header title="Coach dashboard" showBack />
+      <Header title="Coach" showBack />
       <div className="px-4 py-5 space-y-4 max-w-3xl mx-auto">
         {error && <Card className="p-5 text-sm text-text-secondary">{error === 'Trainers only' ? 'This page is for trainers. It shows the members assigned to you.' : error}</Card>}
         {!data && !error && <div className="h-40 rounded-2xl bg-surface-elevated animate-pulse" />}
@@ -45,9 +45,23 @@ export default function CoachPage() {
               ))}
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <Link href="/strength/team"><Card className="p-4 flex items-center gap-3 hover:bg-white/5 transition-colors"><Users className="w-5 h-5 text-accent shrink-0" aria-hidden /><span className="text-sm font-bold text-white">Team strength</span></Card></Link>
-              <Link href="/community/challenges"><Card className="p-4 flex items-center gap-3 hover:bg-white/5 transition-colors"><Trophy className="w-5 h-5 text-accent shrink-0" aria-hidden /><span className="text-sm font-bold text-white">Team challenges</span></Card></Link>
+            {/* What a trainer can do. One per row so the titles never wrap unevenly. */}
+            <div className="space-y-3">
+              {([
+                ['/coach/challenges', Trophy, 'Team challenges', 'Create a lift challenge for your clients and follow the standings'],
+                ['/strength/team', Users, 'Team strength', 'Every client\'s rank on each lift, side by side'],
+              ] as const).map(([href, Icon, title, sub]) => (
+                <Link key={href} href={href} className="block">
+                  <Card className="p-4 flex items-center gap-3 hover:bg-white/5 transition-colors">
+                    <div className="w-11 h-11 rounded-xl border border-accent/30 bg-accent/10 flex items-center justify-center shrink-0"><Icon className="w-5 h-5 text-accent" aria-hidden /></div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-base font-bold text-white">{title}</p>
+                      <p className="text-xs text-text-secondary">{sub}</p>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-text-tertiary shrink-0" aria-hidden />
+                  </Card>
+                </Link>
+              ))}
             </div>
 
             <div className="flex items-center gap-2">
@@ -72,12 +86,13 @@ export default function CoachPage() {
                     // eslint-disable-next-line @next/next/no-img-element
                     ? <img src={c.photo} alt="" className="w-10 h-10 rounded-full object-cover shrink-0" />
                     : <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-sm font-bold text-white shrink-0">{c.name.charAt(0).toUpperCase()}</div>}
+                  {/* The warning sits under the name: beside it, it squeezed names down to a few letters. */}
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-bold text-white truncate">{c.name}</p>
                     <p className="text-xs text-text-secondary truncate">{c.program ? c.program.name : 'No program'} · last workout {ago(c.lastWorkoutAt)}</p>
+                    {c.attention && <span className={`inline-block mt-1.5 text-[11px] font-bold px-2 py-0.5 rounded-full ${c.attention === 'inactive' ? 'bg-red-500/15 text-red-300' : 'bg-accent/15 text-accent'}`}>{ATTENTION_LABEL[c.attention]}</span>}
                   </div>
-                  {c.attention && <span className={`text-[11px] font-bold px-2 py-1 rounded-full shrink-0 ${c.attention === 'inactive' ? 'bg-red-500/15 text-red-300' : 'bg-accent/15 text-accent'}`}>{ATTENTION_LABEL[c.attention]}</span>}
-                  <span className="text-sm font-black text-white tabular-nums shrink-0 w-8 text-right" title="Workouts in the last 7 days">{c.workouts7}</span>
+                  <span className="shrink-0 text-right" title="Workouts in the last 7 days"><b className="block text-base font-black text-white tabular-nums leading-none">{c.workouts7}</b><span className="text-[10px] text-text-tertiary">this week</span></span>
                   <ChevronDown className={`w-4 h-4 text-text-tertiary shrink-0 transition-transform ${open === c.uid ? 'rotate-180' : ''}`} aria-hidden />
                 </button>
                 {open === c.uid && (

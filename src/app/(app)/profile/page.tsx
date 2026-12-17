@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic';
 
 import { useState, useEffect, useRef, Suspense } from 'react';
 import { motion } from 'framer-motion';
-import { Edit2, Camera, Dumbbell, Flame, Zap, Trophy, MessageSquare, Crown, CheckCircle, ExternalLink, Sun, Moon, ChevronRight, TrendingUp, LifeBuoy, Smartphone, Compass, Swords, CalendarCheck, Palette } from 'lucide-react';
+import { Edit2, Camera, Dumbbell, Flame, Zap, Trophy, MessageSquare, Crown, CheckCircle, ExternalLink, Sun, Moon, ChevronRight, TrendingUp, LifeBuoy, Smartphone, Compass, Swords, CalendarCheck, Palette, Users } from 'lucide-react';
 import Link from 'next/link';
 import { HeroBadge, isHeroMember } from '@/components/ui/HeroBadge';
 import { useSearchParams } from 'next/navigation';
@@ -799,10 +799,13 @@ export default function ProfilePage() {
         )}
 
         {(profile?.role === 'trainer' || profile?.role === 'admin') && (
-          <Link href="/coach">
+          <Link href="/coach" className="block">
             <Card className="pf-card p-4 flex items-center gap-3 hover:bg-white/5 transition-colors">
+              <div className="pf-ic">
+                <Users className="w-6 h-6 text-accent" />
+              </div>
               <div className="flex-1">
-                <p className="text-sm font-bold text-white">Coach dashboard</p>
+                <p className="text-base font-bold text-white">Coach dashboard</p>
                 <p className="text-xs text-text-secondary">Your clients, their workouts and who needs attention</p>
               </div>
               <ChevronRight className="w-4 h-4 text-text-tertiary" aria-hidden />
