@@ -3,6 +3,8 @@ export const dynamic = 'force-dynamic';
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/contexts/AuthContext';
 import { ChevronDown, ChevronRight, Trophy, Users } from 'lucide-react';
 import { Header } from '@/components/layout/Header';
 import { Card } from '@/components/ui/Card';
@@ -23,6 +25,11 @@ export default function CoachPage() {
   const [error, setError] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'attention'>('all');
+  const { profile } = useAuth();
+  const router = useRouter();
+  const staff = profile?.role === 'trainer' || profile?.role === 'admin';
+  // Members never see a "trainers only" page: anyone else is sent back to their profile.
+  useEffect(() => { if ((profile && !staff) || error === 'Trainers only') router.replace('/profile'); }, [profile, staff, error, router]);
 
   useEffect(() => { strengthCall<Data>('/api/coach/clients').then(setData).catch((e) => setError((e as Error).message)); }, []);
 
@@ -32,7 +39,7 @@ export default function CoachPage() {
     <div className="min-h-screen pb-28">
       <Header title="Coach" showBack />
       <div className="px-4 py-5 space-y-4 max-w-3xl mx-auto">
-        {error && <Card className="p-5 text-sm text-text-secondary">{error === 'Trainers only' ? 'This page is for trainers. It shows the members assigned to you.' : error}</Card>}
+        {error && error !== 'Trainers only' && <Card className="p-5 text-sm text-text-secondary">{error}</Card>}
         {!data && !error && <div className="h-40 rounded-2xl bg-surface-elevated animate-pulse" />}
         {data && (
           <>

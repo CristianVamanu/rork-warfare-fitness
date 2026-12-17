@@ -3,6 +3,7 @@ export const dynamic = 'force-dynamic';
 
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Header } from '@/components/layout/Header';
 import { Card } from '@/components/ui/Card';
 import { getTeam, type TeamClient } from '@/lib/strength/client';
@@ -15,6 +16,9 @@ export default function StrengthTeamPage() {
   const [sort, setSort] = useState<'score' | 'gain30' | 'gain90'>('score');
 
   useEffect(() => { getTeam().then(setData).catch((e) => setError((e as Error).message)); }, []);
+  const router = useRouter();
+  // Members never see a "trainers only" page: they go to their own strength page.
+  useEffect(() => { if (error === 'Trainers only') router.replace('/strength'); }, [error, router]);
 
   const rows = useMemo(() => {
     if (!data) return [];
@@ -32,7 +36,7 @@ export default function StrengthTeamPage() {
     <div className="min-h-screen pb-28">
       <Header title="Team strength" showBack />
       <div className="px-4 py-5 space-y-4 max-w-3xl mx-auto">
-        {error && <Card className="p-5 text-sm text-text-secondary">{error === 'Trainers only' ? 'This page is for trainers. It shows the strength ranks of your own clients.' : error}</Card>}
+        {error && error !== 'Trainers only' && <Card className="p-5 text-sm text-text-secondary">{error}</Card>}
         {!data && !error && <div className="h-40 rounded-2xl bg-surface-elevated animate-pulse" />}
         {data && (
           <>

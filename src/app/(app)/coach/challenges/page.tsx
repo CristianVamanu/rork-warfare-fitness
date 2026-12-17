@@ -1,6 +1,8 @@
 'use client';
 export const dynamic = 'force-dynamic';
 
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { Header } from '@/components/layout/Header';
 import { Card } from '@/components/ui/Card';
 import { useAuth } from '@/contexts/AuthContext';
@@ -11,12 +13,14 @@ import { LiftChallenges } from '@/components/strength/LiftChallenges';
 export default function CoachChallengesPage() {
   const { profile } = useAuth();
   const staff = profile?.role === 'trainer' || profile?.role === 'admin';
+  const router = useRouter();
+  // Members never see a "trainers only" page: anyone else is sent back to their profile.
+  useEffect(() => { if (profile && !staff) router.replace('/profile'); }, [profile, staff, router]);
   return (
     <div className="min-h-screen pb-28">
       <Header title="Team challenges" showBack />
       <div className="px-4 py-5 space-y-4 max-w-3xl mx-auto">
-        {!profile ? <div className="h-40 rounded-2xl bg-surface-elevated animate-pulse" />
-          : !staff ? <Card className="p-5 text-sm text-text-secondary">This page is for trainers.</Card>
+        {!profile || !staff ? <div className="h-40 rounded-2xl bg-surface-elevated animate-pulse" />
           : (
             <>
               <Card className="p-4 text-sm text-text-secondary leading-relaxed">
