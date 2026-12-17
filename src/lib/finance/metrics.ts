@@ -324,7 +324,10 @@ export function forecast(ctx: Ctx, defaults = { churn: 0.05, trialConversion: 0.
   const base = Math.max(0.01, observed ? (mc.rate as number) : defaults.churn);
   // Trial conversion from trials that already ended.
   const ended = ctx.data.subscriptions.filter((s) => subCur(s) === ctx.cur && s.trialEnd != null && s.trialEnd < ctx.now);
-  const converted = ended.filter((s) => ctx.data.invoices.some((i) => i.subscription === s.id && i.status === 'paid' && i.amountPaid > 0)).length;
+  // Converted = paid a bill raised at or after the trial ended. A paid trial's
+  // own entry fee is billed at sign-up, before trialEnd, and used to count
+  // every paid trial as converted even when the member cancelled inside it.
+  const converted = ended.filter((s) => ctx.data.invoices.some((i) => i.subscription === s.id && i.status === 'paid' && i.amountPaid > 0 && i.created >= (s.trialEnd as number) - 3600)).length;
   const trialObserved = ended.length >= 5;
   const trialConv = trialObserved ? converted / ended.length : defaults.trialConversion;
   const scenarios = { conservative: Math.min(0.9, Math.max(base * 1.5, base + 0.02)), expected: base, optimistic: base * 0.5 };
@@ -354,7 +357,7 @@ export function forecast(ctx: Ctx, defaults = { churn: 0.05, trialConversion: 0.
   return {
     revenue: out, renewals: Object.fromEntries(Object.entries(renewals).map(([k, v]) => [k, Math.round(v)])),
     projected, mrr, arr: mrr * 12,
-    assumptions: { churn: scenarios, churnObserved: observed, churnMonths: mc.months, churnExposure: mc.exposure, trialConversion: trialConv, trialObserved, pastDueRecovery: defaults.pastDueRecovery },
+    assumptions: { churn: scenarios, churnObserved: observed, churnMonths: mc.months, churnExposure: mc.exposure, trialConversion: trialConv, trialObserved, trialsEnded: ended.length, trialsConverted: converted, pastDueRecovery: defaults.pastDueRecovery },
     note: 'Estimates based on active subscriptions, their billing intervals and renewal dates, discounted by churn. Not collected revenue. New sign-ups are not included.',
   };
 }

@@ -183,6 +183,21 @@ describe('forecast', () => {
     expect(f.revenue.expected.m12).toBeGreaterThan(f.revenue.conservative.m12);
     expect(f.assumptions.churnObserved).toBe(false);
   });
+
+  it('does not count a paid trial fee as a conversion', () => {
+    const d = empty();
+    const end = NOW - 10 * D;
+    // Six ended trials, each paid a trial fee at sign-up; only two paid a bill after the trial.
+    d.subscriptions = [1, 2, 3, 4, 5, 6].map((n) => sub({ id: `t${n}`, customer: `c${n}`, status: n <= 2 ? 'active' : 'canceled', trialStart: end - 7 * D, trialEnd: end }));
+    d.invoices = [
+      ...[1, 2, 3, 4, 5, 6].map((n) => inv({ id: `fee${n}`, subscription: `t${n}`, amountPaid: 100, created: end - 7 * D, billingReason: 'subscription_create' })),
+      ...[1, 2].map((n) => inv({ id: `bill${n}`, subscription: `t${n}`, amountPaid: 1000, created: end })),
+    ];
+    const f = forecast(ctx(d));
+    expect(f.assumptions.trialsEnded).toBe(6);
+    expect(f.assumptions.trialsConverted).toBe(2);
+    expect(f.assumptions.trialConversion).toBeCloseTo(2 / 6);
+  });
 });
 
 describe('Google Play ledger', () => {
