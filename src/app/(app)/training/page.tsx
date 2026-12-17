@@ -8,7 +8,7 @@ import { Moon, Dumbbell, Play, ChevronRight, Crown, CheckCircle2, RotateCcw, Loc
 import { programArt, artPath } from '@/lib/programArt';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { getPrograms, resolveProgram, peekResolvedProgram, getDeletedMockIds, getSystemConfig, getUserCustomPrograms, skipRestDay, peekProgramList, selectPublicPrograms, selectCustomPrograms, invalidateProgramsCache } from '@/lib/firestore';
+import { getPrograms, resolveProgram, peekResolvedProgram, getDeletedMockIds, getSystemConfig, getUserCustomPrograms, skipRestDay, peekProgramList, selectPublicPrograms, selectCustomPrograms, invalidateProgramsCache, keepProgramGoing } from '@/lib/firestore';
 import { MOCK_PROGRAMS, stripWeekdayPrefix, getNextSession, getLastTrainingSlotIndex, getProgramDayProgress } from '@/lib/programs';
 import { lengthShort } from '@/lib/programLength';
 import { useAuth } from '@/contexts/AuthContext';
@@ -88,7 +88,8 @@ function ProgramRow({ prog, isActive, saved, locked, index }: {
 }
 
 export default function TrainingPage() {
-  const { user, profile } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
+  const [keepingOn, setKeepingOn] = useState(false);
   // One read for the whole list — useFeatureAccess can't be called per
   // program inside the map, since hooks cannot run in a loop.
   const { otherProgramsLocked: programsLockedByPlan, switchesLeft } = useFeatureAccess();
@@ -409,6 +410,18 @@ export default function TrainingPage() {
               {programFinished && (
                 <div className="mt-4">
                   <NextPhasePanel plan={nextPlan} finishedProgramId={activeProgram.programId} lifetimeSessions={profile?.statsCache?.totalWorkouts} />
+                  {/* Also here, for a member who closed the finish card: stay on
+                      this program with no end, the final phase repeating. */}
+                  <Button fullWidth variant="ghost" className="mt-2" loading={keepingOn}
+                    onClick={async () => {
+                      if (!user) return;
+                      setKeepingOn(true);
+                      try { await keepProgramGoing(user.uid, activeProgram.programId); await refreshProfile(); toast.success('Program keeps going. Same plan, heavier every week.'); }
+                      catch { toast.error('Could not save that. Try again.'); }
+                      finally { setKeepingOn(false); }
+                    }}>
+                    Keep going on this program
+                  </Button>
                 </div>
               )}
               <div className="mt-4 space-y-2">

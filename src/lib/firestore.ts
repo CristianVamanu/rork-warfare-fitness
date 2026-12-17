@@ -1239,6 +1239,19 @@ export async function getPosts(limitCount = 20, trainerId?: string) {
 // of starting over — `activeProgram` still mirrors whichever program is
 // currently active (unchanged shape), so every existing screen that reads
 // `profile.activeProgram.*` keeps working with no further changes.
+/**
+ * "Keep going" on the program-complete card: the finished program stops
+ * having an end. Nothing about the position changes; the final phase
+ * repeats from here and the weight suggestions carry on as before. Also
+ * marks the finish as celebrated, so the card does not come back.
+ */
+export async function keepProgramGoing(userId: string, programId: string): Promise<void> {
+  const userRef = doc(db, 'users', userId);
+  const active = (await getDoc(userRef)).data()?.activeProgram as { programId?: string } | undefined;
+  if (!active || active.programId !== programId) throw new Error('This program is no longer your active one.');
+  await updateDoc(userRef, { 'activeProgram.keepGoing': true, celebratedPrograms: arrayUnion(programId), lastActive: serverTimestamp() });
+}
+
 export async function enrollInProgram(
   userId: string,
   program: { id: string; name: string; weeks: number; daysPerWeek: number; ongoing?: boolean },
@@ -1260,11 +1273,11 @@ export async function enrollInProgram(
   const snap = await getDoc(userRef);
   const data = snap.data() ?? {};
   const current = data.activeProgram as
-    | { programId?: string; programName?: string; enrolledAt?: unknown; programStartDate?: string; completedWorkouts?: number; totalWorkouts?: number; lastCompletedDayIndex?: number }
+    | { programId?: string; programName?: string; enrolledAt?: unknown; programStartDate?: string; completedWorkouts?: number; totalWorkouts?: number; lastCompletedDayIndex?: number; keepGoing?: boolean }
     | undefined;
   const savedProgress = (data.programProgress ?? {}) as Record<string, {
     programName: string; enrolledAt?: unknown; programStartDate?: string;
-    completedWorkouts: number; totalWorkouts: number; lastCompletedDayIndex?: number;
+    completedWorkouts: number; totalWorkouts: number; lastCompletedDayIndex?: number; keepGoing?: boolean;
   }>;
 
   const updates: Record<string, unknown> = {};
@@ -1282,6 +1295,7 @@ export async function enrollInProgram(
       completedWorkouts: current.completedWorkouts ?? 0,
       totalWorkouts: current.totalWorkouts ?? 0,
       ...(current.lastCompletedDayIndex !== undefined ? { lastCompletedDayIndex: current.lastCompletedDayIndex } : {}),
+      ...(current.keepGoing === true ? { keepGoing: true } : {}),
     };
   }
 
@@ -1328,6 +1342,9 @@ export async function enrollInProgram(
   updates['activeProgram.lastCompletedDayIndex'] = saved?.lastCompletedDayIndex !== undefined
     ? saved.lastCompletedDayIndex
     : deleteField();
+  // "Keep going" belongs to one run of one program: it comes back with a
+  // resumed position and is cleared by a fresh start or a different program.
+  updates['activeProgram.keepGoing'] = saved?.keepGoing === true ? true : deleteField();
   // The program being resumed is no longer "unswitched-from" progress —
   // clear its now-stale saved snapshot so activeProgram is unambiguously
   // the live source of truth for it again (avoids the two ever drifting

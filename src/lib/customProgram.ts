@@ -11,7 +11,7 @@ export interface CustomExercise {
   repsMax?: number;
 }
 export interface CustomDay { label: string; isRest: boolean; exercises: CustomExercise[] }
-export interface CustomProgramInput { name: string; weeks: number; schedule: CustomDay[] }
+export interface CustomProgramInput { name: string; weeks: number; schedule: CustomDay[]; /** No end date: the week repeats for as long as the member trains. */ ongoing?: boolean }
 
 export const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const MAX_CUSTOM_PROGRAMS = 10;
@@ -58,7 +58,10 @@ export function cleanCustomProgram(input: unknown): { value: CustomProgramInput;
     return { label: isRest ? 'Rest' : text(d.label, 30) || `${dayName} workout`, isRest, exercises: isRest ? [] : exercises };
   });
   if (!schedule.some((d) => !d.isRest)) problems.push('Add at least one training day.');
-  return { value: { name, weeks, schedule }, problems };
+  // Ongoing stores 52 weeks, as the admin builder does: the number is only
+  // there for code that predates the flag and is never shown as a length.
+  const ongoing = src.ongoing === true;
+  return { value: { name, weeks: ongoing ? 52 : weeks, schedule, ...(ongoing ? { ongoing: true } : {}) }, problems };
 }
 
 /** The `programs` document fields for a member's program. */
@@ -69,6 +72,8 @@ export function customProgramDoc(v: CustomProgramInput, uid: string) {
   const daysPerWeek = withIds.filter((d) => !d.isRest).length;
   return {
     name: v.name, description: 'Built by you.', level: 'intermediate', goal: 'general', weeks: v.weeks, daysPerWeek,
+    // Always written, so turning it off on an edit clears it (the save merges).
+    ongoing: v.ongoing === true, cycleWeeks: v.ongoing === true ? 1 : null,
     schedule: withIds, exercises: withIds.find((d) => !d.isRest)?.exercises ?? [],
     createdBy: uid, ownerId: uid, visibility: 'personal', isPublic: false,
   };

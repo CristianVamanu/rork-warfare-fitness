@@ -286,6 +286,21 @@ describe('getProgramDayProgress — progress counted in days, rest days included
   });
 });
 
+describe('keep going — a finished program the member chose to carry on with', () => {
+  it('is never finished again and counts weeks on, without touching anyone else', () => {
+    const keep = { completedWorkouts: 16, totalWorkouts: 16, keepGoing: true };
+    for (const slot of [28, 29, 35, 400]) {
+      expect(getProgramDayProgress(standard, keep, slot)).toMatchObject({ finished: false, ongoing: true, totalDays: 0, pct: 0, dayNumber: slot + 1, weekNumber: Math.floor(slot / 7) + 1 });
+    }
+    // Without the choice, the same position is still a finished program.
+    expect(getProgramDayProgress(standard, { completedWorkouts: 16, totalWorkouts: 16 }, 28).finished).toBe(true);
+  });
+  it('keeps serving sessions past the last week', () => {
+    // Day 28 is the first slot after the 4-week program: the week simply repeats.
+    expect(getNextSession(standard, 27)?.day).toEqual(getNextSession(standard, -1)?.day);
+  });
+});
+
 describe('ongoing programs — one week that repeats with no end', () => {
   // `standard` is 4 weeks of A,B,rest,C,rest,D,rest. The same program marked ongoing.
   const ongoing = { ...standard, ongoing: true, weeks: 52 };

@@ -54,6 +54,8 @@ export default function BuildProgramPage() {
   const names = useExerciseNames();
   const [name, setName] = useState('');
   const [weeks, setWeeks] = useState(8);
+  // No end date: the week repeats and the weights keep progressing.
+  const [ongoing, setOngoing] = useState(false);
   const [week, setWeek] = useState<CustomDay[]>(blankWeek);
   const [open, setOpen] = useState(0);
   // The open day starts as a summary; Edit shows the full editor.
@@ -69,9 +71,9 @@ export default function BuildProgramPage() {
   useEffect(() => {
     if (!editId || !user) return;
     getProgram(editId).then((p) => {
-      const prog = p as { name?: string; weeks?: number; ownerId?: string; schedule?: CustomDay[] } | null;
+      const prog = p as { name?: string; weeks?: number; ongoing?: boolean; ownerId?: string; schedule?: CustomDay[] } | null;
       if (!prog || prog.ownerId !== user.uid) { toast.error('Program not found'); router.replace('/training'); return; }
-      setName(prog.name ?? ''); setWeeks(prog.weeks ?? 8);
+      setName(prog.name ?? ''); setOngoing(prog.ongoing === true); setWeeks(prog.ongoing === true ? 8 : (prog.weeks ?? 8));
       setWeek(DAY_NAMES.map((_, i) => { const d = prog.schedule?.[i]; return d ? { label: d.isRest ? '' : d.label, isRest: !!d.isRest, exercises: (d.exercises ?? []).map((e) => ({ name: e.name, sets: Number(e.sets) || 3, ...readReps(e.reps), restSeconds: Number(e.restSeconds) || 90 })) } : { label: '', isRest: true, exercises: [] }; }));
       setLoading(false);
     }).catch(() => { toast.error('Could not load the program'); router.replace('/training'); });
@@ -154,7 +156,7 @@ export default function BuildProgramPage() {
   const trainingDays = week.filter((d) => !d.isRest).length;
 
   const save = async () => {
-    const { value, problems } = cleanCustomProgram({ name, weeks, schedule: week });
+    const { value, problems } = cleanCustomProgram({ name, weeks, schedule: week, ongoing });
     if (problems.length) { toast.error(problems[0]); return; }
     setBusy('save');
     try {
@@ -191,7 +193,7 @@ export default function BuildProgramPage() {
         {loading ? <div className="h-40 rounded-[22px] bg-surface-elevated animate-pulse" /> : phase === 'ask' ? (
           <AiProgramWizard defaults={defaults} initial={lastAnswers} known={known} askAll={askAll} onAskAll={() => setAskAll(true)} step={step} onStep={(n) => { setStep(n); window.scrollTo({ top: 0 }); }} onBuilt={onBuilt} />
         ) : phase === 'review' && built ? (
-          <PlanReview name={name} answers={built} week={week} weeks={weeks} demos={demos} onDemo={setDemo} busy={busy === 'save'}
+          <PlanReview name={name} answers={built} week={week} weeks={weeks} ongoing={ongoing} demos={demos} onDemo={setDemo} busy={busy === 'save'}
             onSave={save} onCustomise={() => setPhase('edit')} onChange={() => { setPhase('ask'); setStep(0); }} />
         ) : phase === 'saved' ? (
           <SavedCard name={name} id={savedId} />
@@ -219,9 +221,12 @@ export default function BuildProgramPage() {
                   <p className="flex items-center gap-1.5 text-xs text-text-secondary mb-1.5"><CalendarDays className="w-4 h-4 text-accent" /> How many weeks?</p>
                   <div className="flex rounded-full p-1 bg-surface-elevated border border-white/10" role="radiogroup" aria-label="Weeks">
                     {weekChoices.map((n) => (
-                      <button key={n} type="button" role="radio" aria-checked={weeks === n} onClick={() => setWeeks(n)}
-                        className={`flex-1 h-9 rounded-full text-sm font-bold transition-colors ${weeks === n ? 'bg-gradient-accent text-black shadow-glow-sm' : 'text-text-secondary'}`}>{n}</button>
+                      <button key={n} type="button" role="radio" aria-checked={!ongoing && weeks === n} onClick={() => { setWeeks(n); setOngoing(false); }}
+                        className={`flex-1 h-9 rounded-full text-sm font-bold transition-colors ${!ongoing && weeks === n ? 'bg-gradient-accent text-black shadow-glow-sm' : 'text-text-secondary'}`}>{n}</button>
                     ))}
+                    {/* No end: the same week for as long as they train, weights going up. */}
+                    <button type="button" role="radio" aria-checked={ongoing} aria-label="No end date" onClick={() => setOngoing(true)}
+                      className={`flex-1 h-9 rounded-full text-sm font-bold transition-colors ${ongoing ? 'bg-gradient-accent text-black shadow-glow-sm' : 'text-text-secondary'}`}>∞</button>
                   </div>
                 </div>
                 <label className="w-[128px] flex-shrink-0 block">
@@ -318,7 +323,7 @@ export default function BuildProgramPage() {
                 <button type="button" onClick={() => setPhase('review')} className="font-bold text-accent underline underline-offset-2">Back to the summary</button>
               </p>
             )}
-            <p className="text-[11px] text-text-tertiary text-center">One week, repeated for {weeks} weeks · {trainingDays} training {trainingDays === 1 ? 'day' : 'days'}, {7 - trainingDays} rest · only you can see it</p>
+            <p className="text-[11px] text-text-tertiary text-center">{ongoing ? 'One week, repeated with no end date' : `One week, repeated for ${weeks} weeks`} · {trainingDays} training {trainingDays === 1 ? 'day' : 'days'}, {7 - trainingDays} rest · only you can see it</p>
           </>
         )}
       </div>
@@ -333,15 +338,15 @@ export default function BuildProgramPage() {
         onClose={() => setPickFor(null)}
       />
 
-      {preview && <ProgramPreview name={name} weeks={weeks} week={week} demos={demos} onDemo={setDemo} onClose={() => setPreview(false)} />}
+      {preview && <ProgramPreview name={name} weeks={weeks} ongoing={ongoing} week={week} demos={demos} onDemo={setDemo} onClose={() => setPreview(false)} />}
       {demo && <DemoOverlay demo={demo} onClose={() => setDemo(null)} />}
     </div>
   );
 }
 
 /** Screen 5: the plan in one card, every training day's exercises, and Save. */
-function PlanReview({ name, answers, week, weeks, demos, onDemo, busy, onSave, onCustomise, onChange }: {
-  name: string; answers: BuildAnswers; week: CustomDay[]; weeks: number; demos: Map<string, Demo>; onDemo: (d: Demo) => void;
+function PlanReview({ name, answers, week, weeks, ongoing, demos, onDemo, busy, onSave, onCustomise, onChange }: {
+  name: string; answers: BuildAnswers; week: CustomDay[]; weeks: number; ongoing?: boolean; demos: Map<string, Demo>; onDemo: (d: Demo) => void;
   busy: boolean; onSave: () => void; onCustomise: () => void; onChange: () => void;
 }) {
   const d = describeAnswers(answers);
@@ -366,7 +371,7 @@ function PlanReview({ name, answers, week, weeks, demos, onDemo, busy, onSave, o
             <p className="text-[17px] font-black text-white leading-tight">{name}</p>
             <p className="text-[12px] text-text-secondary mt-1">{d.minutes} · {d.intensity} · {d.days}</p>
             <div className="flex flex-wrap gap-1.5 mt-2">
-              {[d.goal, d.style, `${weeks} weeks`].map((t) => <span key={t} className="px-2 py-0.5 rounded-full text-[11px] font-semibold text-accent" style={{ border: '1px solid rgb(var(--accent-rgb) / .4)' }}>{t}</span>)}
+              {[d.goal, d.style, ongoing ? 'Ongoing' : `${weeks} weeks`].map((t) => <span key={t} className="px-2 py-0.5 rounded-full text-[11px] font-semibold text-accent" style={{ border: '1px solid rgb(var(--accent-rgb) / .4)' }}>{t}</span>)}
             </div>
             <p className="text-[11px] text-text-tertiary mt-1.5 truncate">Equipment: {d.kit}</p>
           </div>
@@ -497,8 +502,8 @@ function ExerciseRow({ exercise: e, demo, onDemo }: { exercise: CustomExercise; 
 }
 
 /** The week exactly as it will be saved, read-only. */
-function ProgramPreview({ name, weeks, week, demos, onDemo, onClose }: { name: string; weeks: number; week: CustomDay[]; demos: Map<string, Demo>; onDemo: (d: Demo) => void; onClose: () => void }) {
-  const { value, problems } = cleanCustomProgram({ name, weeks, schedule: week });
+function ProgramPreview({ name, weeks, ongoing, week, demos, onDemo, onClose }: { name: string; weeks: number; ongoing?: boolean; week: CustomDay[]; demos: Map<string, Demo>; onDemo: (d: Demo) => void; onClose: () => void }) {
+  const { value, problems } = cleanCustomProgram({ name, weeks, schedule: week, ongoing });
   const training = value.schedule.filter((d) => !d.isRest);
   const totalSets = training.reduce((a, d) => a + d.exercises.reduce((b, e) => b + e.sets, 0), 0);
   useEffect(() => {
@@ -512,7 +517,7 @@ function ProgramPreview({ name, weeks, week, demos, onDemo, onClose }: { name: s
         <div className="flex-1 min-w-0">
           <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-accent">Preview</p>
           <h2 className="text-[20px] font-black text-white leading-tight truncate">{value.name || 'Your program'}</h2>
-          <p className="text-xs text-text-secondary">{value.weeks} weeks · {training.length} training {training.length === 1 ? 'day' : 'days'} a week · {totalSets} sets a week</p>
+          <p className="text-xs text-text-secondary">{ongoing ? 'Ongoing' : `${value.weeks} weeks`} · {training.length} training {training.length === 1 ? 'day' : 'days'} a week · {totalSets} sets a week</p>
         </div>
         <button type="button" onClick={onClose} className="px-4 h-10 rounded-full text-sm font-bold text-black bg-gradient-accent flex-shrink-0">Close</button>
       </div>

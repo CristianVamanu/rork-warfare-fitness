@@ -4,11 +4,11 @@ import { useState } from 'react';
 import { lengthAndDays } from '@/lib/programLength';
 import { getIdToken } from 'firebase/auth';
 import toast from 'react-hot-toast';
-import { Share2, RotateCcw, ArrowRight, Trophy, X as XIcon, Play } from 'lucide-react';
+import { Share2, RotateCcw, ArrowRight, Trophy, X as XIcon, Play, Infinity as InfinityIcon } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { completionSummary } from '@/lib/programCompletion';
-import { markProgramCelebrated, enrollInProgram } from '@/lib/firestore';
+import { markProgramCelebrated, enrollInProgram, keepProgramGoing } from '@/lib/firestore';
 import { useFeatureAccess } from '@/lib/useFeatureAccess';
 import { slugify } from '@/lib/slug';
 import type { NextProgramPlan } from '@/types';
@@ -54,11 +54,29 @@ export function ProgramCompleteCard({
   const { user, profile, refreshProfile } = useAuth();
   const [sharing, setSharing] = useState(false);
   const [starting, setStarting] = useState(false);
+  const [keeping, setKeeping] = useState(false);
   // The next program may sit behind the plan's library entitlement. The
   // hook answers that the same way the program page does, so Start here
   // and Start there agree; when it is locked, the program page carries the
   // paywall and this card just takes them to it.
   const access = useFeatureAccess(undefined, next?.programId);
+
+  // Stay on this program with no end: the final phase repeats and the
+  // weight suggestions keep building on what was logged.
+  async function keepGoing() {
+    if (!user || keeping) return;
+    setKeeping(true);
+    try {
+      await keepProgramGoing(user.uid, programId);
+      await refreshProfile();
+      toast.success(`${programName} keeps going. Same plan, heavier every week.`);
+      onDismiss();
+    } catch (err) {
+      console.error('[Complete] keep going failed:', err);
+      toast.error('Could not save that. Try again.');
+      setKeeping(false);
+    }
+  }
 
   async function startNext() {
     if (!user || !next || starting) return;
@@ -192,6 +210,16 @@ export function ProgramCompleteCard({
         ) : null}
 
         <div className="mt-3 space-y-2">
+          {/* The third way out: no new program, no restart. For the member
+              who has found their routine and just wants it to keep getting heavier. */}
+          <button type="button" onClick={keepGoing} disabled={keeping}
+            className="w-full text-left rounded-xl border border-white/12 bg-white/[0.03] px-4 py-3 flex items-center gap-3 hover:bg-white/[0.06] transition-colors disabled:opacity-60">
+            <span className="w-9 h-9 rounded-lg border border-accent/35 bg-accent/10 flex items-center justify-center flex-shrink-0"><InfinityIcon className="w-4 h-4 text-accent" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-bold text-white">{keeping ? 'Saving…' : 'Keep going'}</span>
+              <span className="block text-xs text-text-secondary">Stay on the final phase. Your weights keep progressing, with no end date.</span>
+            </span>
+          </button>
           <Button fullWidth variant={next ? 'ghost' : 'primary'} loading={sharing} onClick={share}>
             <Share2 className="w-4 h-4" /> Share this
           </Button>

@@ -72,6 +72,9 @@ export interface ActiveProgram {
   completedWorkouts: number;
   totalWorkouts: number;           // training days in the whole program; 0 for an ongoing program (no end)
   lastCompletedDayIndex?: number;  // absolute day index (0-based) of the last non-repeated day completed
+  /** The member finished this program and chose to keep going: it no longer
+   *  ends, the final phase repeats and the weights keep progressing. */
+  keepGoing?: boolean;
 }
 
 // Saved position for a program the user isn't currently active on — same
@@ -84,6 +87,7 @@ export interface ProgramProgressSnapshot {
   completedWorkouts: number;
   totalWorkouts: number;
   lastCompletedDayIndex?: number;
+  keepGoing?: boolean;
 }
 
 /**

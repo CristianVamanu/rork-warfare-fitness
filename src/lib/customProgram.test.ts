@@ -11,6 +11,14 @@ describe('custom program', () => {
     expect(value.schedule[0].exercises).toEqual([{ name: 'Bench Press', sets: 4, reps: 8, restSeconds: 120 }]);
     expect(value.schedule[1]).toEqual({ label: 'Rest', isRest: true, exercises: [] });
   });
+  it('saves a program with no end date as ongoing', () => {
+    const { value, problems } = cleanCustomProgram({ name: 'My split', weeks: 6, schedule: week(), ongoing: true });
+    expect(problems).toEqual([]);
+    expect(value).toMatchObject({ ongoing: true, weeks: 52 });
+    expect(customProgramDoc(value, 'u1')).toMatchObject({ ongoing: true, cycleWeeks: 1 });
+    // A fixed-length program is written with ongoing false, so an edit can turn it off.
+    expect(customProgramDoc(cleanCustomProgram({ name: 'My split', weeks: 6, schedule: week() }).value, 'u1')).toMatchObject({ ongoing: false, weeks: 6 });
+  });
   it('says what is wrong', () => {
     expect(cleanCustomProgram({ name: 'x', weeks: 6, schedule: week() }).problems).toHaveLength(1);
     expect(cleanCustomProgram({ name: 'All rest', weeks: 6, schedule: blankWeek() }).problems).toEqual(['Add at least one training day.']);

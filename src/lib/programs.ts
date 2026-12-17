@@ -1841,7 +1841,7 @@ export function getTotalTrainingDays(program: Program): number {
  */
 export function getProgramDayProgress(
   program: Program | null | undefined,
-  enrollment: { completedWorkouts: number; totalWorkouts: number },
+  enrollment: { completedWorkouts: number; totalWorkouts: number; keepGoing?: boolean },
   nextSlotIndex: number,
 ): { dayNumber: number; daysDone: number; totalDays: number; pct: number; finished: boolean; ongoing?: boolean; weekNumber?: number; cycleWeeks?: number; cycleNumber?: number; weekInCycle?: number } {
   const totalSessions = Math.max(0, enrollment.totalWorkouts || 0);
@@ -1858,6 +1858,16 @@ export function getProgramDayProgress(
     const cycleWeeks = cycleWeeksOf(program) ?? 1;
     const pos = cyclePosition(weekNumber, cycleWeeks);
     return { dayNumber: done + 1, daysDone: done, totalDays: 0, pct: 0, finished: false, ongoing: true, weekNumber, cycleWeeks, cycleNumber: pos.cycle, weekInCycle: pos.week };
+  }
+  // "Keep going": the member finished and chose to carry on. The program no
+  // longer ends for them; past its last week getScheduleForWeek already
+  // serves the final phase, so only the finish line has to go. Shown the
+  // way an ongoing program is: a running week count, no "of Y".
+  if (enrollment.keepGoing === true) {
+    const done = scheduleLen > 0 ? Math.max(0, nextSlotIndex) : sessionsDone;
+    const perWeek = scheduleLen > 0 ? scheduleLen : Math.max(1, program?.daysPerWeek || 1);
+    const weekNumber = Math.floor(done / perWeek) + 1;
+    return { dayNumber: done + 1, daysDone: done, totalDays: 0, pct: 0, finished: false, ongoing: true, weekNumber, cycleWeeks: 1, cycleNumber: weekNumber, weekInCycle: 1 };
   }
   const totalDays = program && scheduleLen > 0
     ? Math.max(1, program.weeks || 1) * scheduleLen
