@@ -35,6 +35,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Badge } from '@/components/ui/Badge';
+import { getLevelTitle, xpToNextLevel } from '@/lib/xp';
 import { QuestBadgeRow } from '@/components/ui/QuestBadgeRow';
 import { ReferralCard } from '@/components/profile/ReferralCard';
 import { Modal } from '@/components/ui/Modal';
@@ -341,6 +342,11 @@ export default function ProfilePage() {
   const streak = profile?.statsCache?.streak ?? profile?.stats?.streak ?? 0;
   const powerLevel = profile?.powerLevel ?? profile?.stats?.powerLevel ?? 0;
 
+  // 100 XP per level (xpToNextLevel): how far into the current level the member is.
+  const levelXp = xpToNextLevel(Number((profile as { xp?: number } | null)?.xp) || 0);
+  const levelPct = Math.round((levelXp.current / levelXp.needed) * 100);
+  const xpNeeded = levelXp.needed - levelXp.current;
+
   const membershipStatus = profile?.membership?.status ?? 'none';
   const isActive = membershipStatus === 'active';
 
@@ -365,13 +371,14 @@ export default function ProfilePage() {
   const trialEndsAt = freeTrialEndsAt(membershipConfig, profile?.createdAt, profile?.signupPlatform);
 
   const stats = [
-    { icon: Dumbbell, label: 'Workouts', value: totalWorkouts, color: 'text-accent', art: 'equipment' },
-    { icon: Flame, label: 'Streak', value: `${streak}d`, color: 'text-accent', art: 'progress' },
-    { icon: Zap, label: 'Fitness Level', value: powerLevel, color: 'text-accent', art: 'plate' },
+    { icon: Dumbbell, label: 'Workouts', value: totalWorkouts, sub: '' },
+    { icon: Flame, label: 'Streak', value: `${streak}d`, sub: '' },
+    // The tier name is the member's real rank for this level, not a made-up percentile.
+    { icon: Zap, label: 'Level', value: powerLevel, sub: getLevelTitle(powerLevel) },
     // Was `currentWeightKg ?? totalWeightLifted` — i.e. it showed the user's
     // BODY weight under a "total lifted" label for anyone who'd ever logged a
     // weigh-in, contradicting the badge above that reads totalWeightLifted.
-    { icon: Trophy, label: `Total ${weightUnit}`, value: totalLiftedShown, color: 'text-accent', art: 'stack' },
+    { icon: Trophy, label: `Total ${weightUnit}`, value: totalLiftedShown, sub: 'Lifted' },
   ];
 
   // Show membership to all non-admin/trainer users, and also to admin so they can see what users see
@@ -386,11 +393,20 @@ export default function ProfilePage() {
         <SubscribeSuccessHandler onSuccess={refreshProfile} />
       </Suspense>
       <Header title="Profile" />
-      <div className="px-4 py-4 space-y-5">
+      {/* Gold gradient for the stat icons; follows the member's theme colour. */}
+      <svg width="0" height="0" className="absolute" aria-hidden>
+        <defs>
+          <linearGradient id="pf2Gold" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" style={{ stopColor: 'var(--accent-light)' }} />
+            <stop offset="1" style={{ stopColor: 'rgb(var(--accent-deep-rgb))' }} />
+          </linearGradient>
+        </defs>
+      </svg>
+      <div className="pf2 px-4 py-4 space-y-4">
         {/* Profile Card */}
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
-          <Card glass className="p-6 text-center border-accent/30 shadow-glow-sm">
-            <div className="relative inline-block mb-4 p-[3px] rounded-full" style={{ background: 'conic-gradient(from 180deg, rgba(var(--accent-rgb) / 0.9), rgba(var(--accent-rgb) / 0.15), rgba(var(--accent-rgb) / 0.9))' }}>
+          <div className="pf2-hero">
+            <div className="pf2-avatar relative inline-block mb-4 p-[3px] rounded-full">
               {/* Tap the picture to change it. The pencil on the other side
                   still edits the name — two controls, two jobs, no menu. */}
               <button
@@ -425,17 +441,17 @@ export default function ProfilePage() {
               <QuestBadgeRow questIds={profile?.questsCompleted ?? []} />
             </div>
             <p className="text-text-secondary text-sm mt-0.5">{user?.email}</p>
-            <div className="flex items-center justify-center gap-2 mt-2 flex-wrap">
-              <Badge variant={profile?.role === 'admin' ? 'danger' : profile?.role === 'trainer' ? 'accent' : 'muted'}>
-                {profile?.role || 'user'}
-              </Badge>
-              <Badge variant="muted">Lvl {powerLevel}</Badge>
-              <Badge variant="muted">{totalLiftedShown} {weightUnit} lifted</Badge>
+            <div className="pf2-pills">
+              <span className={`pf2-pill ${profile?.role === 'admin' ? 'is-red' : profile?.role === 'trainer' ? 'is-gold' : ''}`}>
+                {profile?.role === 'admin' && <i aria-hidden />}{profile?.role || 'user'}
+              </span>
+              <span className="pf2-pill">Lvl {powerLevel}</span>
+              <span className="pf2-pill is-gold">{totalLiftedShown} {weightUnit} lifted</span>
               {(isActive || inTrial) && (
-                <Badge variant="info"><Crown className="w-3 h-3 inline mr-0.5" />{inTrial && !isActive ? 'Trial' : 'Member'}</Badge>
+                <span className="pf2-pill is-gold"><Crown className="w-3 h-3" aria-hidden />{inTrial && !isActive ? 'Trial' : 'Member'}</span>
               )}
             </div>
-          </Card>
+          </div>
         </motion.div>
 
         {/* Plans — platform membership + 1:1 coaching, unified pricing-card layout */}
@@ -700,13 +716,13 @@ export default function ProfilePage() {
           transition={{ delay: 0.1 }}
           className="grid grid-cols-2 gap-3"
         >
-          {stats.map(({ icon: Icon, label, value, color, art }) => (
-            <Card key={label} className="pf-card p-4 flex items-center gap-3 card-float">
-              <PfArt name={art} />
-              <Icon className={`w-9 h-9 flex-shrink-0 ${color} pf-glow`} strokeWidth={1.75} />
+          {stats.map(({ icon: Icon, label, value, sub }) => (
+            <Card key={label} className="pf-card pf2-stat">
+              <Icon className="pf2-gold" strokeWidth={1.6} aria-hidden />
               <div className="min-w-0">
-                <p className="text-[28px] font-black italic text-white leading-none tabular-nums">{value}</p>
-                <p className="text-[10px] font-bold uppercase tracking-wide text-text-tertiary mt-1">{label}</p>
+                <p className="pf2-num text-white">{value}</p>
+                <p className="pf2-lab">{label}</p>
+                {sub && <p className="pf2-sub">{sub}</p>}
               </div>
             </Card>
           ))}
@@ -714,23 +730,16 @@ export default function ProfilePage() {
 
         {/* Fitness Level Bar */}
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
-          <Card className="pf-card p-4">
-            <PfArt name="level" />
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-base font-bold text-white">Fitness Level</span>
-              <span className="text-accent text-2xl font-black italic">{powerLevel}</span>
+          <Card className="pf-card pf2-level">
+            <div className="pf2-ring" style={{ ['--p' as string]: `${levelPct}%` }}>
+              <b className="text-white">{powerLevel}</b><span>LVL</span>
             </div>
-            <div className="h-3 bg-white/8 rounded-full overflow-hidden">
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: `${Math.min(powerLevel, 100)}%` }}
-                transition={{ duration: 0.8, delay: 0.3 }}
-                className="h-full bg-gradient-to-r from-accent to-[var(--accent-light)] rounded-full animate-pulse-glow"
-              />
+            <div className="flex-1 min-w-0">
+              <p className="text-[17px] font-bold text-white leading-tight">Fitness Level {powerLevel}</p>
+              <p className="text-xs text-text-secondary mt-1">Complete workouts to increase your power level</p>
+              <p className="pf2-sub mt-2">Next level: {xpNeeded} XP required</p>
+              <div className="pf2-bar"><motion.i initial={{ width: 0 }} animate={{ width: `${levelPct}%` }} transition={{ duration: 0.8, delay: 0.3 }} /></div>
             </div>
-            <p className="text-xs text-text-secondary mt-2 text-center">
-              Complete workouts to increase your power level
-            </p>
           </Card>
         </motion.div>
 
@@ -1162,7 +1171,7 @@ function EquipmentCard() {
           <div className="flex-1 min-w-0">
             <p className="text-base font-bold text-white">Your equipment</p>
             <p className="text-xs text-text-secondary truncate">
-              {current.length === 0 ? 'Not set. Tell the app what you have and it flags what a session needs.' : current.map(equipmentLabel).join(', ')}
+              {current.length === 0 ? 'Not set. Tell the app what you have and it flags what a session needs.' : `Manage your home and gym gear · ${current.length} ${current.length === 1 ? 'item' : 'items'} active`}
             </p>
           </div>
           <ChevronRight className="w-4 h-4 text-text-tertiary" />

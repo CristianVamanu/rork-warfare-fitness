@@ -3592,3 +3592,37 @@ html.light .onb-warn-body { color: var(--foreground); }
   .pg-close { padding: 44px; text-align: center; }
   .pg-close .pg-pick, .pg-close .pg-fine { margin-left: auto; margin-right: auto; justify-content: center; }
 }
+
+/* ════ Profile page v2 (pf2) ════ the owner's reference: no photo art, calm dark
+   glass tiles, a glowing avatar ring, outlined pills, gold icons, a level ring. */
+.pf2 .pf-art { display: none; }
+.pf2 .pf-card { border: 1px solid rgba(255,255,255,.08) !important; border-radius: 18px; background: linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02)) !important; box-shadow: 0 10px 26px -18px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.05) !important; }
+.pf2 .pf-ic { width: 46px; height: 46px; border-radius: 12px; border: 1px solid rgb(var(--accent-rgb) / .3); background: rgb(var(--accent-rgb) / .08); }
+.pf2-hero { text-align: center; padding: 14px 8px 6px; }
+.pf2-avatar { background: conic-gradient(from 200deg, var(--accent-light), rgb(var(--accent-deep-rgb)), var(--accent-light)); box-shadow: 0 0 0 6px rgb(var(--accent-rgb) / .1), 0 0 0 7px rgb(var(--accent-rgb) / .28), 0 0 34px rgb(var(--accent-rgb) / .5); }
+.pf2-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 14px; }
+.pf2-pill { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 7px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #d9d5cd; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.04); }
+.pf2-pill.is-gold { color: var(--accent-light); border-color: rgb(var(--accent-rgb) / .5); background: rgb(var(--accent-rgb) / .1); }
+.pf2-pill.is-red { color: #ff6b62; border-color: rgba(255,90,80,.5); background: rgba(255,70,60,.1); }
+.pf2-pill.is-red i { width: 6px; height: 6px; border-radius: 50%; background: #ff5a50; box-shadow: 0 0 6px #ff5a50; }
+.pf2-stat { display: flex; align-items: center; gap: 12px; padding: 16px 14px; min-height: 92px; }
+.pf2-gold { width: 40px; height: 40px; flex: none; stroke: url(#pf2Gold); fill: rgb(var(--accent-rgb) / .16); filter: drop-shadow(0 0 10px rgb(var(--accent-rgb) / .45)); }
+.pf2-num { font-size: 27px; font-weight: 800; line-height: 1; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.pf2-lab { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #a8a29a; margin-top: 6px; }
+.pf2-sub { font-size: 12px; font-weight: 600; color: var(--accent-light); }
+.pf2-stat .pf2-sub { margin-top: 2px; }
+.pf2 .pf-card.pf2-level { display: flex; align-items: center; gap: 16px; padding: 18px 16px; border-color: rgb(var(--accent-rgb) / .45) !important; background: radial-gradient(120% 140% at 100% 0%, rgb(var(--accent-rgb) / .14), transparent 60%), linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02)) !important; }
+.pf2-ring { --p: 0%; width: 88px; height: 88px; flex: none; border-radius: 50%; display: grid; place-content: center; text-align: center; position: relative;
+  background: conic-gradient(var(--accent-light) var(--p), rgba(255,255,255,.09) 0); box-shadow: 0 0 22px rgb(var(--accent-rgb) / .4); }
+.pf2-ring::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: #121110; }
+.pf2-ring b, .pf2-ring span { position: relative; display: block; }
+.pf2-ring b { font-size: 28px; font-weight: 800; line-height: 1; }
+.pf2-ring span { font-size: 10px; font-weight: 700; letter-spacing: .14em; color: #a8a29a; margin-top: 3px; }
+.pf2-bar { height: 5px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; margin-top: 7px; }
+.pf2-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, rgb(var(--accent-deep-rgb)), var(--accent-light)); box-shadow: 0 0 8px rgb(var(--accent-rgb) / .7); }
+html.light .pf2-pill { color: #4a4640; border-color: rgba(0,0,0,.16); background: rgba(0,0,0,.03); }
+html.light .pf2-pill.is-gold, html.light .pf2-sub { color: rgb(var(--accent-deep-rgb)); }
+html.light .pf2-lab, html.light .pf2-ring span { color: #6d675f; }
+html.light .pf2-ring::before { background: #fff; }
+html.light .pf2-ring { background: conic-gradient(rgb(var(--accent-deep-rgb)) var(--p), rgba(0,0,0,.1) 0); }
+html.light .pf2-bar { background: rgba(0,0,0,.1); }
