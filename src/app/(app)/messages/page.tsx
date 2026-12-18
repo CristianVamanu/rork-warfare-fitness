@@ -27,7 +27,7 @@ export default function MessagesPage() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   // Every conversation's staff side is the one admin account — no per-message
   // sender lookup needed, unlike the member's own name which already varies.
-  const conversationLabel = 'Admin';
+  const conversationLabel = 'Your coach';
 
   useEffect(() => {
     if (!user) return;

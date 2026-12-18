@@ -39,6 +39,7 @@ import { getLevelTitle, xpToNextLevel } from '@/lib/xp';
 import { QuestBadgeRow } from '@/components/ui/QuestBadgeRow';
 import { ReferralCard } from '@/components/profile/ReferralCard';
 import { Modal } from '@/components/ui/Modal';
+import { YourCoachCard } from '@/components/coach/YourCoachCard';
 import { announceOnce } from '@/lib/purchaseNotice';
 import { TierBadge } from '@/components/challenges/TierBadge';
 import { isTier } from '@/lib/challengeDaily';
@@ -60,7 +61,7 @@ function SubscribeSuccessHandler({ onSuccess }: { onSuccess: () => void }) {
       onSuccess();
     } else if (subscribed === 'coaching') {
       if (announceOnce('coaching')) {
-        toast.success('Coaching plan activated! Your trainer has been notified 🎉');
+        toast.success('Coaching plan activated! Your coach has been told and will be in touch 🎉');
         trackEvent('Purchase');
       }
       onSuccess();
@@ -453,6 +454,8 @@ export default function ProfilePage() {
             </div>
           </div>
         </motion.div>
+
+        <YourCoachCard />
 
         {/* Plans — platform membership + 1:1 coaching, unified pricing-card layout */}
         {(showMembershipSection || coachingPlans.length > 0) && (

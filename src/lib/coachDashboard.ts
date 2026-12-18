@@ -14,6 +14,8 @@ export interface CoachClient {
   totalWorkouts: number;
   program: { name: string; done: number; total: number } | null;
   weightKg: number | null;
+  /** True while the member is paying for 1:1 coaching. */
+  coaching?: boolean;
   ptTest: { totalScore: number; tier: string; pushups: number; situps: number; runMinutes: number; at: number | null } | null;
 }
 

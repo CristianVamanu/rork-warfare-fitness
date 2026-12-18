@@ -15,6 +15,7 @@ import {
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { strengthCall } from '@/lib/strength/client';
 import type { Conversation, Message } from '@/types';
 
 /**
@@ -43,10 +44,15 @@ function whenLabel(v: unknown): string {
   return new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 }
 
+/** Set to a conversation id before opening the panel to land in that chat. */
+export const CHAT_TARGET_KEY = 'wf-chat-target';
+
 export function ChatDrawer() {
   const { user, profile } = useAuth();
   const { chatOpen, closeChat } = useHeaderData();
-  const isAdmin = profile?.role === 'admin';
+  // Staff side of a chat: the admin, or a trainer with their own clients.
+  const isOwner = profile?.role === 'admin';
+  const isAdmin = isOwner || profile?.role === 'trainer';
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -91,6 +97,18 @@ export function ChatDrawer() {
     if (!chatOpen) { setActiveId(null); setConfirmId(null); }
   }, [chatOpen]);
 
+  // Another screen can ask for one chat to be open when the panel appears
+  // (the Coach tab's "Message", the member's "Message your coach").
+  useEffect(() => {
+    if (!chatOpen || activeId) return;
+    let want: string | null = null;
+    try { want = sessionStorage.getItem(CHAT_TARGET_KEY); } catch { /* storage unavailable */ }
+    if (want && conversations.some((c) => c.id === want)) {
+      setActiveId(want);
+      try { sessionStorage.removeItem(CHAT_TARGET_KEY); } catch { /* nothing to clear */ }
+    }
+  }, [chatOpen, activeId, conversations]);
+
   useEffect(() => {
     if (!activeId || !chatOpen) { setMessages([]); return; }
     setMsgLoading(true);
@@ -117,7 +135,10 @@ export function ChatDrawer() {
     setText('');
     setSending(true);
     try {
-      await sendMessage(active.id, user.uid, profile.displayName, body, isAdmin);
+      // The admin writes straight to the database. A trainer's message goes
+      // through the server, which checks the chat is theirs.
+      if (isAdmin && !isOwner) await strengthCall('/api/coach/message', { method: 'POST', body: JSON.stringify({ conversationId: active.id, text: body }) });
+      else await sendMessage(active.id, user.uid, profile.displayName, body, isAdmin);
     } catch {
       toast.error('Failed to send');
       setText(body);
@@ -146,7 +167,7 @@ export function ChatDrawer() {
 
   const confirmTarget = conversations.find((c) => c.id === confirmId) ?? null;
 
-  const inboxHref = isAdmin ? '/admin?tab=messages' : '/messages';
+  const inboxHref = isOwner ? '/admin?tab=messages' : isAdmin ? '/coach' : '/messages';
   const headerTitle = active ? (isAdmin ? active.userDisplayName || 'Member' : 'Your coach') : 'Messages';
 
   return (
@@ -258,7 +279,7 @@ export function ChatDrawer() {
                   <div className="flex flex-col items-center justify-center h-full gap-3 px-6 text-center">
                     <MessageCircle className="w-8 h-8 text-text-tertiary" />
                     <p className="text-sm text-text-secondary">
-                      {isAdmin ? 'No conversations yet. Start one from a member in Clients.' : 'No messages yet.'}
+                      {isOwner ? 'No conversations yet. Start one from a member in Clients.' : isAdmin ? 'No conversations yet. Start one from a client on the Coach tab.' : 'No messages yet.'}
                     </p>
                   </div>
                 ) : (

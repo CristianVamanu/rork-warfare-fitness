@@ -1297,3 +1297,20 @@ describe('tenants — the owner\'s email and billing status are staff-only', () 
     await assertSucceeds(setDoc(doc(asAdmin(), 'tenants', ADMIN), { name: 'Coach' }, { merge: true }));
   });
 });
+
+describe('coachingApplications — a member cannot approve themselves', () => {
+  const app = (extra: Record<string, unknown>) => ({ userId: ALICE, userName: 'Alice', userEmail: 'a@example.com', planId: 'p1', planName: '1:1', ...extra });
+  it('a member can submit a pending application for themselves', async () => {
+    await assertSucceeds(setDoc(doc(asAlice(), 'coachingApplications', 'a1'), app({ status: 'pending', createdAt: serverTimestamp() })));
+  });
+  it('but not one that is already approved, or carries a review', async () => {
+    await assertFails(setDoc(doc(asAlice(), 'coachingApplications', 'a2'), app({ status: 'approved' })));
+    await assertFails(setDoc(doc(asAlice(), 'coachingApplications', 'a3'), app({ status: 'pending', reviewedBy: ADMIN })));
+    await assertFails(setDoc(doc(asAlice(), 'coachingApplications', 'a4'), app({ status: 'pending', userId: BOB })));
+  });
+  it('a member cannot change their application; the admin can approve it', async () => {
+    await seed(async (db) => { await setDoc(doc(db, 'coachingApplications', 'a5'), app({ status: 'pending' })); });
+    await assertFails(updateDoc(doc(asAlice(), 'coachingApplications', 'a5'), { status: 'approved' }));
+    await assertSucceeds(updateDoc(doc(asAdmin(), 'coachingApplications', 'a5'), { status: 'approved', reviewedBy: ADMIN }));
+  });
+});

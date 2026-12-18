@@ -91,6 +91,8 @@ function writeCachedFlags(uid: string, flags: { conv: boolean; support: boolean 
 export function HeaderDataProvider({ children }: { children: React.ReactNode }) {
   const { user, profile } = useAuth();
   const isAdmin = profile?.role === 'admin';
+  // A trainer has an inbox too: the chats with their own clients.
+  const chatStaff = isAdmin || profile?.role === 'trainer';
   const uid = user?.uid ?? null;
 
   const [hasConversation, setHasConversation] = useState(false);
@@ -122,9 +124,9 @@ export function HeaderDataProvider({ children }: { children: React.ReactNode }) 
     if (!uid) return;
     if (isAdmin) { setHasConversation(true); setHasSupportTicket(true); return; }
     const cached = readCachedFlags(uid);
-    setHasConversation(cached.conv);
+    setHasConversation(chatStaff || cached.conv);
     setHasSupportTicket(cached.support);
-  }, [uid, isAdmin]);
+  }, [uid, isAdmin, chatStaff]);
 
   useEffect(() => {
     if (!uid || isAdmin) return;
@@ -145,7 +147,7 @@ export function HeaderDataProvider({ children }: { children: React.ReactNode }) 
 
   useEffect(() => {
     if (!user || blockedFromReads) { setHasConversation(false); setUnreadMessages(0); return; }
-    if (isAdmin) {
+    if (chatStaff) {
       setHasConversation(true);
       return subscribeAdminUnreadConversationCount(user.uid, setUnreadMessages);
     }
@@ -153,7 +155,7 @@ export function HeaderDataProvider({ children }: { children: React.ReactNode }) 
       setHasConversation(convs.length > 0);
       setUnreadMessages(convs.filter(c => c.unreadByUser).length);
     });
-  }, [user, isAdmin, blockedFromReads]);
+  }, [user, chatStaff, blockedFromReads]);
 
   // Support tickets. An admin watches the unread ones (that's the "a user
   // submitted a support request" signal in the header); a member watches

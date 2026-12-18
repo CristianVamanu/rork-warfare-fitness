@@ -10,6 +10,7 @@ import { Header } from '@/components/layout/Header';
 import { Card } from '@/components/ui/Card';
 import { strengthCall } from '@/lib/strength/client';
 import { ATTENTION_LABEL, type CoachRow } from '@/lib/coachDashboard';
+import { ClientActions } from '@/components/coach/ClientActions';
 
 interface Data { role: string; totals: { clients: number; activeThisWeek: number; needAttention: number; workouts7: number }; clients: CoachRow[]; capped: boolean }
 
@@ -25,13 +26,15 @@ export default function CoachPage() {
   const [error, setError] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [filter, setFilter] = useState<'all' | 'attention'>('all');
-  const { profile } = useAuth();
+  const { profile, user } = useAuth();
   const router = useRouter();
   const staff = profile?.role === 'trainer' || profile?.role === 'admin';
   // Members never see a "trainers only" page: anyone else is sent back to their profile.
   useEffect(() => { if ((profile && !staff) || error === 'Trainers only') router.replace('/profile'); }, [profile, staff, error, router]);
 
-  useEffect(() => { strengthCall<Data>('/api/coach/clients').then(setData).catch((e) => setError((e as Error).message)); }, []);
+  const load = () => strengthCall<Data>('/api/coach/clients').then(setData).catch((e) => setError((e as Error).message));
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once the sign-in is known
+  useEffect(() => { if (user) load(); }, [user?.uid]);
 
   const rows = data ? (filter === 'attention' ? data.clients.filter((c) => c.attention === 'inactive' || c.attention === 'slipping') : data.clients) : [];
 
@@ -82,6 +85,7 @@ export default function CoachPage() {
             <p className="text-xs text-text-tertiary">
               {data.role === 'admin' ? 'As the admin you see every member.' : 'Only members assigned to you appear here.'}
               {data.capped && ' Showing the first 200.'}
+              {' '}Tap a client to message them or set their program, nutrition plan or a goal.
             </p>
 
             {rows.length === 0 ? (
@@ -97,11 +101,13 @@ export default function CoachPage() {
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-bold text-white truncate">{c.name}</p>
                     <p className="text-xs text-text-secondary truncate">{c.program ? c.program.name : 'No program'} · last workout {ago(c.lastWorkoutAt)}</p>
+                    {c.coaching && <span className="inline-block mt-1.5 mr-1.5 text-[11px] font-bold px-2 py-0.5 rounded-full bg-success/15 text-success">1:1 coaching</span>}
                     {c.attention && <span className={`inline-block mt-1.5 text-[11px] font-bold px-2 py-0.5 rounded-full ${c.attention === 'inactive' ? 'bg-red-500/15 text-red-300' : 'bg-accent/15 text-accent'}`}>{ATTENTION_LABEL[c.attention]}</span>}
                   </div>
                   <span className="shrink-0 text-right" title="Workouts in the last 7 days"><b className="block text-base font-black text-white tabular-nums leading-none">{c.workouts7}</b><span className="text-[10px] text-text-tertiary">this week</span></span>
                   <ChevronDown className={`w-4 h-4 text-text-tertiary shrink-0 transition-transform ${open === c.uid ? 'rotate-180' : ''}`} aria-hidden />
                 </button>
+                {open === c.uid && <ClientActions uid={c.uid} name={c.name} onChanged={load} />}
                 {open === c.uid && (
                   <div className="px-4 pb-4 grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
                     {[

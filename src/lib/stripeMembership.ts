@@ -68,10 +68,14 @@ export async function setSubscriptionStatus(
   // discarded. Done in a transaction so two deliveries racing can't both
   // pass the check.
   const userRef = db.collection('users').doc(userId);
+  let wasActive = false, memberName = '', memberTrainer = '';
   const applied = await db.runTransaction(async (tx) => {
     const snap = await tx.get(userRef);
     const prev = (snap.data()?.[field] as { lastEventCreated?: number } | undefined)?.lastEventCreated;
     if (eventCreated && prev && eventCreated < prev) return false;
+    wasActive = (snap.data()?.[field] as { status?: string } | undefined)?.status === 'active';
+    memberName = String(snap.data()?.displayName || 'A member').slice(0, 40);
+    memberTrainer = typeof snap.data()?.trainerId === 'string' ? snap.data()!.trainerId : '';
     tx.set(userRef, {
       // trialUsedAt is the ONLY thing stopping cancel-and-resubscribe from
       // earning a fresh discounted trial every cycle. Folded into this same
@@ -101,6 +105,26 @@ export async function setSubscriptionStatus(
     // Doc missing, or nothing to clean. Never fail the grant over tidying.
   }
   console.log(`[${source}] User ${userId} ${field} → ${status}${planId ? ` (plan: ${planId})` : ''}`);
+  // 1:1 coaching has just started: tell the people who have to act on it.
+  // The member is told "your trainer has been notified", and until now
+  // nobody was. Only on the change to active, so renewals stay quiet, and
+  // never allowed to fail the grant.
+  if (field === 'coaching' && status === 'active' && !wasActive) {
+    try {
+      const { ownerId, tell } = await import('@/lib/coachServer');
+      const owner = await ownerId(db);
+      const trainerRole = memberTrainer ? (await db.collection('users').doc(memberTrainer).get()).data()?.role : undefined;
+      const staff = new Set<string>();
+      if (owner) staff.add(owner);
+      if (memberTrainer && (trainerRole === 'trainer' || trainerRole === 'admin')) staff.add(memberTrainer);
+      staff.delete(userId);
+      for (const id of staff) {
+        await tell(db, id, { title: 'New 1:1 coaching client', body: `${memberName} has paid for ${planName || '1:1 coaching'}. Say hello and set their program.`, type: 'manual', actionUrl: '/coach', actionLabel: 'Open Coach' });
+      }
+    } catch (err) {
+      console.error(`[${source}] could not notify staff of new coaching client ${userId}:`, err);
+    }
+  }
   return true;
 }
 

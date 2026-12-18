@@ -44,7 +44,7 @@ export function SubscribeSuccess({ onSuccess }: { onSuccess: () => void }) {
       onSuccess();
     } else if (subscribed === 'coaching') {
       if (announceOnce('coaching')) {
-        toast.success('Payment received — your trainer has been notified 🎉', { duration: 6000 });
+        toast.success('Payment received. Your coach has been told and will be in touch 🎉', { duration: 6000 });
         trackEvent('Purchase');
       }
       onSuccess();

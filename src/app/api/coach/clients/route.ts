@@ -42,6 +42,7 @@ export async function GET(req: NextRequest) {
       totalWorkouts: Number(u.statsCache?.totalWorkouts) || 0,
       program: ap?.programName ? { name: String(ap.programName).slice(0, 60), done: Number(ap.completedWorkouts) || 0, total: Number(ap.totalWorkouts) || 0 } : null,
       weightKg: typeof u.currentWeightKg === 'number' ? u.currentWeightKg : null,
+      coaching: u.coaching?.status === 'active',
       ptTest: latest ? { totalScore: Number(latest.totalScore) || 0, tier: String(latest.tier ?? ''), pushups: Number(latest.pushups) || 0, situps: Number(latest.situps) || 0, runMinutes: Number(latest.runMinutes) || 0, at: ms(latest.createdAt) } : null,
     };
   }));

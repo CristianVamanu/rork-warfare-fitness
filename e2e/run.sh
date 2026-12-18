@@ -20,7 +20,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 ROOT="$(pwd)"
 OUT="$ROOT/e2e/.out"
-ALL="quiz store flow intro chal tour tourdev paid built reset reset2 deltest ongoing workout superset builder lists stats trainer healthweb"
+ALL="quiz store flow intro chal tour tourdev paid built reset reset2 deltest ongoing workout superset builder lists stats trainer coach healthweb"
 SUITES="${*:-$ALL}"
 APP_PORT=3000; FS_PORT=8080; AUTH_PORT=9099
 SUITE_TIMEOUT="${E2E_SUITE_TIMEOUT:-900}"

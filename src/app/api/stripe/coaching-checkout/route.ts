@@ -8,6 +8,7 @@ import { getAdminApp, getAdminDb as getDb } from '@/lib/firebase-admin';
 import { verifyAuthed } from '@/lib/verifyAdmin';
 import { getOrCreateCoachingProduct } from '@/lib/stripeProducts';
 import type { CoachingPlan } from '@/types';
+import { approvedByReview } from '@/lib/coachActions';
 
 function getAdminDb() {
   const app = getAdminApp();
@@ -50,9 +51,13 @@ export async function POST(req: NextRequest) {
     const approved = await db.collection('coachingApplications')
       .where('userId', '==', userId)
       .where('status', '==', 'approved')
-      .limit(1)
+      .limit(20)
       .get();
-    if (approved.empty) {
+    // "Approved" has to be staff's doing. A member can create an application
+    // but never change one, so a real approval is always a later change to
+    // the record; one written already approved is not.
+    const reviewed = approved.docs.some((d) => approvedByReview(d.data().status, d.createTime?.toMillis() ?? null, d.updateTime?.toMillis() ?? null));
+    if (!reviewed) {
       return NextResponse.json(
         { error: 'Coaching checkout opens once your 1:1 application has been approved.' },
         { status: 403 },
