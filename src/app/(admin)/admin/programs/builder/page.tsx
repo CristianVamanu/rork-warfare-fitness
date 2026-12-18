@@ -586,7 +586,24 @@ function BuilderInner() {
       : [p.schedule ?? []];
     const allExNames: string[] = allSchedulesRaw
       .flatMap((s) => s.flatMap((d: BDay) => (d.exercises ?? []).map((e: BEx) => e.name).filter(Boolean)));
-    const videoMap = allExNames.length > 0 ? await matchExercisesToVideos(allExNames).catch(() => ({})) : {};
+    const videoMap: Record<string, string> = allExNames.length > 0 ? await matchExercisesToVideos(allExNames).catch(() => ({})) : {};
+    // The library names movements its own way, so an everyday gym name often
+    // finds nothing above. Those go to the server, which picks the same
+    // movement from the library's own list and checks each pick is real.
+    // The exercise then takes the library's name, so it keeps matching.
+    const libraryName: Record<string, string> = {};
+    const unmatched = Array.from(new Set(allExNames.filter((n) => !videoMap[n])));
+    if (unmatched.length > 0 && user) {
+      try {
+        const res = await fetch('/api/admin/resolve-exercises', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${await getIdToken(user)}` },
+          body: JSON.stringify({ names: unmatched }),
+        });
+        const data = (await res.json()) as { matches?: Record<string, { name: string; videoUrl: string }> };
+        for (const [asked, hit] of Object.entries(data.matches ?? {})) { videoMap[asked] = hit.videoUrl; libraryName[asked] = hit.name; }
+      } catch { /* the names stay listed as having no video */ }
+    }
 
     const normalizeSchedule = (rawSchedule: BDay[]): BDay[] => (rawSchedule || []).map((d: BDay) => ({
       label: d.label || (d.isRest ? 'Rest' : 'Training Day'),
@@ -594,7 +611,7 @@ function BuilderInner() {
       dayNote: d.dayNote || '',
       exercises: (d.exercises || []).map((e: BEx) => ({
         id: Math.random().toString(36).slice(2),
-        name: e.name || '',
+        name: libraryName[e.name] || e.name || '',
         muscleGroup: normalizeMuscleGroup(e.muscleGroup),
         sets: Number(e.sets) || 3,
         reps: String(e.reps || '8-12'),
