@@ -15,6 +15,7 @@ import {
 import { getMockProgram, absoluteDayNumber, phaseDayOccurrences, MOCK_PROGRAMS } from '@/lib/programs';
 import { lengthShort, ongoingProblem, storedWeeks, cycleWeeksOf } from '@/lib/programLength';
 import { parseDistance } from '@/lib/distance';
+import { programFileProblem } from '@/lib/programImport';
 import { uploadVideo, resolveStorageProvider } from '@/lib/uploadVideo';
 import { extractVideoThumbnail } from '@/lib/videoThumbnail';
 import { getIdToken } from 'firebase/auth';
@@ -567,8 +568,104 @@ function BuilderInner() {
     }
   }
 
+  /**
+   * Turn a program object (from the AI generator or an imported file) into a
+   * builder draft. Every exercise name goes through the same library matcher,
+   * so a video is attached only where the library has the right movement.
+   * Nothing is saved here: the admin reviews the draft and saves it as usual.
+   * Returns which exercise names got no video, so the import can say so.
+   */
+  async function applyProgramData(p: any): Promise<{ total: number; missing: string[] }> {
+    const rawPhases: any[] = Array.isArray(p.phases) ? p.phases : [];
+
+    // Collect exercise names across every phase's schedule (or the flat
+    // schedule if the model didn't return phases) and match them all to
+    // library videos in one batch.
+    const allSchedulesRaw: BDay[][] = rawPhases.length > 0
+      ? rawPhases.map((ph) => ph.schedule ?? [])
+      : [p.schedule ?? []];
+    const allExNames: string[] = allSchedulesRaw
+      .flatMap((s) => s.flatMap((d: BDay) => (d.exercises ?? []).map((e: BEx) => e.name).filter(Boolean)));
+    const videoMap = allExNames.length > 0 ? await matchExercisesToVideos(allExNames).catch(() => ({})) : {};
+
+    const normalizeSchedule = (rawSchedule: BDay[]): BDay[] => (rawSchedule || []).map((d: BDay) => ({
+      label: d.label || (d.isRest ? 'Rest' : 'Training Day'),
+      isRest: !!d.isRest,
+      dayNote: d.dayNote || '',
+      exercises: (d.exercises || []).map((e: BEx) => ({
+        id: Math.random().toString(36).slice(2),
+        name: e.name || '',
+        muscleGroup: normalizeMuscleGroup(e.muscleGroup),
+        sets: Number(e.sets) || 3,
+        reps: String(e.reps || '8-12'),
+        rpe: Number(e.rpe) || 8,
+        restSeconds: Number(e.restSeconds) || 90,
+        notes: e.notes || '',
+        ...timedFields({ name: e.name, reps: e.reps, sets: Number(e.sets) || 1, isCardio: e.isCardio, cardioDurationSeconds: (e as BEx).cardioDurationSeconds, holdSeconds: (e as { holdSeconds?: number }).holdSeconds, durationSeconds: (e as { durationSeconds?: number }).durationSeconds, detectByName: true }),
+        videoUrl: (videoMap as Record<string, string>)[e.name] ?? '',
+      })),
+    }));
+
+    const phases: BPhase[] = rawPhases.map((ph, i) => ({
+      id: Math.random().toString(36).slice(2),
+      label: ph.label || `Phase ${i + 1}`,
+      startWeek: Number(ph.startWeek) || 1,
+      endWeek: Number(ph.endWeek) || p.weeks || 8,
+      schedule: normalizeSchedule(ph.schedule),
+    }));
+
+    setProg({
+      name: p.name || '',
+      description: p.description || '',
+      level: p.level || 'intermediate',
+      goal: p.goal || 'general',
+      weeks: p.weeks || 8,
+      ongoing: false,
+      daysPerWeek: p.daysPerWeek || 4,
+      visibility: 'public',
+      suitableEquipment: p.suitableEquipment ?? [],
+      priorityPick: p.priorityPick === true,
+      recommendedForGoals: Array.isArray(p.recommendedForGoals) ? p.recommendedForGoals : [],
+      ageBrackets: Array.isArray(p.ageBrackets) ? p.ageBrackets : [],
+      targetGender: (p.targetGender === 'male' || p.targetGender === 'female') ? p.targetGender : 'anyone',
+      imageUrl: typeof p.imageUrl === 'string' ? p.imageUrl : '',
+      nextProgramId: '',
+      schedule: phases.length > 0 ? phases[0].schedule : normalizeSchedule(p.schedule),
+      phases,
+    });
+    setActiveDay(0);
+    setActivePhase(0);
+    const names = Array.from(new Set(allExNames));
+    return { total: names.length, missing: names.filter((n) => !(videoMap as Record<string, string>)[n]) };
+  }
+
+  const [importingFile, setImportingFile] = useState(false);
+  async function handleProgramFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setImportingFile(true);
+    try {
+      let p: unknown;
+      try { p = JSON.parse(await file.text()); } catch { throw new Error('That file is not valid program JSON'); }
+      const problem = programFileProblem(p);
+      if (problem) throw new Error(problem);
+      const { total, missing } = await applyProgramData(p);
+      setAiGenerated(false);
+      if (missing.length === 0) toast.success(`Loaded. All ${total} exercises have a library video. Review, then Save.`, { duration: 6000 });
+      else toast(`Loaded. ${total - missing.length} of ${total} exercises have a library video. No video for: ${missing.join(', ')}. Pick one with the video button on those exercises, then Save.`, { duration: 15000, icon: '⚠️' });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Import failed', { duration: 8000 });
+    } finally {
+      setImportingFile(false);
+    }
+  }
+
   async function generateWithAI() {
-    if (!aiPrompt.trim() || !user) return;
+    // With a document attached and no prompt, the job is a straight
+    // conversion: the document is the program.
+    const promptText = aiPrompt.trim() || (aiDoc ? 'Convert the attached document into a program as faithfully as possible. Keep its number of weeks, training days per week, day order, exercise order, sets, reps and rest exactly as written. Do not add, remove or swap exercises. Use the standard gym name for each exercise.' : '');
+    if (!promptText || !user) return;
     setAiLoading(true);
     // A multi-phase program can genuinely take a while to generate — but
     // without a cap, a dropped/stalled connection just spins forever with
@@ -590,7 +687,7 @@ function BuilderInner() {
       const res = await fetch('/api/ai/generate-program', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ prompt: aiPrompt, documentText: aiDoc?.text }),
+        body: JSON.stringify({ prompt: promptText, documentText: aiDoc?.text }),
         signal: controller.signal,
       });
       // The route streams its response — bytes keep flowing to the client
@@ -621,68 +718,10 @@ function BuilderInner() {
       if (data.error) throw new Error(data.error);
       if (!data.program) throw new Error('No program returned');
 
-      const p = data.program;
-      const rawPhases: any[] = Array.isArray(p.phases) ? p.phases : [];
-
-      // Collect exercise names across every phase's schedule (or the flat
-      // schedule if the model didn't return phases) and match them all to
-      // library videos in one batch.
-      const allSchedulesRaw: BDay[][] = rawPhases.length > 0
-        ? rawPhases.map((ph) => ph.schedule ?? [])
-        : [p.schedule ?? []];
-      const allExNames: string[] = allSchedulesRaw
-        .flatMap((s) => s.flatMap((d: BDay) => (d.exercises ?? []).map((e: BEx) => e.name).filter(Boolean)));
-      const videoMap = allExNames.length > 0 ? await matchExercisesToVideos(allExNames).catch(() => ({})) : {};
-
-      const normalizeSchedule = (rawSchedule: BDay[]): BDay[] => (rawSchedule || []).map((d: BDay) => ({
-        label: d.label || (d.isRest ? 'Rest' : 'Training Day'),
-        isRest: !!d.isRest,
-        dayNote: d.dayNote || '',
-        exercises: (d.exercises || []).map((e: BEx) => ({
-          id: Math.random().toString(36).slice(2),
-          name: e.name || '',
-          muscleGroup: normalizeMuscleGroup(e.muscleGroup),
-          sets: Number(e.sets) || 3,
-          reps: String(e.reps || '8-12'),
-          rpe: Number(e.rpe) || 8,
-          restSeconds: Number(e.restSeconds) || 90,
-          notes: e.notes || '',
-          ...timedFields({ name: e.name, reps: e.reps, sets: Number(e.sets) || 1, isCardio: e.isCardio, cardioDurationSeconds: (e as BEx).cardioDurationSeconds, holdSeconds: (e as { holdSeconds?: number }).holdSeconds, durationSeconds: (e as { durationSeconds?: number }).durationSeconds, detectByName: true }),
-          videoUrl: (videoMap as Record<string, string>)[e.name] ?? '',
-        })),
-      }));
-
-      const phases: BPhase[] = rawPhases.map((ph, i) => ({
-        id: Math.random().toString(36).slice(2),
-        label: ph.label || `Phase ${i + 1}`,
-        startWeek: Number(ph.startWeek) || 1,
-        endWeek: Number(ph.endWeek) || p.weeks || 8,
-        schedule: normalizeSchedule(ph.schedule),
-      }));
-
-      setProg({
-        name: p.name || '',
-        description: p.description || '',
-        level: p.level || 'intermediate',
-        goal: p.goal || 'general',
-        weeks: p.weeks || 8,
-        ongoing: false,
-        daysPerWeek: p.daysPerWeek || 4,
-        visibility: 'public',
-        suitableEquipment: p.suitableEquipment ?? [],
-        priorityPick: p.priorityPick === true,
-        recommendedForGoals: [],
-        ageBrackets: [],
-        targetGender: (p.targetGender === 'male' || p.targetGender === 'female') ? p.targetGender : 'anyone',
-        imageUrl: '',
-        nextProgramId: '',
-        schedule: phases.length > 0 ? phases[0].schedule : normalizeSchedule(p.schedule),
-        phases,
-      });
+      const { total, missing } = await applyProgramData(data.program);
       setAiGenerated(true);
-      setActiveDay(0);
-      setActivePhase(0);
-      toast.success('Program generated! Review and edit before saving.');
+      if (missing.length === 0) toast.success(`Program generated. All ${total} exercises have a library video. Review and edit before saving.`, { duration: 6000 });
+      else toast(`Program generated. ${total - missing.length} of ${total} exercises have a library video. No video for: ${missing.join(', ')}. Pick one with the video button on those exercises.`, { duration: 15000, icon: '⚠️' });
     } catch (err) {
       const isTimeout = err instanceof DOMException && err.name === 'AbortError';
       toast.error(isTimeout
@@ -997,10 +1036,15 @@ function BuilderInner() {
             fullWidth
             onClick={generateWithAI}
             loading={aiLoading}
-            disabled={!aiPrompt.trim()}
+            disabled={!aiPrompt.trim() && !aiDoc}
           >
-            {aiLoading ? 'Generating program…' : <><Sparkles className="w-4 h-4" /> Generate with AI</>}
+            {aiLoading ? 'Generating program…' : <><Sparkles className="w-4 h-4" /> {aiDoc && !aiPrompt.trim() ? 'Build program from this document' : 'Generate with AI'}</>}
           </Button>
+          <label className="flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-xl bg-surface border border-white/10 text-xs font-bold text-white cursor-pointer hover:border-accent/40 transition-colors">
+            <input type="file" accept="application/json,.json" className="hidden" onChange={handleProgramFile} disabled={importingFile} />
+            <Upload className="w-4 h-4" /> {importingFile ? 'Loading program…' : 'Import program file (.json)'}
+          </label>
+          <p className="text-[11px] text-text-tertiary text-center">Loads a finished program as a draft and attaches library videos by exercise name. Nothing is saved until you press Save.</p>
         </div>
         {aiGenerated && (
           <p className="text-xs text-accent mt-2 flex items-center gap-1">
