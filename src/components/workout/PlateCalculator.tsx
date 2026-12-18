@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Calculator, X } from 'lucide-react';
+import { Calculator } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 
 // 15kg/35lb and 25kg/25lb plates are excluded by default — most gyms and
@@ -62,83 +62,87 @@ export function PlateCalculatorButton({ targetWeight, unit }: Props) {
   const usedWeight = plates.reduce((s, p) => s + p, 0) * 2 + barWeight;
   const shortBy = targetWeight - usedWeight;
 
+  const label = 'text-[10px] font-bold uppercase tracking-[0.18em] text-text-secondary';
+
   return (
     <>
       <button
         onClick={() => setOpen(true)}
-        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs text-text-tertiary hover:text-white hover:bg-white/8 transition-colors"
+        className="flex items-center gap-1 px-3 h-9 rounded-full text-xs font-semibold ws-chip transition-colors"
       >
-        <Calculator className="w-3 h-3" />
+        <Calculator className="w-3.5 h-3.5" />
         Plates
       </button>
 
       <Modal open={open} onClose={() => setOpen(false)} title="Plate Calculator">
-        <div className="space-y-4">
-          <div>
-            <label className="text-xs text-text-secondary mb-1.5 block">Bar weight ({unit})</label>
-            <div className="flex gap-2">
+        <div className="space-y-5">
+          <div className="text-center">
+            <p className={label}>Target weight</p>
+            <p className="mt-1 leading-none">
+              <span className="text-[56px] font-black tabular-nums ws-weight">{targetWeight}</span>
+              <span className="ml-1.5 text-xl font-bold text-text-secondary">{unit}</span>
+            </p>
+          </div>
+
+          <div className="flex flex-col items-center gap-2" role="group" aria-label={`Bar weight (${unit})`}>
+            <span className={label}>Bar weight</span>
+            <div className="flex gap-2 w-full">
               {(unit === 'lbs' ? [35, 45] : [15, 20]).map((b) => (
                 <button
                   key={b}
+                  type="button"
+                  aria-pressed={barWeight === b}
                   onClick={() => setBarWeight(b)}
-                  className={`flex-1 py-2 rounded-xl text-sm font-bold border transition-colors ${barWeight === b ? 'bg-accent text-black border-accent' : 'border-white/10 text-text-secondary'}`}
+                  className={`flex-1 h-11 rounded-full text-sm font-bold transition-all ${barWeight === b ? 'ws-chip-on' : 'ws-chip-off'}`}
                 >
-                  {b}{unit}
+                  {b} {unit}
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="text-center py-2">
-            <p className="text-xs text-text-tertiary">Target weight</p>
-            <p className="text-3xl font-black text-white">{targetWeight}{unit}</p>
-          </div>
-
-          <label className="flex items-center gap-2 text-xs text-text-secondary cursor-pointer">
-            <input
-              type="checkbox"
-              checked={includeOddPlates}
-              onChange={(e) => setIncludeOddPlates(e.target.checked)}
-              className="w-4 h-4 rounded accent-accent"
-            />
-            I also have {unit === 'lbs' ? '25lb/35lb' : '15kg/25kg'} plates
-          </label>
-
           {perSide <= 0 ? (
             <p className="text-center text-sm text-text-secondary py-4">Target weight is at or below the bar — no plates needed.</p>
           ) : (
-            <>
-              <div>
-                <p className="text-xs font-bold text-text-tertiary uppercase tracking-wide mb-2 text-center">Load each side with</p>
-                {plates.length === 0 ? (
-                  <p className="text-center text-sm text-text-secondary">No exact plate combination — try a different target.</p>
-                ) : (
-                  <div className="flex items-center justify-center gap-1.5 flex-wrap py-2">
+            <div className="rounded-3xl ws-num px-4 py-4 text-center">
+              <p className={label}>Load each side with</p>
+              {plates.length === 0 ? (
+                <p className="text-sm text-text-secondary mt-3">No exact plate combination — try a different target.</p>
+              ) : (
+                <>
+                  <div className="flex items-center justify-center gap-1.5 flex-wrap py-3">
                     {plates.map((p, i) => (
                       <div
                         key={i}
-                        className={`${plateColor[p] ?? 'bg-gray-400'} rounded-md flex items-center justify-center font-bold text-black text-[11px] flex-shrink-0`}
+                        className={`${plateColor[p] ?? 'bg-gray-400'} rounded-lg flex items-center justify-center font-black text-black text-[11px] flex-shrink-0 shadow-[inset_0_-3px_0_rgba(0,0,0,.18)]`}
                         style={{ width: Math.max(24, Math.min(48, 18 + p)), height: Math.max(40, Math.min(64, 30 + p)) }}
                       >
                         {p}
                       </div>
                     ))}
                   </div>
-                )}
-              </div>
-              <p className="text-center text-xs text-text-tertiary">
-                {plates.map((p) => `${p}`).join(' + ')} {plates.length > 0 && `per side`}
-              </p>
+                  <p className="text-xs text-text-secondary">{plates.join(' + ')} per side</p>
+                </>
+              )}
               {Math.abs(shortBy) > 0.05 && (
-                <p className="text-center text-[11px] text-yellow-400">
+                <p className="text-[11px] text-yellow-400 mt-2">
                   Closest possible: {usedWeight}{unit} ({shortBy > 0 ? `${shortBy.toFixed(2)}${unit} short` : `${Math.abs(shortBy).toFixed(2)}${unit} over`})
                 </p>
               )}
-            </>
+            </div>
           )}
 
-          <button onClick={() => setOpen(false)} className="w-full py-2.5 rounded-xl text-sm font-bold text-text-secondary hover:text-white hover:bg-white/5 transition-colors flex items-center justify-center gap-1.5">
-            <X className="w-4 h-4" /> Close
+          <button
+            type="button"
+            aria-pressed={includeOddPlates}
+            onClick={() => setIncludeOddPlates((v) => !v)}
+            className={`w-full h-11 rounded-full text-xs font-bold transition-all ${includeOddPlates ? 'ws-chip-on' : 'ws-chip-off'}`}
+          >
+            {includeOddPlates ? 'Using' : 'I also have'} {unit === 'lbs' ? '25 lb and 35 lb' : '15 kg and 25 kg'} plates
+          </button>
+
+          <button onClick={() => setOpen(false)} className="w-full h-14 rounded-full ws-cta font-black text-base flex items-center justify-center gap-2 transition-transform">
+            Done
           </button>
         </div>
       </Modal>
