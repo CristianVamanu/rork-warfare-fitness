@@ -52,6 +52,23 @@ export function BrandVideo({
   // at all in some modes), leaving an empty box. The still logo is therefore
   // a real <img> underneath, and the video only fades in once it is playing.
   const [live, setLive] = useState(false);
+  const inlineBox = useRef<HTMLSpanElement>(null);
+
+  // The loading-screen clip is plain HTML so it can start before the app's
+  // code runs. When the phone refuses to autoplay it (iPhone Low Power Mode
+  // does), the browser paints its own play button over the logo. So the clip
+  // stays invisible until it is really playing; until then the still logo
+  // underneath is what shows, which is the same picture.
+  useEffect(() => {
+    if (!inline) return;
+    const v = inlineBox.current?.querySelector('video');
+    if (!v) return;
+    const show = () => { v.style.opacity = '1'; };
+    if (v.paused || v.readyState < 2) v.style.opacity = '0';
+    v.addEventListener('playing', show);
+    v.play().catch(() => {});
+    return () => v.removeEventListener('playing', show);
+  }, [inline]);
 
   useEffect(() => {
     const v = ref.current;
@@ -124,19 +141,22 @@ export function BrandVideo({
         // Raw HTML on purpose: React leaves the `muted` attribute out of server-rendered markup, and without it
         // phones refuse to autoplay. Written this way the clip plays before any JavaScript has loaded.
         <span
+          ref={inlineBox}
           className="absolute inset-0 block"
-          dangerouslySetInnerHTML={{ __html: '<video src="/videos/hero-logo-loop.mp4" autoplay muted loop playsinline webkit-playsinline preload="auto" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit"></video>' }}
+          dangerouslySetInnerHTML={{ __html: '<video class="wf-quiet-video" src="/videos/hero-logo-loop.mp4" autoplay muted loop playsinline webkit-playsinline disableremoteplayback preload="auto" aria-hidden="true" tabindex="-1" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;pointer-events:none;transition:opacity .3s"></video>' }}
         />
       ) : (
       <video
           ref={ref}
-          className={`absolute inset-0 w-full h-full object-cover rounded-[inherit] transition-opacity duration-500 ${live ? 'opacity-100' : 'opacity-0'}`}
+          className={`wf-quiet-video absolute inset-0 w-full h-full object-cover rounded-[inherit] transition-opacity duration-500 ${live ? 'opacity-100' : 'opacity-0'}`}
           muted
           loop
           playsInline
           preload="none"
           onPlaying={() => setLive(true)}
           aria-hidden
+          tabIndex={-1}
+          style={{ pointerEvents: 'none' }}
         />
       )}
     </span>

@@ -3626,3 +3626,10 @@ html.light .pf2-lab, html.light .pf2-ring span { color: #6d675f; }
 html.light .pf2-ring::before { background: #fff; }
 html.light .pf2-ring { background: conic-gradient(rgb(var(--accent-deep-rgb)) var(--p), rgba(0,0,0,.1) 0); }
 html.light .pf2-bar { background: rgba(0,0,0,.1); }
+
+/* Decorative logo clips never show the browser's own play button. iPhones in
+   Low Power Mode refuse to autoplay and would otherwise paint one over the
+   logo, before any of the app's code has run. */
+.wf-quiet-video::-webkit-media-controls-start-playback-button,
+.wf-quiet-video::-webkit-media-controls-overlay-play-button,
+.wf-quiet-video::-webkit-media-controls { display: none !important; -webkit-appearance: none; opacity: 0 !important; }
