@@ -49,7 +49,7 @@ import {
   getChannels, channelScopeFor, createChannel, updateChannel, deleteChannel, saveChannelOrder,
   getCoachingPlans, saveCoachingPlans, assignCoachingPlan, revokeCoachingPlan,
   getMembershipPlans, saveMembershipPlans,
-  getExerciseVideos, saveExerciseVideo, deleteExerciseVideo, updateExerciseVideoThumbnail,
+  getExerciseVideos, saveExerciseVideo, deleteExerciseVideo, updateExerciseVideoThumbnail, updateExerciseVideoDetails,
   getExerciseTaxonomy, saveExerciseTaxonomy,
   assignNutritionPlan,
   getCoachingApplications, approveCoachingApplication, rejectCoachingApplication, deleteCoachingApplication,
@@ -68,6 +68,7 @@ import { Input } from '@/components/ui/Input';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Modal } from '@/components/ui/Modal';
 import { SEQUENCES, SEQUENCE_DEFAULTS, sequenceToggles } from '@/lib/emailSequences';
+import { planCleanup, cleanupFileProblem, type CleanupOp } from '@/lib/libraryCleanup';
 import toast from 'react-hot-toast';
 import type { Conversation, Message, MembershipConfig, MembershipPlan, NotificationConfig, Channel, ChannelKind, CoachingPlan, ExerciseVideo, NutritionPlan, CoachingApplication, LandingPageConfig, MedicalHistoryAnswers, ProgressPhoto, ClientGoal, GoalCategory, B2BLandingConfig, SupportTicket, SupportTicketStatus } from '@/types';
 import { MAX_MEDIA_PER_POST } from '@/types';
@@ -2393,6 +2394,38 @@ function AdminPageInner() {
         deleteVideo(storageProvider, user, ex.thumbnailUrl);
       }
     } catch { toast.error('Failed to delete'); }
+  }
+
+  // Applies a library cleanup file: renames, regroups and removes duplicate
+  // entries. Video files are never deleted here, unlike the single delete
+  // above, because saved programs link straight to the file.
+  const [cleaningLibrary, setCleaningLibrary] = useState(false);
+  async function handleCleanupFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setCleaningLibrary(true);
+    try {
+      let parsed: unknown;
+      try { parsed = JSON.parse(await file.text()); } catch { throw new Error('That file is not valid JSON'); }
+      const problem = cleanupFileProblem(parsed);
+      if (problem) throw new Error(problem);
+      const fresh = await getExerciseVideos({ fresh: true });
+      const plan = planCleanup((parsed as { ops: CleanupOp[] }).ops, fresh.map((v) => ({ id: v.id, name: v.name, videoUrl: v.videoUrl })));
+      const renames = plan.updates.filter((u) => u.name !== u.from).length;
+      if (plan.updates.length + plan.deletes.length === 0) { toast('Nothing to do: the library no longer matches this file.'); return; }
+      if (!confirm(`Clean up the exercise library?\n\n${renames} names corrected\n${plan.updates.length - renames} muscle groups or aliases corrected\n${plan.deletes.length} duplicate entries removed (the video files are kept)\n${plan.skipped} steps skipped because the clip has changed\n\nThis changes the live library.`)) return;
+      let done = 0;
+      for (const u of plan.updates) { await updateExerciseVideoDetails(u.id, { name: u.name, muscleGroups: u.muscleGroups, aliases: u.aliases }); done++; }
+      for (const d of plan.deletes) { await deleteExerciseVideo(d.id); done++; }
+      await loadExerciseLibrary();
+      toast.success(`Library cleaned: ${done} changes made.`, { duration: 8000 });
+    } catch (err) {
+      toast.error(`Cleanup stopped: ${err instanceof Error ? err.message : String(err)}. Changes already made are kept; run the file again to finish.`, { duration: 12000 });
+      loadExerciseLibrary();
+    } finally {
+      setCleaningLibrary(false);
+    }
   }
 
   // Pulls a frame straight off each hosted video URL and saves it back.
@@ -4769,6 +4802,10 @@ function AdminPageInner() {
           <p className="text-xs text-text-secondary">
             Bulk-upload by category — names are parsed from filenames automatically, and programs draw their demo clips from here.
           </p>
+          <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-surface border border-white/10 text-xs font-bold text-white cursor-pointer hover:border-accent/40 transition-colors">
+            <input type="file" accept="application/json,.json" className="hidden" onChange={handleCleanupFile} disabled={cleaningLibrary} />
+            <Upload className="w-4 h-4" /> {cleaningLibrary ? 'Cleaning library…' : 'Apply cleanup file (.json)'}
+          </label>
 
           {/* ── Bulk Upload Panel ─────────────────────────────────────────────── */}
           <Card className="p-4 lg:p-5 space-y-4 border-accent/40 shadow-glow-sm">

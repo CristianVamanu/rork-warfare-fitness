@@ -3572,6 +3572,12 @@ export async function deleteExerciseVideo(id: string): Promise<void> {
   invalidateExerciseVideosCache();
 }
 
+/** Renames or regroups a library entry without touching its video or upload date. */
+export async function updateExerciseVideoDetails(id: string, details: { name: string; muscleGroups: string[]; aliases: string[] }): Promise<void> {
+  invalidateExerciseVideosCache();
+  await updateDoc(doc(db, 'exerciseLibrary', id), details);
+}
+
 export async function updateExerciseVideoThumbnail(id: string, thumbnailUrl: string): Promise<void> {
   invalidateExerciseVideosCache();
   await updateDoc(doc(db, 'exerciseLibrary', id), { thumbnailUrl });
