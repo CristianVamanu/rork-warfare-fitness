@@ -51,7 +51,11 @@ export async function GET(req: NextRequest) {
     // put on them. Everyone else never receives them, not even by name.
     // A member's own "Build Your Own" program goes to its owner (and staff) only.
     const othersPersonal = (x: FirebaseFirestore.DocumentData) => x.visibility === 'personal' && x.ownerId !== check.uid;
-    const visible = docs.filter((d) => staff || ((!isCoachingProgram(d.data()) || memberHasCoachingProgram(me, d.id)) && !othersPersonal(d.data())));
+    // The admin sees everything. A trainer sees every program except a
+    // member's private one; a member sees the library and what is theirs.
+    const visible = docs.filter((d) => me.role === 'admin'
+      || (staff && !othersPersonal(d.data()))
+      || ((!isCoachingProgram(d.data()) || memberHasCoachingProgram(me, d.id)) && !othersPersonal(d.data())));
     const programs = visible.map((d) => {
       const data = d.data() as Record<string, unknown>;
       for (const f of HEAVY_FIELDS) delete data[f];

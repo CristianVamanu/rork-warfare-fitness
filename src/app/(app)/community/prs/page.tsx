@@ -90,7 +90,8 @@ export default function PRWallPage() {
       .finally(() => likeInFlight.current.delete(id));
   };
 
-  const isAdmin = profile?.role === 'admin' || profile?.role === 'trainer';
+  // Moderation is the admin's alone; the database refuses it from anyone else, so a trainer is not shown buttons that would fail.
+  const isAdmin = profile?.role === 'admin';
 
   const handleDelete = (post: PRPost) => {
     if (!confirm(`Delete this "${post.exerciseName}" post?`)) return;

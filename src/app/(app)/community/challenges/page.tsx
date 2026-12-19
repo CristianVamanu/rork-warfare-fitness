@@ -34,7 +34,8 @@ export default function ChallengesPage() {
   const [frontId, setFrontId] = useState<string | null>(null);
   // The member's own entries in the live challenges, for "Day 12 of 75" and "Entered".
   const [mine, setMine] = useState<Record<string, ChallengeEntry | null>>({});
-  const isAdmin = profile?.role === 'admin' || profile?.role === 'trainer';
+  // Moderation is the admin's alone; the database refuses it from anyone else, so a trainer is not shown buttons that would fail.
+  const isAdmin = profile?.role === 'admin';
   const [all, setAll] = useState<Challenge[]>([]);
   const [loading, setLoading] = useState(true);
 

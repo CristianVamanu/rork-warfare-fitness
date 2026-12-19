@@ -1314,3 +1314,35 @@ describe('coachingApplications — a member cannot approve themselves', () => {
     await assertSucceeds(updateDoc(doc(asAdmin(), 'coachingApplications', 'a5'), { status: 'approved', reviewedBy: ADMIN }));
   });
 });
+
+describe('admin decides who coaches whom', () => {
+  beforeEach(async () => {
+    await seed(async (db) => {
+      await setDoc(doc(db, 'system', 'config'), { trainerId: ADMIN });
+      await setDoc(doc(db, 'users', 'coach9'), { role: 'trainer', displayName: 'Coach', trainerId: ADMIN });
+      await setDoc(doc(db, 'programs', 'priv1'), { name: 'Mine', visibility: 'personal', ownerId: ALICE, isPublic: false });
+      await setDoc(doc(db, 'programs', 'one1'), { name: '1:1', visibility: 'coaching', isPublic: false });
+    });
+  });
+  const newbie = (trainerId: unknown) => setDoc(doc(env.authenticatedContext('newbie2').firestore(), 'users', 'newbie2'), { role: 'user', displayName: 'New', trainerId });
+  it('a new member is placed with the owner or with nobody', async () => {
+    await assertSucceeds(newbie(ADMIN));
+  });
+  it('a new member with no coach is fine too', async () => {
+    await assertSucceeds(newbie(null));
+  });
+  it('but cannot sign up straight onto a trainer\'s list', async () => {
+    await assertFails(newbie('coach9'));
+  });
+  it('a trainer cannot open or list a member\'s private program, but can open a 1:1 one', async () => {
+    const coach = env.authenticatedContext('coach9').firestore();
+    await assertFails(getDoc(doc(coach, 'programs', 'priv1')));
+    await assertSucceeds(getDoc(doc(coach, 'programs', 'one1')));
+    await assertFails(getDocs(collection(coach, 'programs')));
+  });
+  it('the admin can open and list everything; the owner can open their own', async () => {
+    await assertSucceeds(getDoc(doc(asAdmin(), 'programs', 'priv1')));
+    await assertSucceeds(getDocs(collection(asAdmin(), 'programs')));
+    await assertSucceeds(getDoc(doc(asAlice(), 'programs', 'priv1')));
+  });
+});

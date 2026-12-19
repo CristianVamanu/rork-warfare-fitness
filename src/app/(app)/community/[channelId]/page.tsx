@@ -551,7 +551,8 @@ export default function ChannelPage() {
   const router = useRouter();
   const { user, profile, trainerId } = useAuth();
   const channelId = typeof params.channelId === 'string' ? params.channelId : '';
-  const isAdmin = profile?.role === 'admin' || profile?.role === 'trainer';
+  // Moderation is the admin's alone; the database refuses it from anyone else, so a trainer is not shown buttons that would fail.
+  const isAdmin = profile?.role === 'admin';
 
   const [channel, setChannel] = useState<Channel | null>(null);
   const [channelLoaded, setChannelLoaded] = useState(false);

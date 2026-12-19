@@ -429,6 +429,13 @@ service cloud.firestore {
       // hatch for regular signups.
       allow create: if isAuthed() && uid() == userId
         && request.resource.data.role == 'user'
+        // A new member can only be placed with the owner of the install
+        // (system/config.trainerId, what signUp writes) or with nobody. Which
+        // trainer a member belongs to is the admin's decision alone; any other
+        // value here would let someone sign up straight onto a trainer's list.
+        && (!('trainerId' in request.resource.data) || request.resource.data.trainerId == null
+            || (exists(/databases/$(database)/documents/system/config)
+                && request.resource.data.trainerId == get(/databases/$(database)/documents/system/config).data.get('trainerId', null)))
         && !('membership' in request.resource.data)
         && !('coaching' in request.resource.data)
         && !('purchasedProgramIds' in request.resource.data)
@@ -682,7 +689,10 @@ service cloud.firestore {
         resource == null
         || !(resource.data.get('visibility', '') in ['coaching', 'personal'])
         || (resource.data.get('visibility', '') == 'personal' && resource.data.get('ownerId', '') == uid())
-        || callerRole() in ['admin', 'trainer']
+        || callerRole() == 'admin'
+        // A trainer can open the 1:1 programs they assign, but never a
+        // member's private program.
+        || (callerRole() == 'trainer' && resource.data.get('visibility', '') != 'personal')
         || (resource.data.get('visibility', '') == 'coaching'
             && get(/databases/$(database)/documents/users/$(uid())).data.get('activeProgram', {}).get('programId', '') == programId)
       );
@@ -690,7 +700,9 @@ service cloud.firestore {
       // /api/programs/list, which leaves out coaching programs that are not
       // theirs. (A per-document condition here is not enough: tested in the
       // emulator, a member's unfiltered query was still allowed through.)
-      allow list: if isAuthed() && callerRole() in ['admin', 'trainer'];
+      // Admin only: an open list would include members' private programs.
+      // A trainer's program list comes from the server, which leaves them out.
+      allow list: if isAuthed() && callerRole() == 'admin';
       allow write: if isAdmin();
     }
 
