@@ -18,7 +18,11 @@ import { cleanGoal, cleanNutrition, enrolUpdates, isStaffRole, mayCoach } from '
 import { tell } from '@/lib/coachServer';
 import { getTotalTrainingDays } from '@/lib/programs';
 import { isCoachingProgram } from '@/lib/coachingPrograms';
+import { isPersonalProgram } from '@/lib/programMatch';
 import type { Program } from '@/types';
+
+// A program a member built for themselves is theirs alone: a coach never sees it in the list and cannot hand it to someone else.
+const memberBuilt = (p: FirebaseFirestore.DocumentData | undefined) => isPersonalProgram(p);
 
 export async function GET(req: NextRequest) {
   const a = await strengthAuth(req);
@@ -26,7 +30,7 @@ export async function GET(req: NextRequest) {
   const me = (await a.db.collection('users').doc(a.uid).get()).data();
   if (!isStaffRole(me?.role)) return NextResponse.json({ error: 'Trainers only' }, { status: 403 });
   const snap = await a.db.collection('programs').limit(300).get();
-  const programs = snap.docs.map((d) => { const p = d.data(); return { id: d.id, name: String(p.name || 'Untitled').slice(0, 80), weeks: Number(p.weeks) || 0, daysPerWeek: Number(p.daysPerWeek) || 0, ongoing: p.ongoing === true, oneToOne: isCoachingProgram(p), level: String(p.level || '') }; })
+  const programs = snap.docs.filter((d) => !memberBuilt(d.data())).map((d) => { const p = d.data(); return { id: d.id, name: String(p.name || 'Untitled').slice(0, 80), weeks: Number(p.weeks) || 0, daysPerWeek: Number(p.daysPerWeek) || 0, ongoing: p.ongoing === true, oneToOne: isCoachingProgram(p), level: String(p.level || '') }; })
     .sort((x, y) => Number(y.oneToOne) - Number(x.oneToOne) || x.name.localeCompare(y.name));
   return NextResponse.json({ programs });
 }
@@ -45,7 +49,7 @@ export async function POST(req: NextRequest) {
   if (body.action === 'program') {
     const programId = typeof body.programId === 'string' ? body.programId : '';
     const snap = programId ? await a.db.collection('programs').doc(programId).get() : null;
-    if (!snap?.exists) return NextResponse.json({ error: 'Program not found' }, { status: 404 });
+    if (!snap?.exists || memberBuilt(snap.data())) return NextResponse.json({ error: 'Program not found' }, { status: 404 });
     if (client!.activeProgram?.programId === programId) return NextResponse.json({ error: 'They are already on this program.' }, { status: 409 });
     const program = { ...(snap.data() as Program), id: programId };
     const updates = enrolUpdates(client!.activeProgram, (client!.programProgress ?? {}) as Record<string, object>, { id: programId, name: String(program.name || 'Program') },

@@ -32,6 +32,7 @@ async function open(b,u){ const c=await b.newContext({viewport:{width:393,height
   const client=await mk({trainerId:trainer.uid,displayName:'Client C',coaching:{status:'active',planId:'p1',planName:'1:1'},activeProgram:{programId:'old-prog',programName:'Old',completedWorkouts:5,totalWorkouts:30,lastCompletedDayIndex:2}});
   const stranger=await mk({displayName:'Stranger S'});
   await patch('programs/coach-prog',{name:'Client Build',weeks:4,daysPerWeek:3,isPublic:false,visibility:'coaching'});
+  await patch('programs/member-own',{name:'Stranger private plan',weeks:4,daysPerWeek:3,isPublic:false,visibility:'personal',ownerId:stranger.uid});
   await patch('config/coachingPlans',{plans:[{id:'p1',name:'1:1',priceMonthly:99,active:true,features:[]}]});
 
   // ── chat
@@ -66,6 +67,9 @@ async function open(b,u){ const c=await b.newContext({viewport:{width:393,height
   // ── program, nutrition, goal
   r=await api(trainer,'/api/coach/client');
   ok('the trainer gets the programs they can assign', r.s===200 && r.j.programs.some(p=>p.id==='coach-prog' && p.oneToOne), 'HTTP '+r.s);
+  ok('a program a member built for themselves is not offered to the coach', !r.j.programs.some(p=>p.id==='member-own'));
+  r=await api(trainer,'/api/coach/client',{clientId:client.uid,action:'program',programId:'member-own'});
+  ok('and cannot be assigned to someone else', r.s===404, 'HTTP '+r.s);
   r=await api(trainer,'/api/coach/client',{clientId:client.uid,action:'program',programId:'coach-prog'});
   let u=await get(`users/${client.uid}`);
   const ap=u.activeProgram.mapValue.fields, saved=u.programProgress?.mapValue.fields['old-prog']?.mapValue.fields;
