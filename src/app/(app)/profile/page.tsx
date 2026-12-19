@@ -752,11 +752,6 @@ export default function ProfilePage() {
             two and earns the higher slot. */}
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.155 }}>
           <ReferralCard />
-          {profile?.role !== 'trainer' && profile?.role !== 'admin' && (
-            <Link href="/coach-with-us" className="block text-center text-xs text-text-tertiary hover:text-white transition-colors py-1" data-testid="coach-with-us-link">
-              Are you a coach? Apply to coach with us
-            </Link>
-          )}
         </motion.div>
 
         {/* Your equipment: what the session screen checks each exercise
