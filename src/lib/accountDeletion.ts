@@ -22,6 +22,7 @@ const USER_FIELD_COLLECTIONS = [
   'progressPhotos',
   'notifications',
   'coachingApplications',
+  'trainerApplications',
   // All of the below were previously missed, leaving a "deleted" account's
   // data behind — most visibly communityActivity, which is publicly
   // readable and kept the ex-user's displayName in the Live Activity feed.

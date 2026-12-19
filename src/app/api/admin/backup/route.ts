@@ -61,7 +61,7 @@ const BACKUP_FORMAT_VERSION = 2;
 // at, and the AI spend caps. That is configuration you cannot reconstruct.
 const COLLECTIONS = [
   'users', 'events', 'meals', 'waterLogs', 'workoutLogs', 'weightLogs', 'habitLogs', 'healthDays', 'weeklyReports',
-  'programs', 'posts', 'notifications', 'coachingApplications', 'config',
+  'programs', 'posts', 'notifications', 'coachingApplications', 'trainerApplications', 'config',
   'prPosts', 'progressPhotos', 'userPreferences', 'exerciseLibrary',
   'system', 'stripeCustomers', 'goals', 'ptTestResults', 'communityActivity',
   'trainerLeads', 'landingLeads', 'orphanedSubscriptions', 'tenants', 'leaderboardPublic',

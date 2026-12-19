@@ -15,7 +15,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 // Stripe also holds, and the two would silently disagree.
 const RESTORABLE = [
   'programs', 'exerciseLibrary', 'config', 'channels', 'posts',
-  'goals', 'ptTestResults', 'coachingApplications', 'supportTickets',
+  'goals', 'ptTestResults', 'coachingApplications', 'trainerApplications', 'supportTickets',
   'prPosts', 'progressPhotos', 'communityActivity', 'trainerLeads', 'landingLeads',
 ];
 

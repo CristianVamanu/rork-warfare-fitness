@@ -69,6 +69,7 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { Modal } from '@/components/ui/Modal';
 import { SEQUENCES, SEQUENCE_DEFAULTS, sequenceToggles } from '@/lib/emailSequences';
 import { planCleanup, cleanupFileProblem, type CleanupOp } from '@/lib/libraryCleanup';
+import { TrainerApplicationsPanel } from '@/components/admin/TrainerApplicationsPanel';
 import toast from 'react-hot-toast';
 import type { Conversation, Message, MembershipConfig, MembershipPlan, NotificationConfig, Channel, ChannelKind, CoachingPlan, ExerciseVideo, NutritionPlan, CoachingApplication, LandingPageConfig, MedicalHistoryAnswers, ProgressPhoto, ClientGoal, GoalCategory, B2BLandingConfig, SupportTicket, SupportTicketStatus } from '@/types';
 import { MAX_MEDIA_PER_POST } from '@/types';
@@ -4573,6 +4574,7 @@ function AdminPageInner() {
 
       {tab === 'coaching' && (
         <div className="space-y-4">
+          <TrainerApplicationsPanel />
           <div className="grid grid-cols-3 gap-3 lg:gap-4">
             <StatTile label="Pending" value={coachingApplications.filter((a) => a.status === 'pending').length} caption="waiting on you" />
             <StatTile label="Approved" value={coachingApplications.filter((a) => a.status === 'approved').length} caption="sent a pay link" />
