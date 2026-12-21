@@ -376,6 +376,13 @@ service cloud.firestore {
         );
     }
 
+    function configHoldsNoSecrets() {
+      let banned = ['openAiKey', 'openaiApiKey', 'openAIKey', 'OPENAI_API_KEY', 'stripeConfig', 'stripeSecretKey',
+                    'secretKey', 'webhookSecret', 'apiKey', 'privateKey', 'serviceAccount', 'vapidPrivateKey',
+                    'r2SecretAccessKey', 'resendApiKey', 'brevoApiKey'];
+      return request.resource != null && !request.resource.data.keys().hasAny(banned);
+    }
+
     // ── System config ─────────────────────────────────────────────────────
     // installer doc must be publicly readable (checked before auth exists)
     match /system/installer {
@@ -392,7 +399,12 @@ service cloud.firestore {
     // VAPID public key are, by design, safe to expose client-side).
     match /system/config {
       allow read:  if true;
-      allow write: if isAdmin();
+      // This document is public, so it must never hold a secret. An old
+      // installer wrote the OpenAI key here (openAiKey) and a penetration test
+      // read it straight out of the public REST API. Keys live in
+      // system/secrets, encrypted. A write may remove one of these fields but
+      // never add or change one.
+      allow write: if isAdmin() && configHoldsNoSecrets();
     }
 
     // Encrypted third-party API keys (OpenAI, Stripe, R2, VAPID, etc).
@@ -408,8 +420,15 @@ service cloud.firestore {
       // Firestore rules are additive across match blocks, so this catch-all
       // must NOT match /system/secrets — otherwise this permissive read
       // silently overrides that doc's own isAdmin()-only lock above.
-      allow read:  if doc != 'secrets' && isAuthed();
-      allow write: if isAdmin();
+      // Members only need breathTracks (the breathing-exercise playlist).
+      // Everything else here is the admin's own working data — email
+      // templates and send counts, the AI budget, job reports — which any
+      // free signup could read before. config and installer have their own
+      // blocks above; secrets is never readable through this one.
+      allow read:  if doc != 'secrets' && (isAdmin() || (isAuthed() && doc == 'breathTracks'));
+      // config is excluded so its own secret guard above can't be bypassed
+      // (rules are additive: an allow here would win over a deny there).
+      allow write: if isAdmin() && !(doc in ['config', 'secrets']);
     }
 
     // ── Users ─────────────────────────────────────────────────────────────

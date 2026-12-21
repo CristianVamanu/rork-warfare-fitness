@@ -470,6 +470,22 @@ describe('system/config', () => {
     await seed(async (db) => { await setDoc(doc(db, 'system', 'secrets'), { OPENAI_API_KEY: { ciphertext: 'x' } }); });
     await assertFails(getDoc(doc(asAlice(), 'system', 'secrets')));
   });
+
+  it('refuses an admin write that stores a secret in the public config', async () => {
+    await assertFails(setDoc(doc(asAdmin(), 'system', 'config'), { openAiKey: 'sk-x' }, { merge: true }));
+    await assertFails(setDoc(doc(asAdmin(), 'system', 'config'), { stripeConfig: { secretKey: 'x' } }, { merge: true }));
+  });
+
+  it('lets an admin remove a legacy secret field', async () => {
+    await seed(async (db) => { await setDoc(doc(db, 'system', 'config'), { appName: 'W', openAiKey: 'sk-x' }); });
+    await assertSucceeds(updateDoc(doc(asAdmin(), 'system', 'config'), { openAiKey: deleteField() }));
+  });
+
+  it('keeps admin-only system docs away from members', async () => {
+    await seed(async (db) => { await setDoc(doc(db, 'system', 'emailStats'), { sent: 1 }); });
+    await assertFails(getDoc(doc(asAlice(), 'system', 'emailStats')));
+    await assertSucceeds(getDoc(doc(asAdmin(), 'system', 'emailStats')));
+  });
 });
 
 // ── Leaderboard ─────────────────────────────────────────────────────────────

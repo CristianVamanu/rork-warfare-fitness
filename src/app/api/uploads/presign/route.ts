@@ -21,6 +21,7 @@ import { SUPPORT_MAX_BYTES } from '@/lib/supportLimits';
 import { getAdminDb, getAdminApp } from '@/lib/firebase-admin';
 import { resolveConfiguredDailyLimit } from '@/lib/usageLimit';
 import { PRIVATE_ROOTS, toPrivateRef } from '@/lib/privateMedia';
+import { uploadTypeAllowed, maxBytesForType } from '@/lib/uploadTypes';
 
 const ALLOWED_ROOTS = ['prPosts', 'progressPhotos', 'community', 'support', 'avatars'];
 /** Default when the admin has not set one (Admin → Settings → Community Uploads / Day). */
@@ -80,8 +81,9 @@ export async function POST(req: NextRequest) {
     if (!filename || typeof filename !== 'string') {
       return NextResponse.json({ error: 'filename is required' }, { status: 400 });
     }
-    if (!contentType || typeof contentType !== 'string' || !ALLOWED_CONTENT_TYPE.test(contentType) || DISALLOWED_CONTENT_TYPE.test(contentType)) {
-      return NextResponse.json({ error: 'Only image or video uploads are allowed' }, { status: 400 });
+    if (!contentType || typeof contentType !== 'string' || !ALLOWED_CONTENT_TYPE.test(contentType) || DISALLOWED_CONTENT_TYPE.test(contentType)
+        || !uploadTypeAllowed(contentType, filename)) {
+      return NextResponse.json({ error: 'Only photos (JPG, PNG, WebP, HEIC, GIF) or videos (MP4, MOV, WebM) can be uploaded' }, { status: 400 });
     }
     // Resolved before the size check, because the ceiling is per-root.
     const safeRoot = typeof root === 'string' && ALLOWED_ROOTS.includes(root) ? root : ALLOWED_ROOTS[0];
@@ -115,7 +117,7 @@ export async function POST(req: NextRequest) {
         );
       }
     }
-    const maxBytes = ROOT_MAX_SIZE_BYTES[safeRoot] ?? MAX_SIZE_BYTES;
+    const maxBytes = Math.min(ROOT_MAX_SIZE_BYTES[safeRoot] ?? MAX_SIZE_BYTES, maxBytesForType(contentType));
     if (typeof sizeBytes !== 'number' || sizeBytes <= 0 || sizeBytes > maxBytes) {
       return NextResponse.json({ error: `File must be under ${maxBytes / (1024 * 1024)}MB` }, { status: 400 });
     }

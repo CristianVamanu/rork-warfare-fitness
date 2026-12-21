@@ -16,9 +16,10 @@ service firebase.storage {
     // executes as active content when served back), and a size ceiling.
     // There was no constraint of any kind before — any signed-in account
     // could fill the bucket under its own prefix with anything at all.
+    // Only the formats the app shows. "Any image/* or video/*" let through
+    // types nothing plays (x-icon, tiff, avi…) under a media label.
     function isMedia() {
-      return request.resource.contentType.matches('(image|video)/.*')
-        && !request.resource.contentType.matches('image/svg.*');
+      return request.resource.contentType.matches('image/(jpeg|png|webp|heic|heif|gif)|video/(mp4|quicktime|webm)');
     }
     function withinSize(maxBytes) {
       return request.resource.size <= maxBytes;
@@ -33,7 +34,7 @@ service firebase.storage {
     // User-specific files (profile photos, etc.)
     match /users/{userId}/{allPaths=**} {
       allow read: if isAuthed() && request.auth.uid == userId;
-      allow write: if isAuthed() && request.auth.uid == userId && isMedia() && withinSize(200 * 1024 * 1024);
+      allow write: if isAuthed() && request.auth.uid == userId && isMedia() && withinSize(request.resource.contentType.matches('video/.*') ? 200 * 1024 * 1024 : 15 * 1024 * 1024);
     }
 
     // Community channel post images/attachments — uploaded to
@@ -45,13 +46,13 @@ service firebase.storage {
     // scope writes to the uploader's own uid.
     match /community/{userId}/{allPaths=**} {
       allow read: if isAuthed();
-      allow write: if isAuthed() && request.auth.uid == userId && isMedia() && withinSize(200 * 1024 * 1024);
+      allow write: if isAuthed() && request.auth.uid == userId && isMedia() && withinSize(request.resource.contentType.matches('video/.*') ? 200 * 1024 * 1024 : 15 * 1024 * 1024);
     }
 
     // PR Wall — user-uploaded PR photos/videos, visible to the whole community
     match /prPosts/{userId}/{allPaths=**} {
       allow read: if isAuthed();
-      allow write: if isAuthed() && request.auth.uid == userId && isMedia() && withinSize(200 * 1024 * 1024);
+      allow write: if isAuthed() && request.auth.uid == userId && isMedia() && withinSize(request.resource.contentType.matches('video/.*') ? 200 * 1024 * 1024 : 15 * 1024 * 1024);
     }
 
     // Support request attachments — screenshots and short screen recordings

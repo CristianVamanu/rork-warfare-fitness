@@ -16,7 +16,7 @@ import {
   Flag,
 } from 'lucide-react';
 import { IdeasPanel } from '@/components/admin/IdeasPanel';
-import { collection, getDocs, query, where, orderBy, Timestamp } from 'firebase/firestore';
+import { collection, getDocs, query, where, orderBy, Timestamp, doc as fsDoc, getDoc as fsGetDoc, updateDoc as fsUpdateDoc, deleteField } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { RestorePanel } from '@/components/admin/RestorePanel';
 import { PromoCodesPanel } from '@/components/admin/PromoCodesPanel';
@@ -332,6 +332,20 @@ function AdminPageInner() {
   // Derived from the live list rather than stored, so a status change is
   // reflected in the open thread (and its composer) without a refetch.
   const activeTicket = supportTickets.find(t => t.id === activeTicketId) ?? null;
+
+  // system/config is publicly readable. An old installer left the OpenAI key
+  // in it (openAiKey) next to an empty stripeConfig; nothing reads either any
+  // more — keys live encrypted in system/secrets. Remove them the first time
+  // an admin opens the dashboard.
+  useEffect(() => {
+    if (profile?.role !== 'admin') return;
+    const ref = fsDoc(db, 'system', 'config');
+    fsGetDoc(ref).then((snap) => {
+      const d = snap.data() ?? {};
+      const legacy = ['openAiKey', 'openaiApiKey', 'stripeConfig'].filter((k) => k in d);
+      if (legacy.length) return fsUpdateDoc(ref, Object.fromEntries(legacy.map((k) => [k, deleteField()])));
+    }).catch(() => {});
+  }, [profile?.role]);
 
   // Subscribed unconditionally rather than on tab entry: this is what powers
   // the unread count on the Support tab label, which has to be right before
