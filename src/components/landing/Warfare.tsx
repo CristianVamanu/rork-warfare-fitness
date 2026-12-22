@@ -26,7 +26,7 @@ import { PLAY_TRADEMARK_LINE } from '@/lib/storeLinks';
 
 /* eslint-disable @next/next/no-img-element */
 
-const WORDMARK = '/brand/logo-wf.webp';
+const WORDMARK = '/brand/logo-wf-600.webp';
 
 /** Each opens the quiz with that goal already chosen (onboarding reads ?goal=). */
 const GOALS = [
@@ -41,7 +41,7 @@ function GoalGrid() {
     <div className="wx-goals">
       {GOALS.map((g) => (
         <Link key={g.goal} href={`/onboarding?goal=${g.goal}`} className="wx-goal">
-          <img src={g.img} alt="" loading="eager" style={{ objectPosition: g.pos }} />
+          <img src={g.img} alt="" loading="lazy" decoding="async" style={{ objectPosition: g.pos }} />
           <b>{g.label}</b>
           <i aria-hidden><ChevronRight /></i>
         </Link>
@@ -53,7 +53,7 @@ function GoalGrid() {
 /** The two phones, rendered in 3D (Blender) with the real dashboard on the
  *  front one. The source scene is scripts/landing-phones/phones.py. */
 function HeroPhones() {
-  return <img src="/landing/phones.webp?v=3" alt="" aria-hidden className="wx-phones3d" width={1806} height={2007} fetchPriority="high" />;
+  return <img src="/landing/phones.webp?v=3" srcSet="/landing/phones-760.webp 760w, /landing/phones-1200.webp 1200w, /landing/phones.webp?v=3 2408w" sizes="(min-width: 1024px) 37vw, (min-width: 600px) 380px, 86vw" alt="" aria-hidden className="wx-phones3d" width={1806} height={2007} fetchPriority="high" />;
 }
 
 const same = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -79,6 +79,8 @@ export function WxHero({ ctaLabel, ctaNote, disclosure, priceLine, onDemo, facts
     <section id="top" className="wx-hero">
       <div className="wx-hero-bg" aria-hidden>
         <picture>
+          {/* Phones use the CSS gym background instead, so they skip this file. */}
+          <source media="(max-width: 599px)" srcSet="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
           <source media="(min-width: 1024px)" srcSet="/landing/hero-holo-desktop.webp?v=2" />
           <img src="/landing/hero-holo-mobile.webp" alt="" fetchPriority="high" />
         </picture>
@@ -126,7 +128,7 @@ export function WxHero({ ctaLabel, ctaNote, disclosure, priceLine, onDemo, facts
       {/* Phone hero, the owner's mobile reference: full-width warrior,
           centred headline, three promises, the numbers, one big button. */}
       <div className="wx-m2">
-        <img src="/landing/hero-mobile2.webp" alt="" className="wx-m2-art" fetchPriority="high" />
+        <img src="/landing/hero-mobile2.webp" alt="" className="wx-m2-art" loading="lazy" decoding="async" />
         <div className="wx-m2-in">
           <h1 className="wx-h1 wx-m2-h1" aria-hidden><span>Build your</span><span className="wx-o">Perfect body</span></h1>
           <p className="wx-m2-tag">Train <i>•</i> Progress <i>•</i> Have fun</p>
@@ -451,7 +453,7 @@ export function WxRipz() {
           <p className="wx-ripz-sub">Pick your level, spin the wheel and tear open a pack. It deals your challenge: push-ups, squats, sit-ups, lunges or mountain climbers. Beginners start from 5 reps.</p>
           <Link href="/ripz" className="wx-cta wx-ripz-btn">Rip a free pack <ArrowRight aria-hidden /></Link>
         </div>
-        <img src="/landing/ripz-cards.webp" alt="" aria-hidden className="wx-ripz-art" width={1224} height={1520} loading="lazy" />
+        <img src="/landing/ripz-cards-900.webp" alt="" aria-hidden className="wx-ripz-art" width={1224} height={1520} loading="lazy" />
       </div>
       {/* Four card artworks from the owner's reference; the words are in
           the art, and repeated here for screen readers and search. */}

@@ -16,6 +16,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { rateLimit, clientIp } from '@/lib/rateLimit';
 
+/** Below this many members the endpoint reports nothing. */
+const MIN_MEMBERS = 15;
+
 const CACHE = 'public, max-age=60, s-maxage=300, stale-while-revalidate=600';
 
 export async function GET(req: NextRequest) {
@@ -26,7 +29,7 @@ export async function GET(req: NextRequest) {
     }
 
     const app = getAdminApp();
-    if (!app) return NextResponse.json({ totalUsers: 0, totalWorkouts: 0 });
+    if (!app) return NextResponse.json({ totalWorkouts: 0 });
     const db = getAdminDb(app);
 
     const [usersCount, workoutsCount] = await Promise.all([
@@ -34,12 +37,13 @@ export async function GET(req: NextRequest) {
       db.collection('events').where('type', '==', 'WORKOUT_COMPLETED').count().get(),
     ]);
 
+    // The member count itself never leaves the server, and the workout count
+    // only does once there are enough members for it to mean something.
     return NextResponse.json({
-      totalUsers: usersCount.data().count,
-      totalWorkouts: workoutsCount.data().count,
+      totalWorkouts: usersCount.data().count >= MIN_MEMBERS ? workoutsCount.data().count : 0,
     }, { headers: { 'Cache-Control': CACHE } });
   } catch (err) {
     console.error('[public/stats] Error:', err);
-    return NextResponse.json({ totalUsers: 0, totalWorkouts: 0 });
+    return NextResponse.json({ totalWorkouts: 0 });
   }
 }

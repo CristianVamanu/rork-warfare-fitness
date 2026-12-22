@@ -1808,7 +1808,8 @@ html.light .wf-art svg { filter: drop-shadow(0 0 3px var(--surface)) drop-shadow
 
 /* ── Command centre ── */
 .wx-centre { position: relative; isolation: isolate; overflow: hidden; margin: 18px 10px 0; padding: 26px 18px 22px; border-radius: 22px; border: 1px solid rgba(255,255,255,.08); min-height: 300px; }
-.wx-centre-bg { position: absolute; inset: 0; z-index: -1; background: url('/landing/hero-battlefield.webp') 80% 40% / cover no-repeat; }
+.wx-centre-bg { position: absolute; inset: 0; z-index: -1; background: url('/landing/hero-battlefield-900.webp') 80% 40% / cover no-repeat; }
+@media (min-width: 700px) { .wx-centre-bg { background-image: url('/landing/hero-battlefield.webp'); } }
 .wx-centre-bg::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8,8,8,.94) 0%, rgba(8,8,8,.7) 50%, rgba(8,8,8,.15) 100%), radial-gradient(60% 60% at 85% 80%, rgba(255,120,0,.4), transparent 70%); }
 .wx-centre-copy { position: relative; z-index: 2; max-width: 52%; }
 .wx-h2 { font-size: 26px; line-height: 1; }

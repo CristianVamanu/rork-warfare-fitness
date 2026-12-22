@@ -20,7 +20,7 @@ Warfare Fitness hands you a real training program and tells you exactly what to 
 
 Answer two minutes of questions and you get a program matched to your goal, experience and equipment. Each session is written out: the exercises, the sets, and the weight to beat from last time. Log a meal from a photo. Track fasts, habits, streaks and levels. Connect Apple Health and see your steps, sleep and heart rate next to your training.
 
-• 14 structured programs: fat loss, muscle, strength, calisthenics and military selection prep
+• 16 structured programs: fat loss, muscle, strength, calisthenics and military selection prep
 • Every set logged: weight, reps, rest timer and a demo video for each exercise
 • Food analysis from a photo, and barcode scanning
 • Calories, protein and water targets set for you
@@ -31,6 +31,9 @@ Answer two minutes of questions and you get a program matched to your goal, expe
 • Dark mode and light mode
 
 Warfare Fitness is not a medical service. Check with a healthcare professional before starting a new training or nutrition plan.
+
+Terms of Use: https://warfarefitness.com/terms
+Privacy Policy: https://warfarefitness.com/privacy
 
 ## Category
 Primary: Health & Fitness

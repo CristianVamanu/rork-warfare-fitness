@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Hero, MoreTools, Prose } from '../ui';
+import { HealthSources } from '@/components/nutrition/HealthSources';
 import { CalorieCalculator } from './CalorieCalculator';
 
 export const metadata: Metadata = {
@@ -23,6 +24,7 @@ export default function CalorieCalculatorPage() {
         No account, nothing saved.
       </Hero>
       <CalorieCalculator />
+      <HealthSources className="mt-6" />
       <Prose>
         <h2>How this is calculated</h2>
         <p>

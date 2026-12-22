@@ -275,7 +275,7 @@ export default function LandingPage({
   const [membershipPlans, setMembershipPlans] = useState<MembershipPlan[]>(
     () => initialMembershipPlans.filter((p) => p.active && getPlanBillingPeriods(p).length > 0)
   );
-  const [stats, setStats] = useState<{ totalUsers: number; totalWorkouts: number } | null>(null);
+  const [stats, setStats] = useState<{ totalWorkouts: number } | null>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [programs, setPrograms] = useState<PublicProgram[]>([]);
   const [selectedProgram, setSelectedProgram] = useState<PublicProgram | null>(null);
@@ -494,9 +494,9 @@ export default function LandingPage({
   const facts = [
     // Shown straight away (last known library size) so the card never
     // renders half-empty while the live count loads, then corrected.
-    { value: String(programs.length > 0 ? programs.length : 14), label: 'Training programs' },
+    { value: String(programs.length > 0 ? programs.length : 16), label: 'Training programs' },
     { value: '600+', label: 'Exercise demo videos' },
-    ...(stats && stats.totalUsers >= 15
+    ...(stats && stats.totalWorkouts > 0
       ? [{ value: `${stats.totalWorkouts.toLocaleString()}+`, label: 'Workouts logged' }]
       : [{ value: trialDays > 0 ? `${trialDays} days` : '2 min', label: trialDays > 0 ? 'Free to try' : 'To get your program' }]),
   ];

@@ -19,7 +19,7 @@ import type { Metadata } from 'next';
 import { PLAY_STORE_URL } from '@/lib/storeLinks';
 
 const HOME_TITLE = 'Warfare Fitness: Workout App, Training Plans & Nutrition';
-const HOME_DESC = '14 structured training programs (fat loss, muscle, strength, calisthenics, endurance) with every session written out. Home or gym, beginner to advanced. Try it free for 7 days.';
+const HOME_DESC = '16 structured training programs (fat loss, muscle, strength, calisthenics, endurance) with every session written out. Home or gym, beginner to advanced. Try it free for 7 days.';
 export const metadata: Metadata = {
   title: HOME_TITLE,
   description: HOME_DESC,
@@ -55,6 +55,9 @@ export default async function Page() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(HOME_JSON_LD) }} />
+    {/* The phone hero's background sits in the stylesheet, so without this the
+        browser only finds it once all the CSS has loaded. */}
+    <link rel="preload" as="image" href="/landing/hero-gym-mobile.webp?v=2" media="(max-width: 599px)" fetchPriority="high" />
     <LandingPage
       initialAppName={initialAppName}
       initialLogoUrl={initialLogoUrl}

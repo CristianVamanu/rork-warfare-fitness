@@ -11,7 +11,7 @@ import { funnelHit, landingCampaign } from '@/lib/funnel';
  *   /see    ShowAppLanding:   a silent clip of the app, one button.
  * Each counts in the funnel as "<variant>-<utm_campaign>" (Admin → Funnel).
  */
-const LOGO = '/brand/logo-wf.webp';
+const LOGO = '/brand/logo-wf-600.webp';
 
 function useVisit(variant: string) {
   useEffect(() => { funnelHit('visit', landingCampaign(variant)); }, [variant]);

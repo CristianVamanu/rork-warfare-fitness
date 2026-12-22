@@ -7,6 +7,7 @@ import { Plus, Camera, Barcode, Flame, Beef, Wheat, Droplets, Trash2, Settings, 
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
 import { getTodayMeals, getTodayWaterLogs, deleteWaterLog, deleteMeal, updateUserGoals, getMealsForDate } from '@/lib/firestore';
+import { HealthSources } from '@/components/nutrition/HealthSources';
 import { logWaterAction, logMealAction } from '@/lib/actions';
 import toast from 'react-hot-toast';
 import { AdaptiveCaloriesCard } from '@/components/nutrition/AdaptiveCaloriesCard';
@@ -540,6 +541,7 @@ function NutritionPageInner() {
         )}
         {/* Real maintenance from your own logs, with a one-tap target. */}
         <AdaptiveCaloriesCard />
+        <HealthSources />
       </div>
 
       {/* Manual meal entry / edit — works for the currently selected date,

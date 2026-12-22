@@ -30,6 +30,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Medallion } from '@/components/dashboard/Medallion';
 import { BrandSplash } from '@/components/ui/BrandSplash';
+import { HealthSources } from '@/components/nutrition/HealthSources';
 import type { FitnessGoal, ExperienceLevel, EquipmentType, OnboardingData, BiologicalSex, MedicalHistoryAnswers } from '@/types';
 import {
   EXPERIENCE_CHOICES, BLOCKERS, PRIORITIES, BODY_TYPES, PROBLEM_AREAS,
@@ -1332,6 +1333,7 @@ function OnboardingPageInner() {
                     Estimated from your training frequency — add your height and weight in Profile for a more precise target.
                   </p>
                 )}
+                <HealthSources className="mt-4" />
               </Card>
             )}
           </div>

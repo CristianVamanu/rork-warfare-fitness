@@ -62,7 +62,7 @@ export function PublicHeader({
           {/* The same wordmark as the landing nav. The admin's uploaded square
               logo was the old mark, so it is no longer used here. */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/logo-wf.webp" alt={appName} width={920} height={155} className="w-auto" style={{ height: 26 }} />
+          <img src="/brand/logo-wf-600.webp" alt={appName} width={920} height={155} className="w-auto" style={{ height: 26 }} />
         </Link>
 
         <nav className="hidden md:flex items-center gap-6">

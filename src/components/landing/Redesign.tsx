@@ -27,7 +27,7 @@ import { PLAY_TRADEMARK_LINE } from '@/lib/storeLinks';
 
 /* eslint-disable @next/next/no-img-element */
 
-const WORDMARK = '/brand/logo-wf.webp';
+const WORDMARK = '/brand/logo-wf-600.webp';
 
 /** Fades a section up the first time it scrolls into view. Without JS, or
  *  with reduced motion, the content is simply there. */
