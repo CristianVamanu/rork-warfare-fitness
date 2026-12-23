@@ -7,7 +7,7 @@ import { MOCK_PROGRAMS } from '@/lib/programs';
 import { pickCard, pickOrder } from '@/lib/freePlanPick';
 import type { Program } from '@/types';
 import { PickSwipe } from './PickSwipe';
-import s from './pick.module.css';
+import s from '@/components/public/swipe.module.css';
 
 export const dynamic = 'force-dynamic';
 

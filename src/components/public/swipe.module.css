@@ -1,4 +1,4 @@
-/* The swipe chooser. Card size follows the screen height so the headline,
+/* The swipe chooser (/free-plan/pick) and the program library (/programs). Card size follows the screen height so the headline,
    cards and button fit one screen; --bar makes room for the cookie bar. */
 .page { --bar: 0px; --gold: linear-gradient(180deg, #ffd789, #ffb338 45%, #e8790c); --h: clamp(230px, calc(100svh - 424px - var(--bar)), 440px); --w: calc(var(--h) * .72);
   position: relative; min-height: 100svh; padding-bottom: var(--bar); overflow: hidden; display: flex; flex-direction: column; align-items: center; text-align: center; isolation: isolate; background: #060507; color: #fff; font-weight: 500; font-size: 16px; line-height: 1.45; }
@@ -50,11 +50,11 @@
 .close { width: 100%; height: 44px; margin-top: 6px; color: #cfc7bd; font-weight: 600; }
 .legal { background: #060507; color: #a39b91; font-size: 12px; line-height: 1.6; text-align: center; padding: 22px 20px calc(28px + env(safe-area-inset-bottom)); }
 .legal p { max-width: 640px; margin: auto; }
-@media (max-width: 380px) { .home { margin: 12px 0; } .page > .title { font-size: 33px; } }
+@media (max-width: 380px) { .home { margin: 12px 0; } .page > h1.title { font-size: 33px; } }
 @media (min-width: 800px) {
   .page { --h: clamp(230px, calc(100svh - 444px - var(--bar)), 560px); justify-content: center; }
   .home { margin: 22px 0 14px; } .logo { height: 34px; }
-  .page > .title { font-size: clamp(46px, min(5vw, 8.4svh), 76px); } .page > .title span { display: inline-block; }
+  .page > h1.title { font-size: clamp(46px, min(5vw, 8.4svh), 76px); } .page > .title span { display: inline-block; }
   .sub { max-width: none; font-size: 18px; }
   .ring { height: calc(var(--h) + 44px); }
   .arrow { display: grid; place-items: center; width: 60px; height: 60px; flex: none; border-radius: 50%; border: 1.5px solid #ffffff59; background: #0006; }
@@ -63,3 +63,26 @@
 }
 @media (hover: hover) { .cta:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.08); } .arrow:hover { border-color: #ffb338; color: #ffb338; } }
 @media (prefers-reduced-motion: reduce) { .light { animation: none; } .cta, .filters button { transition: none; } }
+
+/* /programs: the whole poster on the card, the details under it. The details keep a fixed height so the button never jumps. */
+.face .whole { height: 100% !important; }
+.lib { --lines: 3; --h: clamp(190px, calc(100svh - 560px - var(--bar)), 440px); --w: calc(var(--h) * .76); justify-content: flex-start; padding-bottom: calc(18px + var(--bar)); }
+.nav { position: relative; z-index: 70; width: 100%; text-align: left; }
+.lib > h1.title { font-size: clamp(32px, 10.6vw, 46px); margin-top: 2px; }
+.lib > .title span { display: inline-block; }
+/* --len is the name's length in letters, so a long one shrinks to stay on one line. */
+.lib > .name { font-size: min(clamp(27px, 8vw, 46px), calc((100vw - 40px) / var(--len) / .64)); line-height: 1.1; height: calc(1.1 * clamp(27px, 8vw, 46px)); display: grid; place-items: center; white-space: nowrap; }
+/* Fewer sparks behind the words than around them. */
+.lib .embers { -webkit-mask-image: radial-gradient(ellipse 400px 210px at 50% calc(100% - 190px - var(--bar)), #0005 62%, #000); mask-image: radial-gradient(ellipse 400px 210px at 50% calc(100% - 190px - var(--bar)), #0005 62%, #000); }
+.desc { margin: 6px 20px 0; max-width: 680px; height: calc(1.45em * var(--lines)); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines); color: #ece6dd; text-wrap: pretty; }
+.facts { display: flex; justify-content: center; gap: 8px clamp(14px, 4.6vw, 30px); margin: 12px 12px 6px; }
+.facts div { display: flex; flex-direction: column-reverse; font-size: 13px; line-height: 1.2; color: #ddd5ca; white-space: nowrap; }
+.facts dd { margin: 0; font: italic 800 clamp(18px, 5.4vw, 27px)/1.05 'Kanit', 'Barlow Condensed', sans-serif; text-transform: uppercase; color: #ffc55c; }
+.lib a.cta { display: grid; place-items: center; min-height: 56px; }
+.quiz { position: relative; z-index: 60; display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; font-size: 15px; color: #e6ded3; text-decoration: underline; text-decoration-color: #ffb338; text-underline-offset: 4px; }
+@media (max-height: 740px) { .lib { --lines: 2; --h: clamp(164px, calc(100svh - 536px - var(--bar)), 440px); } }
+@media (min-width: 800px) {
+  .lib { --lines: 2; --h: clamp(210px, calc(100svh - 548px - var(--bar)), 560px); }
+  .lib > h1.title { font-size: clamp(44px, min(4.6vw, 8svh), 72px); }
+  .desc { font-size: 17px; }
+}
