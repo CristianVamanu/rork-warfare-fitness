@@ -1,0 +1,103 @@
+<!doctype html><meta charset="utf-8">
+<!-- Two-mannequin comparison reel (the format that reached 325k). Black studio,
+     peach platforms, glowing head on the winner. render.mjs calls setT(seconds). -->
+<style>
+*{margin:0;box-sizing:border-box}html,body{width:1080px;height:1920px;background:#000;overflow:hidden;color:#fff;font-family:Inter,sans-serif}
+canvas{position:absolute;inset:0;width:1080px;height:1920px}
+#m{opacity:.3;-webkit-mask-image:linear-gradient(#000 72%,transparent 93%)}
+.t{position:absolute;text-align:center;text-transform:uppercase;white-space:nowrap}
+.f{left:0;right:0}.s{letter-spacing:.16em;color:#a3a3a3;font-weight:600}
+.o{color:#FF6B2C}
+</style>
+<canvas id="m"></canvas><canvas id="c"></canvas><div id="h"></div>
+<script type="importmap">{"imports":{"three":"/three.module.js"}}</script>
+<script type="module">
+import * as T from 'three';
+const V=(x,y,z)=>new T.Vector3(x,y,z),cl=x=>Math.min(1,Math.max(0,x)),ez=x=>{x=cl(x);return x*x*(3-2*x)};
+const mk=id=>{const r=new T.WebGLRenderer({canvas:document.getElementById(id),antialias:true,alpha:true,preserveDrawingBuffer:true});
+ r.setPixelRatio(devicePixelRatio);r.setSize(1080,1920,false);r.toneMapping=T.ACESFilmicToneMapping;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;return r};
+const main=mk('c'),mir=mk('m');
+const sc=new T.Scene(),W=new T.Group();sc.add(W);
+const cam=new T.PerspectiveCamera(20,1080/1920,.1,60);
+sc.add(new T.HemisphereLight(0xffffff,0x331808,.55));
+const key=new T.DirectionalLight(0xfff1e6,2.3);key.position.set(-2.5,5,5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
+Object.assign(key.shadow.camera,{left:-3,right:3,top:3,bottom:-3});key.shadow.bias=-.0006;key.shadow.normalBias=.02;sc.add(key);
+const warm=new T.DirectionalLight(0xff7a35,1.5);warm.position.set(3,.4,1.5);sc.add(warm);
+const M=(c,r=.55,m=0,e=0)=>new T.MeshStandardMaterial({color:c,roughness:r,metalness:m,emissive:e});
+const steel=M(0x77767e,.45,.15),dark=M(0x17171a,.7),gold=M(0xe0a020,.4,.2),wood=M(0x6b5a4c,.6),white=M(0xf2f2f2,.4);
+const add=(g,geo,m,x=0,y=0,z=0)=>{const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;g.add(o);return o};
+const box=(a,b,c)=>new T.BoxGeometry(a,b,c),cy=(r,h)=>new T.CylinderGeometry(r,r,h,32);
+// capsule between two joints: geometry is built once at the limb's fixed length
+function limb(g,r,len,m){return add(g,new T.CapsuleGeometry(r,Math.max(.01,len-r*1.1),10,24),m)}
+const UP=V(0,1,0);function lay(o,a,b){o.position.copy(a).add(b).multiplyScalar(.5);o.quaternion.setFromUnitVectors(UP,b.clone().sub(a).normalize())}
+function ik(a,b,l1,l2,bend){const d=b.clone().sub(a);let L=d.length();const u=d.normalize();if(L>l1+l2-.002){L=l1+l2-.002;b.copy(a).addScaledVector(u,L)}
+ const x=(l1*l1-l2*l2+L*L)/(2*L),h=Math.sqrt(Math.max(0,l1*l1-x*x)),n=bend.clone().addScaledVector(u,-bend.dot(u)).normalize();return a.clone().addScaledVector(u,x).addScaledVector(n,h)}
+const TH=.44,SH=.43,UA=.29,FA=.27;
+function figure(win){const g=new T.Group(),sk=M(0xe9e4df,.5);const f={g,torso:null,L:{},R:{}};
+ const pts=[[0,-.27],[.10,-.265],[.135,-.2],[.14,-.1],[.155,.02],[.175,.13],[.17,.21],[.12,.27],[0,.29]].map(p=>new T.Vector2(...p));
+ f.torso=add(g,new T.LatheGeometry(new T.SplineCurve(pts).getPoints(40).map(p=>(p.x=Math.max(0,p.x),p)),40),sk);f.torso.scale.set(.82,1,1.12);
+ f.pel=add(g,new T.SphereGeometry(.135,32,24),sk);f.pel.scale.set(.85,.75,1.1);
+ f.neck=add(g,cy(.045,.12),M(0xb9b2ab));
+ f.head=add(g,new T.SphereGeometry(.135,40,30),win?new T.MeshBasicMaterial({color:0xf4f4f4,toneMapped:false}):sk);
+ if(win){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d'),q=x.createRadialGradient(128,128,30,128,128,128);q.addColorStop(0,'rgba(255,255,255,.55)');q.addColorStop(.45,'rgba(255,255,255,.16)');q.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=q;x.fillRect(0,0,256,256);
+  f.glow=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false,toneMapped:false}));f.glow.scale.setScalar(.95);g.add(f.glow)}
+ for(const k of 'LR'){const s=f[k];s.th=limb(g,.082,TH,sk);s.sh=limb(g,.066,SH,sk);s.ua=limb(g,.062,UA,sk);s.fa=limb(g,.054,FA,sk);
+  s.hand=add(g,new T.SphereGeometry(.056,24,18),sk);s.foot=add(g,new T.CapsuleGeometry(.05,.13,8,20),sk);s.sho=add(g,new T.SphereGeometry(.078,24,18),sk)}
+ return f}
+function pose(f,p){const up=V(Math.sin(p.lean),Math.cos(p.lean),0),at=h=>p.hip.clone().addScaledVector(up,h);
+ f.pel.position.copy(p.hip);f.torso.position.copy(at(.31));f.torso.rotation.set(0,p.tw||0,-p.lean,'ZYX');
+ const n=at(.62);f.neck.position.copy(n);f.head.position.copy(at(.77)).add(V(.02,0,0));if(f.glow)f.glow.position.copy(f.head.position);
+ for(const [k,z] of [['L',1],['R',-1]]){const s=f[k],q=p[k],hip=p.hip.clone().add(V(0,-.02,z*.092)),kn=ik(hip,q.ank,TH,SH,V(1,.15,0));
+  lay(s.th,hip,kn);lay(s.sh,kn,q.ank);const a=q.pitch||0;s.foot.position.copy(q.ank).add(V(.06*Math.cos(a)+.035*Math.sin(a),-.035*Math.cos(a)+.06*Math.sin(a),0));s.foot.rotation.set(0,0,Math.PI/2+a);
+  const sho=at(.5).add(V((p.tw||0)*z*.18,0,z*.215)),h=q.hand.clone(),el=ik(sho,h,UA,FA,V(-1,-.5,z*.25));s.sho.position.copy(sho);lay(s.ua,sho,el);lay(s.fa,el,h);s.hand.position.copy(h)}}
+const DECK=.15,CAD=.95; // strides per second
+function walk(t){const w=t*CAD,p={lean:.05,tw:.13*Math.cos(w*6.2832)};p.hip=V(0,DECK+.938+.014*Math.cos(w*12.566+.6),0);
+ for(const [k,o,z] of [['L',0,1],['R',.5,-1]]){const u=(w+o)%1,S=.6,R=.25;let x,y,a;
+  if(u<S){const v=u/S;x=R-2*R*v;const off=ez((v-.72)/.28);y=.085+.055*off;a=.28*(1-ez(v/.18))-.55*off}
+  else{const v=(u-S)/(1-S),e=ez(v);x=-R+2*R*e;y=.085+.055*(1-v)*(1-v)+.11*Math.sin(Math.PI*v)*(1-.35*v);a=-.55*(1-ez(v/.6))+.28*ez((v-.45)/.55)}
+  const s=-Math.cos((w+o)*6.2832-.15)*.5;const sh=p.hip.y+.5;
+  p[k]={ank:V(x,DECK+y,z*.092),pitch:a,hand:V(.06+.27*s*1.05,sh-.46+.09*Math.abs(s)+(s>0?.06*s*2:0),z*.235)}}
+ return p}
+function sit(t,eat){const b=eat?ez((Math.sin(t*5.2-1.6)+1)/2):0,p={lean:eat?.1+.05*(1-b):-.03,hip:V(-.2,.56,0)};
+ const pl=V(.36,.80,-.10),mo=V(.10,1.24,-.06);const hand=eat?pl.clone().lerp(mo,b).add(V(.05*Math.sin(b*3.14),0,-.04*Math.sin(b*3.14))):V(.17,.665,-.12);
+ p.L={ank:V(.24,.085,.12),hand:eat?V(.27,.79,.2):V(.17,.665,.12)};p.R={ank:V(.2,.085,-.12),hand};return p}
+function stage(x,win){const g=new T.Group();g.position.x=x;W.add(g);const yaw=win?-.62:-.62;
+ const pl=add(g,box(1.42,.03,1.15),M(win?0xffb184:0x5a2a16,.6),0,-.02,0);pl.rotation.y=yaw;
+ const r=new T.Group();r.rotation.y=yaw;g.add(r);const tr=new T.Group(),tb=new T.Group();r.add(tr,tb);
+ add(tr,box(1.2,.11,.56),steel,0,.06,0);add(tr,box(1.16,.03,.42),dark,0,DECK-.02,0);
+ for(const z of [-.25,.25]){add(tr,box(1.2,.04,.055),gold,0,DECK-.01,z);const u=add(tr,box(.05,1.0,.045),steel,.6,.6,z);u.rotation.z=-.1;const h=add(tr,box(.32,.035,.035),steel,.5,1.02,z)}
+ add(tr,box(.05,.2,.5),steel,.66,1.13,0);add(tr,box(.012,.12,.34),M(0x000000,.4,0,0xff6b2c),.63,1.14,0);
+ const marks=[];for(let i=0;i<5;i++)marks.push(add(tr,box(.025,.006,.4),M(0x55555c),0,DECK-.003,0));
+ add(tb,box(.4,.05,.42),wood,-.22,.42,0);add(tb,box(.045,.5,.42),wood,-.44,.68,0);for(const a of [-.4,-.05])for(const z of [-.18,.18])add(tb,box(.04,.42,.04),steel,a,.21,z);
+ add(tb,box(.5,.04,.72),wood,.52,.71,0);add(tb,cy(.035,.7),steel,.55,.35,0);add(tb,cy(.17,.03),steel,.55,.015,0);
+ const food=new T.Group();tb.add(food);add(food,cy(.14,.02),white,.44,.74,-.06);add(food,new T.SphereGeometry(.055,20,14),gold,.41,.77,-.09).scale.y=.7;add(food,new T.SphereGeometry(.045,20,14),M(0x5f8f3a),.48,.765,-.03).scale.y=.7;add(food,cy(.03,.11),white,.42,.785,.2);
+ const f=figure(win);r.add(f.g);
+ return(t,mode)=>{const w=mode==='walk';tr.visible=w;tb.visible=!w;food.visible=mode==='eat';pose(f,w?walk(t):sit(t,mode==='eat'));
+  marks.forEach((m,i)=>m.position.x=.57-((t*CAD*.5/.6+i*.23)%1.15))}}
+const A=stage(-.77,false),B=stage(.71,true);
+// ── timeline ──
+const H=2.1,MO=4.1,PH=2.3,EAT=.85,RES=MO+3*PH,END=RES+3.9,DUR=END+1.3;window.DUR=DUR;window.EV={H,MO,PH,EAT,RES,END};
+const h=document.getElementById('h'),el=(cls,st,html)=>{h.insertAdjacentHTML('beforeend',`<div class="t ${cls}" style="${st}">${html}</div>`);return h.lastElementChild};
+const show=(e,b)=>e.style.visibility=b?'visible':'hidden';
+const hook=el('f','top:262px',`<div style="font:800 88px/1.12 Inter;letter-spacing:-.02em">Same walk.<br>Different <span class="o">timing.</span></div><div class="s" style="font-size:27px;margin-top:22px">Which lowers blood sugar more?</div>`);
+const ph=el('f','top:312px',`<div style="font:800 76px/1 Inter;letter-spacing:-.02em"></div><div class="s" style="font-size:27px;margin-top:22px">Same 30 minutes a day</div>`);
+const win=el('f','top:270px',`<div style="font:800 86px/1 Inter;letter-spacing:-.02em">After meals won.</div><div style="font:700 29px/1.4 Inter;letter-spacing:.05em;margin-top:26px">12% smaller blood sugar rise after eating<br>22% smaller after dinner</div>`);
+const C=[255,825],lab=[['One walk','30 min in one go','#FFB184'],['After meals','10 min · 3 times','#FF6B2C']].map(([a,b,c],i)=>el('',`left:${C[i]-250}px;width:500px;top:538px`,`<div style="font:800 38px/1.1 Inter;color:${c}">${a}</div><div style="font:700 23px/1.5 Inter;letter-spacing:.08em">${b}</div>`));
+const num=C.map(x=>el('',`left:${x-265}px;width:530px;top:1508px`,`<div style="font:800 88px/1 Inter;letter-spacing:-.02em;font-variant-numeric:tabular-nums"></div><div class="s" style="font-size:22px;margin-top:12px"></div>`));
+const card=el('','left:90px;width:900px;top:1660px;padding:20px 0;border:2px solid #FF6B2C;border-radius:22px;background:#000c',`<div style="font:800 33px/1.2 Inter">Send this to someone who sits after dinner</div><div class="s" style="font-size:18.5px;margin-top:10px;letter-spacing:.07em">Reynolds et al. 2016 · 41 adults with type 2 diabetes</div>`);
+const end=el('f','top:0;height:1920px;background:#000;display:flex;flex-direction:column;justify-content:center',`<div style="font:900 150px/.95 Inter;letter-spacing:-.03em">Warfare<br><span class="o">Fitness</span></div><div style="font:800 54px Inter;letter-spacing:.14em;margin-top:56px">Join now</div>`);
+window.setT=t=>{
+ const i=Math.floor((t-MO)/PH),pt=t-MO-i*PH,day=t>=MO&&t<RES;let a='walk',b='walk',na=0,nb=0,title='';
+ if(t<H){}else if(t<MO){b='sit';na=30*cl((t-H)/(MO-H-.2));title='Morning'}
+ else if(day){title=['Breakfast','Lunch','Dinner'][i];const eat=pt<EAT;a=eat?'eat':'sit';b=eat?'eat':'walk';na=30;nb=10*i+(eat?0:10*cl((pt-EAT)/(PH-EAT-.2)))}
+ else a='sit';
+ A(t,a);B(t+.35,b);
+ const k=t/DUR;cam.position.set(Math.sin(k*2-1)*.22,2.35,15.9-.35*k);cam.lookAt(0,1.2,0);
+ main.render(sc,cam);W.scale.y=-1;W.position.y=-.07;mir.render(sc,cam);W.scale.y=1;W.position.y=0;
+ const res=t>=RES;show(hook,t<H);show(ph,t>=H&&!res);show(win,res);show(card,res);show(end,t>=END);
+ ph.firstChild.innerHTML=title+'<span class="o"> &gt;&gt;</span>';
+ num.forEach((n,j)=>{show(n,t>=H);const [x,y]=n.children;
+  if(!res){x.textContent=Math.floor(j?nb:na)+' min';y.textContent='walked today';x.style.color='#fff';x.style.transform=''}
+  else{x.textContent=j?'−12%':'30 min';y.textContent=j?'vs one walk':'in one go';x.style.color=j?'#FF6B2C':'#fff';x.style.transform=j?`scale(${1.12+.4*(1-ez((t-RES)/.3))})`:''}})};
+await document.fonts.ready;setT(0);window.READY=true;
+</script>
