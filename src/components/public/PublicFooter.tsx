@@ -2,9 +2,13 @@ import Link from 'next/link';
 import { OperatorLine } from '@/components/ui/OperatorLine';
 
 /** Shared footer for the public pages — mirrors the landing page's own. */
-export function PublicFooter({ appName = 'Warfare Fitness' }: { appName?: string }) {
+export function PublicFooter({ appName = 'Warfare Fitness', flush = false }: {
+  appName?: string;
+  /** Join the footer straight onto the section above: no gap and no line. */
+  flush?: boolean;
+}) {
   return (
-    <footer className="border-t border-white/8 mt-10">
+    <footer className={flush ? 'bg-black' : 'border-t border-white/10 mt-10'}>
       <div className="max-w-5xl mx-auto px-5 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
         <div>
           <p className="text-xs text-text-tertiary">© {new Date().getFullYear()} {appName}</p>

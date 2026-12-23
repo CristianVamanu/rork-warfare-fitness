@@ -46,7 +46,7 @@ export default async function ProgramsIndexPage() {
       {programs.length === 0
         ? <>{nav}<main className="max-w-5xl mx-auto px-5 py-24 text-text-secondary">No programs published yet.</main></>
         : <ProgramLibrary cards={pickOrder(programs).map(libraryCard)} nav={nav} />}
-      <PublicFooter appName={brand.appName} />
+      <PublicFooter appName={brand.appName} flush={programs.length > 0} />
     </div>
   );
 }

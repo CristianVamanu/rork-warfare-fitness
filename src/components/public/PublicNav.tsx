@@ -93,7 +93,7 @@ export function PublicNav({ programs, logoUrl, appName = 'Warfare Fitness' }: Pr
                 >
                   All Programs →
                 </Link>
-                <div className="h-px bg-white/8 my-2" />
+                <div className="h-px bg-white/10 my-2" />
                 {programs.map((p) => (
                   <Link
                     key={p.slug}
@@ -132,7 +132,7 @@ export function PublicNav({ programs, logoUrl, appName = 'Warfare Fitness' }: Pr
       </div>
 
       {mobileOpen && (
-        <div className="sm:hidden flex flex-col gap-1 mt-4 pb-2 border-t border-white/8 pt-4">
+        <div className="sm:hidden flex flex-col gap-1 mt-4 pb-2 border-t border-white/10 pt-4">
           <Link href="/" className="text-sm font-medium text-text-secondary py-2.5">Home</Link>
           <button
             type="button"
@@ -144,7 +144,7 @@ export function PublicNav({ programs, logoUrl, appName = 'Warfare Fitness' }: Pr
             <ChevronDown className={`w-4 h-4 transition-transform ${mobilePrograms ? 'rotate-180' : ''}`} />
           </button>
           {mobilePrograms && (
-            <div className="flex flex-col gap-1 pl-3 border-l border-white/8 mb-1">
+            <div className="flex flex-col gap-1 pl-3 border-l border-white/10 mb-1">
               <Link href="/programs" onClick={() => setMobileOpen(false)} className="text-sm text-white py-2">Browse all programs →</Link>
               {programs.map((p) => (
                 <Link key={p.slug} href={`/programs/${p.slug}`} onClick={() => setMobileOpen(false)} className="text-sm text-text-secondary py-2">

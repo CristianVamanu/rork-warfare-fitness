@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { pickFilters, type PickCard, type PickTag } from '@/lib/freePlanPick';
-import { FlyingSparks, ProgramRing, lightOf, useRing } from '@/components/public/ProgramRing';
+import { EmberBed, FlyingSparks } from '@/components/public/Fire';
+import { ProgramRing, lightOf, useRing } from '@/components/public/ProgramRing';
 import s from '@/components/public/swipe.module.css';
 
 export interface LibraryCard extends PickCard {
@@ -27,6 +28,7 @@ export function ProgramLibrary({ cards, nav }: { cards: LibraryCard[]; nav: Reac
   return (
     <main className={`${s.page} ${s.lib}`}>
       <div key={c1} aria-hidden className={s.light} style={{ '--c': c1, '--c2': c2 } as React.CSSProperties} />
+      <EmberBed />
       <FlyingSparks />
       <div className={s.nav}>{nav}</div>
       <h1 className={s.title}><span>Pick your</span> <span className={s.gold}>fight</span></h1>
