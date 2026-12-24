@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Volume2, VolumeX, RotateCcw, ChevronRight } from 'lucide-react';
+import { Volume2, VolumeX, RotateCcw, ChevronRight, ArrowLeft } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { funnelHit } from '@/lib/funnel';
@@ -83,7 +83,7 @@ export function RipzPublic({ appName }: { appName: string }) {
     const next = rollChallenge(last.current, Math.random, p.moveId, level); last.current = next;
     setPack(p); setChallenge(next); setRevealed(false); setPackKey((k) => k + 1);
   }
-  function again() { setPack(null); setChallenge(null); setRevealed(false); }
+  function again() { setPack(null); setChallenge(null); setRevealed(false); window.scrollTo(0, 0); }
 
   const fan = useFan(audio, pick);
   const [lo, hi] = levelRange(level);
@@ -106,6 +106,7 @@ export function RipzPublic({ appName }: { appName: string }) {
           {pack && challenge ? (
             <div className={s.rip}>
               {mute}
+              <button type="button" onClick={again} className={s.back}><ArrowLeft aria-hidden className="w-5 h-5" /> All packs</button>
               <h1 className={s.eye}>{pack.label} pack</h1>
               <div className={`${s.stage} ${revealed ? 'mb-16' : 'mb-28'}`}>
                 <RipzPack pack={pack} challenge={challenge} audio={audio} packKey={packKey} onRevealed={() => setRevealed(true)} onBack={again} />

@@ -51,6 +51,9 @@
 .cap .h3 { font-size: 27px; margin: 6px 0 8px; } .cap .cta { width: 100%; margin: 16px 0 6px; } .cap > a:last-child { display: inline-block; padding: 10px; font-size: 15px; text-decoration: underline; text-underline-offset: 4px; }
 /* A pack is being ripped: lights down. */
 .open .slab { opacity: .16; }
+/* Stays on screen: the page scrolls down to the actions once a pack is ripped. */
+.back { position: sticky; top: 10px; z-index: 20; display: inline-flex; align-items: center; gap: 8px; height: 44px; margin: -12px 0 16px; padding: 0 18px 0 13px; border-radius: 22px; border: 1.5px solid #ffffff40; background: #0a0a0ce6; font-size: 16px; font-weight: 600; color: #fff; }
+.back:hover { border-color: #ff9213; }
 .rip { position: relative; max-width: 448px; margin: 0 auto; padding: 18px 0 40px; }
 .stage { min-height: 380px; margin-top: 34px; }
 
