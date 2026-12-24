@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { rollChallenge, RIPZ_MIN, RIPZ_MAX, RIPZ_COUNTS, RIPZ_PACKS, RIPZ_MOVES, tierFor, type RipzChallenge } from './ripz';
+import { tierOdds, rollChallenge, RIPZ_MIN, RIPZ_MAX, RIPZ_COUNTS, RIPZ_PACKS, RIPZ_MOVES, tierFor, type RipzChallenge } from './ripz';
 
 /** Small deterministic generator so a failure reproduces. */
 function seeded(seed: number) {
@@ -92,5 +92,14 @@ describe('plank pack (seconds, not reps)', () => {
   it('a retry never deals the same seconds twice in a row', () => {
     let prev = rollChallenge(null, Math.random, 'plank', 'beginner');
     for (let i = 0; i < 300; i++) { const n = rollChallenge(prev, Math.random, 'plank', 'beginner'); expect(n.count).not.toBe(prev.count); prev = n; }
+  });
+});
+
+describe('tierOdds', () => {
+  it('matches the table people see: beginner 5 to 50, adding up to 100%', () => {
+    const o = tierOdds('beginner');
+    expect(o.map((x) => x.reps)).toEqual(['5', '10', '15', '20', '25–50']);
+    expect(o.reduce((n, x) => n + x.percent, 0)).toBe(100);
+    expect(tierOdds('advanced').at(-1)?.reps).toBe('105–200');
   });
 });

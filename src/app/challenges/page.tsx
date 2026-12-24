@@ -1,12 +1,11 @@
 import type { Metadata } from 'next';
 import { PrintedPack } from '@/components/challenges/PrintedPack';
 import Link from 'next/link';
-import { Users, CheckCircle2, ChevronRight } from 'lucide-react';
-import { getPublicPrograms } from '@/lib/publicPrograms';
 import { getPublicBranding } from '@/lib/publicBranding';
-import { PublicNav } from '@/components/public/PublicNav';
+import { SlashNav, Arrow } from '@/components/public/SlashNav';
+import s from '@/components/public/slash.module.css';
+import { PACK_COLORS } from '@/lib/challengePack';
 import { PublicFooter } from '@/components/public/PublicFooter';
-import { TacticalBackdrop } from '@/components/public/TacticalBackdrop';
 import { loadPublicChallenges, type PublicChallenge } from '@/lib/challengesPublic';
 
 export const metadata: Metadata = {
@@ -18,100 +17,74 @@ export const metadata: Metadata = {
 export const revalidate = 60;
 
 /**
- * The public shelf of challenges. Until now the only public surface was a
- * single share link; a visitor who had not been sent one could not find out
- * challenges existed at all. Live ones first, closed ones below as the
- * record of what people have already done. Each card opens the same share
- * page a member's link opens, and its button goes through onboarding.
+ * The public shelf of challenges: every live one, then the closed ones as
+ * the record of what people have already done. Each card opens the same
+ * share page a member's link opens, and its button goes through onboarding.
  */
 export default async function ChallengesIndex() {
-  const [items, programs, brand] = await Promise.all([loadPublicChallenges(), getPublicPrograms().catch(() => []), getPublicBranding()]);
-  const navPrograms = programs.map((p) => ({ name: p.name, slug: p.slug }));
+  const [items, brand] = await Promise.all([loadPublicChallenges(), getPublicBranding()]);
   const live = items.filter((c) => c.status === 'live');
   const closed = items.filter((c) => c.status !== 'live');
+  // The big pack: 75 Hard is the one people already know; without it, the newest.
+  const lead = live.find((c) => /75 hard/i.test(c.title)) ?? live[0];
+  const sides = live.filter((c) => c !== lead).sort((a, b) => (b.days ?? 0) - (a.days ?? 0));
+  const trio = lead ? [sides[1], lead, sides[0]] : [];
 
   return (
-    <div className="min-h-screen bg-background text-white">
-      <div className="relative">
-        <TacticalBackdrop className="h-[640px]" />
-        <div className="relative z-10">
-          <PublicNav programs={navPrograms} logoUrl={brand.logoUrl} appName={brand.appName} />
-          <main className="max-w-5xl mx-auto px-5 pt-6 pb-20">
-            <header className="mb-8">
-              <p className="text-[11px] font-bold uppercase tracking-[0.28em] text-accent">Warfare Fitness · Challenges</p>
-              <h1 className="text-4xl md:text-6xl font-black leading-[0.95] mt-2">Talk is free.<br /><span className="text-accent">Proof is earned.</span></h1>
-              <p className="text-base text-white/70 mt-4 max-w-xl leading-relaxed">
-                Pick a challenge. Do the work. Post your proof. Results that need proof are checked by a human before they count, so the badge means you did it. No filters, no shortcuts, no participation trophies.
-              </p>
-            </header>
-
-            {items.length === 0 ? (
-              <div className="rounded-3xl border border-white/10 p-12 text-center" style={{ backgroundColor: 'var(--card-glass-bg)' }}>
-                <p className="text-lg font-bold">The next one is loading.</p>
-                <p className="text-sm text-white/60 mt-1">Challenges go live inside the app first. Be in it when the next one drops.</p>
-                <Link href="/onboarding" className="inline-flex items-center gap-2 mt-6 rounded-2xl bg-accent text-black font-bold px-5 py-3">Get in <ChevronRight className="w-4 h-4" /></Link>
+    <div className="bg-black">
+      <div className={s.page}>
+        <div aria-hidden className={s.slab} />
+        <div className={s.in}>
+          <SlashNav here="/challenges" appName={brand.appName} />
+          <main>
+            <header className={s.hero}>
+              <p className={s.eye}>Challenges</p>
+              <h1 className={s.h1}><span>Talk is free.</span> <b>Proof is earned.</b></h1>
+              <p className={s.sub}>Pick a challenge. Do the work. Post your proof. Results that need proof are checked by a human before they count.</p>
+              {lead && <Link href={`/challenges/${lead.id}`} className={s.cta}>See {lead.title} <Arrow /></Link>}
+              <div className={s.trio}>
+                {trio.map((c, i) => c && (
+                  <Link key={c.id} href={`/challenges/${c.id}`} aria-label={c.title} style={{ '--d': i - 1, '--s': i === 1 ? 1 : 0.82, zIndex: i === 1 ? 2 : 1 } as React.CSSProperties}><PrintedPack print={c.print} w={250} sheen={i === 1} /></Link>
+                ))}
               </div>
-            ) : (
-              <>
-                {live.length > 0 && <Section title="Open now" items={live} />}
-                {closed.length > 0 && <Section title="Done and dusted" items={closed} muted />}
-              </>
+            </header>
+            {items.length === 0 && (
+              <div className={s.none}>
+                <h2 className={s.h3}>The next one is loading</h2>
+                <p className={s.sub}>Challenges go live inside the app first. Be in it when the next one drops.</p>
+                <Link href="/onboarding" className={s.cta}>Get in <Arrow /></Link>
+              </div>
             )}
+            {/* On a computer the lead challenge is the big pack above, so it is left out of the grid. */}
+            {live.length > 0 && <ul className={s.cards}>{[lead, ...live.filter((c) => c !== lead)].map((c) => <Card key={c.id} c={c} lead={c === lead && live.length > 1} />)}</ul>}
+            {closed.length > 0 && <section className={s.done}><h2 className={s.h3}>Done and dusted</h2><ul className={s.cards}>{closed.map((c) => <Card key={c.id} c={c} />)}</ul></section>}
           </main>
         </div>
       </div>
-      <PublicFooter appName={brand.appName} />
+      <PublicFooter appName={brand.appName} flush />
     </div>
   );
 }
 
-function Section({ title, items, muted }: { title: string; items: PublicChallenge[]; muted?: boolean }) {
-  return (
-    <section className="mb-10">
-      <h2 className="text-sm font-black uppercase tracking-[0.2em] text-white/60 mb-4">{title}</h2>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {items.map((c) => <Card key={c.id} c={c} muted={muted} />)}
-      </div>
-    </section>
-  );
-}
-
-function Card({ c, muted }: { c: PublicChallenge; muted?: boolean }) {
+function Card({ c, lead }: { c: PublicChallenge; lead?: boolean }) {
   const cover = c.cover ? (c.cover.type === 'video' ? c.cover.posterURL : c.cover.url) : null;
-  const days = c.endsAt ? Math.ceil((new Date(c.endsAt).getTime() - Date.now()) / 86400000) : null;
+  const left = c.status === 'live' && c.endsAt ? Math.ceil((new Date(c.endsAt).getTime() - Date.now()) / 86400000) : -1;
   return (
-    <Link href={`/challenges/${c.id}`} className={`group rounded-3xl overflow-hidden border border-white/10 bg-black hover:border-accent/50 transition-colors ${muted ? 'opacity-80 hover:opacity-100' : ''}`}>
-      <div className="relative aspect-[4/5] bg-black">
-        {cover ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={cover} alt="" className="absolute inset-0 w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-500" />
-        ) : (
-          <>
-            <div className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 70% 60% at 50% 40%, rgba(245,166,35,0.3), rgba(0,0,0,0.7) 100%)' }} />
-            {/* No cover uploaded: the challenge's own pack, as in the app. */}
-            <div className="absolute inset-x-0 top-[9%] flex justify-center"><PrintedPack print={c.print} w={190} className="drop-shadow-[0_18px_40px_rgba(0,0,0,0.7)]" /></div>
-          </>
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
-        <span className={`absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-black tracking-wider uppercase ${c.status === 'live' ? 'bg-accent text-black' : 'bg-white/15 text-white'}`}>
-          {c.status === 'live' ? 'Live' : 'Closed'}
+    <li className={lead ? s.lead : undefined}>
+      <Link href={`/challenges/${c.id}`} className={s.card} style={{ '--c': PACK_COLORS[c.print.color][1] } as React.CSSProperties}>
+        <span className={s.art}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {cover ? <img data-cover src={cover} alt="" loading="lazy" /> : <PrintedPack print={c.print} w={190} sheen={false} />}
         </span>
-        {c.status === 'live' && days !== null && days >= 0 && (
-          <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full text-[10px] font-bold bg-black/60 text-white">{days === 0 ? 'Ends today' : `${days}d left`}</span>
-        )}
-        <div className="absolute bottom-4 left-4 right-4">
-          {c.category && <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-accent mb-1">{c.category}</p>}
-          <h3 className="text-xl font-black leading-tight">{c.title}</h3>
-        </div>
-      </div>
-      <div className="p-4">
-        <p className="text-sm text-white/75 leading-relaxed line-clamp-2">{c.brief}</p>
-        <div className="flex items-center gap-4 text-xs text-white/55 mt-3">
-          <span className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5" /> {c.entryCount} entered</span>
-          <span className="flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5" /> {c.verifiedCount} finished</span>
-          <span className="ml-auto text-accent font-semibold inline-flex items-center gap-1">Open <ChevronRight className="w-3.5 h-3.5" /></span>
-        </div>
-      </div>
-    </Link>
+        <h2 className={s.h3}>{c.title}</h2>
+        <p>{c.brief}</p>
+        <span className={s.meta}>
+          {c.days ? <b>{c.days} days</b> : c.category && <b>{c.category}</b>}
+          {left >= 0 && <span>{left === 0 ? 'Ends today' : `${left} days left`}</span>}
+          {c.entryCount > 0 && <span>{c.entryCount} entered</span>}
+          {c.verifiedCount > 0 && <span>{c.verifiedCount} finished</span>}
+        </span>
+      </Link>
+    </li>
   );
 }

@@ -116,3 +116,14 @@ export function rollChallenge(prev: RipzChallenge | null, rng: () => number = Ma
   const raw = pick(pool.length ? pool : inTier);
   return { move, count: final(raw), tier: tierFor(raw) };
 }
+
+/** What each tier can deal at a level, and how often, for the odds tables. */
+export function tierOdds(level: RipzLevel): { id: RipzTier; label: string; color: string; reps: string; percent: number }[] {
+  const tiers = Object.keys(RIPZ_TIERS) as RipzTier[];
+  return tiers.map((id, i) => {
+    const { label, color, min, chance } = RIPZ_TIERS[id]; const next = tiers[i + 1];
+    const lo = scaleCount(min, level);
+    const hi = next ? Math.max(lo, scaleCount(RIPZ_TIERS[next].min, level) - 5) : scaleCount(RIPZ_MAX, level);
+    return { id, label, color, reps: lo === hi ? `${lo}` : `${lo}–${hi}`, percent: Math.round(chance * 100) };
+  });
+}

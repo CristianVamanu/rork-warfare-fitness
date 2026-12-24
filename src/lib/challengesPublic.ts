@@ -17,6 +17,8 @@ export interface PublicChallenge {
   entryCount: number;
   verifiedCount: number;
   endsAt: string | null;
+  /** Length in days, for a daily challenge. */
+  days: number | null;
 }
 
 function toPublic(id: string, c: FirebaseFirestore.DocumentData): PublicChallenge {
@@ -33,6 +35,7 @@ function toPublic(id: string, c: FirebaseFirestore.DocumentData): PublicChalleng
     entryCount: Number(c.entryCount) || 0,
     verifiedCount: Number(c.verifiedCount) || 0,
     endsAt: c.endsAt?.toDate?.()?.toISOString?.() ?? null,
+    days: Number(c.days) > 0 ? Number(c.days) : null,
   };
 }
 

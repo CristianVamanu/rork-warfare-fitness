@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import Link from 'next/link';
-import { PublicHeader } from '@/components/landing/PublicHeader';
+import { PublicFooter } from '@/components/public/PublicFooter';
 import { getSystemConfig } from '@/lib/firestore';
 import { RIPZ_MOVES, RIPZ_MAX } from '@/lib/ripz';
 import { RipzPublic } from './RipzPublic';
@@ -21,28 +20,11 @@ export async function generateMetadata({ searchParams }: { searchParams: Search 
 export default async function RipzPage() {
   const cfg = await getSystemConfig().catch(() => null);
   const appName = (cfg?.appName as string) || 'Warfare Fitness';
-  const logoUrl = (cfg?.logoUrl as string) || null;
   return (
-    <div className="min-h-screen bg-background">
-      <div aria-hidden className="fixed inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute -top-40 left-1/2 -translate-x-1/2 w-[min(1100px,140vw)] h-[600px] rounded-full blur-3xl" style={{ background: 'radial-gradient(circle, rgb(var(--accent-rgb) / 0.16), transparent 65%)' }} />
-      </div>
-      <PublicHeader appName={appName} logoUrl={logoUrl} />
-      <main className="relative px-5 py-8">
-        {/* useSearchParams needs a boundary for the static shell. */}
-        <Suspense fallback={null}><RipzPublic /></Suspense>
-      </main>
-      <footer className="relative border-t border-white/8 mt-6">
-        <div className="max-w-md mx-auto px-5 py-6 space-y-2">
-          <p className="text-[11px] text-text-tertiary">General fitness for healthy adults. Stop if anything hurts, and check with a doctor before starting if you have a health condition.</p>
-          <div className="flex gap-4">
-            <Link href="/" className="text-[11px] text-text-tertiary hover:text-white">Home</Link>
-            <Link href="/programs" className="text-[11px] text-text-tertiary hover:text-white">Programs</Link>
-            <Link href="/terms" className="text-[11px] text-text-tertiary hover:text-white">Terms</Link>
-            <Link href="/privacy" className="text-[11px] text-text-tertiary hover:text-white">Privacy</Link>
-          </div>
-        </div>
-      </footer>
+    <div className="bg-black">
+      {/* useSearchParams needs a boundary for the static shell. */}
+      <Suspense fallback={<div className="min-h-screen" />}><RipzPublic appName={appName} /></Suspense>
+      <PublicFooter appName={appName} flush />
     </div>
   );
 }
