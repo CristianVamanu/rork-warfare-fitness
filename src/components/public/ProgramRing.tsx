@@ -30,13 +30,25 @@ function cardStyle(d: number) {
   };
 }
 
+export interface RingOptions {
+  /** Turn endlessly, whatever the number of cards. */
+  wraps?: boolean;
+  /** The card in front at first. */
+  start?: number;
+  /** Another way to place a card `d` places from the front. Keep it outside the component. */
+  pose?: (d: number) => { visibility: string; zIndex: number; transform: string; filter: string; opacity?: number };
+  /** A swipe, arrow or tap sent the ring to this card. */
+  onTurn?: (front: number) => void;
+}
+
 /** Turning a ring of `n` cards. Give a new `resetKey` whenever the set of cards changes. */
-export function useRing(n: number, resetKey: string) {
-  const wraps = wrapsAt(n);
-  const [front, setFront] = useState(() => startAt(n));
+export function useRing(n: number, resetKey: string, { wraps = wrapsAt(n), start = startAt(n), pose, onTurn }: RingOptions = {}) {
+  const told = useRef(onTurn);
+  useEffect(() => { told.current = onTurn; });
+  const [front, setFront] = useState(start);
   const ring = useRef<HTMLDivElement>(null);
-  const pos = useRef(startAt(n));
-  const goal = useRef(startAt(n));
+  const pos = useRef(start);
+  const goal = useRef(start);
   const raf = useRef(0);
   const calm = useRef(false);
 
@@ -44,20 +56,23 @@ export function useRing(n: number, resetKey: string) {
     const els = ring.current?.children;
     if (!els) return;
     for (let i = 0; i < els.length; i++) {
-      const st = cardStyle(ringOffset(i, pos.current, n, wraps));
+      const d = ringOffset(i, pos.current, n, wraps);
+      const st = pose ? { sheen: '', opacity: undefined, ...pose(d) } : { opacity: undefined, ...cardStyle(d) };
       const el = els[i] as HTMLElement;
       el.style.visibility = st.visibility;
       el.style.zIndex = String(st.zIndex);
       el.style.transform = st.transform;
       el.style.filter = st.filter;
-      el.style.setProperty('--s', st.sheen);
+      if (st.opacity !== undefined) el.style.opacity = String(st.opacity);
+      if (st.sheen) el.style.setProperty('--s', st.sheen);
     }
     setFront(((Math.round(pos.current) % n) + n) % n);
-  }, [n, wraps]);
+  }, [n, wraps, pose]);
 
   const stop = () => { cancelAnimationFrame(raf.current); raf.current = 0; };
   const turnTo = useCallback((to: number) => {
     goal.current = wraps ? to : Math.max(0, Math.min(n - 1, to));
+    told.current?.(((goal.current % n) + n) % n);
     if (raf.current) return;
     const step = () => {
       const d = goal.current - pos.current;
@@ -72,12 +87,12 @@ export function useRing(n: number, resetKey: string) {
   // First load and every filter change: the cards turn into place.
   useEffect(() => {
     calm.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const at = startAt(n);
-    pos.current = calm.current ? at : at - (wraps ? 3 : Math.min(1, n - 1));
+    const at = start;
+    pos.current = calm.current ? at : at - (wraps && n > 6 ? 3 : Math.min(1, n - 1));
     draw();
     turnTo(at);
     return stop;
-  }, [draw, turnTo, n, wraps, resetKey]);
+  }, [draw, turnTo, n, wraps, start, resetKey]);
 
   // Drag, swipe, trackpad.
   const moved = useRef(false);
@@ -106,7 +121,7 @@ export function useRing(n: number, resetKey: string) {
       if (startX === null) return;
       startX = null;
       if (!moved.current) return;
-      let to = Math.round(pos.current - speed * 0.9);
+      let to = Math.round(pos.current - (n > 6 ? speed * 0.9 : Math.max(-0.5, Math.min(0.5, speed * 0.9))));
       if (to === Math.round(startPos) && Math.abs(pos.current - startPos) > 0.15) to += Math.sign(pos.current - startPos);
       turnTo(to);
     };

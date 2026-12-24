@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic';
 
 import type { Metadata } from 'next';
 import { getLandingSettings } from '@/lib/serverConfig';
+import { getPublicPrograms } from '@/lib/publicPrograms';
 import { trialNote } from '@/lib/trialNote';
 import { ShowAppLanding } from '@/components/landing/AdLanders';
 
@@ -10,6 +11,6 @@ import { ShowAppLanding } from '@/components/landing/AdLanders';
 export const metadata: Metadata = { title: 'See the Warfare Fitness app | Warfare Fitness', robots: { index: false, follow: false }, alternates: { canonical: '/' } };
 
 export default async function Page() {
-  const { membership } = await getLandingSettings();
-  return <ShowAppLanding note={trialNote(membership)} />;
+  const [{ membership }, programs] = await Promise.all([getLandingSettings(), getPublicPrograms().catch(() => [])]);
+  return <ShowAppLanding note={trialNote(membership)} programs={programs.length || 16} />;
 }

@@ -2696,22 +2696,10 @@ html:has(.lpx), body:has(.lpx) { background: #080808; }
 .lpx-top { display: flex; align-items: center; justify-content: space-between; height: 58px; }
 .lpx-top img { height: 28px; width: auto; }
 .lpx-top a { font-size: 13px; color: rgba(255,255,255,.6); }
-.lpx-prog { height: 5px; border-radius: 5px; background: rgba(255,255,255,.1); margin-top: 6px; overflow: hidden; }
-.lpx-prog i { display: block; width: 12%; height: 100%; border-radius: 5px; background: linear-gradient(90deg, var(--accent-deep), var(--accent-light)); }
-.lpx-step { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.5); margin-top: 8px; }
 .lpx-h1 { font-family: 'Kanit', 'Barlow Condensed', sans-serif; font-style: italic; font-weight: 800; text-transform: uppercase; font-size: clamp(32px, 9.6vw, 44px); line-height: .96; letter-spacing: -.01em; margin-top: 14px; color: #fff; }
 .lpx-h1 span { display: block; background: linear-gradient(180deg, var(--accent-light), var(--accent-light) 45%, var(--accent-deep)); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: .08em; }
 .lpx-center { text-align: center; margin-top: 6px; font-size: clamp(30px, 9.4vw, 42px); }
 .lpx-sub { font-size: 14px; line-height: 1.4; color: rgba(255,255,255,.64); margin-top: 8px; }
-.lpx-goals { display: grid; gap: 8px; margin-top: 14px; }
-.lpx-goal { display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 8px 14px; border-radius: 18px; border: 1px solid rgb(var(--accent-light-rgb) / .3); background: linear-gradient(180deg, #17130E, #0D0B09); transition: border-color .15s, transform .1s; }
-.lpx-goal:hover { border-color: var(--accent-light); } .lpx-goal:active { transform: scale(.985); }
-.lpx-goal i { width: 40px; height: 40px; flex: none; border-radius: 14px; display: grid; place-items: center; background: rgb(var(--accent-light-rgb) / .12); color: var(--accent-light); }
-.lpx-goal i svg { width: 22px; height: 22px; }
-.lpx-goal span { flex: 1; min-width: 0; display: block; }
-.lpx-goal b { display: block; font-size: 17px; font-weight: 800; color: #fff; }
-.lpx-goal small { display: block; font-size: 13px; color: rgba(255,255,255,.6); margin-top: 2px; }
-.lpx-goal > svg { width: 20px; height: 20px; color: var(--accent-light); flex: none; }
 .lpx-note { font-size: 12px; text-align: center; color: rgba(255,255,255,.55); margin-top: 12px; }
 .lpx-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 36px; text-align: center; }
 .lpx-facts div { padding: 14px 4px; border-radius: 16px; border: 1px solid rgb(var(--accent-light-rgb) / .22); background: #100D0A; }
@@ -2849,57 +2837,6 @@ html.light { --hd-card: #FFFFFF; --hd-card2: var(--accent-soft, var(--surface-el
   .hd-pm .plus.blue { background: rgba(59,155,255,.18); border-color: rgba(59,155,255,.5); color: #3B9BFF; }
 }
 @media (min-width: 1024px) and (max-width: 1279px) { .hd-row2 { grid-template-columns: 1fr; } .hd-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-
-/* /start (.lpx-quiz): centred headline, the athlete on the left, the choices on the right, on phones and desktop alike. */
-.lpx-quiz { display: grid; grid-template-columns: 40% minmax(0, 1fr); column-gap: 14px; align-content: start; padding: 0 18px 44px; }
-.lpx-quiz > * { grid-column: 1 / -1; }
-.lpx-quiz .lpx-top { justify-content: center; position: relative; height: 62px; }
-.lpx-quiz .lpx-top a { position: absolute; right: 0; top: 50%; transform: translateY(-50%); font-weight: 600; color: #fff; }
-.lpx-quiz .lpx-prog, .lpx-quiz .lpx-step { display: none; }
-.lpx-quiz .lpx-h1 { text-align: center; font-size: clamp(34px, 10vw, 46px); margin-top: 8px; }
-.lpx-quiz .lpx-sub { text-align: center; margin-top: 10px; }
-.lpx-quiz .lpx-fig { grid-column: 1; grid-row: 4 / span 2; margin: 16px 0 0 -18px; min-height: 100%; border-radius: 0 22px 22px 0; background: url('/home/hero.webp') 74% 25% / cover no-repeat; -webkit-mask-image: linear-gradient(180deg, #000 70%, transparent 100%), linear-gradient(90deg, #000 70%, transparent 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(180deg, #000 70%, transparent 100%), linear-gradient(90deg, #000 70%, transparent 100%); mask-composite: intersect; }
-.lpx-quiz .lpx-pick { grid-column: 2; grid-row: 4; margin-top: 22px; text-align: center; font-size: 15px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--accent-light); }
-.lpx-quiz .lpx-goals { grid-column: 2; grid-row: 5; gap: 10px; margin-top: 12px; }
-.lpx-quiz .lpx-goal { min-height: 58px; padding: 8px 14px; border-radius: 12px; background: #1E1C1A; border-color: rgba(255,255,255,.06); }
-.lpx-quiz .lpx-goal i, .lpx-quiz .lpx-goal small, .lpx-quiz .lpx-goal > svg { display: none; }
-.lpx-quiz .lpx-goal b { font-size: 16px; line-height: 1.15; }
-.lpx-quiz .lpx-note { margin-top: 18px; color: rgba(255,255,255,.72); }
-.lpx-quiz .lpx-legal { font-size: 12px; line-height: 1.5; color: rgba(255,255,255,.5); margin-top: 8px; text-align: center; }
-.lpx-quiz .lpx-legal a { color: var(--accent-light); text-decoration: underline; }
-.lpx-quiz .lpx-facts { margin-top: 30px; }
-@media (min-width: 900px) {
-  /* Full-bleed: no boxed panel. One dark stage with an ember glow behind the athlete. */
-  .lpx-quiz { max-width: none; width: 100%; min-height: 100svh; padding: 0 max(40px, calc((100vw - 1180px) / 2)) 56px; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); column-gap: 64px;
-    background: radial-gradient(760px 620px at 27% 60%, rgb(var(--accent-deep-rgb) / .20), transparent 62%), radial-gradient(900px 500px at 80% 0%, rgb(var(--accent-light-rgb) / .08), transparent 60%), linear-gradient(180deg, #0B0A09, #050505); }
-  .lpx-quiz .lpx-top { height: 76px; } .lpx-quiz .lpx-top img { height: 38px; }
-  .lpx-quiz .lpx-top a { font-size: 14px; height: 40px; padding: 0 18px; display: grid; place-items: center; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); transition: border-color .15s; }
-  .lpx-quiz .lpx-top a:hover { border-color: var(--accent-light); }
-  .lpx-quiz .lpx-h1 { font-size: clamp(52px, 5.2vw, 80px); margin: 4px 0 0; text-shadow: 0 10px 40px rgba(0,0,0,.6); } .lpx-quiz .lpx-h1 span { display: inline; }
-  .lpx-quiz .lpx-sub { font-size: 18px; margin-top: 12px; color: rgba(255,255,255,.7); }
-  .lpx-quiz .lpx-fig { grid-row: 4 / span 4; margin: 0; min-height: 540px; border-radius: 0; background-position: 62% 22%; background-size: cover;
-    -webkit-mask-image: radial-gradient(ellipse 50% 54% at 50% 46%, #000 45%, transparent 100%); mask-image: radial-gradient(ellipse 50% 54% at 50% 46%, #000 45%, transparent 100%); -webkit-mask-composite: source-over; mask-composite: add; }
-  .lpx-quiz .lpx-pick { margin-top: 30px; font-size: 13px; letter-spacing: .32em; display: flex; align-items: center; gap: 16px; }
-  .lpx-quiz .lpx-pick::before, .lpx-quiz .lpx-pick::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgb(var(--accent-light-rgb) / .55)); }
-  .lpx-quiz .lpx-pick::after { transform: scaleX(-1); }
-  .lpx-quiz .lpx-goals { gap: 12px; margin-top: 18px; }
-  .lpx-quiz .lpx-goal { min-height: 74px; padding: 12px 20px; gap: 18px; border-radius: 20px; background: linear-gradient(180deg, rgba(34,27,19,.92), rgba(15,13,11,.92)); border: 1px solid rgb(var(--accent-light-rgb) / .26); box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 14px 34px rgba(0,0,0,.45); transition: transform .18s ease, border-color .18s, box-shadow .18s; }
-  .lpx-quiz .lpx-goal i { display: grid; width: 52px; height: 52px; border-radius: 16px; background: linear-gradient(180deg, rgb(var(--accent-light-rgb) / .26), rgb(var(--accent-light-rgb) / .08)); border: 1px solid rgb(var(--accent-light-rgb) / .35); }
-  .lpx-quiz .lpx-goal i svg { width: 24px; height: 24px; }
-  .lpx-quiz .lpx-goal small { display: block; font-size: 14px; margin-top: 3px; }
-  .lpx-quiz .lpx-goal > svg { display: block; width: 38px; height: 38px; padding: 9px; border-radius: 50%; background: rgb(var(--accent-light-rgb) / .12); border: 1px solid rgb(var(--accent-light-rgb) / .3); transition: background .18s, color .18s; }
-  .lpx-quiz .lpx-goal b { font-size: 20px; }
-  .lpx-quiz .lpx-goal:hover { transform: translateX(6px); border-color: var(--accent-light); background: linear-gradient(180deg, rgba(48,35,20,.95), rgba(20,16,12,.95)); box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 16px 40px rgba(0,0,0,.5), 0 0 34px rgba(255,150,20,.22); }
-  .lpx-quiz .lpx-goal:hover > svg { background: linear-gradient(180deg, var(--accent-light), var(--accent-deep)); color: var(--accent-ink); stroke-width: 3; }
-  .lpx-quiz .lpx-note { grid-column: 2; grid-row: 6; justify-self: start; text-align: left; font-size: 13.5px; font-weight: 600; margin-top: 18px; padding: 9px 16px; border-radius: 999px; color: #FFD79A; background: rgb(var(--accent-light-rgb) / .10); border: 1px solid rgb(var(--accent-light-rgb) / .28); }
-  .lpx-quiz .lpx-legal { grid-column: 2; grid-row: 7; text-align: left; font-size: 12.5px; margin-top: 14px; max-width: 520px; }
-  /* Facts: one quiet line of numbers under everything, no boxes. */
-  .lpx-quiz .lpx-facts { max-width: 760px; width: 100%; margin: 40px auto 0; gap: 0; padding-top: 28px; border-top: 1px solid rgb(var(--accent-light-rgb) / .18); }
-  .lpx-quiz .lpx-facts div { background: none; border: 0; border-radius: 0; padding: 0 12px; }
-  .lpx-quiz .lpx-facts div + div { border-left: 1px solid rgba(255,255,255,.1); }
-  .lpx-quiz .lpx-facts b { font-size: 38px; }
-  .lpx-quiz .lpx-facts span { font-size: 14px; margin-top: 8px; }
-}
 
 /* /see on desktop: full-bleed stage, the pitch on the left and the app clip on the right. Phones keep the single column. */
 .lpx-see-sub { display: none; }
