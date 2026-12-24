@@ -19,6 +19,7 @@ import {
   ArrowRight, ChevronRight, ChevronDown, Check, Play, ShieldCheck, Dumbbell, BarChart3, Target, Zap, Trophy, Apple, TrendingUp, PlayCircle, CalendarCheck, Flame, Users,
 } from 'lucide-react';
 import { useState } from 'react';
+import { DeskHero, NOTHING } from '@/components/landing/DeskHero';
 import { PhoneFrame, Reveal } from '@/components/landing/Redesign';
 import { GooglePlayBadge } from '@/components/ui/GooglePlayBadge';
 import { OperatorLine } from '@/components/ui/OperatorLine';
@@ -53,7 +54,12 @@ function GoalGrid() {
 /** The two phones, rendered in 3D (Blender) with the real dashboard on the
  *  front one. The source scene is scripts/landing-phones/phones.py. */
 function HeroPhones() {
-  return <img src="/landing/phones.webp?v=3" srcSet="/landing/phones-760.webp 760w, /landing/phones-1200.webp 1200w, /landing/phones.webp?v=3 2408w" sizes="(min-width: 1024px) 37vw, (min-width: 600px) 380px, 86vw" alt="" aria-hidden className="wx-phones3d" width={1806} height={2007} fetchPriority="high" />;
+  return (
+    <picture>
+      <source media="(min-width: 1024px)" srcSet={NOTHING} />
+      <img src="/landing/phones.webp?v=3" srcSet="/landing/phones-760.webp 760w, /landing/phones-1200.webp 1200w, /landing/phones.webp?v=3 2408w" sizes="(min-width: 600px) 380px, 86vw" alt="" aria-hidden className="wx-phones3d" width={1806} height={2007} fetchPriority="high" />
+    </picture>
+  );
 }
 
 const same = (x: string) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -79,32 +85,13 @@ export function WxHero({ ctaLabel, ctaNote, disclosure, priceLine, onDemo, facts
     <section id="top" className="wx-hero">
       <div className="wx-hero-bg" aria-hidden>
         <picture>
-          {/* Phones use the CSS gym background instead, so they skip this file. */}
-          <source media="(max-width: 599px)" srcSet="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
+          {/* Only tablets show this one: phones and computers have CSS backgrounds. */}
+          <source media="(max-width: 599px), (min-width: 1024px)" srcSet={NOTHING} />
           <img src="/landing/hero-glow.webp" alt="" fetchPriority="high" />
         </picture>
       </div>
 
-      {/* Desktop: the plan, the goal picker, the button. */}
-      <div className="wx-hero-desk wx-enter">
-        <p className="wx-eyebrow">Your personal training plan</p>
-        <h1 className="wx-h1"><span>Your plan.</span><span className="wx-o">Built in 2 minutes.</span></h1>
-        <p className="wx-hero-sub">Answer a few questions. Get a full training program, a calorie target and a coach that adjusts every week. No experience needed.</p>
-        <span className="wx-rule" aria-hidden />
-        <p className="wx-q">What&apos;s your goal?</p>
-        <GoalGrid />
-        <ul className="wx-trust">
-          <li><Check aria-hidden /> {ctaNote === 'No credit card required' ? '7 days free' : 'Free trial'}</li>
-          {ctaNote === 'No credit card required' && <li><Check aria-hidden /> No card</li>}
-          <li><Check aria-hidden /> Cancel anytime</li>
-        </ul>
-        {/* The demo button was only on the phone layouts; desktop visitors had no way to open the film. */}
-        <div className="wx-desk-ctas">
-          <Link href="/onboarding" className="wx-cta">{ctaLabel} <ArrowRight aria-hidden /></Link>
-          {demo}
-        </div>
-        {(disclosure || priceLine) && <p className="wx-fine">{disclosure || priceLine}</p>}
-      </div>
+      <DeskHero ctaLabel={ctaLabel} demo={demo} terms={disclosure || priceLine || ctaNote} />
 
       {/* Phone: the headline and two buttons, the app beside them. */}
       <div className="wx-hero-mob wx-enter">
@@ -253,7 +240,7 @@ export function WxSteps() {
     <section className="wx-steps">
       <div className="wx-steps-head">
         <p className="wx-eyebrow">How it works</p>
-        <h2 className="wx-h3">Three steps.<br />Then you just train.</h2>
+        <h2 className="wx-h3">Three steps.<br /><span className="wx-steps-o">Then you just train.</span></h2>
       </div>
       <ol>
         {STEPS.map((s, i) => (
@@ -394,7 +381,10 @@ export function WxTrial({ trialDays, ctaLabel, note, noCard = false }: { trialDa
 export function WxFinal({ ctaLabel, note }: { ctaLabel: string; note: string }) {
   return (
     <section className="wx-final">
-      <img src="/home/mountain.webp" alt="" aria-hidden className="wx-final-bg" loading="lazy" decoding="async" />
+      <picture>
+        <source media="(min-width: 1024px)" srcSet="/brand/embers.webp" />
+        <img src="/home/mountain.webp" alt="" aria-hidden className="wx-final-bg" loading="lazy" decoding="async" />
+      </picture>
       <Reveal className="wx-final-in">
         <h2 className="wx-h2 wx-final-title">Your <span className="wx-o">next level</span> starts now.</h2>
         <p>Stop waiting for the perfect moment. Build your strength, discipline and confidence.</p>
@@ -410,7 +400,10 @@ export function WxFooter({ appName, playUrl, iosUrl }: { appName: string; playUr
     <nav aria-label={title}>
       <h3>{title}</h3>
       {links.map(([label, href]) => href.startsWith('#')
-        ? <a key={label} href={href}>{label}</a>
+        ? <a key={label} href={href} onClick={(e) => {
+            // On a computer the app screens live in the hero, so their section is hidden.
+            if (document.querySelector<HTMLElement>(href)?.offsetParent === null) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+          }}>{label}</a>
         : <Link key={label} href={href}>{label}</Link>)}
     </nav>
   );

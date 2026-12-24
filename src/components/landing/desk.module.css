@@ -1,0 +1,25 @@
+.hero { display: none; }
+@media (min-width: 1024px) {
+  .hero { display: block; position: relative; z-index: 2; padding: calc(80px + 3.6vw) 0 2vw; text-align: center; overflow: hidden;
+    background: linear-gradient(180deg, transparent 86%, #080808 99.5%), radial-gradient(76% 56% at 50% 74%, rgba(214, 108, 10, .95), rgba(92, 42, 5, .8) 50%, transparent 82%); }
+  .hero .head { font-size: clamp(56px, 6.7vw, 124px); line-height: .96; }
+  .act { display: flex; justify-content: center; gap: 16px; margin-top: 30px; }
+  .act > * { height: clamp(56px, 4.4vw, 74px) !important; padding: 0 clamp(28px, 2.6vw, 48px) !important; font-size: clamp(15px, 1.15vw, 20px) !important; white-space: nowrap; }
+  .terms { margin: 16px auto 0; font-size: clamp(14px, 1.02vw, 17px); color: #cfc6ba; }
+
+  /* --d is the seat: 0 in front, minus to the left, plus to the right. */
+  .line { --w: clamp(220px, 21.4vw, 390px); position: relative; height: calc(var(--w) * 2.12); margin-top: 3vw; }
+  .phone { position: absolute; top: 0; left: calc(50% - var(--w) / 2); width: var(--w); padding: 0; border: calc(var(--w) * .028) solid #17161a; outline: 1px solid #57525a;
+    border-radius: calc(var(--w) * .145); overflow: hidden; background: #000; cursor: pointer; box-shadow: 0 50px 100px rgba(0, 0, 0, .8), 0 0 90px rgba(255, 138, 20, .16);
+    transform: translateX(calc(var(--d) * (93% - var(--a) * 1.5%))) translateY(calc(var(--a) * var(--a) * 2.4%)) rotate(calc(var(--d) * 4deg)) scale(calc(1 - var(--a) * .13));
+    filter: brightness(calc(1 - var(--a) * .2)); transition: transform .55s cubic-bezier(.2, .8, .2, 1), filter .4s; }
+  .phone:hover { filter: brightness(1); }
+  .phone img { display: block; width: 100%; height: auto; aspect-ratio: 560 / 1120; object-fit: cover; object-position: top; }
+
+  .tabs { position: relative; z-index: 10; display: flex; justify-content: center; gap: 8px; }
+  .tabs button { height: 50px; padding: 0 26px; border-radius: 99px; font-size: 16px; font-weight: 700; color: #fff; background: rgba(0, 0, 0, .66); border: 1px solid rgba(255, 255, 255, .2); transition: border-color .2s; }
+  .tabs button:hover { border-color: var(--wx-o1); }
+  .tabs [aria-pressed='true'] { background: var(--wx-o1); border-color: var(--wx-o1); color: var(--accent-ink); }
+  .tabs button:focus-visible { outline: 2px solid var(--wx-o1); outline-offset: 3px; }
+}
+@media (prefers-reduced-motion: reduce) { .phone { transition: none; } }

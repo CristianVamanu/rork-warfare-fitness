@@ -2216,10 +2216,6 @@ html.light .hc-root .hc-streak .bg-white\/10 { background-color: rgba(0,0,0,0.08
 /* The 3D-rendered hero phones */
 .wx-phones3d { position: absolute; z-index: 1; pointer-events: none; height: auto; max-width: none; filter: drop-shadow(0 0 22px rgba(255,130,0,.45)) drop-shadow(0 18px 24px rgba(0,0,0,.6)); left: calc(var(--u, 1px) * 200); top: calc(var(--u, 1px) * 138); width: calc(var(--u, 1px) * 186); }
 @media (min-width: 600px) and (max-width: 1023px) { .wx-phones3d { left: auto; right: 12px; top: 300px; width: 380px; } }
-@media (min-width: 1024px) {
-  .wx-phones3d { left: 53vw; top: calc(80px + 1vw); width: 41vw; }
-  .wx-hero-bg::before { content: ''; position: absolute; z-index: 1; left: 48.5vw; width: 49vw; top: calc(80px + 38.5vw); height: 10vw; border-radius: 50%; border: 3px solid var(--wx-o1); box-shadow: 0 0 34px var(--wx-o1), inset 0 0 60px color-mix(in srgb, var(--wx-o1) 40%, transparent); opacity: .8; }
-}
 @media (max-width: 599px) { .wx-phones3d { left: calc(var(--u) * 190); top: calc(var(--u) * 134); width: calc(var(--u) * 208); } }
 /* Phone hero: positions measured from the reference (in 390-wide units). */
 @media (max-width: 599px) {
@@ -3637,3 +3633,42 @@ html.light .pf2-bar { background: rgba(0,0,0,.1); }
 .wf-quiet-video::-webkit-media-controls-start-playback-button,
 .wf-quiet-video::-webkit-media-controls-overlay-play-button,
 .wf-quiet-video::-webkit-media-controls { display: none !important; -webkit-appearance: none; opacity: 0 !important; }
+
+/* ── Homepage on a computer (1024px up). Phones and tablets are untouched. ── */
+@media (min-width: 1024px) {
+  [data-landing-body] .wx-hero { padding: 0; min-height: 0; }
+  [data-landing-body] .wx-hero .wx-hero-bg, [data-landing-body] .wx-phones3d,
+  [data-landing-body] .wx-strip, [data-landing-body] .wx-cards, [data-landing-body] .wx-centre,
+  [data-landing-body] .wx-ripz-feat2 { display: none; }
+  [data-landing-body] .wx-facts { background: none; padding: 2.6vw 4.9vw 1vw; }
+  [data-landing-body] .wx-facts::before { content: none; }
+
+  [data-landing-body] .wx-ripz { max-width: none; padding: 3vw 4.9vw; background: radial-gradient(48% 50% at 74% 50%, rgba(140, 68, 6, .85), transparent); }
+  [data-landing-body] .wx-ripz-in { max-width: 1500px; margin: 0 auto; padding: 0; border: 0; background: none; box-shadow: none !important; grid-template-columns: 1fr 1fr; overflow: visible; }
+  [data-landing-body] .wx-ripz-in::before, [data-landing-body] .wx-ripz-in::after { content: none; }
+  [data-landing-body] .wx-ripz .wx-h3 { font-size: clamp(56px, 5.6vw, 104px); line-height: .96; }
+  [data-landing-body] .wx-ripz-sub { font-size: clamp(17px, 1.35vw, 24px); max-width: min(540px, 100%); margin-top: 22px; }
+  [data-landing-body] .wx-ripz-btn { height: 64px; margin-top: 30px; }
+  [data-landing-body] .wx-ripz-art { width: 100%; max-width: clamp(420px, 41vw, 700px); margin: 0 auto; }
+
+  [data-landing-body] .wx-steps { display: block; border: 0; background: none; padding: 5vw 4.9vw 7vw; }
+  [data-landing-body] .wx-steps-head { text-align: center; }
+  [data-landing-body] .wx-steps-head .wx-eyebrow { display: none; }
+  [data-landing-body] .wx-steps .wx-h3 { font-size: clamp(42px, 4.1vw, 76px); line-height: 1; }
+  .wx-steps-o { color: var(--wx-o1); }
+  [data-landing-body] .wx-steps ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; max-width: 1320px; margin: 60px auto 0; }
+  [data-landing-body] .wx-steps li { display: block; padding: 0 40px 0 0; border: 0; border-radius: 0; background: none; }
+  [data-landing-body] .wx-steps li::before { content: ''; position: absolute; top: 23px; left: 48px; right: 0; height: 2px; background: linear-gradient(90deg, var(--wx-o1), rgb(var(--accent-light-rgb) / .2)); }
+  [data-landing-body] .wx-steps li:last-child::before { content: none; }
+  [data-landing-body] .wx-num { width: 48px; height: 48px; font-size: 18px; }
+  [data-landing-body] .wx-step-arrow { display: none; }
+  [data-landing-body] .wx-steps li > span:last-of-type { display: block; margin-top: 22px; }
+  [data-landing-body] .wx-steps li b { font-size: clamp(18px, 1.5vw, 26px); line-height: 1.15; }
+  [data-landing-body] .wx-steps li small { font-size: clamp(16px, 1.15vw, 20px); line-height: 1.5; margin-top: 8px; display: block; }
+
+  [data-landing-body] .wx-final { border-top: 0; padding: 10vw 4.9vw 9vw; }
+  [data-landing-body] .wx-final-title { font-size: clamp(44px, 4.6vw, 88px); }
+  [data-landing-body] .wx-final-bg { object-position: center bottom; filter: none; }
+  [data-landing-body] .wx-final::before { background: radial-gradient(46% 60% at 50% 50%, rgba(8, 8, 8, .72), rgba(8, 8, 8, .15)), linear-gradient(180deg, #080808 2%, rgba(8, 8, 8, .1) 45%, rgba(8, 8, 8, .1) 70%, #080808 100%); }
+  [data-landing-body] .wx-final small { font-size: 15px; text-shadow: 0 1px 10px #000; }
+}

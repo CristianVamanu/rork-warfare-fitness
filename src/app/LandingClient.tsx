@@ -83,7 +83,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "What if it's not for me?",
-    a: "Start with the free trial — no card required, so there's nothing to refund if it's not a fit. Once you're a paying member, cancel anytime from your account and you won't be billed again; you keep access through the end of the period you already paid for.",
+    a: "Start with the trial and cancel before it ends, and your membership never starts. Once you're a paying member, cancel anytime from your account and you won't be billed again; you keep access through the end of the period you already paid for.",
   },
 ];
 
