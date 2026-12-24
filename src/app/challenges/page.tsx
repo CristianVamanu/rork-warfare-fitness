@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { getPublicBranding } from '@/lib/publicBranding';
 import { SlashNav, Arrow } from '@/components/public/SlashNav';
 import s from '@/components/public/slash.module.css';
-import { PACK_COLORS } from '@/lib/challengePack';
+import { ChallengeCard } from '@/components/public/ChallengeCard';
 import { PublicFooter } from '@/components/public/PublicFooter';
-import { loadPublicChallenges, type PublicChallenge } from '@/lib/challengesPublic';
+import { loadPublicChallenges } from '@/lib/challengesPublic';
 
 export const metadata: Metadata = {
   title: 'Challenges — Warfare Fitness',
@@ -56,35 +56,12 @@ export default async function ChallengesIndex() {
               </div>
             )}
             {/* On a computer the lead challenge is the big pack above, so it is left out of the grid. */}
-            {live.length > 0 && <ul className={s.cards}>{[lead, ...live.filter((c) => c !== lead)].map((c) => <Card key={c.id} c={c} lead={c === lead && live.length > 1} />)}</ul>}
-            {closed.length > 0 && <section className={s.done}><h2 className={s.h3}>Done and dusted</h2><ul className={s.cards}>{closed.map((c) => <Card key={c.id} c={c} />)}</ul></section>}
+            {live.length > 0 && <ul className={s.cards}>{[lead, ...live.filter((c) => c !== lead)].map((c) => <ChallengeCard key={c.id} c={c} lead={c === lead && live.length > 1} />)}</ul>}
+            {closed.length > 0 && <section className={s.done}><h2 className={s.h3}>Done and dusted</h2><ul className={s.cards}>{closed.map((c) => <ChallengeCard key={c.id} c={c} />)}</ul></section>}
           </main>
         </div>
       </div>
       <PublicFooter appName={brand.appName} flush />
     </div>
-  );
-}
-
-function Card({ c, lead }: { c: PublicChallenge; lead?: boolean }) {
-  const cover = c.cover ? (c.cover.type === 'video' ? c.cover.posterURL : c.cover.url) : null;
-  const left = c.status === 'live' && c.endsAt ? Math.ceil((new Date(c.endsAt).getTime() - Date.now()) / 86400000) : -1;
-  return (
-    <li className={lead ? s.lead : undefined}>
-      <Link href={`/challenges/${c.id}`} className={s.card} style={{ '--c': PACK_COLORS[c.print.color][1] } as React.CSSProperties}>
-        <span className={s.art}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {cover ? <img data-cover src={cover} alt="" loading="lazy" /> : <PrintedPack print={c.print} w={190} sheen={false} />}
-        </span>
-        <h2 className={s.h3}>{c.title}</h2>
-        <p>{c.brief}</p>
-        <span className={s.meta}>
-          {c.days ? <b>{c.days} days</b> : c.category && <b>{c.category}</b>}
-          {left >= 0 && <span>{left === 0 ? 'Ends today' : `${left} days left`}</span>}
-          {c.entryCount > 0 && <span>{c.entryCount} entered</span>}
-          {c.verifiedCount > 0 && <span>{c.verifiedCount} finished</span>}
-        </span>
-      </Link>
-    </li>
   );
 }

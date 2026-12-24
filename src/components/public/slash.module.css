@@ -86,6 +86,20 @@
 .done { padding: 26px 0; } .done > .h3 { font-size: 26px; margin-bottom: 14px; } .done .card { background: #0b0b0d; }
 .none { padding: 34px 22px; border-radius: 22px; border: 1.5px solid #ffffff59; background: #0b0b0d; } .none .h3 { font-size: 26px; } .none .cta { margin-top: 18px; }
 
+/* One challenge */
+.one { padding: 18px 0 14px; }
+.one section { padding-top: 34px; } .one section > .h3 { font-size: 26px; margin-bottom: 14px; }
+.one .h1 { font-size: min(44px, 11.2vw); white-space: normal; overflow-wrap: anywhere; } .one .h1 span, .one .h1 b { width: auto; }
+.one .h1.long { font-size: 28px; }
+.one .h1.short { font-size: min(60px, 15vw); } .one .h1.short > * { display: inline-block; padding-right: .06em; }
+.pic { width: max-content; margin: 20px auto 22px; filter: drop-shadow(0 18px 20px #0009); }
+.pic > div { zoom: .56; rotate: 4deg; }
+.pic > img, .pic > video { width: min(230px, 62vw); aspect-ratio: 4 / 5; object-fit: cover; border-radius: 20px; }
+.say { padding: 20px; border-radius: 22px; border: 1.5px solid #ffffff40; background: #0b0b0d; }
+.say .friend { margin: 0 0 14px; } .say .sub { margin: 0 0 10px; } .say .cta { width: 100%; margin-top: 18px; }
+.login2 { margin-top: 4px; text-align: center; font-size: 15px; } .login2 a { display: inline-block; padding: 8px 4px; color: #ffa31a; font-weight: 600; } .login2 a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.fine { margin-top: 8px; font-size: 14px; color: #c9c5be; }
+
 @media (min-width: 640px) { .cards { grid-template-columns: 1fr 1fr; } .ripz { max-width: 520px; } }
 @media (min-width: 640px) and (max-width: 1023px) { .page .ripz { margin-inline: auto; } }
 @media (min-width: 1024px) {
@@ -114,6 +128,13 @@
   .trio { display: block; position: absolute; right: 0; top: 0; bottom: 0; width: 46%; }
   .trio a { position: absolute; left: 50%; top: 50%; width: 250px; margin-left: -125px; transform: translate(calc(var(--d) * 190px * var(--k)), calc(-50% + 14px)) scale(calc(var(--k) * var(--s))) rotate(calc(var(--d) * 9deg)); filter: drop-shadow(0 18px 20px #0009); transition: transform .25s; }
   .trio { --k: .8; } .trio a:hover { transform: translate(calc(var(--d) * 190px * var(--k)), calc(-50% + 4px)) scale(calc(var(--k) * var(--s) * 1.03)) rotate(calc(var(--d) * 8deg)); }
+  .one { padding-top: 14px; } .one .back { margin: 0; }
+  .duo { display: grid; grid-template: 'top pic' auto 'say pic' auto / minmax(0, 42%) minmax(0, 1fr); align-content: center; column-gap: 40px; min-height: clamp(470px, calc(100svh - 330px), 620px); padding: 18px 0; }
+  .top { grid-area: top; align-self: end; } .pic { grid-area: pic; margin: 0; place-self: center; translate: 14% 0; } .say { grid-area: say; padding: 0; border: 0; background: none; }
+  .one .h1 { font-size: clamp(50px, 4.8vw, 68px); } .one .h1.long { font-size: 38px; } .one .h1.short { font-size: clamp(72px, 7vw, 100px); } .say { max-width: min(440px, 88%); }
+  .pic > div { zoom: 1; } .pic > img, .pic > video { width: 360px; }
+  .say .sub { margin: 16px 0 12px; } .say .friend { margin-top: 16px; } .say .cta { width: auto; min-width: 300px; margin-top: 24px; } .login2 { text-align: left; } .say .meta { font-size: 17px; } .say .meta b { font-size: 24px; }
+  .one section { padding-top: 10px; } .one .cards { padding-bottom: 24px; }
   .cards { grid-template-columns: repeat(3, 1fr); gap: 18px; padding-bottom: 40px; }
   .card { min-height: 226px; height: 100%; padding: 24px 168px 20px 22px; display: flex; flex-direction: column; justify-content: flex-end; }
   .card .h3 { font-size: 27px; } .card p { font-size: 16px; } .art { width: 128px; --z: .6737; right: 20px; }

@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { Flame, ArrowRight } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
+import { Arrow } from '@/components/public/SlashNav';
+import s from '@/components/public/slash.module.css';
 
 /**
  * The one button on the public challenge page. Where it goes depends on
@@ -17,24 +18,13 @@ export function ChallengeJoinCTA({ challengeId, live, refCode }: { challengeId: 
   const joinHref = `/onboarding?next=${encodeURIComponent(inApp)}${refCode ? `&ref=${encodeURIComponent(refCode)}` : ''}`;
   const loginHref = `/login?next=${encodeURIComponent(inApp)}`;
 
-  const cls = 'w-full inline-flex items-center justify-center gap-2 rounded-2xl px-6 py-4 text-base font-bold transition-all';
-  if (loading) return <div className={`${cls} bg-white/10 text-white/40`}>…</div>;
+  if (loading) return <div className={`${s.cta} opacity-60`}>…</div>;
 
-  if (user) {
-    return (
-      <Link href={inApp} className={`${cls} bg-accent text-black shadow-glow-sm`}>
-        {live ? <><Flame className="w-5 h-5" /> Open the challenge</> : <>See the board <ArrowRight className="w-5 h-5" /></>}
-      </Link>
-    );
-  }
+  if (user) return <Link href={inApp} className={s.cta}>{live ? 'Open the challenge' : 'See the board'} <Arrow /></Link>;
   return (
-    <div className="space-y-2">
-      <Link href={joinHref} className={`${cls} bg-accent text-black shadow-glow-sm`}>
-        <Flame className="w-5 h-5" /> {live ? 'Join and enter the challenge' : 'Join Warfare Fitness'}
-      </Link>
-      <p className="text-center text-xs text-white/50">
-        Already a member? <Link href={loginHref} className="text-accent font-semibold hover:underline">Log in</Link>
-      </p>
-    </div>
+    <>
+      <Link href={joinHref} className={s.cta}>{live ? 'Join and enter the challenge' : 'Join Warfare Fitness'} <Arrow /></Link>
+      <p className={s.login2}>Already a member? <Link href={loginHref}>Log in</Link></p>
+    </>
   );
 }
