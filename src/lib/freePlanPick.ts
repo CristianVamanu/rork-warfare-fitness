@@ -102,3 +102,13 @@ export function ringOffset(i: number, pos: number, n: number, wraps: boolean): n
   const d = i - pos;
   return wraps ? ((((d + n / 2) % n) + n) % n) - n / 2 : d;
 }
+
+/** The light behind a program's page or card, by kind of program. First match wins. */
+const LIGHT: [PickTag, string, string][] = [
+  ['women', '#d9489a', '#5a2bb0'], ['army', '#4f9a5a', '#1d4f6e'], ['muscle', '#e0342b', '#5b1a8a'],
+  ['fat', '#ff6a1f', '#8a1f5c'], ['home', '#ff9d2e', '#7a3010'], ['beginner', '#ffb02e', '#a03a12'],
+];
+export function programLight(tags: PickTag[]): [string, string] {
+  const l = LIGHT.find(([t]) => tags.includes(t));
+  return l ? [l[1], l[2]] : ['#7d5cff', '#b8401c'];
+}

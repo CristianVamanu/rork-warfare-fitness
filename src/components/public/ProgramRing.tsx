@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
-import { ringOffset, type PickCard, type PickTag } from '@/lib/freePlanPick';
+import { programLight, ringOffset, type PickCard } from '@/lib/freePlanPick';
 import s from './swipe.module.css';
 
 /**
@@ -14,15 +14,7 @@ import s from './swipe.module.css';
  * and a crawler finds every program.
  */
 
-/** The light behind the ring, by kind of program. First match wins. */
-const LIGHT: [PickTag, string, string][] = [
-  ['women', '#d9489a', '#5a2bb0'], ['army', '#4f9a5a', '#1d4f6e'], ['muscle', '#e0342b', '#5b1a8a'],
-  ['fat', '#ff6a1f', '#8a1f5c'], ['home', '#ff9d2e', '#7a3010'], ['beginner', '#ffb02e', '#a03a12'],
-];
-export const lightOf = (c: PickCard): [string, string] => {
-  const l = LIGHT.find(([t]) => c.tags.includes(t));
-  return l ? [l[1], l[2]] : ['#7d5cff', '#b8401c'];
-};
+export const lightOf = (c: PickCard) => programLight(c.tags);
 const wrapsAt = (n: number) => n > 6;
 const startAt = (n: number) => (wrapsAt(n) ? 0 : Math.floor((n - 1) / 2));
 

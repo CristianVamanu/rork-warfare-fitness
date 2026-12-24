@@ -1,0 +1,120 @@
+/* A program page you fly through (ProgramFly.tsx). The track is as tall as the flight; the stage stays on screen while it scrolls. */
+.track { --step: 360px; --bar: 0px; --gold: linear-gradient(180deg, #ffd789, #ffb338 45%, #e8790c);
+  position: relative; height: calc(var(--n) * var(--step) + 100vh); height: calc(var(--n) * var(--step) + 100lvh); background: #060507; color: #fff; font-weight: 500; line-height: 1.45; }
+:global(body:has([data-cookie-bar])) .track { --bar: 58px; }
+.track button { -webkit-tap-highlight-color: transparent; }
+.track :focus-visible { outline: 2px solid #ffd789; outline-offset: 3px; }
+.stop { position: absolute; left: 0; width: 1px; height: 1px; scroll-snap-align: start; scroll-snap-stop: always; }
+/* The footer is the last stop. */
+.track + footer { scroll-snap-align: end; }
+.stage { position: sticky; top: 0; height: 100vh; height: 100dvh; padding-bottom: var(--bar); overflow: hidden; overflow: clip; display: flex; flex-direction: column; isolation: isolate; }
+.sparks { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
+.nav { position: relative; z-index: 70; flex: none; height: 66px; }
+/* The phone menu opens over the gates and scrolls inside itself. */
+.nav:has(nav > div + div) { height: auto; position: absolute; inset: 0 0 auto; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; background: #0b0906; }
+
+/* The gates stand in the space between the menu and the button, whatever its size. */
+.sky { position: relative; z-index: 1; flex: 1; min-height: 0; perspective: 760px; container: sky / size; }
+.gate { position: absolute; inset: 0; margin: auto; width: min(90vw, 560px); height: min(100% - 8px, 640px); display: flex; padding: 18px clamp(16px, 5vw, 40px); border-radius: 34px; will-change: transform, opacity; text-align: center; font-size: 19px;
+  border: 3px solid #ffcf87; box-shadow: 0 0 26px 3px var(--c), 0 0 90px 6px color-mix(in srgb, var(--c) 70%, transparent), inset 0 0 40px color-mix(in srgb, var(--c) 60%, transparent); }
+.gate::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 31px; background: #090509; opacity: var(--bg, .9); }
+.in { width: 100%; max-height: 100%; margin: auto; overflow-y: auto; scrollbar-width: none; opacity: var(--in, 1); transition: opacity .25s; }
+.in::-webkit-scrollbar { display: none; }
+.in p { max-width: 34em; margin: 0 auto; text-wrap: pretty; color: #f0ebe4; }
+.in p + p { margin-top: 10px; }
+
+/* The landing page's bullet, in place of a scroll bar. */
+.rail { position: absolute; right: 4px; top: 30px; bottom: 30px; width: 12px; pointer-events: none; opacity: 0; transition: opacity .25s; container-type: size; }
+.more { opacity: var(--in, 1); }
+.rail i { position: absolute; left: 5px; top: 0; width: 2px; height: 100%; background: linear-gradient(transparent, #ffb338); transform-origin: top; transform: scaleY(var(--p, 0)); }
+.rail span { position: absolute; left: 0; top: 0; transform: translateY(calc((100cqh - 30px) * var(--p, 0))); filter: drop-shadow(0 0 6px #ffaa3ce6); }
+.in .when { font-size: 18px; font-weight: 700; line-height: 1.3; color: #ffc55c; margin: 0 auto 6px; text-wrap: balance; }
+.head { font-family: 'Kanit', 'Barlow Condensed', sans-serif; font-style: italic; font-weight: 800; text-transform: uppercase; letter-spacing: -.01em; line-height: 1; font-size: clamp(32px, 10.4vw, 58px); margin: 0 0 16px; padding: 0 .06em; text-wrap: balance; overflow-wrap: break-word; }
+.gate { --big: clamp(36px, 12vw, 76px); }
+.head.big { font-size: var(--big); }
+/* A long name shrinks to stay on one line; --len is its length in letters. */
+.head.you { font-size: min(var(--big), calc(76cqw / (var(--len) + 4) / .6)); }
+.you .gold { font-size: var(--big); }
+.gold { display: block; color: #ffbe4d; }
+/* The first gate: the crest gives up height so the words and buttons fit. */
+.first { display: flex; flex-direction: column; align-items: center; }
+.first > * { flex: none; }
+.first .crest { flex: 0 1 auto; min-height: 36px; }
+.crest { display: block; width: auto; height: clamp(60px, 21cqh, 190px); max-width: 60%; margin: 0 auto 8px; object-fit: contain; mix-blend-mode: screen; }
+.name { font: inherit; text-transform: inherit; color: #fff; display: inline-flex; align-items: center; gap: .18em; }
+.name svg { width: .38em; height: .38em; color: #ffc55c; }
+.head input { width: 7em; max-width: 100%; font: inherit; text-transform: uppercase; text-align: center; color: #fff; background: #ffffff1c; border: 2px solid #ffc55c; border-radius: 14px; }
+.head input::placeholder { color: #ffffff80; }
+.in .facts { font-size: 17px; margin-top: 10px; color: #ffd48a; font-weight: 700; }
+.facts span { white-space: nowrap; }
+.in .ref { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; margin-bottom: 10px; }
+.ref svg { width: 17px; height: 17px; flex: none; color: #ffb338; }
+.sex { display: inline-flex; gap: 4px; margin: 14px 4px 4px; padding: 4px; border-radius: 99px; border: 1.5px solid #ffffff40; background: #0006; }
+.sex button { height: 44px; min-width: 96px; padding: 0 18px; border-radius: 99px; font-weight: 700; font-size: 16px; }
+.sex .on { background: var(--gold); color: #1a0e00; }
+
+.kit { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 16px; }
+.kit li { padding: 9px 16px; border-radius: 99px; border: 1.5px solid #ffc55c80; background: #ffb3381a; font-weight: 600; }
+.checks { display: inline-grid; gap: 13px; text-align: left; margin: 0; }
+.checks li { text-wrap: pretty; display: flex; gap: 11px; }
+.checks svg { width: 22px; height: 22px; flex: none; margin-top: 1px; color: #ffb938; stroke-width: 3; }
+.count { display: flex; justify-content: center; gap: 34px; margin: 4px 0 14px; }
+.count div { display: flex; flex-direction: column-reverse; font-size: 15px; color: #dcd4ca; }
+.count dd { margin: 0; font: italic 800 clamp(48px, 15vw, 76px)/1 'Kanit', sans-serif; color: #ffc55c; }
+.days { display: flex; align-items: center; justify-content: center; gap: 7px; margin-bottom: 14px; font-size: 15px; color: #dcd4ca; }
+.days i { width: 15px; height: 15px; border-radius: 50%; border: 1.5px solid #ffffff66; }
+.days .on { background: var(--gold); border-color: #ffc55c; box-shadow: 0 0 9px #ff9a2e; }
+.days span { margin-left: 7px; }
+.in .gain { margin-top: 10px; color: #ffd48a; font-weight: 700; }
+.brief { margin-top: 12px; }
+.brief summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; list-style: none; text-decoration: underline; text-decoration-color: #ffb338; text-underline-offset: 4px; }
+.brief p { white-space: pre-line; text-align: left; }
+.faq { text-align: left; max-width: 620px; margin: 0 auto; }
+.faq details + details { border-top: 1px solid #ffffff26; }
+.faq summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 2px; cursor: pointer; list-style: none; font-weight: 700; line-height: 1.25; }
+.brief summary::-webkit-details-marker, .faq summary::-webkit-details-marker { display: none; }
+.faq summary svg { width: 20px; height: 20px; flex: none; color: #ffb338; transition: transform .2s; }
+.faq [open] summary svg { transform: rotate(180deg); }
+.faq p { max-width: none; padding: 0 2px 14px; font-size: 16px; }
+
+.foot { position: relative; z-index: 60; flex: none; display: flex; flex-direction: column; align-items: center; padding: 10px 20px max(12px, env(safe-area-inset-bottom)); text-align: center; }
+.steps { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 440px; margin-bottom: 10px; }
+.steps button { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 50%; border: 1.5px solid #ffffff59; background: #0006; transition: border-color .2s, color .2s; }
+.steps button:disabled { opacity: .35; }
+.bar { flex: 1; display: flex; gap: 4px; }
+.bar i { flex: 1; height: 7px; border-radius: 9px; background: #ffffff40; }
+.bar .on { background: var(--gold); box-shadow: 0 0 14px #ff9a2e; }
+.foot a { display: grid; place-items: center; }
+.note { font-size: 13.5px; line-height: 1.4; color: #d9d2c9; margin: 10px 0 0; text-wrap: balance; }
+
+@media (min-width: 900px) {
+  .gate { width: min(72vw, 940px); height: min(100% - 16px, 660px); padding: 26px 56px; font-size: 23px; }
+  .in .when, .in .facts { font-size: 21px; }
+  .head { font-size: 68px; } .gate { --big: 84px; }
+  .checks { gap: 18px; } .checks svg { width: 27px; height: 27px; } .count { gap: 64px; } .count div, .days { font-size: 18px; }
+  .days i { width: 19px; height: 19px; } .faq summary { min-height: 56px; } .faq p { font-size: 19px; } .note { font-size: 15px; }
+}
+/* Less height: a phone with the cookie bar up, a small laptop. */
+@container sky (max-height: 600px) {
+  .gate { font-size: 17px; }
+  .in .when, .in .facts { font-size: 16px; }
+  .head { font-size: clamp(29px, 9vw, 50px); margin-bottom: 10px; } .gate { --big: clamp(33px, 10.6vw, 62px); }
+  .crest { height: 19cqh; margin-bottom: 4px; }
+  .count { margin: 0 0 10px; } .count dd { font-size: 46px; } .days { margin-bottom: 10px; }
+  .checks { gap: 11px; } .sex { margin-top: 10px; } .in .facts { margin-top: 6px; }
+  .faq summary { min-height: 46px; }
+}
+/* Small phones. */
+@container sky (max-height: 470px) {
+  .gate { padding: 12px clamp(14px, 4vw, 40px); font-size: 15.5px; line-height: 1.36; border-radius: 28px; }
+  .gate::before { border-radius: 25px; }
+  .in .when, .in .facts { font-size: 14.5px; } .in .when { margin-bottom: 2px; }
+  .head { font-size: clamp(24px, 7.2vw, 40px); margin-bottom: 6px; } .gate { --big: clamp(27px, 8.4vw, 48px); }
+  .crest { height: 15cqh; margin-bottom: 2px; }
+  .count { margin: 0 0 6px; } .count dd { font-size: 34px; } .days { margin-bottom: 6px; }
+  .in p + p, .in .gain, .in .facts { margin-top: 5px; } .checks { gap: 7px; } .sex { margin-top: 6px; }
+  .kit { margin-bottom: 10px; } .kit li { padding: 6px 12px; } .faq summary { min-height: 44px; padding: 4px 2px; }
+}
+@media (max-height: 740px) { .foot { padding-top: 6px; } .steps { margin-bottom: 6px; } .foot a { min-height: 52px; } .note { font-size: 13px; margin-top: 7px; } }
+@media (hover: hover) { .steps button:hover:not(:disabled) { border-color: #ffb338; color: #ffb338; } }
+@media (prefers-reduced-motion: reduce) { .in, .faq summary svg { transition: none; } }
