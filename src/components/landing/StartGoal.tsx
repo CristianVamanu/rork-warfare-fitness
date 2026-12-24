@@ -111,7 +111,7 @@ export function StartGoal({ note, programs }: { note: string; programs: number }
                 <input type="radio" name="goal" value={goal} checked={pick === i} onChange={() => choose(i)} />
                 <span className={s.face}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={`/landing/goals/${goal}.webp`} alt="" draggable={false} fetchPriority={i === START ? 'high' : 'auto'} />
+                  <img src={`/landing/goals/${goal}-2.webp`} alt="" draggable={false} fetchPriority={i === START ? 'high' : 'auto'} />
                   <span className={s.text}><Icon aria-hidden className={Icon === Dumbbell ? s.level : undefined} /><b>{label}</b><small>{sub}</small></span>
                 </span>
                 <span className={s.mark} aria-hidden><Check /></span>
