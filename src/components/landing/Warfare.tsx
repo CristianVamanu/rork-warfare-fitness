@@ -81,8 +81,7 @@ export function WxHero({ ctaLabel, ctaNote, disclosure, priceLine, onDemo, facts
         <picture>
           {/* Phones use the CSS gym background instead, so they skip this file. */}
           <source media="(max-width: 599px)" srcSet="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" />
-          <source media="(min-width: 1024px)" srcSet="/landing/hero-holo-desktop.webp?v=2" />
-          <img src="/landing/hero-holo-mobile.webp" alt="" fetchPriority="high" />
+          <img src="/landing/hero-glow.webp" alt="" fetchPriority="high" />
         </picture>
       </div>
 
