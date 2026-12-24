@@ -31,20 +31,17 @@
 .in .when { font-size: 18px; font-weight: 700; line-height: 1.3; color: #ffc55c; margin: 0 auto 6px; text-wrap: balance; }
 .head { font-family: 'Kanit', 'Barlow Condensed', sans-serif; font-style: italic; font-weight: 800; text-transform: uppercase; letter-spacing: -.01em; line-height: 1; font-size: clamp(32px, 10.4vw, 58px); margin: 0 0 16px; padding: 0 .06em; text-wrap: balance; overflow-wrap: break-word; }
 .gate { --big: clamp(36px, 12vw, 76px); }
+.in .head { max-width: none; color: #fff; margin-bottom: 12px; }
+.in .head:has(+ .lead) { margin-bottom: 4px; }
+.in .head + p { margin-top: 0; }
+.in .lead { margin: 0 auto 10px; font-weight: 700; }
 .head.big { font-size: var(--big); }
-/* A long name shrinks to stay on one line; --len is its length in letters. */
-.head.you { font-size: min(var(--big), calc(76cqw / (var(--len) + 4) / .6)); }
-.you .gold { font-size: var(--big); }
 .gold { display: block; color: #ffbe4d; }
 /* The first gate: the crest gives up height so the words and buttons fit. */
 .first { display: flex; flex-direction: column; align-items: center; }
 .first > * { flex: none; }
 .first .crest { flex: 0 1 auto; min-height: 36px; }
 .crest { display: block; width: auto; height: clamp(60px, 21cqh, 190px); max-width: 60%; margin: 0 auto 8px; object-fit: contain; mix-blend-mode: screen; }
-.name { font: inherit; text-transform: inherit; color: #fff; display: inline-flex; align-items: center; gap: .18em; }
-.name svg { width: .38em; height: .38em; color: #ffc55c; }
-.head input { width: 7em; max-width: 100%; font: inherit; text-transform: uppercase; text-align: center; color: #fff; background: #ffffff1c; border: 2px solid #ffc55c; border-radius: 14px; }
-.head input::placeholder { color: #ffffff80; }
 .in .facts { font-size: 17px; margin-top: 10px; color: #ffd48a; font-weight: 700; }
 .facts span { white-space: nowrap; }
 .in .ref { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; margin-bottom: 10px; }
@@ -68,7 +65,7 @@
 .in .gain { margin-top: 10px; color: #ffd48a; font-weight: 700; }
 .brief { margin-top: 12px; }
 .brief summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; list-style: none; text-decoration: underline; text-decoration-color: #ffb338; text-underline-offset: 4px; }
-.brief p { white-space: pre-line; text-align: left; }
+.brief p { white-space: pre-line; }
 .faq { text-align: left; max-width: 620px; margin: 0 auto; }
 .faq details + details { border-top: 1px solid #ffffff26; }
 .faq summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 8px 2px; cursor: pointer; list-style: none; font-weight: 700; line-height: 1.25; }

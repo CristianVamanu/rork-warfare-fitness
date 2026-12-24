@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Pencil, Users } from 'lucide-react';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Users } from 'lucide-react';
 import { trackEvent } from '@/lib/analytics';
 import { dateAfter, gateAt, type FlyStage, type ProgramFly as Fly } from '@/lib/programFly';
 import type { ProgramFaq } from '@/lib/programMarketing';
@@ -22,7 +22,6 @@ import s from './fly.module.css';
 
 /** Page scroll between two gates, in px. Also --step in fly.module.css. */
 const STEP = 360;
-const NAME_KEY = 'wf:fly-name';
 
 type Sex = 'male' | 'female';
 
@@ -89,19 +88,9 @@ export function ProgramFly(p: ProgramFlyProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [at, setAt] = useState(0);
   const [sex, setSex] = useState<Sex | null>(p.sex);
-  const [name, setName] = useState('');
-  const [editing, setEditing] = useState(false);
   const [start, setStart] = useState(() => { const [y, m, d] = p.today.split('-').map(Number); return new Date(y, m - 1, d); });
-  // The reader's own date and saved name exist only in their browser.
-  useEffect(() => {
-    setStart(new Date());
-    try { setName(sessionStorage.getItem(NAME_KEY) ?? ''); } catch { /* private mode */ }
-  }, []);
-  const saveName = (v: string) => {
-    const next = v.trim().slice(0, 12);
-    setName(next); setEditing(false);
-    try { sessionStorage.setItem(NAME_KEY, next); } catch { /* private mode */ }
-  };
+  // The reader's own date is known only in their browser.
+  useEffect(() => setStart(new Date()), []);
 
   const count = fly.stages.length + 6;
   const go = useCallback((to: number) => {
@@ -227,13 +216,10 @@ export function ProgramFly(p: ProgramFlyProps) {
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {p.crest && <img src={p.crest} alt="" className={s.crest} width={200} height={200} fetchPriority="high" />}
       <h1 className={s.when}>{p.name}</h1>
-      <div className={`${s.head} ${s.you}`} style={{ '--len': (name || 'You').length } as React.CSSProperties}>
-        {editing
-          ? <input autoFocus maxLength={12} autoComplete="off" aria-label="Your name" placeholder="Your name" defaultValue={name}
-              onBlur={(e) => saveName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
-          : <button type="button" className={s.name} onClick={() => setEditing(true)} aria-label={`${name || 'You'} by ${finish}. Put your name here`}>{name || 'You'} by<Pencil aria-hidden /></button>}
-        <span className={s.gold}>{finish}</span>
-      </div>
+      <p className={`${s.head} ${s.big}`}>
+        {fly.ongoing ? 'Start now,' : 'Finish by'}<span className={s.gold}>{fly.ongoing ? 'no end date' : finish}</span>
+      </p>
+      {!fly.ongoing && <p className={s.lead}>if you start today</p>}
       <p>{p.hook}</p>
       <p className={s.facts}>{p.facts.map((f, i) => <Fragment key={f}><span>{f}{i < p.facts.length - 1 && ','}</span>{' '}</Fragment>)}</p>
       {!p.sex && (
@@ -265,7 +251,7 @@ export function ProgramFly(p: ProgramFlyProps) {
     ...fly.stages.map(stage),
     <>
       <p className={s.when}>{finish}</p>
-      <h2 className={`${s.head} ${s.big}`}>{name || 'You'},<span className={s.gold}>{fly.totalSessions} sessions later</span></h2>
+      <h2 className={`${s.head} ${s.big}`}>You,<span className={s.gold}>{fly.totalSessions} sessions later</span></h2>
       <Checks items={fly.outcomes} />
       {fly.ongoing && <p className={s.gain}>Then it starts again, with your new weights.</p>}
     </>,
