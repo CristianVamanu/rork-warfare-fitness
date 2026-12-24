@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
-import { PrintedPack } from '@/components/challenges/PrintedPack';
 import Link from 'next/link';
 import { getPublicBranding } from '@/lib/publicBranding';
 import { SlashNav, Arrow } from '@/components/public/SlashNav';
 import s from '@/components/public/slash.module.css';
+import { ChallengeDeck } from '@/components/public/ChallengeDeck';
 import { ChallengeCard } from '@/components/public/ChallengeCard';
 import { PublicFooter } from '@/components/public/PublicFooter';
 import { loadPublicChallenges } from '@/lib/challengesPublic';
@@ -17,18 +17,15 @@ export const metadata: Metadata = {
 export const revalidate = 60;
 
 /**
- * The public shelf of challenges: every live one, then the closed ones as
- * the record of what people have already done. Each card opens the same
- * share page a member's link opens, and its button goes through onboarding.
+ * The public shelf of challenges: every live one in the fan, then the
+ * closed ones as the record of what people have already done.
  */
 export default async function ChallengesIndex() {
   const [items, brand] = await Promise.all([loadPublicChallenges(), getPublicBranding()]);
   const live = items.filter((c) => c.status === 'live');
   const closed = items.filter((c) => c.status !== 'live');
-  // The big pack: 75 Hard is the one people already know; without it, the newest.
-  const lead = live.find((c) => /75 hard/i.test(c.title)) ?? live[0];
-  const sides = live.filter((c) => c !== lead).sort((a, b) => (b.days ?? 0) - (a.days ?? 0));
-  const trio = lead ? [sides[1], lead, sides[0]] : [];
+  // 75 Hard in front: it is the one people already know.
+  live.sort((a, b) => Number(/75 hard/i.test(b.title)) - Number(/75 hard/i.test(a.title)));
 
   return (
     <div className="bg-black">
@@ -37,26 +34,19 @@ export default async function ChallengesIndex() {
         <div className={s.in}>
           <SlashNav here="/challenges" appName={brand.appName} />
           <main>
-            <header className={s.hero}>
-              <p className={s.eye}>Challenges</p>
-              <h1 className={s.h1}><span>Talk is free.</span> <b>Proof is earned.</b></h1>
-              <p className={s.sub}>Pick a challenge. Do the work. Post your proof. Results that need proof are checked by a human before they count.</p>
-              {lead && <Link href={`/challenges/${lead.id}`} className={s.cta}>See {lead.title} <Arrow /></Link>}
-              <div className={s.trio}>
-                {trio.map((c, i) => c && (
-                  <Link key={c.id} href={`/challenges/${c.id}`} aria-label={c.title} style={{ '--d': i - 1, '--s': i === 1 ? 1 : 0.82, zIndex: i === 1 ? 2 : 1 } as React.CSSProperties}><PrintedPack print={c.print} w={250} sheen={i === 1} /></Link>
-                ))}
-              </div>
-            </header>
-            {items.length === 0 && (
-              <div className={s.none}>
-                <h2 className={s.h3}>The next one is loading</h2>
-                <p className={s.sub}>Challenges go live inside the app first. Be in it when the next one drops.</p>
-                <Link href="/onboarding" className={s.cta}>Get in <Arrow /></Link>
-              </div>
+            {live.length > 0 ? <ChallengeDeck items={live} /> : (
+              <>
+                <header className={s.hero}>
+                  <p className={s.eye}>Challenges</p>
+                  <h1 className={s.h1}><span>Talk is free.</span> <b>Proof is earned.</b></h1>
+                </header>
+                <div className={s.none}>
+                  <h2 className={s.h3}>The next one is loading</h2>
+                  <p className={s.sub}>Challenges go live inside the app first. Be in it when the next one drops.</p>
+                  <Link href="/onboarding" className={s.cta}>Get in <Arrow /></Link>
+                </div>
+              </>
             )}
-            {/* On a computer the lead challenge is the big pack above, so it is left out of the grid. */}
-            {live.length > 0 && <ul className={s.cards}>{[lead, ...live.filter((c) => c !== lead)].map((c) => <ChallengeCard key={c.id} c={c} lead={c === lead && live.length > 1} />)}</ul>}
             {closed.length > 0 && <section className={s.done}><h2 className={s.h3}>Done and dusted</h2><ul className={s.cards}>{closed.map((c) => <ChallengeCard key={c.id} c={c} />)}</ul></section>}
           </main>
         </div>

@@ -17,10 +17,10 @@ export function ChallengeMeta({ c }: { c: PublicChallenge }) {
   );
 }
 
-export function ChallengeCard({ c, lead }: { c: PublicChallenge; lead?: boolean }) {
+export function ChallengeCard({ c }: { c: PublicChallenge }) {
   const cover = c.cover ? (c.cover.type === 'video' ? c.cover.posterURL : c.cover.url) : null;
   return (
-    <li className={lead ? s.lead : undefined}>
+    <li>
       <Link href={`/challenges/${c.id}`} className={s.card} style={{ '--c': PACK_COLORS[c.print.color][1] } as React.CSSProperties}>
         <span className={s.art}>
           {/* eslint-disable-next-line @next/next/no-img-element */}

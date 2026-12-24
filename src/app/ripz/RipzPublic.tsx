@@ -16,7 +16,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { funnelHit } from '@/lib/funnel';
 import { isValidReferralCode } from '@/lib/referral';
-import { rollChallenge, levelRange, tierOdds, RIPZ_LEVELS, RIPZ_MOVES, RIPZ_MAX, type RipzChallenge, type RipzPackDef } from '@/lib/ripz';
+import { rollChallenge, levelRange, tierOdds, RIPZ_LEVELS, RIPZ_MOVES, RIPZ_PACKS, RIPZ_MAX, type RipzChallenge, type RipzPackDef } from '@/lib/ripz';
 import { RipzPack } from '@/components/ripz/RipzPack';
 import { useRipzLevel } from '@/components/ripz/RipzLevelPicker';
 import { RipzAudio } from '@/components/ripz/ripzAudio';
@@ -24,7 +24,8 @@ import { RipzShare } from '@/components/ripz/RipzShare';
 import { RipzPlankTimer } from '@/components/ripz/RipzPlankTimer';
 import { SlashNav, Arrow } from '@/components/public/SlashNav';
 import s from '@/components/public/slash.module.css';
-import { RipzFan, useFan } from './RipzFan';
+import { useFan } from '@/components/public/useFan';
+import { RipzFan } from './RipzFan';
 
 const MUTE_KEY = 'wf.ripz.muted';
 // Visitors get this many packs; after that, ripping more needs an account.
@@ -85,7 +86,7 @@ export function RipzPublic({ appName }: { appName: string }) {
   }
   function again() { setPack(null); setChallenge(null); setRevealed(false); window.scrollTo(0, 0); }
 
-  const fan = useFan(audio, pick);
+  const fan = useFan(RIPZ_PACKS.length, audio, (i) => pick(RIPZ_PACKS[i]));
   const [lo, hi] = levelRange(level);
   const mute = (
     <button type="button" onClick={toggleMute} aria-label={muted ? 'Turn sound on' : 'Turn sound off'} className={s.mute}>
@@ -151,7 +152,7 @@ export function RipzPublic({ appName }: { appName: string }) {
                         {RIPZ_LEVELS.map((l) => <button key={l.id} type="button" role="radio" aria-checked={level === l.id} onClick={() => setLevel(l.id)}>{l.label}</button>)}
                       </div>
                       <div className={`${s.row} grid gap-2.5`}>
-                        <button type="button" className={s.cta} disabled={fan.spinning || used === null} onClick={fan.pick}>Rip {fan.front.label} <Arrow /></button>
+                        <button type="button" className={s.cta} disabled={fan.spinning || used === null} onClick={fan.pick}>Rip {RIPZ_PACKS[fan.index].label} <Arrow /></button>
                         <button type="button" className={s.ghost} disabled={fan.spinning || used === null} onClick={fan.spin}>{fan.spinning ? 'Spinning…' : 'Spin for random'}</button>
                       </div>
                       <p className={s.left}>{lo} to {hi} reps at this level. {used !== null && `${left} free ${left === 1 ? 'pack' : 'packs'} left.`}</p>
