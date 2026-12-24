@@ -208,7 +208,7 @@ function Menu({ x, w, label, links }: { x: number; w: number; label: string; lin
   );
 }
 
-const FOOT: [string, string][] = [['Programs', '/programs'], ['Challenges', '/challenges'], ['Ripz', '/ripz'], ['Standards', '/standards'], ['Calculators', '/tools'], ['Partners', '/partners'], ['For coaches', '/trainers'], ['Privacy', '/privacy'], ['Terms', '/terms'], ['Sign in', '/login']];
+const FOOT: [string, string][] = [['Programs', '/programs'], ['Challenges', '/challenges'], ['Standards', '/standards'], ['Calculators', '/tools'], ['Partners', '/partners'], ['For coaches', '/trainers'], ['Privacy', '/privacy'], ['Terms', '/terms'], ['Sign in', '/login']];
 const SOCIAL: [string, string, ReactNode][] = [
   ['YouTube', 'https://www.youtube.com/@warfarefitness', <path key="y" fillRule="evenodd" d="M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm6 3.5v7l6-3.5-6-3.5Z" fill="currentColor" />],
   ['Instagram', 'https://www.instagram.com/warfarefitnessapp', <g key="i" stroke="currentColor" strokeWidth="2" fill="none"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.2" cy="6.8" r=".6" /></g>],

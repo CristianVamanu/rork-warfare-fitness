@@ -127,7 +127,7 @@ export default async function ProgramPage({
       <img src="/brand/logo-wf.webp" alt={brand.appName} width={920} height={155} className="w-auto" style={{ height: 26 }} />
     </div>
   ) : (
-    <PublicNav programs={all.map((p) => ({ name: p.name, slug: p.slug }))} logoUrl={brand.logoUrl} appName={brand.appName} />
+    <PublicNav programs={all.map((p) => ({ name: p.name, slug: p.slug }))} logoUrl={brand.logoUrl} appName={brand.appName} back={{ href: '/programs', label: 'All programs' }} />
   );
 
   return (

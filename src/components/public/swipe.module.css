@@ -66,7 +66,7 @@
 
 /* /programs: the whole poster on the card, the details under it. The details keep a fixed height so the button never jumps. */
 .face .whole { height: 100% !important; }
-.lib { --lines: 3; --bed: clamp(230px, 31svh, 290px); --h: clamp(190px, calc(100svh - 560px - var(--bar)), 440px); --w: calc(var(--h) * .76); justify-content: flex-start; padding-bottom: calc(var(--bed) * .74); }
+.lib { --lines: 3; --bed: 190px; --coals: 92px; --h: clamp(190px, calc(100svh - 560px - var(--bar)), 440px); --w: calc(var(--h) * .76); justify-content: flex-start; padding-bottom: calc(var(--coals) + var(--bar)); }
 .nav { position: relative; z-index: 70; width: 100%; text-align: left; }
 .lib > h1.title { font-size: clamp(32px, 10.6vw, 46px); margin-top: 2px; }
 .lib > .title span { display: inline-block; }
@@ -78,16 +78,16 @@
 /* --len is the name's length in letters, so a long one shrinks to stay on one line. */
 .lib > .name { font-size: min(clamp(27px, 8vw, 46px), calc((100vw - 40px) / var(--len) / .64)); line-height: 1.1; height: calc(1.1 * clamp(27px, 8vw, 46px)); display: grid; place-items: center; white-space: nowrap; }
 /* Fewer sparks behind the words than around them. */
-.lib .embers { -webkit-mask-image: radial-gradient(ellipse 400px 210px at 50% calc(100% - var(--bed) * .74 - 175px), #0005 62%, #000); mask-image: radial-gradient(ellipse 400px 210px at 50% calc(100% - var(--bed) * .74 - 175px), #0005 62%, #000); }
+.lib .embers { -webkit-mask-image: radial-gradient(ellipse 400px 210px at 50% calc(100% - var(--coals) - 175px), #0005 62%, #000); mask-image: radial-gradient(ellipse 400px 210px at 50% calc(100% - var(--coals) - 175px), #0005 62%, #000); }
 .desc { margin: 6px 20px 0; max-width: 680px; height: calc(1.45em * var(--lines)); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines); color: #ece6dd; text-wrap: pretty; }
 .facts { display: flex; justify-content: center; gap: 8px clamp(14px, 4.6vw, 30px); margin: 12px 12px 6px; }
 .facts div { display: flex; flex-direction: column-reverse; font-size: 13px; line-height: 1.2; color: #ddd5ca; white-space: nowrap; }
 .facts dd { margin: 0; font: italic 800 clamp(18px, 5.4vw, 27px)/1.05 'Kanit', 'Barlow Condensed', sans-serif; text-transform: uppercase; color: #ffc55c; }
 .lib a.cta { display: grid; place-items: center; min-height: 56px; }
-.quiz { position: relative; z-index: 60; display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; font-size: 15px; color: #e6ded3; text-decoration: underline; text-decoration-color: #ffb338; text-underline-offset: 4px; }
+.quiz { position: relative; z-index: 60; display: inline-flex; align-items: center; min-height: 44px; margin-top: 10px; padding: 0 20px; border-radius: 99px; background: #060507d1; font-size: 15px; color: #fff; text-decoration: underline; text-decoration-color: #ffb338; text-underline-offset: 4px; }
 @media (max-height: 740px) { .lib { --lines: 2; --h: clamp(164px, calc(100svh - 536px - var(--bar)), 440px); } }
 @media (min-width: 800px) {
-  .lib { --lines: 2; --bed: clamp(250px, 23vw, 440px); --h: clamp(210px, calc(100svh - 548px - var(--bar)), 560px); }
+  .lib { --lines: 2; --bed: clamp(190px, 11vw, 240px); --coals: 84px; --h: clamp(210px, calc(100svh - 548px - var(--bar)), 560px); }
   .lib > h1.title { font-size: clamp(44px, min(4.6vw, 8svh), 72px); }
   .desc { font-size: 17px; }
 }

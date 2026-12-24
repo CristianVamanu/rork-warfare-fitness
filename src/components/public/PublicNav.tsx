@@ -16,7 +16,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
-import { ChevronDown, Menu, X as XIcon } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Menu, X as XIcon } from 'lucide-react';
 import { funnelHit } from '@/lib/funnel';
 
 interface Props {
@@ -24,9 +24,11 @@ interface Props {
   /** Admin-configured branding, passed from the server so it renders on first paint. */
   logoUrl?: string | null;
   appName?: string;
+  /** The page above this one: a back arrow in front of the logo. */
+  back?: { href: string; label: string };
 }
 
-export function PublicNav({ programs, logoUrl, appName = 'Warfare Fitness' }: Props) {
+export function PublicNav({ programs, logoUrl, appName = 'Warfare Fitness', back }: Props) {
   const [open, setOpen] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   // The program list used to spill out under "All Programs" on the phone,
@@ -63,13 +65,21 @@ export function PublicNav({ programs, logoUrl, appName = 'Warfare Fitness' }: Pr
             visitor's FIRST contact with the brand, arriving from search rather
             than the homepage, so an unbranded header is the worst place to
             save a few bytes. */}
-        <Link href="/" className="flex items-center gap-2.5 shrink-0">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/brand/logo-wf.webp" alt={appName} width={920} height={155} className="w-auto" style={{ height: 26 }} />
-        </Link>
+        <div className="flex items-center gap-3 shrink-0">
+          {back && (
+            <Link href={back.href} aria-label={back.label} className="flex items-center justify-center gap-2 h-11 min-w-11 lg:px-4 -my-2 rounded-full border border-white/30 bg-black/40 text-sm font-bold text-white hover:border-accent hover:text-accent transition-colors">
+              <ArrowLeft aria-hidden className="w-5 h-5" />
+              <span className="hidden lg:inline">{back.label}</span>
+            </Link>
+          )}
+          <Link href="/" className="flex items-center gap-2.5 shrink-0">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/logo-wf.webp" alt={appName} width={920} height={155} className="w-auto" style={{ height: 26 }} />
+          </Link>
+        </div>
 
         <div className="hidden sm:flex items-center gap-6">
-          <Link href="/" className="text-sm font-medium text-text-secondary hover:text-white transition-colors">
+          <Link href="/" className={`${back ? 'hidden md:block ' : ''}text-sm font-medium text-text-secondary hover:text-white transition-colors`}>
             Home
           </Link>
 
