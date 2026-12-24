@@ -75,11 +75,6 @@ export const APP_SHELL_BOOTSTRAP_EXCLUDED: Readonly<Record<string, string>> = {
   '/ripz': 'Shared with the public Ripz page, which stays dark; its member pages are listed by full path above.',
 };
 
-/** Is a stored theme value (new id, or the old 'light'/'dark') a light one? Nothing stored is not. */
-export function isLightTheme(stored: string | null): boolean {
-  return stored === 'light' || THEMES.some((t) => t.id === stored && t.mode === 'light');
-}
-
 /**
  * The inline script for the root layout. Runs before any React; adds the
  * class only when there is a signed-in session marker, a saved light
@@ -94,8 +89,6 @@ export function themeBootstrapScript(): string {
   // only for a signed-in session on an app-shell path. The stored value may be
   // the old 'light'/'dark'; no value at all means the default theme.
   return (
-    // /start wears a saved light theme too, signed in or not. An attribute of its own: the light class stays off public pages.
-    `try{if(location.pathname==='/start'){var s=localStorage.getItem('theme');if(s==='light'||${light}.indexOf(s)>=0)document.documentElement.setAttribute('data-start-light','')}}catch(e){}` +
     "try{if(localStorage.getItem('wf:session')==='1'){" +
     `var p=location.pathname,a=${prefixes},L=${light},I=${ids};` +
     "for(var i=0;i<a.length;i++){if(p===a[i]||p.indexOf(a[i]+'/')===0){" +

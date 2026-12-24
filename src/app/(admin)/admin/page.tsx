@@ -3803,7 +3803,7 @@ function AdminPageInner() {
                   >
                     {THEMES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
                   </select>
-                  <p className="text-xs text-text-tertiary mt-1.5">What every member sees, on the website and in both apps, until they choose a theme of their own. A member&apos;s own choice only ever applies to their account.</p>
+                  <p className="text-xs text-text-tertiary mt-1.5">What every member sees, on the website and in both apps, until they choose a theme of their own. The start page (/start) follows it too: a light theme here makes that page light, a dark one makes it dark. A member&apos;s own choice only ever applies to their account.</p>
                 </div>
                 {membership.enabled && (
                   <>

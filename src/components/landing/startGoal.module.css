@@ -112,17 +112,18 @@
 /* Laptops with little height: the heading on one line, so the button stays in view. */
 @media (min-width: 768px) and (max-height: 760px) { .page { --h: clamp(230px, calc(100svh - 372px - var(--bar)), 460px); } .top { padding-top: 10px; } .intro { padding-top: 10px; } .intro h1 { font-size: 44px; } .intro h1 b { display: inline; } .sub { font-size: 16px; margin-top: 6px; } }
 
-/* A member whose saved theme is light: warm paper, white cards, the picture as its own panel. */
-:global(html[data-start-light]) .page {
+/* When the app's default theme (admin) is a light one: warm paper, white cards, the picture as its own panel. */
+.page[data-light] {
   --bg: #f7f3ec; --card: #fff; --line: #d9d0c2; --ink: #1c1a17; --soft: #5d564c; --gold: #ee9410; --goldText: #a85c00; --panel: #fff;
   --title: linear-gradient(180deg, #2b2824, #14120f); --go: linear-gradient(180deg, #ffb02e, #ee9410); --shade: 0 16px 34px -16px #5a432366; --off: #e6dfd3; --offInk: #6b6358; }
-:global(html[data-start-light]) .page::before { background: radial-gradient(60vmax 34vmax at 50% 56%, #ffc36a5c, transparent 70%), linear-gradient(112deg, transparent 62%, #ffffffb0 62.1% 70%, transparent 70.1%); }
-:global(html[data-start-light]) .intro h1 b { background-image: linear-gradient(180deg, #ee8a00, #b85f00); }
-:global(html[data-start-light]) .logo { display: none; } :global(html[data-start-light]) .logoLight { display: block; }
-:global(html[data-start-light]) .face img { height: 55%; -webkit-mask-image: none; mask-image: none; filter: grayscale(.6); }
-:global(html[data-start-light]) .front img, :global(html[data-start-light]) .card:has(:checked) img { filter: none; }
-:global(html[data-start-light]) .text { top: 55%; padding-bottom: 26px; justify-content: center; }
-:global(html[data-start-light]) .text svg { width: 26px; height: 26px; margin-bottom: 3px; color: var(--goldText); filter: none; }
-:global(html[data-start-light]) .card:has(:checked) .face { background: #fff4e0; box-shadow: 0 18px 44px -12px #ee9410b3; }
+:global(body):has(.page[data-light]) { background: #f7f3ec; }
+.page[data-light]::before { background: radial-gradient(60vmax 34vmax at 50% 56%, #ffc36a5c, transparent 70%), linear-gradient(112deg, transparent 62%, #ffffffb0 62.1% 70%, transparent 70.1%); }
+.page[data-light] .intro h1 b { background-image: linear-gradient(180deg, #ee8a00, #b85f00); }
+.page[data-light] .logo { display: none; } .page[data-light] .logoLight { display: block; }
+.page[data-light] .face img { height: 55%; -webkit-mask-image: none; mask-image: none; filter: grayscale(.6); }
+.page[data-light] .front img, .page[data-light] .card:has(:checked) img { filter: none; }
+.page[data-light] .text { top: 55%; padding-bottom: 26px; justify-content: center; }
+.page[data-light] .text svg { width: 26px; height: 26px; margin-bottom: 3px; color: var(--goldText); filter: none; }
+.page[data-light] .card:has(:checked) .face { background: #fff4e0; box-shadow: 0 18px 44px -12px #ee9410b3; }
 @media (prefers-reduced-motion: reduce) { .page *, .ring { animation: none !important; transition: none !important; } .spin { animation: spin 1.6s linear infinite !important; } }
-@media (min-width: 768px) and (max-width: 1199px) { :global(html[data-start-light]) .face img { height: 50%; } :global(html[data-start-light]) .text { top: 50%; } }
+@media (min-width: 768px) and (max-width: 1199px) { .page[data-light] .face img { height: 50%; } .page[data-light] .text { top: 50%; } }

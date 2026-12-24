@@ -106,21 +106,3 @@ describe('loading screen colours', () => {
     expect(run('/login', 'obsidian')['--wf-splash-bg']).toBeUndefined();
   });
 });
-
-describe('/start and a saved light theme', () => {
-  it('marks the page before the first paint, signed in or not, and only there', async () => {
-    const { themeBootstrapScript, isLightTheme } = await import('./theme');
-    const run = (path: string, theme: string | null) => {
-      const set: string[] = [];
-      new Function('localStorage', 'location', 'document', themeBootstrapScript())(
-        { getItem: (k: string) => (k === 'theme' ? theme : null) }, { pathname: path }, { documentElement: { setAttribute: (k: string) => { set.push(k); }, classList: { add: () => {} } } });
-      return set;
-    };
-    expect(run('/start', 'signature')).toEqual(['data-start-light']);
-    expect(run('/start', 'light')).toEqual(['data-start-light']);
-    expect(run('/start', 'obsidian')).toEqual([]);
-    expect(run('/start', null)).toEqual([]);
-    expect(run('/', 'signature')).toEqual([]);
-    expect(isLightTheme(null)).toBe(false);
-  });
-});

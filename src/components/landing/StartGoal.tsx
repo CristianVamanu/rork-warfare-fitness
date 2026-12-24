@@ -13,7 +13,6 @@ import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Dumbbell, Flame, HeartPulse, Loader2, RefreshCw, Zap } from 'lucide-react';
 import { useRing } from '@/components/public/ProgramRing';
 import { ringOffset } from '@/lib/freePlanPick';
-import { isLightTheme } from '@/lib/theme';
 import { useVisit } from './AdLanders';
 import s from './startGoal.module.css';
 
@@ -41,7 +40,7 @@ function pose(d: number) {
   };
 }
 
-export function StartGoal({ note, programs }: { note: string; programs: number }) {
+export function StartGoal({ note, programs, light }: { note: string; programs: number; light: boolean }) {
   useVisit('quiz');
   const router = useRouter();
   const [pick, setPick] = useState<number | null>(null);
@@ -70,17 +69,9 @@ export function StartGoal({ note, programs }: { note: string; programs: number }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // A member's saved light theme shows here too. The script in the root layout sets
-  // this before the first paint; this covers arriving from another page of the site.
-  useEffect(() => {
-    const d = document.documentElement;
-    try { d.toggleAttribute('data-start-light', isLightTheme(localStorage.getItem('theme'))); } catch { /* private mode */ }
-    return () => d.removeAttribute('data-start-light');
-  }, []);
-
   const picked = pick === null ? null : GOALS[pick];
   return (
-    <main className={s.page}>
+    <main className={s.page} data-light={light ? '' : undefined}>
       <header className={s.top}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/brand/logo-wf-600.webp" alt="Warfare Fitness" className={s.logo} width={600} height={101} />
