@@ -145,7 +145,8 @@ export function LandingNav({ sections, pages, appName, showIos }: {
       {open && (
         <div className="lg:hidden lx-menu">
           <div className="lx-wrap py-4 grid grid-cols-2 gap-x-6 gap-y-1">
-            {[...sections, ...pages.filter((p) => p.href !== '/')].map((l) => (
+            {/* Ripz has its own section on the page; without it the two columns are even. */}
+            {[...sections, ...pages.filter((p) => p.href !== '/' && p.href !== '/ripz')].map((l) => (
               <a key={l.href} href={l.href} onClick={() => setOpen(false)} className="lx-menu-link">{l.label}</a>
             ))}
           </div>
