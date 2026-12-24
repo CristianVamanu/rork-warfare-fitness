@@ -2216,6 +2216,10 @@ html.light .hc-root .hc-streak .bg-white\/10 { background-color: rgba(0,0,0,0.08
 /* The 3D-rendered hero phones */
 .wx-phones3d { position: absolute; z-index: 1; pointer-events: none; height: auto; max-width: none; filter: drop-shadow(0 0 22px rgba(255,130,0,.45)) drop-shadow(0 18px 24px rgba(0,0,0,.6)); left: calc(var(--u, 1px) * 200); top: calc(var(--u, 1px) * 138); width: calc(var(--u, 1px) * 186); }
 @media (min-width: 600px) and (max-width: 1023px) { .wx-phones3d { left: auto; right: 12px; top: 300px; width: 380px; } }
+@media (min-width: 1024px) {
+  .wx-phones3d { left: 53vw; top: calc(80px + 1vw); width: 41vw; }
+  .wx-hero-bg::before { content: ''; position: absolute; z-index: 1; left: 48.5vw; width: 49vw; top: calc(80px + 38.5vw); height: 10vw; border-radius: 50%; border: 3px solid var(--wx-o1); box-shadow: 0 0 34px var(--wx-o1), inset 0 0 60px color-mix(in srgb, var(--wx-o1) 40%, transparent); opacity: .8; }
+}
 @media (max-width: 599px) { .wx-phones3d { left: calc(var(--u) * 190); top: calc(var(--u) * 134); width: calc(var(--u) * 208); } }
 /* Phone hero: positions measured from the reference (in 390-wide units). */
 @media (max-width: 599px) {
@@ -3634,41 +3638,35 @@ html.light .pf2-bar { background: rgba(0,0,0,.1); }
 .wf-quiet-video::-webkit-media-controls-overlay-play-button,
 .wf-quiet-video::-webkit-media-controls { display: none !important; -webkit-appearance: none; opacity: 0 !important; }
 
-/* ── Homepage on a computer (1024px up). Phones and tablets are untouched. ── */
-@media (min-width: 1024px) {
-  [data-landing-body] .wx-hero { padding: 0; min-height: 0; }
-  [data-landing-body] .wx-hero .wx-hero-bg, [data-landing-body] .wx-phones3d,
-  [data-landing-body] .wx-strip, [data-landing-body] .wx-cards, [data-landing-body] .wx-centre,
-  [data-landing-body] .wx-ripz-feat2 { display: none; }
-  [data-landing-body] .wx-facts { background: none; padding: 2.6vw 4.9vw 1vw; }
-  [data-landing-body] .wx-facts::before { content: none; }
-
-  [data-landing-body] .wx-ripz { max-width: none; padding: 3vw 4.9vw; background: radial-gradient(48% 50% at 74% 50%, rgba(140, 68, 6, .85), transparent); }
-  [data-landing-body] .wx-ripz-in { max-width: 1500px; margin: 0 auto; padding: 0; border: 0; background: none; box-shadow: none !important; grid-template-columns: 1fr 1fr; overflow: visible; }
-  [data-landing-body] .wx-ripz-in::before, [data-landing-body] .wx-ripz-in::after { content: none; }
-  [data-landing-body] .wx-ripz .wx-h3 { font-size: clamp(56px, 5.6vw, 104px); line-height: .96; }
-  [data-landing-body] .wx-ripz-sub { font-size: clamp(17px, 1.35vw, 24px); max-width: min(540px, 100%); margin-top: 22px; }
-  [data-landing-body] .wx-ripz-btn { height: 64px; margin-top: 30px; }
-  [data-landing-body] .wx-ripz-art { width: 100%; max-width: clamp(420px, 41vw, 700px); margin: 0 auto; }
-
-  [data-landing-body] .wx-steps { display: block; border: 0; background: none; padding: 5vw 4.9vw 7vw; }
-  [data-landing-body] .wx-steps-head { text-align: center; }
-  [data-landing-body] .wx-steps-head .wx-eyebrow { display: none; }
-  [data-landing-body] .wx-steps .wx-h3 { font-size: clamp(42px, 4.1vw, 76px); line-height: 1; }
-  .wx-steps-o { color: var(--wx-o1); }
-  [data-landing-body] .wx-steps ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; max-width: 1320px; margin: 60px auto 0; }
-  [data-landing-body] .wx-steps li { display: block; padding: 0 40px 0 0; border: 0; border-radius: 0; background: none; }
-  [data-landing-body] .wx-steps li::before { content: ''; position: absolute; top: 23px; left: 48px; right: 0; height: 2px; background: linear-gradient(90deg, var(--wx-o1), rgb(var(--accent-light-rgb) / .2)); }
-  [data-landing-body] .wx-steps li:last-child::before { content: none; }
-  [data-landing-body] .wx-num { width: 48px; height: 48px; font-size: 18px; }
-  [data-landing-body] .wx-step-arrow { display: none; }
-  [data-landing-body] .wx-steps li > span:last-of-type { display: block; margin-top: 22px; }
-  [data-landing-body] .wx-steps li b { font-size: clamp(18px, 1.5vw, 26px); line-height: 1.15; }
-  [data-landing-body] .wx-steps li small { font-size: clamp(16px, 1.15vw, 20px); line-height: 1.5; margin-top: 8px; display: block; }
-
-  [data-landing-body] .wx-final { border-top: 0; padding: 10vw 4.9vw 9vw; }
-  [data-landing-body] .wx-final-title { font-size: clamp(44px, 4.6vw, 88px); }
-  [data-landing-body] .wx-final-bg { object-position: center bottom; filter: none; }
-  [data-landing-body] .wx-final::before { background: radial-gradient(46% 60% at 50% 50%, rgba(8, 8, 8, .72), rgba(8, 8, 8, .15)), linear-gradient(180deg, #080808 2%, rgba(8, 8, 8, .1) 45%, rgba(8, 8, 8, .1) 70%, #080808 100%); }
-  [data-landing-body] .wx-final small { font-size: 15px; text-shadow: 0 1px 10px #000; }
+/* Homepage on a computer (1200px up): DeskHome and DeskFooter take the place of
+   the phone and tablet sections. Pricing and questions are the same sections as
+   on a phone, restyled to match. */
+@media (min-width: 1200px) {
+  [data-landing-body] > :is(.lx-nav, .wx-hero, .wx-mid, .wx-ripz, .wx-centre, .wx-steps, .wx-plans, .wx-why, .wx-trial, .wx-final, .wx-footer) { display: none !important; }
+  [data-landing-body] > .wx-pricing { display: grid; grid-template-columns: 27.5% 1fr; align-items: center; gap: 2%; max-width: none; margin: 0; padding: 74px 3.6% 64px; font-family: 'WF Barlow', 'DM Sans', sans-serif;
+    background: linear-gradient(120.7deg, #050506 0, #141418 37%, #ffa31a 37.05%, #ff7200 38.5%, #c9c9d1 38.55%, #f1f1f6 50%, #fafafd 50.05% 53%, #dcdce4 53.05% 64%, #ff8000 64.05% 64.6%, #17171b 64.65%, #0c0c0f); }
+  [data-landing-body] > div:has(+ .wx-pricing) { display: none; }
+  .wx-pricing > :first-child { text-align: left; margin: 0; }
+  .wx-pricing > :first-child > p:first-child { font: italic 700 15px/1 'WF Saira', sans-serif; font-stretch: 80%; letter-spacing: 0; }
+  [data-landing-body] .wx-pricing h2 { font: italic 800 clamp(38px, 3.15vw, 70px)/1.06 'WF Saira', 'Kanit', sans-serif; font-stretch: 100%; }
+  .wx-pricing h2 span { display: block; }
+  .wx-pricing > :first-child > :not(h2) { justify-content: flex-start; font-size: 16px; }
+  .wx-pricing > :first-child > p:last-child { color: #fff; }
+  [data-landing-body] .wx-pricing .wx-pgrid { max-width: none; margin: 0; gap: 30px; }
+  .wx-pricing .wx-pgrid > * { animation: none !important; opacity: 1 !important; isolation: isolate; border: 0; background: none; padding: 26px 34px 30px 38px; }
+  .wx-pricing .wx-pgrid > *::before { content: ''; position: absolute; z-index: -1; inset: 0; transform: skewX(-3.4deg); border-radius: 18px; background: #0b0b0e; border: 1.5px solid #ffffff5c; transition: border-color .2s, box-shadow .2s; }
+  .wx-pricing .wx-pgrid > .border-accent::before { border: 2.5px solid #ff9213; }
+  .wx-pricing .wx-pgrid > *:hover::before { border-color: #ff9213; box-shadow: 0 0 34px -4px #ff8a0fa8; }
+  .wx-pricing .wx-pgrid .uppercase { text-transform: none; letter-spacing: 0; font-size: 14px; }
+  .wx-pricing .wx-pgrid p.uppercase { font: italic 800 30px/1 'WF Saira', sans-serif; font-stretch: 65%; text-transform: uppercase; color: #ff9213; }
+  .wx-pricing .wx-pgrid .flex > svg:first-child:not(li svg) { display: none; }
+  .wx-pricing .wx-pgrid .text-3xl { font: italic 800 46px/1.1 'WF Saira', sans-serif; font-stretch: 85%; }
+  .wx-pricing .wx-pgrid :is(li, p, .text-xs):not(p.uppercase) { font-size: 15.5px; color: #fff; }
+  .wx-pricing .wx-pgrid p.text-accent:not(.uppercase) { color: #ff9213; }
+  .wx-pricing .wx-pdesc { display: none; }
+  .wx-pricing .wx-pgrid button { border-radius: 99px; min-height: 48px; font-size: 17px; background: linear-gradient(#ffa31a, #ff8000); color: #140a00; }
+  [data-landing-body] > .wx-faq { max-width: none; margin: 0; padding: 64px max(3.6%, calc(50% - 520px)) 72px; background: linear-gradient(120deg, #050506, #17171b 88%, #ffa31a 88.05%, #ff7200 89.4%, #0c0c0f 89.45%); }
+  [data-landing-body] .wx-faq .wx-h3 { font: italic 800 clamp(38px, 3.2vw, 64px)/1.04 'WF Saira', 'Kanit', sans-serif; font-stretch: 100%; }
+  .wx-faq > :last-child, .wx-faq > :last-child > * { border-color: #ffffff2b; }
+  [data-landing-body] .wx-faq > :last-child { background: #0b0b0e; }
 }

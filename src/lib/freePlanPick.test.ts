@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pickCard, pickOrder, pickFilters, ringOffset } from './freePlanPick';
+import { pickCard, pickOrder, goalCards, pickFilters, ringOffset } from './freePlanPick';
 
 const p = (name: string, level: 'beginner' | 'intermediate' | 'advanced', extra = {}) => ({ id: name, name, level, daysPerWeek: 4, ...extra });
 
@@ -37,5 +37,15 @@ describe('ringOffset', () => {
     expect(ringOffset(1, 32, 16, true)).toBe(1);
     expect(ringOffset(0, -17, 16, true)).toBe(1);
     expect(ringOffset(3, 0, 4, false)).toBe(3);
+  });
+});
+
+describe('a goal asked for by a link', () => {
+  const cards = [{ ...pickCard(p('Forge of Sparta', 'intermediate'), '/a'), goal: 'strength' }, { ...pickCard(p('Legion Endurance', 'advanced'), '/b'), goal: 'endurance' }];
+  it('adds its filter only when asked, and shows only that goal', () => {
+    expect(pickFilters(cards).some((f) => f.key === 'strength')).toBe(false);
+    expect(pickFilters(cards, 'strength').some((f) => f.key === 'strength')).toBe(true);
+    expect(goalCards(cards, 'athletic').map((c) => c.name)).toEqual(['Legion Endurance']);
+    expect(goalCards(cards, 'nonsense')).toHaveLength(2);
   });
 });

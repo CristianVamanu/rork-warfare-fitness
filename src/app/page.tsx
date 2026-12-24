@@ -58,6 +58,7 @@ export default async function Page() {
     {/* The phone hero's background sits in the stylesheet, so without this the
         browser only finds it once all the CSS has loaded. */}
     <link rel="preload" as="image" href="/landing/hero-gym-mobile.webp?v=2" media="(max-width: 599px)" fetchPriority="high" />
+    <link rel="preload" as="image" href="/landing/desk/plate-1.webp" media="(min-width: 1200px)" fetchPriority="high" />
     <LandingPage
       initialAppName={initialAppName}
       initialLogoUrl={initialLogoUrl}

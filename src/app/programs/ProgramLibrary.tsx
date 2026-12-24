@@ -1,16 +1,17 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { pickFilters, type PickCard, type PickTag } from '@/lib/freePlanPick';
+import { goalCards, pickFilters, type PickCard } from '@/lib/freePlanPick';
 import { EmberBed, FlyingSparks } from '@/components/public/Fire';
 import { ProgramRing, lightOf, useRing } from '@/components/public/ProgramRing';
 import s from '@/components/public/swipe.module.css';
 
 export interface LibraryCard extends PickCard {
   description: string;
+  goal?: string;
   /** Value and unit: ["12", "weeks"]. */
   facts: [string, string][];
 }
@@ -18,9 +19,15 @@ export interface LibraryCard extends PickCard {
 /** The program library: swipe the posters, read the front one, open it. */
 export function ProgramLibrary({ cards, nav }: { cards: LibraryCard[]; nav: React.ReactNode }) {
   const router = useRouter();
-  const filters = useMemo(() => pickFilters(cards), [cards]);
+  // /programs?for=strength, from the goal cards on the homepage. Read after load, so the page stays static.
+  const [asked, setAsked] = useState<string | null>(null);
+  const filters = useMemo(() => pickFilters(cards, asked), [cards, asked]);
   const [filter, setFilter] = useState<string>('all');
-  const list = useMemo(() => (filter === 'all' ? cards : cards.filter((c) => c.tags.includes(filter as PickTag))), [cards, filter]);
+  const list = useMemo(() => goalCards(cards, filter), [cards, filter]);
+  useEffect(() => {
+    const want = new URLSearchParams(window.location.search).get('for');
+    if (want && pickFilters(cards, want).some((f) => f.key === want)) { setAsked(want); setFilter(want); }
+  }, [cards]);
   const ring = useRing(list.length, filter);
   const active = list[ring.front] ?? list[0];
   const [c1, c2] = lightOf(active);

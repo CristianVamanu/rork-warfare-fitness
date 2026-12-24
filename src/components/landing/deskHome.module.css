@@ -1,0 +1,62 @@
+/* The homepage on a computer. --k is one unit of the 1536-unit artwork. */
+@font-face { font-family: 'WF Saira'; src: url('/fonts/saira-italic-var.woff2') format('woff2'); font-weight: 100 900; font-stretch: 50% 125%; font-style: italic; font-display: swap; }
+@font-face { font-family: 'WF Barlow'; src: url('/fonts/barlow-semi-500.woff2') format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: 'WF Barlow'; src: url('/fonts/barlow-semi-600.woff2') format('woff2'); font-weight: 600; font-display: swap; }
+.root, .foot { display: none; }
+@media (min-width: 1200px) {
+  .root { display: block; container-type: inline-size; color: #fff; font: 500 16px/1.4 'WF Barlow', 'DM Sans', sans-serif; }
+  .top { --k: calc(100cqw / 1536); position: relative; z-index: 2; aspect-ratio: 1536 / 917; background: #070707 url('/landing/desk/plate-1.webp') 0 0 / 100% auto no-repeat; }
+  .top > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .b, .m { font-family: 'WF Barlow', 'DM Sans', sans-serif; font-weight: 600; }
+  .m { font-weight: 500; }
+  .si, .si2, .h1, .h2, .cd, .cs, .cs2 { font-family: 'WF Saira', 'Kanit', sans-serif; font-style: italic; font-weight: 800; }
+  .h2 { font-stretch: 85%; } .si2 { font-weight: 700; font-stretch: 80%; } .sp { letter-spacing: 3px; }
+  .cd { font-stretch: 65%; } .cs { font-weight: 500; font-stretch: 65%; } .cs2 { font-weight: 600; font-stretch: 65%; }
+  .w { fill: #fff; } .o { fill: #ff9213; } .dk { fill: #140a00; } .gw { fill: url(#dhW); } .go { fill: url(#dhO); }
+  .ln { fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .btn, .ring, .goal { cursor: pointer; outline: none; }
+  .btn rect { transition: filter .2s; } .btn:hover rect { filter: brightness(1.14) drop-shadow(0 0 9px #ff8a0f); }
+  .btn:focus-visible rect { stroke: #fff; stroke-width: 2.5; }
+  .ring rect { fill: transparent; stroke: transparent; stroke-width: 1.5; transition: fill .2s, stroke .2s; }
+  .ring:hover rect, .ring:focus-visible rect { stroke: #ff9213; fill: #ff921322; }
+  .goal path:first-child { fill: transparent; stroke: transparent; stroke-width: 2.5; transition: fill .2s, stroke .2s; }
+  .goal:hover path:first-child, .goal:focus-visible path:first-child { stroke: #ff9213; fill: #ff92131c; filter: drop-shadow(0 0 10px #ff8a0f); }
+
+  .menu { position: absolute; top: calc(35 * var(--k)); }
+  .menu > button, .menu > button svg { display: block; }
+  .menu > button:hover text, .menu > button[aria-expanded='true'] text { fill: #ff9213; }
+  .menu > button:focus-visible, .find:focus-visible, .login:focus-visible, .cta:focus-visible, .foot a:focus-visible { outline: 2px solid #ff9213; outline-offset: 4px; border-radius: 6px; }
+  .menu > div { position: absolute; top: 100%; left: -16px; min-width: 200px; padding: 8px; background: #0b0b0dfa; border: 1px solid #ff921366; border-radius: 14px; box-shadow: 0 20px 50px #000; }
+  .menu > div a { display: block; padding: 10px 12px; border-radius: 8px; }
+  .menu > div a:hover, .menu > div a:focus-visible { background: #ff9213; color: #140a00; outline: none; }
+  .login { position: absolute; right: calc(228 * var(--k)); top: calc(34 * var(--k)); font-size: max(14px, calc(15 * var(--k))); font-weight: 600; line-height: calc(24 * var(--k)); color: #111; }
+  .login:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .find { position: absolute; left: calc(1330 * var(--k)); top: calc(33 * var(--k)); width: calc(26 * var(--k)); height: calc(26 * var(--k)); color: #111; }
+  .find svg { width: 100%; height: 100%; stroke-width: 2.4; }
+
+  .ripz { --k: calc(100cqw / 1536); position: relative; display: flex; align-items: center; height: calc(400 * var(--k)); overflow: hidden; border-block: 1px solid #ff8a0f8c;
+    background: linear-gradient(120.96deg, #050506 0, #1a1a1f 56.4%, #ffa31a 56.45%, #ff7200 57.7%, #dcdce4 57.75%, #f4f4f8 70%, #fdfdfe 70.05% 73%, #efeff4 73.05%, #cfcfd8 90%, #ff8a0f 90.05%); }
+  .copy { width: calc(430 * var(--k)); margin-left: calc(56 * var(--k)); font-size: max(15px, calc(16.5 * var(--k))); }
+  .eye { font: italic 700 calc(15 * var(--k)) / 1 'WF Saira', sans-serif; font-stretch: 80%; text-transform: uppercase; color: #ff9213; }
+  .copy h2 { margin: calc(12 * var(--k)) 0 calc(14 * var(--k)); font: italic 800 calc(52 * var(--k)) / 1.06 'WF Saira', sans-serif; font-stretch: 100%; text-transform: uppercase; }
+  .copy h2 span, .copy h2 b { display: block; font-weight: inherit; background: linear-gradient(#fff 35%, #c3c4cc 80%); -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: .1em; }
+  .copy h2 b { background-image: linear-gradient(#ffa000 25%, #ff6d00 80%); }
+  .cta { display: inline-flex; align-items: center; gap: 10px; margin-top: calc(18 * var(--k)); height: max(46px, calc(45 * var(--k))); padding: 0 26px; border-radius: 99px; background: linear-gradient(#ffa31a, #ff8000); color: #140a00; font-weight: 600; transition: filter .2s; }
+  .cta:hover { filter: brightness(1.14) drop-shadow(0 0 9px #ff8a0f); }
+  .cta svg { width: 13px; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .packs a { position: absolute; left: calc((1000 + var(--d) * 133) * var(--k)); top: calc((196 + var(--a) * var(--a) * 6) * var(--k)); width: calc((176 - var(--a) * 13) * var(--k)); z-index: calc(4 - var(--a)); transform: translate(-50%, -50%) rotate(calc(var(--d) * 7deg)); filter: drop-shadow(0 12px 14px #0009); outline: none; }
+  .packs img { display: block; width: 100%; height: auto; transition: transform .25s, filter .25s; }
+  .packs a:hover img, .packs a:focus-visible img { transform: translateY(-6%) scale(1.07); filter: drop-shadow(0 0 14px #ff8a0f); }
+
+  .foot { display: block; position: relative; color: #fff; font: 500 15px/1.4 'WF Barlow', 'DM Sans', sans-serif; border-top: 1px solid #ff8a0f8c; padding: 26px 3.6% 24px; background: linear-gradient(120deg, #050506 0 46%, #2a2a31 60%, #050506 60.1%); }
+  .foot > div:first-child { display: flex; align-items: center; gap: 14px; }
+  .foot > div:first-child > img { width: 170px; height: auto; }
+  .foot nav { flex: 1; display: flex; flex-wrap: wrap; gap: 4px 22px; margin-inline: 26px 16px; }
+  .foot nav a { padding-block: 5px; } .foot nav a:hover, .soc:hover { color: #ff9213; }
+  .ios { display: grid; place-content: center; text-align: center; height: 44px; padding: 0 14px; border: 1px solid #8b8b8b; border-radius: 7px; background: #050505; font-weight: 600; line-height: 1.15; white-space: nowrap; }
+  .ios small { font-size: 12px; font-weight: 500; }
+  .soc { display: grid; place-items: center; width: 40px; height: 44px; flex: none; } .soc svg { width: 25px; }
+  .base { display: flex; justify-content: space-between; align-items: end; gap: 40px; margin-top: 18px; padding-top: 16px; border-top: 1px solid #ffffff1f; font-size: 13px; color: #c9c4bd; }
+  .motto { font: italic 700 14px/1 'WF Saira', sans-serif; font-stretch: 80%; letter-spacing: .28em; text-transform: uppercase; color: #ff9213; white-space: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) { .btn rect, .cta, .packs img { transition: none; } }

@@ -14,6 +14,7 @@ import { DataDivider, SectionEyebrow, CornerBrackets } from '@/components/landin
 import { AppShowcase } from '@/components/landing/AppShowcase';
 import { LandingNav } from '@/components/landing/Redesign';
 import { ScrollBullet } from '@/components/landing/ScrollBullet';
+import { DeskFooter, DeskHome } from '@/components/landing/DeskHome';
 import { WxHero, WxStrip, WxFacts, WxCards, WxCentre, WxRipz, WxSteps, WxFinal, WxFooter, WxGuarantee, WxPlans, WxWhy, WxTrial } from '@/components/landing/Warfare';
 
 import {
@@ -117,7 +118,7 @@ const RECON_SAMPLE = {
 
 // Terms and Privacy are footer links, not header ones; with them out the
 // row fits on one line at desktop widths.
-const HEADER_LINKS = ['/', '/programs', '/standards', '/challenges', '/download', '/trainers', '/partners'];
+const HEADER_LINKS = ['/', '/programs', '/standards', '/challenges', '/download', '/partners'];
 const NAV_LINKS = [
   { href: '/', label: 'Home' },
   // Points at the real, indexable pages rather than an anchor on this one.
@@ -131,7 +132,6 @@ const NAV_LINKS = [
   { href: '/challenges', label: 'Challenges' },
   { href: '/ripz', label: 'Ripz' },
   { href: '/download', label: 'Download App' },
-  { href: '/trainers', label: 'For Trainers' },
   { href: '/partners', label: 'Partners' },
   { href: '/terms', label: 'Terms' },
   { href: '/privacy', label: 'Privacy' },
@@ -501,6 +501,8 @@ export default function LandingPage({
       : [{ value: trialDays > 0 ? `${trialDays} days` : '2 min', label: trialDays > 0 ? 'Free to try' : 'To get your program' }]),
   ];
 
+  const openDemo = () => { setDemoPortrait(window.matchMedia('(max-width: 767px)').matches); setDemoOpen(true); };
+
   return (
     <>
       {/* Both are always in the HTML. Which one is visible is decided by CSS
@@ -508,6 +510,10 @@ export default function LandingPage({
       <BrandSplash gated />
     <div data-landing-body className="min-h-screen bg-background overflow-x-hidden relative">
       <LandingNav sections={sectionLinks} pages={navLinks} appName={appName} showIos={!!storeUrls.ios} />
+
+      {/* Computers (1200px up) get their own page. It is always in the HTML;
+          globals.css shows it there and hides the phone and tablet sections. */}
+      <DeskHome ctaLabel={primaryCtaLabel} terms={priceLine ?? (paidTrialDisclosure || ctaNote)} trialDays={trialDays} programs={programs} onDemo={openDemo} />
 
       {/* The owner's reference design. The button label, its note and the
           renewal terms all come from buildTrialTerms, so nothing here can
@@ -519,7 +525,7 @@ export default function LandingPage({
         disclosure={noCardTrial ? null : paidTrialDisclosure}
         priceLine={priceLine}
         facts={facts}
-        onDemo={() => { setDemoPortrait(window.matchMedia('(max-width: 767px)').matches); setDemoOpen(true); }}
+        onDemo={openDemo}
       />
       <div className="wx-mid">
         <WxStrip />
@@ -603,7 +609,7 @@ export default function LandingPage({
       {/* Pricing */}
       {(membershipPlans.length > 0 || coachingPlans.length > 0) && <DataDivider />}
       {(membershipPlans.length > 0 || coachingPlans.length > 0) && (
-        <section id="pricing" className="relative overflow-hidden max-w-5xl mx-auto px-5 pb-16 pt-10">
+        <section id="pricing" className="wx-pricing relative overflow-hidden max-w-5xl mx-auto px-5 pb-16 pt-10">
           <div className="text-center mb-8">
             <p className="text-accent text-xs font-bold tracking-[0.3em] uppercase mb-2">Pricing</p>
             <h2 className="text-3xl sm:text-5xl font-black italic uppercase text-white leading-none">Choose your <span className="text-accent">path</span></h2>
@@ -725,7 +731,7 @@ export default function LandingPage({
                   </p>
                 )}
                 {plan.description && (
-                  <p className="text-xs text-text-secondary mt-2 leading-relaxed">{plan.description}</p>
+                  <p className="wx-pdesc text-xs text-text-secondary mt-2 leading-relaxed">{plan.description}</p>
                 )}
                 <ul className="mt-4 space-y-2">
                   {plan.features.map((f) => (
@@ -901,6 +907,7 @@ export default function LandingPage({
         )}
       </Modal>
 
+      <DeskFooter appName={appName} playUrl={storeUrls.android} iosUrl={storeUrls.ios || undefined} />
       <WxFooter appName={appName} playUrl={storeUrls.android} iosUrl={storeUrls.ios || undefined} />
     </div>
     </>

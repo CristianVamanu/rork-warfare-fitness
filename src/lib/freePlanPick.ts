@@ -92,9 +92,23 @@ export function pickOrder<T extends Pick<Program, 'name' | 'level'>>(programs: T
   return [...programs].sort((a, b) => (LEVEL_ORDER[a.level] ?? 1) - (LEVEL_ORDER[b.level] ?? 1) || rank(a) - rank(b));
 }
 
-/** Only the filters that would show something. */
-export function pickFilters(cards: PickCard[]) {
-  return PICK_FILTERS.filter((f) => f.key === 'all' || cards.some((c) => c.tags.includes(f.key as PickTag)));
+/** Two goals on the homepage that are not everyday filters: shown only when a link asks for them. */
+const ASKED = [
+  { key: 'strength', label: 'Strength', goal: 'strength' },
+  { key: 'athletic', label: 'Athletic', goal: 'endurance' },
+] as const;
+
+/** The cards for a filter; an unknown filter shows everything. */
+export function goalCards<T extends PickCard & { goal?: string }>(cards: T[], key: string): T[] {
+  const asked = ASKED.find((a) => a.key === key);
+  if (asked) return cards.filter((c) => c.goal === asked.goal);
+  return PICK_FILTERS.some((f) => f.key === key && key !== 'all') ? cards.filter((c) => c.tags.includes(key as PickTag)) : cards;
+}
+
+/** Only the filters that would show something, plus the one a link asked for. */
+export function pickFilters(cards: (PickCard & { goal?: string })[], asked?: string | null): { key: string; label: string }[] {
+  return [...PICK_FILTERS, ...ASKED.filter((a) => a.key === asked)]
+    .filter((f) => f.key === 'all' || goalCards(cards, f.key).length > 0);
 }
 
 /** How far card `i` is from the front of a ring of `n` cards turned to `pos`. */

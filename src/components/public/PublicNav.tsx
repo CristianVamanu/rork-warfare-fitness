@@ -111,9 +111,6 @@ export function PublicNav({ programs, logoUrl, appName = 'Warfare Fitness' }: Pr
           <Link href="/challenges" className="text-sm font-medium text-text-secondary hover:text-white transition-colors">
             Challenges
           </Link>
-          <Link href="/trainers" className="text-sm font-medium text-text-secondary hover:text-white transition-colors">
-            For Trainers
-          </Link>
           <Link href="/partners" className="text-sm font-medium text-text-secondary hover:text-white transition-colors">
             Partners
           </Link>
@@ -154,7 +151,6 @@ export function PublicNav({ programs, logoUrl, appName = 'Warfare Fitness' }: Pr
             </div>
           )}
           <Link href="/challenges" className="text-sm font-medium text-text-secondary py-2.5">Challenges</Link>
-          <Link href="/trainers" className="text-sm font-medium text-text-secondary py-2.5">For Trainers</Link>
           <Link href="/partners" className="text-sm font-medium text-text-secondary py-2.5">Partners</Link>
           <Link href="/login" className="text-sm font-bold text-accent py-2.5">Sign In</Link>
         </div>

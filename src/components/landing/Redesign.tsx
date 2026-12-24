@@ -101,7 +101,7 @@ export function LandingNav({ sections, pages, appName, showIos }: {
 }) {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const barLinks = ['/', '/programs', '/standards', '/challenges', '/ripz', '/trainers', '/partners'];
+  const barLinks = ['/', '/programs', '/standards', '/challenges', '/ripz', '/partners'];
 
   useEffect(() => {
     const onScroll = () => {

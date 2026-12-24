@@ -34,7 +34,7 @@ function libraryCard(p: PublicProgram): LibraryCard {
   if (p.level) facts.push([p.level, 'level']);
   // Admin descriptions can carry markdown and line breaks; this is a short plain excerpt.
   const description = (p.description ?? '').replace(/\*\*|^#+\s*/gm, '').replace(/\s+/g, ' ').trim();
-  return { ...card, facts, description: description.length > 420 ? `${description.slice(0, 420).replace(/\s+\S*$/, '')}…` : description };
+  return { ...card, goal: p.goal, facts, description: description.length > 420 ? `${description.slice(0, 420).replace(/\s+\S*$/, '')}…` : description };
 }
 
 export default async function ProgramsIndexPage() {
