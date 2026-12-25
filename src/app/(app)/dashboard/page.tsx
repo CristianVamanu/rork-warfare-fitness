@@ -22,6 +22,7 @@ import { getLevelTier, xpToNextLevel } from '@/lib/xp';
 import { deriveStreak, streakCaption } from '@/lib/streakFlame';
 import { shouldCelebrate } from '@/lib/programCompletion';
 import { currentPlan } from '@/lib/nextProgram';
+import { withSwaps } from '@/lib/programSwaps';
 import { useNextProgram } from '@/lib/useNextProgram';
 import { ProgramCompleteCard } from '@/components/training/ProgramCompleteCard';
 import { Card } from '@/components/ui/Card';
@@ -275,7 +276,10 @@ export default function DashboardPage() {
   // resolveProgram is async (Firestore-first), so while it loads the seed
   // copy renders immediately and gets replaced if the admin has saved edits.
   const activeMock = activeProgram ? getMockProgram(activeProgram.programId) : null;
-  const programSource = resolvedProgram ?? activeMock;
+  // With the member's own swaps laid over it (lib/programSwaps).
+  const mySwaps = activeProgram ? profile?.programSwaps?.[activeProgram.programId] : undefined;
+  const programBase = resolvedProgram ?? activeMock;
+  const programSource = useMemo(() => withSwaps(programBase, mySwaps), [programBase, mySwaps]);
 
   /**
    * How far into the CURRENT program week you are — the weekly bars under

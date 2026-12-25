@@ -2,7 +2,7 @@
 export const dynamic = 'force-dynamic';
 
 import { nativeBillingBlocked } from '@/lib/native/billing';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { getIdToken } from 'firebase/auth';
 import { useParams, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { resolveProgram, peekResolvedProgram, enrollInProgram, getMembershipConfig, getAllProgramProgress, skipRestDay } from '@/lib/firestore';
 import { getMockProgram, stripWeekdayPrefix, getScheduleForWeek, getNextSession, getProgramDayProgress } from '@/lib/programs';
+import { withSwaps } from '@/lib/programSwaps';
+import { YourSwaps } from '@/components/training/YourSwaps';
 import { isOngoing, lengthLabel, cycleWeeksOf, cyclePosition } from '@/lib/programLength';
 import { getProgramDayLimit, hasActiveSubscription } from '@/lib/membership';
 import { useFeatureAccess } from '@/lib/useFeatureAccess';
@@ -53,7 +55,10 @@ export default function ProgramDetailPage() {
   // The stored copy of the active program, when this page is that program —
   // renders the real schedule on the first frame instead of a skeleton.
   const cached = peekResolvedProgram(typeof params.id === 'string' ? params.id : undefined);
-  const [program, setProgram] = useState<Program | null>(cached);
+  const [baseProgram, setProgram] = useState<Program | null>(cached);
+  // With the member's own swaps laid over it (lib/programSwaps).
+  const mySwaps = profile?.programSwaps?.[id];
+  const program = useMemo(() => withSwaps(baseProgram, mySwaps), [baseProgram, mySwaps]);
   const [loading, setLoading] = useState(cached === null);
   const [expandedDay, setExpandedDay] = useState<number | null>(null);
   const [enrolling, setEnrolling] = useState(false);
@@ -549,6 +554,8 @@ export default function ProgramDetailPage() {
             <></>
           </PaywallGate>
         )}
+
+        {user && mySwaps && !isMembershipLocked && <YourSwaps uid={user.uid} programId={id} swaps={mySwaps} />}
 
         {allWeeks.length > 0 && !isMembershipLocked && (
           <div className="wf-rise" style={{ animationDelay: `${0.1}s` }}>

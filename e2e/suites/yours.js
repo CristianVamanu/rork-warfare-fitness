@@ -1,0 +1,86 @@
+// "Make it yours": swap cards in onboarding, saved at sign-up, applied in the program and the workout.
+// E2E_CLIPS=<folder> (optional) serves real demo clips for the screenshots.
+const { chromium } = require('playwright');
+const fs=require('fs'), path=require('path');
+const FS='http://127.0.0.1:8080/v1/projects/demo-warfare/databases/(default)/documents';
+const H={'Content-Type':'application/json',Authorization:'Bearer owner'};
+const B='http://localhost:3000', OUT=process.argv[2]||'.';
+const ok=(n,c,x='')=>console.log(`${c?'PASS':'FAIL'}  ${n}  ${c?'':x}`);
+const LIB={'Barbell Bench Press':'Barbell_bench_press','Dumbbell Bench Press':'','Lever Chest Press':'','Push Ups':'','Barbell Incline Bench Press':'incline_bench_press','Lever Incline Hammer Chest Press':'','Dumbbell Incline Bench Press':'','Barbell Back Squats':'Bacl_Squat','Barbell Front Squat':'Front_Squat','Goblet Squat':'','Lever Lying Leg Curl':'lever_lying_leg_curl','Seated Leg Curl':'Seated_Leg_Curl','Lever Kneeling Leg Curl':'kneeling_leg_curl','Lateral Pulldown':'lateral_pulldown','Pull Ups':'','Dumbbell Shoulder Press':'','Military Press':'','Seated Machine Shoulder Press':'','Dumbbell Lateral Raise':'','Cable Lateral Raise':'','Lever Lateral Raise':'','Cable Triceps Pushdown':'Triceps_pushdown','Dumbbell Seated Triceps Extension':'seated_Triceps_extension','Dumbbell Lying Triceps Extension':'Dumbbell_lying_Triceps','Cable Overhead Triceps Extension (Rope Attachment)':'overhead_Triceps','Lever Standing Calf Raise':'standing_calf_raise','Lever Seated Calf Raise':'seated_calf_raise','Lever Leg Extension':'','Sled Hack Squat':'','Chest Dips':'','Tricep Dips on Bench':'Bench_Dip','Barbell Close Grip Bench Press':''};
+const put=(p,o)=>fetch(`${FS}/${p}`,{method:'PATCH',headers:H,body:JSON.stringify({fields:Object.fromEntries(Object.entries(o).map(([k,v])=>[k,Array.isArray(v)?{arrayValue:{values:v.map(x=>({stringValue:x}))}}:typeof v==='boolean'?{booleanValue:v}:{stringValue:v}]))})});
+const user=async(uid)=>(await (await fetch(`${FS}/users/${uid}`,{headers:H})).json()).fields||{};
+const swapsOf=(d,id)=>d.programSwaps?.mapValue?.fields?.[id]?.mapValue?.fields||{};
+const val=(m,k)=>m.mapValue?.fields?.[k]?.stringValue;
+(async()=>{
+  await fetch(`${FS}/config/membership`,{method:'DELETE',headers:H}); await fetch(`${FS}/config/membershipPlans`,{method:'DELETE',headers:H});
+  const clips=process.env.E2E_CLIPS&&fs.existsSync(process.env.E2E_CLIPS)?fs.readdirSync(process.env.E2E_CLIPS):[];
+  await Promise.all(Object.keys(LIB).map((n,i)=>put(`exerciseLibrary/yours-${i}`,{name:n,videoUrl:`https://clips.test/${i}.mp4`,aliases:[],muscleGroups:['Legs']})));
+  // The server keeps the library for five minutes; an earlier suite may have read it empty.
+  let week; for(let i=0;i<70;i++){ week=await (await fetch(`${B}/api/public/program-week?id=p16&equipment=full-gym`)).json().catch(()=>({})); if(week.days?.some(d=>d.items.some(x=>x.options.length))) break; await new Promise(r=>setTimeout(r,5000)); }
+  const raw=JSON.stringify(week);
+  ok('week route: three training days, no notes, rest times or effort targets',week.days?.length===3&&!/restSeconds|notes|rpe/i.test(raw),raw.slice(0,200));
+  ok('week route: an unknown program is a 404',(await fetch(`${B}/api/public/program-week?id=nope`)).status===404);
+
+  const email=`y${Date.now()}@example.com`;
+  const b=await chromium.launch({args:['--no-proxy-server']});
+  const c=await b.newContext({viewport:{width:390,height:760},deviceScaleFactor:2,isMobile:true,hasTouch:true,bypassCSP:true});
+  await c.route('https://clips.test/**',r=>{ const n=Object.values(LIB)[+/(\d+)\.mp4/.exec(r.request().url())[1]]; const f=n&&clips.find(x=>x.toLowerCase().includes(n.toLowerCase())); return f?r.fulfill({path:path.join(process.env.E2E_CLIPS,f),contentType:'video/mp4',headers:{'Accept-Ranges':'bytes'}}):r.fulfill({status:404,body:''}); });
+  await c.addInitScript((email)=>{ if(!localStorage.getItem('seeded')){ localStorage.setItem('seeded','1'); localStorage.setItem('wf:appTourDone','1'); localStorage.setItem('wf_onboarding_draft',JSON.stringify({step:12,goal:'build-muscle',experience:'intermediate',trainingDays:3,equipment:'full-gym',equipmentItems:[],limitations:'',sex:'male',age:'30',heightCm:'175',weightKg:'80',targetWeightKg:'84',weightUnit:'kg',heightUnit:'cm',medicalHistory:{},name:'Test Person',email,trainingFor:null,bodyType:null,problemAreas:[],blocker:null,priority:null,avoidAreas:[],sessionMinutes:60})); } },email);
+  const p=await c.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(String(e).slice(0,200)));
+  const txt=async()=>(await p.evaluate(()=>document.body.innerText)).replace(/\s+/g,' ');
+  let n=0; const shot=async(s)=>{ await p.evaluate(()=>document.querySelectorAll('nextjs-portal').forEach(e=>e.remove())); await p.screenshot({path:`${OUT}/yours-${n++}-${s}.png`}); };
+  await p.goto(B+'/onboarding',{waitUntil:'domcontentloaded'}); await p.waitForSelector('[data-testid=program-option]',{timeout:90000});
+  await p.getByRole('button',{name:'Reject'}).click({timeout:3000}).catch(()=>{});
+  const alpha=p.locator('[data-testid=program-option]',{hasText:'Alpha Bulk'}).first(); if(!await alpha.count()) await p.locator('button:has-text("Show all")').click(); await alpha.locator('button[aria-pressed]').click(); await p.waitForTimeout(500);
+  await p.locator('button:has-text("Continue")').last().click();
+  await p.getByRole('button',{name:'Make it yours'}).waitFor({timeout:30000}); await p.waitForTimeout(1200); await shot('ready');
+  ok('the program is ready, as it is or made yours',/Alpha Bulk.* is ready/.test(await txt())&&await p.getByRole('button',{name:'Start as it is'}).count()===1,await txt());
+  await p.getByRole('button',{name:'Make it yours'}).click(); await p.waitForTimeout(1300); await shot('card');
+  const title=()=>p.locator('[data-testid=swap-card] h2').last().innerText(); const pos=async()=>/(\d+) of (\d+)/.exec((await txt()))?.slice(1).map(Number);
+  const swipe=async(dx,s)=>{ const y=330; await p.mouse.move(195,y); await p.mouse.down(); for(let i=1;i<=6;i++) await p.mouse.move(195+dx*i/6,y+i); if(s) await shot(s); await p.waitForTimeout(120); await p.mouse.up(); await p.waitForTimeout(700); };
+  const first=await title(); const [at0,total]=await pos();
+  await swipe(20); ok('a small nudge changes nothing',await title()===first&&(await pos())[0]===at0,await title());
+  await swipe(-150,'swiping'); const alt=await title(); await shot('swapped');
+  ok('swipe left shows the alternative straight away',alt!==first&&(await txt()).includes('Instead of '+first)&&(await pos())[0]===at0,first+' -> '+alt);
+  ok('only one card is left on the page',await p.locator('[data-testid=swap-card]').count()===1);
+  await p.getByRole('button',{name:'Undo'}).click(); await p.waitForTimeout(600); ok('undo brings the original back',await title()===first,await title());
+  await p.getByRole('button',{name:'Swap this exercise'}).click(); await p.waitForTimeout(700); ok('the X button swaps too',await title()===alt,await title());
+  await swipe(150); ok('swipe right keeps it and moves on',(await pos())[0]===at0+1,JSON.stringify(await pos()));
+  for(let i=0;i<8;i++){ const before=await title(); await p.getByRole('button',{name:'Swap this exercise'}).click(); await p.waitForTimeout(450); if(!(await txt()).includes('Instead of')) break; if(i===7) ok('swapping round and round comes back to the original',false,before); }
+  ok('after the last alternative the original is back',!(await txt()).includes('Instead of'));
+  await p.getByRole('button',{name:'Keep this exercise'}).click(); await p.waitForTimeout(500);
+  await p.getByRole('button',{name:'Keep the rest'}).click(); await p.waitForTimeout(500); await shot('week');
+  let t=await txt(); ok('the week shows one swap and every day',/1 exercise swapped/.test(t)&&/Day 1/.test(t)&&/Day 3/.test(t)&&t.includes('Instead of '+first),t.slice(0,300));
+  await p.locator('[data-testid=your-week] button[aria-label^="Swap "]').nth(1).click(); await p.waitForTimeout(300); await shot('week-open');
+  await p.locator('[data-testid=your-week] button[aria-pressed=false]').first().click(); await p.waitForTimeout(300);
+  ok('a second swap from the list',/2 exercises swapped/.test(await txt()));
+  const over=await p.evaluate(()=>document.documentElement.scrollWidth-innerWidth); ok('nothing scrolls sideways',over<=0,String(over));
+  await p.reload({waitUntil:'domcontentloaded'}); await p.waitForSelector('[data-testid=program-option]',{timeout:60000}); const al=p.locator('[data-testid=program-option]',{hasText:'Alpha Bulk'}).first(); if(!await al.count()) await p.locator('button:has-text("Show all")').click(); await al.locator('button[aria-pressed]').click(); await p.waitForTimeout(500); await p.locator('button:has-text("Continue")').last().click(); await p.getByText('2 exercises swapped').waitFor({timeout:20000}).catch(()=>{});
+  ok('swaps survive a reload',/2 exercises swapped/.test(await txt()));
+  await p.locator('button:has-text("Continue")').last().click(); await p.waitForSelector('#reveal-password',{timeout:30000}); await p.waitForTimeout(1500); await shot('offer');
+  ok('the account and price screen comes next, and names the swaps',/Made yours: 2 exercises swapped/.test(await txt()),(await txt()).slice(0,300));
+  await p.locator('button[aria-label="Back to your answers"]').click(); await p.waitForTimeout(400); ok('back returns to the week',await p.locator('[data-testid=your-week]').count()===1); await p.locator('button:has-text("Continue")').last().click();
+  await p.waitForSelector('#reveal-password'); await p.fill('#reveal-password','MyPass12345'); await p.locator('#reveal-cta > button').first().click();
+  await p.waitForURL(u=>/dashboard/.test(String(u)),{timeout:90000}).catch(()=>{}); ok('signed up and in',/dashboard/.test(p.url()),p.url());
+  const q=await (await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/demo-warfare/accounts:batchGet?maxResults=1000',{headers:H})).json(); const uid=(q.users||[]).find(u=>u.email===email)?.localId;
+  let d=await user(uid), s=swapsOf(d,'p16'); const mine=Object.values(s).find(x=>val(x,'from')===first);
+  ok('both swaps are saved on the account, for this program',Object.keys(s).length===2&&val(mine,'name')===alt,JSON.stringify(s).slice(0,300));
+  ok('still enrolled in the same program under the same name',d.activeProgram?.mapValue?.fields?.programId?.stringValue==='p16'&&/Alpha Bulk/.test(d.activeProgram.mapValue.fields.programName.stringValue));
+  await p.waitForTimeout(3500); t=await txt(); ok('home shows the swapped exercise, not the original',t.includes(alt),t.slice(0,500));
+  await p.goto(B+'/training/session?programId=p16&dow=0',{waitUntil:'domcontentloaded',timeout:120000}); await p.getByText('Your swap.').waitFor({timeout:60000}).catch(()=>{}); await p.waitForTimeout(1500); await shot('session');
+  t=await txt(); ok('the workout opens on the swap and says so',t.includes(alt)&&t.includes('Your swap. The program has '+first),t.slice(0,400));
+  const openSwap=async()=>{ await p.getByRole('button',{name:'Swap',exact:true}).first().click(); await p.waitForTimeout(500); };
+  await openSwap(); await shot('swap-list');
+  const pick=p.locator('button:has-text("Same muscles")').first(); const third=(await pick.locator('span.font-bold').innerText()).trim(); await pick.click(); await p.waitForTimeout(400); await shot('how-long');
+  await p.getByRole('button',{name:'Just today'}).click(); await p.waitForTimeout(1200);
+  d=await user(uid); ok('"Just today" changes the screen, not the account',(await txt()).includes(third)&&val(Object.values(swapsOf(d,'p16')).find(x=>val(x,'from')===first),'name')===alt,third);
+  await openSwap(); await p.locator('button:has-text("Same muscles")').first().click(); await p.waitForTimeout(300); const how=await p.locator('[data-testid=swap-how-long] .font-semibold').first().innerText(); await p.getByRole('button',{name:'Always'}).click(); await p.waitForTimeout(1800);
+  d=await user(uid); ok('"Always" saves it against the program\'s own exercise',val(Object.values(swapsOf(d,'p16')).find(x=>val(x,'from')===first)||{},'name')===how&&Object.keys(swapsOf(d,'p16')).length===2,JSON.stringify(swapsOf(d,'p16')).slice(0,400));
+  await p.goto(B+'/training/p16',{waitUntil:'domcontentloaded',timeout:120000}); await p.locator('[data-testid=your-swaps]').waitFor({timeout:60000}); await p.locator('[data-testid=your-swaps]').scrollIntoViewIfNeeded(); await p.waitForTimeout(800); await shot('program-page');
+  ok('the program page lists the swaps',(await p.locator('[data-testid=your-swaps]').innerText()).includes(how));
+  await p.locator(`button[aria-label="Undo: back to ${first}"]`).click(); await p.waitForTimeout(2000);
+  d=await user(uid); ok('undo there removes just that one',Object.keys(swapsOf(d,'p16')).length===1&&!(await p.locator('[data-testid=your-swaps]').innerText()).includes(how),JSON.stringify(swapsOf(d,'p16')).slice(0,300));
+  await p.goto(B+'/training/session?programId=p16&dow=7',{waitUntil:'domcontentloaded',timeout:120000}); await p.waitForTimeout(6000); t=await txt(); ok('next week opens on the program\'s own exercise again',t.includes(first)&&!t.includes('Your swap. The program has '+first),t.slice(0,300));
+  ok('no page errors',errs.length===0,errs.join(' ; '));
+  await b.close(); await Promise.all(Object.keys(LIB).map((_,i)=>fetch(`${FS}/exerciseLibrary/yours-${i}`,{method:'DELETE',headers:H})));
+})().catch(e=>{console.log('CRASH',e.message.slice(0,400));process.exit(1)});

@@ -26,9 +26,12 @@ import { useAuth } from '@/contexts/AuthContext';
 import { resolveProgram, getExerciseHistory, getMembershipConfig, getExerciseVideos } from '@/lib/firestore';
 import { suggestFromHistory, planFor, memberStep } from '@/lib/progression';
 import { useHealthHistory } from '@/lib/useHealthHistory';
-import { exerciseKey } from '@/lib/exerciseName';
+import { exerciseKey, sameExercise } from '@/lib/exerciseName';
 import { trainingContext } from '@/lib/trainingContext';
 import { swapOptions } from '@/lib/exerciseSwap';
+import { withSwaps, isSwappable, repsFor, sameWords, videoSwaps, type SwapMap } from '@/lib/programSwaps';
+import { saveProgramSwap, removeProgramSwap } from '@/lib/programSwapsStore';
+import { LoopClip } from '@/components/workout/LoopClip';
 import { cleanAreas, flaggedAreas, areaLabel, isSessionMinutes, estimateSessionMinutes, shortSessionKeep, SESSION_SLACK_MINUTES } from '@/lib/sessionFit';
 import { getProgramDayForDow } from '@/lib/programs';
 import { getProgramDayLimit } from '@/lib/membership';
@@ -75,8 +78,12 @@ interface SetState {
 }
 
 interface ExState {
-  /** Original exercise name when the member swapped it for today. */
+  /** Original exercise name when the member swapped it. */
   swappedFrom?: string;
+  /** The swap is saved for the whole program, not only today. */
+  swapSaved?: boolean;
+  /** The program's own reps, before any swap changed them. */
+  programReps?: number | string;
   id: string;
   name: string;
   targetSets: number;
@@ -177,6 +184,7 @@ function buildExState(exercises: Exercise[]): ExState[] {
     return {
       id: ex.id,
       name: ex.name,
+      ...(ex.swappedFrom ? { swappedFrom: ex.swappedFrom, swapSaved: true, programReps: ex.programReps } : {}),
       targetSets: ex.sets,
       targetReps,
       restSeconds: ex.restSeconds ?? 90,
@@ -1356,29 +1364,6 @@ function SetRow({
  * that video is the poster, so the frame is there from the first paint, and
  * the clip plays over it when it is ready.
  */
-/**
- * A muted demo clip that really loops on iPhone. React does not write the
- * `muted` attribute into the element, and iOS Safari only autoplays video it
- * can see is muted — so the thumbnail sat on its first frame. Mute it on the
- * element itself, call play(), and if the browser still refuses (Low Power
- * Mode blocks autoplay) try again on the first touch anywhere on the page.
- */
-function LoopClip({ src, poster, className }: { src: string; poster?: string; className?: string }) {
-  const ref = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    const v = ref.current; if (!v) return;
-    v.muted = true; v.defaultMuted = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
-    const go = () => { v.play().catch(() => {}); };
-    go();
-    const retry = () => { if (v.paused) go(); };
-    v.addEventListener('canplay', retry);
-    document.addEventListener('touchstart', retry, { passive: true });
-    document.addEventListener('visibilitychange', retry);
-    return () => { v.removeEventListener('canplay', retry); document.removeEventListener('touchstart', retry); document.removeEventListener('visibilitychange', retry); };
-  }, [src]);
-  return <video ref={ref} src={src} muted loop autoPlay playsInline preload="auto" poster={poster} className={className} />;
-}
-
 function ExerciseInfoButton({ videoUrl, poster, tip, name }: { videoUrl?: string; poster?: string; tip?: string; name: string }) {
   const [expanded, setExpanded] = useState(false);
   // Exercises without a demo video always show the "i" button — even with
@@ -1597,6 +1582,12 @@ function WorkoutSessionPageInner() {
     duration: number; xpEarned: number; newPowerLevel: number; newAchievements: string[]; newQuests: string[];
   } | null>(null);
 
+  // The member's lasting swaps for this program (lib/programSwaps), read when
+  // the program loads. A change made during the session is applied by swapTo.
+  const mySwaps: SwapMap | undefined = programId ? profile?.programSwaps?.[programId] : undefined;
+  const swapsRef = useRef(mySwaps);
+  swapsRef.current = mySwaps;
+
   // ── Load program ────────────────────────────────────────────────────────
 
   useEffect(() => {
@@ -1664,7 +1655,7 @@ function WorkoutSessionPageInner() {
         // never disagree with the dashboard/training pages about what
         // today's exercises are. resolveProgram never throws (it degrades
         // to the seed copy internally), so no separate catch path needed.
-        const merged = await resolveProgram(programId);
+        const merged = withSwaps(await resolveProgram(programId), swapsRef.current);
         if (merged) {
           if (dow !== null) {
             const dayPlan = getProgramDayForDow(merged, dow);
@@ -1690,7 +1681,8 @@ function WorkoutSessionPageInner() {
         const freshById = new Map(exercises.map((e) => [e.id, e]));
         setExStates((prev) => prev.map((s) => {
           const fresh = freshById.get(s.id);
-          return fresh ? { ...s, videoUrl: fresh.videoUrl, notes: fresh.notes, muscleGroup: fresh.muscleGroup } : s;
+          // An exercise swapped in this session keeps its own clip and has no notes.
+          return fresh && fresh.name === s.name ? { ...s, videoUrl: fresh.videoUrl, notes: fresh.notes, muscleGroup: fresh.muscleGroup } : s;
         }));
         return;
       }
@@ -1936,33 +1928,70 @@ function WorkoutSessionPageInner() {
   // Only before any set of it is logged, so its history stays clean.
   const [swapOpen, setSwapOpen] = useState(false);
   const [swapCustom, setSwapCustom] = useState('');
-  const swapTo = async (name: string, videoUrl?: string) => {
+  // "Always" is offered inside a program, for exercises a lasting swap can
+  // apply to. Free and scanned workouts have no program to keep it in.
+  const swapSubject = exStates[currentExIdx];
+  const canKeepSwap = !!programId && !!user && !isScanGo && !isFree && !!swapSubject
+    && isSwappable({ id: swapSubject.id, name: swapSubject.swappedFrom ?? swapSubject.name, sets: swapSubject.targetSets, reps: swapSubject.targetReps, restSeconds: swapSubject.restSeconds, isCardio: swapSubject.isCardio, isHiit: swapSubject.isHiit });
+  // The swap picked in the sheet, waiting for "Just today" or "Always".
+  const [swapPick, setSwapPick] = useState<{ name: string; videoUrl?: string } | null>(null);
+  const swapTo = async (name: string, videoUrl?: string, always = false) => {
     const clean = name.trim();
     if (!clean) return;
     const idx = currentExIdx;
     const from = exStates[idx]?.name;
+    // The program's own exercise, whatever it has been swapped to since.
+    const original = exStates[idx]?.swappedFrom ?? from;
+    const back = sameExercise(clean, original);
+    if (always && user && programId && original) {
+      try {
+        if (back) await removeProgramSwap(user.uid, programId, original);
+        else await saveProgramSwap(user.uid, programId, { from: original, name: clean, videoUrl });
+      } catch (err) {
+        console.error('[session] saving the swap failed:', err);
+        toast.error('Could not save that. Check your connection and try again.');
+        return;
+      }
+    }
+    // The program's reps, changed only where the new lift makes them wrong
+    // (twelve pull-ups are not twelve pulldowns). Kept so a second swap, or
+    // going back, starts from the program again.
+    const before = exStates[idx];
+    const programReps = before?.programReps ?? before?.targetReps ?? 8;
+    const fitted = canKeepSwap && before && original
+      ? repsFor({ id: before.id, name: original, sets: before.targetSets, reps: programReps, restSeconds: before.restSeconds }, clean) : programReps;
+    const newReps = parseInt(String(back ? programReps : fitted), 10) || before?.targetReps || 8;
+    const sided = !back && /each side/i.test(String(fitted));
     setExStates((prev) => prev.map((ex, i) => (i !== idx ? ex : {
       ...ex,
       name: clean,
       videoUrl,
-      notes: undefined,
-      swappedFrom: ex.swappedFrom ?? from,
-      sets: ex.sets.map((st) => ({ ...st, suggestion: undefined })),
+      targetReps: newReps,
+      programReps,
+      notes: sided ? 'Do every rep on one side, then the other.' : undefined,
+      swappedFrom: back ? undefined : original,
+      swapSaved: always && !back,
+      sets: ex.sets.map((st) => ({ ...st, reps: newReps, suggestion: undefined })),
     })));
     setSwapOpen(false);
     setSwapCustom('');
-    toast.success(`Swapped to ${clean} for today`);
+    setSwapPick(null);
+    toast.success(always ? (back ? `${clean} is back in your program` : `${clean} from now on in this program`) : `Swapped to ${clean} for today`);
     // Fresh weight suggestion for the new lift.
     if (!user) return;
     const sessions = await getExerciseHistory(user.uid, clean, 6).catch(() => []);
     const target = exStates[idx];
     const swapUnit = weightUnit === 'lbs' ? 'lbs' : 'kg';
-    const sug = target ? suggestFromHistory(clean, target.targetReps, sessions, swapUnit, { recovery: eased, step: memberStep(profile?.weightStep, swapUnit), ...watch }) : null;
+    const sug = target ? suggestFromHistory(clean, newReps, sessions, swapUnit, { recovery: eased, step: memberStep(profile?.weightStep, swapUnit), ...watch }) : null;
     if (!sug) return;
     setExStates((prev) => prev.map((ex, i) => (i !== idx || ex.name !== clean ? ex : {
       ...ex,
       sets: ex.sets.map((st, si) => (st.weight !== 0 ? st : { ...st, suggestion: { ...planFor(sug, si), reason: sug.reason, kind: sug.kind } })),
     })));
+  };
+
+  const pickSwap = (name: string, videoUrl?: string) => {
+    if (canKeepSwap) setSwapPick({ name, videoUrl }); else void swapTo(name, videoUrl);
   };
 
   // ── Answers from onboarding ─────────────────────────────────────────────
@@ -1973,11 +2002,19 @@ function WorkoutSessionPageInner() {
   const flaggedText = flagged.map((a) => areaLabel(a).toLowerCase()).join(' and ');
   // Like-for-like swaps for the current exercise; when it is flagged, only
   // the ones that do not load the same area.
-  const swapList = exStates[currentExIdx]
-    ? swapOptions({ name: exStates[currentExIdx].name, muscleGroup: exStates[currentExIdx].muscleGroup }, library, flagged.length ? 16 : 8, profile?.equipment)
-        .filter((o) => !flagged.length || flaggedAreas({ name: o.name }, flagged).length === 0)
-        .slice(0, 8)
-    : [];
+  // The coach-picked lifts with a demo come first (lib/programSwaps), then
+  // the wider list. Never one that is already in today's session.
+  const inSession = new Set(exStates.map((e) => exerciseKey(e.name)));
+  const swapName = swapSubject?.swappedFrom ?? swapSubject?.name ?? '';
+  const swapList = !swapSubject ? [] : [
+    ...videoSwaps({ id: swapSubject.id, name: swapName, sets: swapSubject.targetSets, reps: swapSubject.programReps ?? swapSubject.targetReps, restSeconds: swapSubject.restSeconds, isCardio: swapSubject.isCardio, isHiit: swapSubject.isHiit }, library, { equipment: profile?.equipment, max: 8 })
+      .map((o) => ({ name: o.name, videoUrl: o.videoUrl as string | undefined, note: 'Same muscles' })),
+    ...swapOptions({ name: swapName, muscleGroup: swapSubject.muscleGroup }, library, flagged.length ? 16 : 8, profile?.equipment),
+  ]
+    .filter((o, i, all) => all.findIndex((x) => exerciseKey(x.name) === exerciseKey(o.name) || (!!o.videoUrl && x.videoUrl === o.videoUrl) || sameWords(x.name, o.name)) === i)
+    .filter((o) => !inSession.has(exerciseKey(o.name)) && !sameExercise(o.name, swapName))
+    .filter((o) => !flagged.length || flaggedAreas({ name: o.name }, flagged).length === 0)
+    .slice(0, 8);
 
   // How long they said they can train. When today's session runs well past
   // it, a shorter version is offered once: the main lifts stay, the last
@@ -2488,7 +2525,7 @@ function WorkoutSessionPageInner() {
                 </div>
               </div>
               {currentEx.swappedFrom && (
-                <p className="text-[11px] text-text-tertiary mt-1">Swapped from {currentEx.swappedFrom} for today</p>
+                <p className="text-[11px] text-text-tertiary mt-1">{currentEx.swapSaved ? `Your swap. The program has ${currentEx.swappedFrom}.` : `Swapped from ${currentEx.swappedFrom} for today`}</p>
               )}
               {/* Superset: one set of each exercise back to back, rest after the last. */}
               {inSuperset && (
@@ -2682,10 +2719,20 @@ function WorkoutSessionPageInner() {
       </AnimatePresence>
 
       {/* ── Quit Modal ────────────────────────────────────────────────── */}
-      <Modal open={swapOpen} onClose={() => setSwapOpen(false)} title="Swap exercise">
-        {currentEx && (
+      <Modal open={swapOpen} onClose={() => { setSwapOpen(false); setSwapPick(null); }} title="Swap exercise">
+        {currentEx && swapPick && (
+          <div className="space-y-3" data-testid="swap-how-long">
+            <p className="text-sm text-text-secondary"><span className="text-white font-semibold">{swapPick.name}</span> instead of <span className="text-white font-semibold">{currentEx.name}</span>. Just today, or every time it comes up in this program?</p>
+            <div className="grid grid-cols-2 gap-3">
+              <Button variant="secondary" onClick={() => swapTo(swapPick.name, swapPick.videoUrl)}>Just today</Button>
+              <Button onClick={() => swapTo(swapPick.name, swapPick.videoUrl, true)}>Always</Button>
+            </div>
+            <button type="button" onClick={() => setSwapPick(null)} className="w-full h-11 text-sm font-semibold text-text-secondary">Back to the list</button>
+          </div>
+        )}
+        {currentEx && !swapPick && (
           <div className="space-y-3">
-            <p className="text-sm text-text-secondary">Replace <span className="text-white font-semibold">{currentEx.name}</span> for today. Same sets, reps and rest. Your program stays as it is.</p>
+            <p className="text-sm text-text-secondary">Replace <span className="text-white font-semibold">{currentEx.name}</span>{canKeepSwap ? '. You choose next if it is just today or always.' : ' for today. Same sets, reps and rest. Your program stays as it is.'}</p>
             <div className="space-y-2 max-h-[50vh] overflow-y-auto">
               {flagged.length > 0 && swapList.length > 0 && (
                 <p className="text-[11px] font-semibold text-text-secondary px-1">These do not load your {flaggedText}.</p>
@@ -2695,8 +2742,17 @@ function WorkoutSessionPageInner() {
                   Every like-for-like swap for this movement also loads your {flaggedText}. Skip it today, or check with a doctor or physiotherapist before you train it.
                 </p>
               )}
+              {currentEx.swappedFrom && (
+                <button data-testid="swap-back" onClick={() => pickSwap(currentEx.swappedFrom!)} className="w-full text-left rounded-xl px-3.5 py-3 flex items-center justify-between gap-3 hover:bg-white/5" style={{ backgroundColor: 'var(--card-glass-bg)', border: '1px solid var(--card-glass-border)' }}>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-bold text-white truncate">{currentEx.swappedFrom}</span>
+                    <span className="block text-[11px] text-text-tertiary">Back to the program&apos;s exercise</span>
+                  </span>
+                  <ArrowLeftRight className="w-4 h-4 text-accent flex-shrink-0" />
+                </button>
+              )}
               {swapList.map((o) => (
-                <button key={o.name} onClick={() => swapTo(o.name, o.videoUrl)} className="w-full text-left rounded-xl px-3.5 py-3 flex items-center justify-between gap-3 hover:bg-white/5" style={{ backgroundColor: 'var(--card-glass-bg)', border: '1px solid var(--card-glass-border)' }}>
+                <button key={o.name} onClick={() => pickSwap(o.name, o.videoUrl)} className="w-full text-left rounded-xl px-3.5 py-3 flex items-center justify-between gap-3 hover:bg-white/5" style={{ backgroundColor: 'var(--card-glass-bg)', border: '1px solid var(--card-glass-border)' }}>
                   <span className="min-w-0">
                     <span className="block text-sm font-bold text-white truncate">{o.name}</span>
                     <span className="block text-[11px] text-text-tertiary">{o.note}{o.videoUrl ? ' · has demo video' : ''}</span>
@@ -2705,7 +2761,7 @@ function WorkoutSessionPageInner() {
                 </button>
               ))}
             </div>
-            <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); swapTo(swapCustom); }}>
+            <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (swapCustom.trim()) pickSwap(swapCustom.trim()); }}>
               <input id="swap-custom" value={swapCustom} onChange={(e) => setSwapCustom(e.target.value)} placeholder="Or type another exercise" maxLength={60}
                 className="flex-1 min-w-0 rounded-xl px-3 py-2.5 text-sm bg-surface-elevated text-white placeholder:text-text-tertiary border border-white/10 focus:outline-none focus:border-accent/60" />
               <Button size="sm" type="submit" disabled={!swapCustom.trim()}>Use</Button>

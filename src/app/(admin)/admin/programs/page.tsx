@@ -23,6 +23,7 @@ import type { ProgramMatching } from '@/lib/programMatching';
 
 interface UserRow { id: string; displayName?: string; email?: string; activeProgram?: { programId?: string; programName?: string } }
 
+interface SwapGap { programId: string; programName: string; swappable: number; locked: string[]; noSwap: string[]; noVideo: string[] }
 interface HealthFinding {
   programId: string;
   programName: string;
@@ -53,7 +54,7 @@ export default function ProgramsPage() {
   const [builtinsImported, setBuiltinsImported] = useState(true);
   const [importing, setImporting] = useState(false);
   const [healthChecking, setHealthChecking] = useState(false);
-  const [healthResult, setHealthResult] = useState<{ programsChecked: number; librarySize: number; findings: HealthFinding[] } | null>(null);
+  const [healthResult, setHealthResult] = useState<{ programsChecked: number; librarySize: number; findings: HealthFinding[]; swapGaps?: SwapGap[] } | null>(null);
   const [auditing, setAuditing] = useState(false);
   const [audit, setAudit] = useState<CoachingAudit | null>(null);
   const [deletingForever, setDeletingForever] = useState<string | null>(null);
@@ -387,6 +388,22 @@ export default function ProgramsPage() {
                   </div>
                 </div>
               ))}
+            </div>
+          )}
+          {!!healthResult.swapGaps?.length && (
+            <div className="mt-4 pt-4 border-t border-white/10">
+              <p className="text-sm font-bold text-white mb-1">Swap cards in onboarding</p>
+              <p className="text-xs text-text-secondary mb-2">Week 1 of each program: how many exercises a new member can swap, and which have a gap.</p>
+              <div className="space-y-2 max-h-80 overflow-y-auto">
+                {healthResult.swapGaps.map((g) => (
+                  <div key={g.programId} className="text-xs p-2 rounded-lg bg-white/5 space-y-0.5">
+                    <p className="text-white font-semibold">{g.programName} <span className="text-text-secondary font-normal">{g.swappable} can be swapped</span></p>
+                    {g.noVideo.length > 0 && <p className="text-text-secondary">No demo video of its own: {g.noVideo.join(', ')}</p>}
+                    {g.noSwap.length > 0 && <p className="text-text-secondary">No good swap: {g.noSwap.join(', ')}</p>}
+                    {g.locked.length > 0 && <p className="text-text-secondary">Stays as written: {g.locked.join(', ')}</p>}
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </Card>

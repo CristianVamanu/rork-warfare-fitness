@@ -10,6 +10,9 @@ export const dynamic = 'force-dynamic';
  * Never writes anything; the admin panel decides what to do with gaps.
  */
 
+import { firstWeek } from '@/lib/programSwaps';
+import { isPersonalProgram } from '@/lib/programMatch';
+import { isCoachingProgram } from '@/lib/coachingPrograms';
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdmin } from '@/lib/verifyAdmin';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
@@ -114,7 +117,23 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    // "Make it yours": for each program members can pick, the lifts that
+    // would get no swap card, and why.
+    const swapGaps = programs
+      .filter((p) => p.isPublic !== false && !isCoachingProgram(p) && !isPersonalProgram(p))
+      .map((p) => {
+        const items = [...new Map(firstWeek(p, library).flatMap((d) => d.items).map((i) => [i.key, i])).values()];
+        const open = items.filter((i) => !i.locked);
+        return {
+          programId: p.id, programName: p.name, swappable: open.filter((i) => i.options.length).length,
+          locked: items.filter((i) => i.locked).map((i) => i.name),
+          noSwap: open.filter((i) => !i.options.length).map((i) => i.name),
+          noVideo: open.filter((i) => i.options.length && !i.videoUrl).map((i) => i.name),
+        };
+      });
+
     return NextResponse.json({
+      swapGaps,
       programsChecked: programs.length,
       librarySize: library.length,
       findings,

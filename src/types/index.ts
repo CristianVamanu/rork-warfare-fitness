@@ -300,6 +300,8 @@ export interface UserProfile {
   // once. A program the user has never switched away from yet may not have
   // an entry here at all; its live progress is simply `activeProgram`.
   programProgress?: Record<string, ProgramProgressSnapshot>;
+  /** Lasting exercise swaps, per program, keyed by the original exercise (lib/programSwaps). The program itself is never changed. */
+  programSwaps?: Record<string, Record<string, { from: string; name: string; videoUrl?: string }>>;
   onboardingComplete?: boolean;
   onboarding?: OnboardingData;
   // One-time flag — the streak flame's "ignition" welcome animation on the
@@ -1059,6 +1061,10 @@ export interface Exercise {
   hiitRestSeconds?: number;
   hiitRounds?: number;
   videoUrl?: string;             // Firebase Storage download URL from exercise library
+  /** Set only when a member's own lasting swap replaced the program's exercise (lib/programSwaps). Never stored on a program. */
+  swappedFrom?: string;
+  /** The program's own reps behind that swap. */
+  programReps?: number | string;
 }
 
 export interface ExerciseVideo {

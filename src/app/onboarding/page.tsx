@@ -41,6 +41,9 @@ import { AREAS, type AreaId } from '@/lib/aiProgram';
 import { SESSION_MINUTES, isSessionMinutes, cleanAreas, areaLabel, SESSION_SLACK_MINUTES, type SessionMinutes } from '@/lib/sessionFit';
 import { whyThisFits, shortProgramName } from '@/lib/onboardingIntake';
 import { RevealOffer } from './RevealOffer';
+import { MakeItYours, buildCards, liveSwaps } from './MakeItYours';
+import type { SwapMap, WeekDay } from '@/lib/programSwaps';
+import { saveProgramSwaps } from '@/lib/programSwapsStore';
 import { buyPackage, preloadPackages, type StorePackage } from '@/lib/native/purchases';
 import { storeSignupMarker, storeOnboardingEnabled } from '@/lib/native/billing';
 
@@ -185,6 +188,8 @@ interface OnboardingDraft {
   avoidAreas: AreaId[] | null;
   sessionMinutes: SessionMinutes | null;
   priority: Priority | null;
+  /** Swaps made on the "Make it yours" cards, per program, until the account exists. */
+  swaps?: Record<string, SwapMap>;
 }
 
 function loadOnboardingDraft(): Partial<OnboardingDraft> {
@@ -272,6 +277,10 @@ function OnboardingPageInner() {
   const [phase, setPhase] = useState<'quiz' | 'reveal'>('quiz');
   // The matched program is laid out on a screen of its own before the offer.
   const [briefSeen, setBriefSeen] = useState(false);
+  // Then "Make it yours": week 1 on cards, before the offer.
+  const [yoursSeen, setYoursSeen] = useState(false);
+  const [swaps, setSwaps] = useState<Record<string, SwapMap>>(draft.swaps ?? {});
+  const [weekById, setWeekById] = useState<Record<string, WeekDay[] | 'failed'>>({});
   // What the reveal's button asked for. Read after the account is created
   // so the person goes straight to the checkout they pressed, not the
   // dashboard.
@@ -324,11 +333,11 @@ function OnboardingPageInner() {
       const draftToSave: OnboardingDraft = {
         step, goal, experience, trainingDays, equipment, equipmentItems, limitations,
         sex, age, heightCm, weightKg, targetWeightKg, weightUnit, heightUnit, medicalHistory,
-        name, email, trainingFor, bodyType, problemAreas, blocker, priority, avoidAreas, sessionMinutes,
+        name, email, trainingFor, bodyType, problemAreas, blocker, priority, avoidAreas, sessionMinutes, swaps,
       };
       localStorage.setItem(ONBOARDING_DRAFT_KEY, JSON.stringify(draftToSave));
     } catch { /* ignore — e.g. private browsing storage quota */ }
-  }, [step, goal, experience, trainingDays, equipment, equipmentItems, limitations, sex, age, heightCm, weightKg, targetWeightKg, weightUnit, heightUnit, medicalHistory, name, email, trainingFor, bodyType, problemAreas, blocker, priority, avoidAreas, sessionMinutes]);
+  }, [step, goal, experience, trainingDays, equipment, equipmentItems, limitations, sex, age, heightCm, weightKg, targetWeightKg, weightUnit, heightUnit, medicalHistory, name, email, trainingFor, bodyType, problemAreas, blocker, priority, avoidAreas, sessionMinutes, swaps]);
 
   // Pre-fills sex/age from the landing page's quick-start selector (now
   // mandatory there — see LandingClient.tsx). Visitors who didn't come
@@ -641,6 +650,31 @@ function OnboardingPageInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stepId, phase, needsAccount, goal, experience, trainingDays, equipment, sex, biometricsValid, weightNum, targetWeightNum, sessionMinutes]);
 
+  // Week 1 of the selected program, fetched while it is being looked at so
+  // "Make it yours" opens with it. Never fatal: without it that screen is skipped.
+  const pickedId = previewProgram?.id;
+  const weekKey = pickedId ? `${pickedId}:${equipment ?? ''}` : '';
+  useEffect(() => {
+    if (!needsAccount || !pickedId || !equipment || weekById[weekKey]) return;
+    let alive = true;
+    const save = (v: WeekDay[] | 'failed') => { if (alive) setWeekById((w) => ({ ...w, [weekKey]: v })); };
+    const stop = new AbortController();
+    const late = setTimeout(() => stop.abort(), 8000);
+    const t = setTimeout(() => {
+      fetch(`/api/public/program-week?id=${encodeURIComponent(pickedId)}&equipment=${equipment}`, { signal: stop.signal })
+        .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+        .then((d: { days?: WeekDay[] }) => save(d.days?.length ? d.days : 'failed'))
+        .catch(() => save('failed'));
+    }, 150);
+    return () => { alive = false; clearTimeout(t); clearTimeout(late); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [needsAccount, weekKey]);
+  const protectAreas = useMemo(() => avoidAreas ?? [], [avoidAreas]);
+  const pickedWeek = weekKey ? weekById[weekKey] : undefined;
+  const mySwaps = pickedId ? liveSwaps(Array.isArray(pickedWeek) ? pickedWeek : undefined, protectAreas, swaps[pickedId]) : {};
+  // Nothing to swap (or the week could not be loaded): straight on to the offer.
+  const canMakeYours = !!previewProgram && pickedWeek !== 'failed' && (!pickedWeek || buildCards(pickedWeek, protectAreas).length > 0);
+
   // The analysing screen holds for a few seconds while the match request
   // above runs, then moves on by itself. It shows what is being done with
   // the answers; it does not pretend to compute anything it is not.
@@ -857,6 +891,14 @@ function OnboardingPageInner() {
             id: finalProgram.id, name: finalProgram.name, weeks: finalProgram.weeks, daysPerWeek: finalProgram.daysPerWeek, ongoing: finalProgram.ongoing === true,
           });
           setRevealProgram(finalProgram);
+          // The swaps made on the cards. Its own try: the program is enrolled
+          // either way, and any exercise can still be swapped in a workout.
+          const mine = finalProgram.id === pickedId ? mySwaps : {};
+          if (Object.keys(mine).length) {
+            await saveProgramSwaps(activeUser.uid, finalProgram.id, mine)
+              .catch(() => saveProgramSwaps(activeUser.uid, finalProgram.id, mine))
+              .catch((err) => console.error('[Onboarding] Saving exercise swaps failed:', err));
+          }
         } catch (err) {
           // A preselected (or matched) program can legitimately be
           // members-only/priced — firestore.rules correctly refuses to
@@ -1405,7 +1447,39 @@ function OnboardingPageInner() {
         ]}
         vv={vv}
         onBack={backToQuiz}
-        onContinue={() => setBriefSeen(true)}
+        onContinue={() => { setYoursSeen(false); setBriefSeen(true); }}
+      />
+    );
+  }
+
+  // Arrived with a program picked, and it is still loading: wait rather than
+  // show the offer for a moment and then this screen.
+  if (phase === 'reveal' && needsAccount && preselectedProgramId && !yoursSeen && !error && (previewState === 'idle' || previewState === 'loading')) {
+    return (
+      <div className="onb-shell fixed inset-0 isolate flex items-center justify-center gap-3 text-text-secondary">
+        <OnbBackdrop /><Loader2 className="w-5 h-5 text-accent animate-spin" /> <span className="text-[15px]">Getting your program…</span>
+      </div>
+    );
+  }
+
+  if (phase === 'reveal' && needsAccount && !yoursSeen && !error && !accountReady && !isGenerating && previewProgram && canMakeYours) {
+    return (
+      <MakeItYours
+        key={previewProgram.id}
+        programName={shortProgramName(previewProgram.name)} weeks={previewProgram.weeks} ongoing={previewProgram.ongoing} daysPerWeek={previewProgram.daysPerWeek}
+        days={Array.isArray(pickedWeek) ? pickedWeek : null}
+        avoid={protectAreas}
+        swaps={mySwaps}
+        onSwaps={(m) => setSwaps((all) => ({ ...all, [previewProgram.id]: m }))}
+        backdrop={<OnbBackdrop />}
+        vv={vv}
+        onBack={() => {
+          if (briefSeen) { setBriefSeen(false); return; }
+          const last = STEPS.length - 1;
+          setStep(STEPS[last] === 'analysing' ? Math.max(0, last - 1) : last);
+          setPhase('quiz');
+        }}
+        onDone={() => { setYoursSeen(true); }}
       />
     );
   }
@@ -1420,6 +1494,7 @@ function OnboardingPageInner() {
               // Back to the last screen that asks something; the "building"
               // screen would only bounce straight forward again.
               setError(null);
+              if (yoursSeen && canMakeYours && !accountReady) { setYoursSeen(false); return; }
               if (briefSeen && previewProgram && !preselectedProgramId) { setBriefSeen(false); return; }
               const last = STEPS.length - 1;
               setStep(STEPS[last] === 'analysing' ? Math.max(0, last - 1) : last);
@@ -1444,6 +1519,7 @@ function OnboardingPageInner() {
           preferredPlanId={preselectedPlanId}
           accountCreated={accountReady}
           onSkip={enterApp}
+          swapCount={Object.keys(mySwaps).length}
           email={email} onEmail={setEmail}
           optIn={marketingOptIn} onOptIn={setMarketingOptIn}
           errorCode={errorCode}

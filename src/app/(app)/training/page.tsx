@@ -8,6 +8,7 @@ import { Moon, Dumbbell, Play, ChevronRight, Crown, CheckCircle2, RotateCcw, Loc
 import { programArt, artPath } from '@/lib/programArt';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { withSwaps } from '@/lib/programSwaps';
 import { getPrograms, resolveProgram, peekResolvedProgram, getDeletedMockIds, getSystemConfig, getUserCustomPrograms, skipRestDay, peekProgramList, selectPublicPrograms, selectCustomPrograms, invalidateProgramsCache, keepProgramGoing } from '@/lib/firestore';
 import { MOCK_PROGRAMS, stripWeekdayPrefix, getNextSession, getLastTrainingSlotIndex, getProgramDayProgress } from '@/lib/programs';
 import { lengthShort } from '@/lib/programLength';
@@ -159,9 +160,12 @@ export default function TrainingPage() {
     : (completedWorkouts > 0 ? completedWorkouts - 1 : -1);
   const workedOutToday = completedWorkouts > 0 && profile?.statsCache?.lastWorkoutDate === localDateStr;
 
-  const [resolvedActive, setResolvedActive] = useState<Program | null>(
+  const [resolvedBase, setResolvedActive] = useState<Program | null>(
     () => peekResolvedProgram(profile?.activeProgram?.programId),
   );
+  // With the member's own swaps laid over it (lib/programSwaps).
+  const mySwaps = activeProgram ? profile?.programSwaps?.[activeProgram.programId] : undefined;
+  const resolvedActive = useMemo(() => withSwaps(resolvedBase, mySwaps), [resolvedBase, mySwaps]);
   // Whether the resolve has FINISHED — distinct from whether it found
   // anything. The card below keys on the activeProgram pointer stored on the
   // user doc, which outlives the program it points at: a program that has

@@ -63,6 +63,8 @@ export interface RevealOfferProps {
   accountCreated?: boolean;
   /** "Not now", offered once the account exists: into the app without paying. */
   onSkip?: () => void;
+  /** Exercises swapped on the "Make it yours" cards. */
+  swapCount?: number;
   /** Called with the password; the parent creates the account and, when the offer says so, goes to checkout. */
   onStart: (password: string, plan: { id: string; months: 1 | 3 | 6 | 12 } | null, offer: OfferWords, storePackage?: StorePackage | null) => void;
 }
@@ -378,6 +380,7 @@ export function RevealOffer(p: RevealOfferProps) {
                 <div className="min-w-0">
                   <p className="wf-readout text-[10px] font-bold text-accent">{p.chosen ? 'Your program' : p.options[0] && p.match.id !== p.options[0].id ? 'Your pick' : 'Your match'}</p>
                   <p className="text-2xl font-black text-white leading-tight mt-1">{p.match.name}</p>
+                  {!!p.swapCount && <p data-testid="made-yours" className="flex items-center gap-1.5 text-[13px] font-semibold text-success mt-1"><Check className="w-4 h-4" strokeWidth={3} /> Made yours: {p.swapCount} exercise{p.swapCount > 1 ? 's' : ''} swapped</p>}
                 </div>
                 <span className="text-[10px] font-bold uppercase tracking-wide text-text-secondary border border-white/15 rounded-lg px-2 py-1 flex-shrink-0">
                   {/* The program's own level, the same one the program screen shows;
