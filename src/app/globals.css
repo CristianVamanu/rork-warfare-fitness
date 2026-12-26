@@ -3363,7 +3363,7 @@ body:has([data-cookie-bar]) .onb-cta { padding-bottom: calc(4.75rem + env(safe-a
 
 /* ── Onboarding in the app's light theme ─────────────────────────────────
    The quiz, the program list and the intro wear the light theme
-   (PublicLightScope). Same layout, the light theme's own colours: cream
+   (PublicThemeScope). Same layout, the light theme's own colours: cream
    ground, white cards with a hairline edge, dark-brown text, one orange. */
 html.light .onb-shell { --onb-bg: var(--background); --onb-fold-a: #F6EBDA; --onb-fold-b: #FBF3E6; }
 html.light .onb-h1 { color: var(--foreground); }

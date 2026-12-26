@@ -6,7 +6,9 @@ import './globals.css';
 import { AppLinkOpen } from '@/components/app/AppLinkOpen';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
-import { themeBootstrapScript, splashBootstrapScript } from '@/lib/theme';
+import { themeBootstrapScript, splashBootstrapScript, publicThemeScript } from '@/lib/theme';
+import { DEFAULT_THEME, normalizeTheme } from '@/lib/themes';
+import { getLandingSettings } from '@/lib/serverConfig';
 import { getSystemConfig } from '@/lib/firestore';
 import { staleCache } from '@/lib/staleCache';
 import { ServiceWorkerUpdater } from '@/components/ui/ServiceWorkerUpdater';
@@ -25,6 +27,9 @@ import { NativeStatusColour } from '@/components/ui/NativeStatusColour';
 // A failed read is remembered too, briefly, and answered with the last good
 // branding: see lib/staleCache for what an outage used to do to every page.
 const getBranding = staleCache(() => getSystemConfig() as Promise<Record<string, unknown> | null>, { ttlMs: 60_000, errorTtlMs: 15_000 });
+
+// The default theme set in Admin. Read for every page, so remembered for a while.
+const getDefaults = staleCache(getLandingSettings, { ttlMs: 30_000, errorTtlMs: 15_000 });
 
 export async function generateMetadata(): Promise<Metadata> {
   const cfg = await getBranding();
@@ -123,6 +128,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // since an attacker could just read it out of the page source).
   // Next 15: request APIs (headers/cookies/params) are async.
   const nonce = (await headers()).get('x-nonce') ?? undefined;
+  const publicTheme = normalizeTheme((await getDefaults())?.membership?.defaultTheme) ?? DEFAULT_THEME;
   return (
     <html lang="en" className="dark">
       <head>
@@ -140,9 +146,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           nonce={nonce}
           dangerouslySetInnerHTML={{
             __html: "try{if(localStorage.getItem('wf:session')==='1')document.documentElement.setAttribute('data-wf-session','1')}catch(e){}"
-              // The intro and the sign-up quiz are light from the first paint
-              // (ThemeContext keeps them so afterwards), not dark then light.
-              + "try{if(/^\\/(welcome|onboarding|login|register|forgot-password|auth)(\\/|$)/.test(location.pathname)){document.documentElement.classList.add('light');document.documentElement.setAttribute('data-theme','signature')}}catch(e){}"
+              // The intro, the quiz and the sign-in pages wear the default
+              // theme set in Admin from the first paint (ThemeContext keeps it).
+              + publicThemeScript(publicTheme)
               // The phone apps are marked with html.wf-native (for app-only tweaks).
               // The shell's UA marker is there before any script, so no flash.
               + "try{if(navigator.userAgent.indexOf('WarfareFitnessNative')>-1){document.documentElement.classList.add('wf-native');if(/iPhone|iPad|iPod/.test(navigator.userAgent)){document.documentElement.classList.add('wf-native-ios');var v=document.querySelector('meta[name=viewport]');if(v)v.setAttribute('content','width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no')}}}catch(e){}",
@@ -175,7 +181,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             saved theme was never loaded on sign-in and the toggle never
             persisted — and it had no way to go dark on sign-out. */}
         <AuthProvider>
-        <ThemeProvider>
+        <ThemeProvider publicTheme={publicTheme}>
           {children}
           <NativeStatusColour />
           {/* A link that opened the phone app goes to its own page (phone apps only). */}

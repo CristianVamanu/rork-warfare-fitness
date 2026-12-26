@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { PublicLightScope } from '@/contexts/ThemeContext';
+import { PublicThemeScope } from '@/contexts/ThemeContext';
 
 export const metadata: Metadata = {
   title: 'Welcome',
@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function WelcomeLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <PublicLightScope />
+      <PublicThemeScope />
       {children}
     </>
   );

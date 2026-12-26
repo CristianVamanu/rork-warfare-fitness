@@ -4,7 +4,7 @@ export const dynamic = 'force-dynamic';
 import { useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
-import { PublicLightScope } from '@/contexts/ThemeContext';
+import { PublicThemeScope } from '@/contexts/ThemeContext';
 
 /**
  * Firebase's email-action handler must run for SIGNED-IN users too — email
@@ -40,10 +40,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
   const showPhone = pathname === '/login' || pathname === '/forgot-password';
 
   return (
-    // Same light look as the intro and the quiz (PublicLightScope): cream
+    // Same light look as the intro and the quiz (PublicThemeScope): cream
     // ground, content from the top, nothing behind the form but the page.
     <div className="min-h-[100dvh] flex flex-col overflow-hidden" style={{ background: 'var(--background)' }}>
-      <PublicLightScope />
+      <PublicThemeScope />
       <div className="flex-shrink-0 w-full max-w-sm mx-auto px-5 pt-[max(1rem,env(safe-area-inset-top))]">{children}</div>
       {showPhone ? (
         <div aria-hidden className="auth-peek relative flex-1 min-h-0 mt-8 overflow-hidden">

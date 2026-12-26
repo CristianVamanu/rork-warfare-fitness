@@ -1,4 +1,4 @@
-import { PublicLightScope } from '@/contexts/ThemeContext';
+import { PublicThemeScope } from '@/contexts/ThemeContext';
 
 /**
  * Onboarding has no site header, and wears the app's light theme.
@@ -14,7 +14,7 @@ import { PublicLightScope } from '@/contexts/ThemeContext';
 export default function OnboardingLayout({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <PublicLightScope />
+      <PublicThemeScope />
       {children}
     </>
   );

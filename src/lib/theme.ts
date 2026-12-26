@@ -97,6 +97,17 @@ export function themeBootstrapScript(): string {
   );
 }
 
+/** Public pages that wear the default theme set in Admin: the intro, the sign-up quiz and the sign-in pages. */
+export const DEFAULT_THEME_PATHS = '^\\/(welcome|onboarding|login|register|forgot-password|auth)(\\/|$)';
+
+/** Inline script: those pages in the default theme from the first paint, loading screen included. */
+export function publicThemeScript(id: ThemeId): string {
+  const c = splashColours(id);
+  const vars = JSON.stringify({ '--wf-splash-bg': c.bg, '--wf-splash-accent': c.accent, '--wf-splash-accent-rgb': c.accentRgb, '--wf-splash-track': c.track, '--wf-splash-grid': c.grid });
+  const light = THEMES.find((t) => t.id === id)?.mode === 'light';
+  return `try{if(/${DEFAULT_THEME_PATHS}/.test(location.pathname)){var d=document.documentElement,v=${vars};${light ? "d.classList.add('light');" : ''}d.setAttribute('data-theme','${id}');for(var k in v)d.style.setProperty(k,v[k])}}catch(e){}`;
+}
+
 /** The loading screen's colours for a theme: its background, its accent and a faint track for the progress line. */
 export function splashColours(id: ThemeId): { bg: string; accent: string; accentRgb: string; track: string; grid: string } {
   const t = THEMES.find((x) => x.id === id) ?? THEMES[0];
