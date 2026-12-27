@@ -1,5 +1,7 @@
 # Exercise demo and comparison reels
 
+**Locked. Approved by the owner on 27 Dec 2026.** Do not change it unless the owner asks. New exercises each time, same format.
+
 For "right way / wrong way" reels and "exercise vs exercise" reels with the 3D body.
 
 ## Instagram setup
