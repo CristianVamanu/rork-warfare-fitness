@@ -39,3 +39,13 @@ Hard opening shot, the easy life, "how's that working out?", training, the app, 
 - **One zip** holding the video with music, the video without music and the caption text. Never send them as separate files.
 
 Comparison reels (exercise vs exercise) and words-behind-athlete reels are separate formats.
+
+## Painted look (saved by the owner, 27 Dec 2026)
+The current look for motivation promos. Masters: "January 1st" and "Nobody is coming".
+- Real footage repainted as clean, high-quality comic art: sharp ink lines, purple and warm lighting, moving, never still pictures.
+- Original backgrounds stay, painted too. No plain orange cartoon backgrounds.
+- Big 3D capital words sit behind the person. No person repeated in a reel. Skin tones stay true to the footage.
+- Hard cuts on bass drops, deep American male voice, small white captions.
+- Always ends on the burning Warfare logo with warfarefitness.com and "Join us".
+
+Exercise demos and comparisons use `docs/EXERCISE_REEL_FORMAT.md`.
