@@ -23,6 +23,8 @@ import type { ProgramMatching } from '@/lib/programMatching';
 
 interface UserRow { id: string; displayName?: string; email?: string; activeProgram?: { programId?: string; programName?: string } }
 
+import type { Demo3DGap } from '@/lib/demo3d/check';
+
 interface SwapGap { programId: string; programName: string; swappable: number; locked: string[]; noSwap: string[]; noVideo: string[] }
 interface HealthFinding {
   programId: string;
@@ -54,7 +56,7 @@ export default function ProgramsPage() {
   const [builtinsImported, setBuiltinsImported] = useState(true);
   const [importing, setImporting] = useState(false);
   const [healthChecking, setHealthChecking] = useState(false);
-  const [healthResult, setHealthResult] = useState<{ programsChecked: number; librarySize: number; findings: HealthFinding[]; swapGaps?: SwapGap[] } | null>(null);
+  const [healthResult, setHealthResult] = useState<{ programsChecked: number; librarySize: number; findings: HealthFinding[]; demos?: Demo3DGap[]; swapGaps?: SwapGap[] } | null>(null);
   const [auditing, setAuditing] = useState(false);
   const [audit, setAudit] = useState<CoachingAudit | null>(null);
   const [deletingForever, setDeletingForever] = useState<string | null>(null);
@@ -91,8 +93,9 @@ export default function ProgramsPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Health check failed');
       setHealthResult(data);
-      if (data.findings.length === 0) toast.success('All exercises tagged and matched — no gaps found');
-      else toast(`${data.findings.length} exercise${data.findings.length === 1 ? '' : 's'} need attention`, { icon: '⚠️' });
+      const gaps = data.findings.length + ((data.demos ?? []) as Demo3DGap[]).reduce((n, d) => n + d.missing.length, 0);
+      if (gaps === 0) toast.success('Every exercise is tagged and in 3D');
+      else toast(`${gaps} thing${gaps === 1 ? '' : 's'} to look at`, { icon: '⚠️' });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Health check failed');
     } finally {
@@ -370,11 +373,11 @@ export default function ProgramsPage() {
           <div className="flex items-center gap-2 mb-2">
             <Stethoscope className="w-4 h-4 text-accent" />
             <p className="text-sm font-bold text-white">
-              Program Health — {healthResult.programsChecked} programs, {healthResult.librarySize} videos in library
+              Program Health — {healthResult.programsChecked} programs, {healthResult.librarySize} exercises in library
             </p>
           </div>
           {healthResult.findings.length === 0 ? (
-            <p className="text-sm text-text-secondary">Every exercise is tagged and has a matching video. No gaps found.</p>
+            <p className="text-sm text-text-secondary">Every exercise has a muscle group tag.</p>
           ) : (
             <div className="space-y-2 max-h-80 overflow-y-auto">
               {healthResult.findings.map((f) => (
@@ -383,13 +386,32 @@ export default function ProgramsPage() {
                   <div>
                     <p className="text-white font-semibold">{f.exerciseName} <span className="text-text-tertiary font-normal">— {f.programName}</span></p>
                     <p className="text-text-secondary">
-                      {[f.missingMuscleGroup && 'no muscle group tag', f.missingVideoMatch && 'no matching video'].filter(Boolean).join(' · ')}
+                      {[f.missingMuscleGroup && 'no muscle group tag', f.missingVideoMatch && 'no demo at all'].filter(Boolean).join(' · ')}
                     </p>
                   </div>
                 </div>
               ))}
             </div>
           )}
+          {healthResult.demos && (() => {
+            const gaps = healthResult.demos.filter((d) => d.missing.length || d.unsure.length);
+            const missing = healthResult.demos.reduce((n, d) => n + d.missing.length, 0);
+            return (
+              <div className="mt-4 pt-4 border-t border-white/10">
+                <p className="text-sm font-bold text-white mb-1">3D demos, all weeks</p>
+                <p className="text-xs text-text-secondary mb-2">{healthResult.demos.length} programs checked, every phase. {missing ? `${missing} ${missing === 1 ? 'exercise has' : 'exercises have'} no 3D demo.` : 'Every exercise has a 3D demo.'}</p>
+                <div className="space-y-2 max-h-96 overflow-y-auto">
+                  {gaps.map((g) => (
+                    <div key={g.programId} className="text-xs p-2 rounded-lg bg-white/5 space-y-0.5">
+                      <p className="text-white font-semibold">{g.programName}</p>
+                      {g.missing.map((m) => <p key={m.name} className="text-text-secondary"><span className="text-amber-400">No 3D:</span> {m.name} ({m.weeks})</p>)}
+                      {g.unsure.map((u) => <p key={u.name} className="text-text-secondary">Check: {u.name} shows {u.demo}</p>)}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
           {!!healthResult.swapGaps?.length && (
             <div className="mt-4 pt-4 border-t border-white/10">
               <p className="text-sm font-bold text-white mb-1">Swap cards in onboarding</p>

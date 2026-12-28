@@ -14,7 +14,7 @@ import { newWorkoutEventId, queueWorkout, dequeueWorkout, isOfflineError } from 
 import { calcWorkoutXP, xpToPowerLevel } from '@/lib/xp';
 import { lbsToKg } from '@/lib/utils';
 import { ExerciseProgressCard } from '@/components/workout/ExerciseProgressCard';
-import { useState, useEffect, useCallback, useRef, useMemo, Suspense } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -1633,6 +1633,17 @@ function WorkoutSessionPageInner() {
     try { const v = localStorage.getItem('wf:demoSex'); return v === 'male' || v === 'female' ? v : null; } catch { return null; }
   });
   const demoSex = demoSexPick ?? ((profile?.onboarding?.sex ?? (profile as { sex?: string } | null)?.sex) === 'female' ? 'female' : 'male');
+  // The card under the demo keeps the height it has during a set. When the last set is done it holds less,
+  // and without this the demo above would grow and the figure would jump up in size behind the rest timer.
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const sheetHeight = useRef(0);
+  useLayoutEffect(() => {
+    const el = sheetRef.current; if (!el) return;
+    el.style.minHeight = '';
+    const ex = exStates[currentExIdx];
+    if (ex?.sets.some((s) => s.status === 'active') && el.querySelector('.sl')) sheetHeight.current = el.offsetHeight;
+    else if (ex && !ex.isCardio && !ex.isHiit && !ex.isDistance) el.style.minHeight = sheetHeight.current ? `${sheetHeight.current}px` : 'min(56dvh, 500px)';
+  });
   // Every demo of the workout is fetched as it opens, this exercise first, so the next one is there at once.
   const demoNames = exStates.map((e) => e.name).join('|');
   useEffect(() => {
@@ -2261,7 +2272,7 @@ function WorkoutSessionPageInner() {
         onSex={(next) => { setDemoSex(next); try { localStorage.setItem('wf:demoSex', next); } catch { /* blocked */ } }}
       />
 
-      <div className="sl-sheet">
+      <div ref={sheetRef} className="sl-sheet">
             {offerShort && minutesLimit && (
               <div data-testid="short-offer" className="mb-2 rounded-2xl border border-white/10 px-3.5 py-3 flex items-center gap-3" style={{ backgroundColor: 'var(--surface-elevated)' }}>
                 <div className="flex-1 min-w-0">

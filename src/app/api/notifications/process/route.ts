@@ -31,6 +31,7 @@ import { checkoutPagePath, parseCheckoutParams } from '@/lib/checkoutMode';
 import { timingSafeEqualString } from '@/lib/crypto';
 import { isNudgeDue, daysBetween, nudgeCopy, isMissedToday, aiMotivationDue } from '@/lib/nudgeSchedule';
 import { getMockProgram, getNextSession } from '@/lib/programs';
+import { withHouseSwaps } from '@/lib/houseSwaps';
 import type { Program } from '@/types';
 import { ripzReminder, type ChallengeRecord } from '@/lib/ripzChallenge';
 import { dailyReminder } from '@/lib/challengeDaily';
@@ -112,13 +113,13 @@ export async function POST(req: NextRequest) {
             fsDoc = snap.exists ? ({ id: snap.id, ...snap.data() } as Partial<Program>) : null;
           } catch { /* the seed copy alone is still a valid answer */ }
           if (!fsDoc && !mock) return null;
-          return {
+          return withHouseSwaps({
             ...(mock ?? {}),
             ...(fsDoc ?? {}),
             schedule: fsDoc?.schedule?.length ? fsDoc.schedule : mock?.schedule,
             phases: fsDoc?.phases?.length ? fsDoc.phases : mock?.phases,
             exercises: fsDoc?.exercises?.length ? fsDoc.exercises : (mock?.exercises ?? []),
-          } as Program;
+          } as Program);
         })();
         programCache.set(programId, p);
       }
@@ -887,7 +888,8 @@ export async function POST(req: NextRequest) {
         const loadProgram = async (id: string): Promise<Program | null> => {
           if (programCache.has(id)) return programCache.get(id)!;
           const snap = await db.collection('programs').doc(id).get();
-          const p = (snap.exists ? { id: snap.id, ...snap.data() } : MOCK_PROGRAMS.find((m) => m.id === id) ?? null) as Program | null;
+          const raw = (snap.exists ? { id: snap.id, ...snap.data() } : MOCK_PROGRAMS.find((m) => m.id === id) ?? null) as Program | null;
+          const p = raw && withHouseSwaps(raw);
           programCache.set(id, p);
           return p;
         };

@@ -45,6 +45,9 @@ function byWords(name: string): string | undefined {
 /** The id of the 3D demo for this name: the hand-made match, else the same words. */
 export const demoIdFor = (name: string): string | undefined => { const k = demoKey(name); return Object.hasOwn(names, k) ? names[k] : byWords(name); };
 
+/** How a name got its demo: matched by hand, or only by having the same words. */
+export const demoMatch = (name: string): 'hand' | 'words' | null => (Object.hasOwn(names, demoKey(name)) ? 'hand' : byWords(name) ? 'words' : null);
+
 /** The equipment of the matched exercise; empty when there is no match. */
 export const demoKit = (name: string): string[] => { const id = demoIdFor(name); return id ? all[id].k : []; };
 

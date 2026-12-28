@@ -14,6 +14,7 @@ import { firstWeek } from '@/lib/programSwaps';
 import { isPersonalProgram } from '@/lib/programMatch';
 import { isCoachingProgram } from '@/lib/coachingPrograms';
 import { with3D, findDemo } from '@/lib/demo3d/find';
+import { demoGaps } from '@/lib/demo3d/check';
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdmin } from '@/lib/verifyAdmin';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
@@ -133,7 +134,11 @@ export async function GET(req: NextRequest) {
         };
       });
 
+    // Every week of every program members can be on, as they see it: what is not in 3D.
+    const demos = programs.filter((p) => !isPersonalProgram(p)).map(demoGaps);
+
     return NextResponse.json({
+      demos,
       swapGaps,
       programsChecked: programs.length,
       librarySize: library.length,

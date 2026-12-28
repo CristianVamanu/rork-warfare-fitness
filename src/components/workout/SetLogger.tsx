@@ -102,7 +102,6 @@ export function SetLogger(p: SetLoggerProps) {
   const shown = rolling ?? weight;
   const setWeight = (v: number) => { setRolling(null); p.onWeight(tidy(clamp(v, 0, max))); };
   const setReps = (v: number) => p.onReps(clamp(Math.round(v), 1, 999));
-  const rir = p.rir ?? DEFAULT_RIR;
   const top = Math.max(20, reps);
 
   return (
@@ -157,14 +156,14 @@ export function SetLogger(p: SetLoggerProps) {
           {rirHelp && <p className="sl-help">How many more good reps you had left when you stopped. 0 means none.</p>}
           <div className="sl-seg" role="radiogroup" aria-label="Reps in reserve">
             {[0, 1, 2, 3, 4].map((n) => (
-              <button key={n} type="button" role="radio" aria-checked={rir === n} aria-label={`${n === 4 ? '4 or more' : n} reps in reserve`}
-                onClick={() => { if (n !== rir) haptic('medium'); p.onRir(n); }}>{n === 4 ? '4+' : n}</button>
+              <button key={n} type="button" role="radio" aria-checked={p.rir === n} data-usual={p.rir === undefined && n === DEFAULT_RIR ? '' : undefined} aria-label={`${n === 4 ? '4 or more' : n} reps in reserve`}
+                onClick={() => { if (n !== p.rir) haptic('medium'); p.onRir(n); }}>{n === 4 ? '4+' : n}</button>
             ))}
           </div>
         </div>
       )}
 
-      <button type="button" className="sl-cta" onClick={() => { haptic('success'); if (!p.warmup && p.rir === undefined) p.onRir(DEFAULT_RIR); p.onComplete(); }}>
+      <button type="button" className="sl-cta" onClick={() => { haptic('success'); p.onComplete(); }}>
         <Check aria-hidden /> Complete Set {p.setNum}
       </button>
     </section>
