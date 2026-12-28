@@ -27,8 +27,23 @@ const make = (id: string): Demo | null => {
   return ex ? { id, name: ex.n, muscles: ex.m, cues: ex.x.map(([mistakeId, region, mistake, label, tip]) => ({ id: mistakeId, region, mistake, label, tip })) } : null;
 };
 
-/** The id of the 3D demo with this exact (hand-matched) name. */
-export const demoIdFor = (name: string): string | undefined => { const k = demoKey(name); return Object.hasOwn(names, k) ? names[k] : undefined; };
+// For names nobody has matched by hand: the same words in another order, or with
+// how-to-do-it words around them ("Max Pull-Ups (AMRAP)"). Two exercises with
+// the same words (left over from different orders) match neither.
+const NOISE = /\b(max|amrap|emom|ladder|timed|test|heavy|light|slow|strict|superset|finisher|warm up|warmup)\b/g;
+const bag = (key: string) => key.split(' ').filter(Boolean).sort().join(' ');
+let bags: Map<string, string | null> | undefined;
+function byWords(name: string): string | undefined {
+  if (!bags) {
+    bags = new Map();
+    for (const [k, id] of Object.entries(names)) { const b = bag(k); bags.set(b, bags.has(b) && bags.get(b) !== id ? null : id); }
+  }
+  for (const n of [name, name.replace(/\(.*?\)/g, ' ')]) for (const k of [demoKey(n), demoKey(demoKey(n).replace(NOISE, ' '))]) { const id = k && bags.get(bag(k)); if (id) return id; }
+  return undefined;
+}
+
+/** The id of the 3D demo for this name: the hand-made match, else the same words. */
+export const demoIdFor = (name: string): string | undefined => { const k = demoKey(name); return Object.hasOwn(names, k) ? names[k] : byWords(name); };
 
 /** The equipment of the matched exercise; empty when there is no match. */
 export const demoKit = (name: string): string[] => { const id = demoIdFor(name); return id ? all[id].k : []; };

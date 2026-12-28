@@ -40,7 +40,8 @@ const text=async(p,url,wait)=>{ await p.goto('http://localhost:3000'+url,{waitUn
     if (await skip.count()) { await skip.first().click({timeout:4000}).catch(()=>{}); await p.waitForTimeout(700); continue; }
     const c=p.getByRole('button',{name:/Complete Set \d/}).first();
     if (await c.count()) {
-      for (let i=0;i<4;i++) await plus().click({timeout:5000}).catch(()=>{});
+      // sets after the first open on the weight just used
+      if (completed===0) for (let i=0;i<4;i++) await plus().click({timeout:5000}).catch(()=>{});
       await c.click(); completed++; await p.waitForTimeout(1200); continue;
     }
     break;

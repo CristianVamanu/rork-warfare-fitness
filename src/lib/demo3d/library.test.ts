@@ -26,6 +26,11 @@ describe('3D library', () => {
     const find = libraryFinder(lib);
     expect(find('Bodyweight Squat')?.videoUrl).not.toBe(find('Barbell Squat')?.videoUrl);
   });
+  it('finds the same words in another order, and never a different exercise', () => {
+    expect(findDemo('Bench Press (Barbell), heavy')?.id).toBe(findDemo('Barbell Bench Press')?.id);
+    expect(findDemo('Max Pull-Ups')?.id).toBe(findDemo('Pull-Ups')?.id);
+    for (const n of ['Abs — Exercise of Choice', 'Conditioning Flush', 'Rest', 'Test', 'Bench', 'Sandbag Toss']) expect(findDemo(n), n).toBeNull();
+  });
   it('is safe with odd names', () => { expect(findDemo('constructor')).toBeNull(); expect(findDemo('')).toBeNull(); expect(findDemo('', 'demo3d:nope')).toBeNull(); });
   it('offers swaps with a 3D demo', () => {
     const o = swapOptions({ name: 'Barbell Bench Press', muscleGroup: 'Chest' }, lib as never);
