@@ -394,7 +394,7 @@ export default function ProgramsPage() {
             </div>
           )}
           {healthResult.demos && (() => {
-            const gaps = healthResult.demos.filter((d) => d.missing.length || d.unsure.length);
+            const gaps = healthResult.demos.filter((d) => d.missing.length || d.unsure.length || d.noKettlebell?.length);
             const missing = healthResult.demos.reduce((n, d) => n + d.missing.length, 0);
             return (
               <div className="mt-4 pt-4 border-t border-white/10">
@@ -405,6 +405,7 @@ export default function ProgramsPage() {
                     <div key={g.programId} className="text-xs p-2 rounded-lg bg-white/5 space-y-0.5">
                       <p className="text-white font-semibold">{g.programName}</p>
                       {g.missing.map((m) => <p key={m.name} className="text-text-secondary"><span className="text-amber-400">No 3D:</span> {m.name} ({m.weeks})</p>)}
+                      {!!g.noKettlebell?.length && <p className="text-text-secondary">Done without a kettlebell: {g.noKettlebell.join(', ')}</p>}
                       {g.unsure.map((u) => <p key={u.name} className="text-text-secondary">Check: {u.name} shows {u.demo}</p>)}
                     </div>
                   ))}

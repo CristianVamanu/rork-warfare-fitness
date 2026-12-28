@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Exercise, Program } from '@/types';
+import { KETTLEBELL } from './demo3d/kettlebell';
+import { demoKit } from './demo3d/find';
 import swaps from './demo3d/swaps.json';
 import { findDemo, with3D, type LibraryItem } from './demo3d/find';
 import { exerciseKey } from './exerciseName';
@@ -12,14 +14,26 @@ const names = (p: Program) => p.schedule![0].exercises!.map((e) => e.name);
 
 describe('accepted 3D replacements', () => {
   it('every replacement has a 3D demo under its new name, and is not replaced again', () => {
-    for (const v of Object.values(swaps) as string[][]) for (const [id, n] of [[v[0], v[1]], ...(v[2] ? [[v[2], v[3]]] : [])]) {
+    for (const v of [...(Object.values(swaps) as string[][]), ...Object.values(KETTLEBELL)]) for (let i = 0; i < v.length; i += 2) {
+      const [id, n] = [v[i], v[i + 1]];
       expect(findDemo(n)?.id).toBe(id); expect(houseSwap(E(n)).name).toBe(n);
     }
   });
   it('programs show the new name, sets stay, old cues and clip go', () => {
     const p = withHouseSwaps(P(E('Kettlebell Snatch', '8-12 each arm', { notes: 'Punch through at the top. Superset, part 2, then rest.', videoUrl: 'https://x/a.mp4' }), E('Barbell Squat')));
-    expect(p.schedule![0].exercises![0]).toMatchObject({ name: 'Single Arm Dumbbell Snatch', sets: 3, reps: '8-12 each arm', videoUrl: 'demo3d:single-arm-dumbbell-snatch', notes: 'Superset, part 2, then rest.' });
+    expect(p.schedule![0].exercises![0]).toMatchObject({ name: 'Double Kettlebell Clean and Press', sets: 3, reps: '8-12', videoUrl: 'demo3d:double-kettlebell-clean-and-press', notes: 'Superset, part 2, then rest.' });
     expect(names(p)[1]).toBe('Barbell Squat');
+  });
+  it('a kettlebell move is only ever replaced by a kettlebell move', () => {
+    const all = Object.keys({ ...swaps, ...KETTLEBELL }).filter((k) => k.includes('kettlebell'));
+    expect(all.length).toBeGreaterThan(90);
+    for (const k of all) { const n = houseSwap(E(k)).name; expect(demoKit(n), `${k} -> ${n}`).toContain('Kettlebell'); }
+  });
+  it('kettlebell days get different moves, even when several are replaced', () => {
+    expect(names(withHouseSwaps(P(E('Kettlebell Windmill'), E('Kettlebell Side Bend', '10-12 each side'), E('Kettlebell Russian Twist'), E('Kettlebell Halo'), E('Kettlebell Leg Raise'))))).toEqual(
+      ['Kettlebell Windmill', 'Prying Goblet Squat', 'Kettlebell Renegade Rows', 'Kettlebell Halo', 'Kettlebell Turkish Get-Up']);
+    expect(names(withHouseSwaps(P(E('Kettlebell Lateral Lunge'), E('Kettlebell Rear Lunge'), E('Kettlebell Step Up'))))).toEqual(
+      ['Kettlebell Alternating Curtsy Lunge', 'Kettlebell Walking Lunges', 'Kettlebell Assisted Bulgarian Split Squat']);
   });
   it('returns the same program when nothing changes', () => { const p = P(E('Barbell Squat')); expect(withSwaps(p, null)).toBe(p); });
   it('fixes one-sided reps', () => {
