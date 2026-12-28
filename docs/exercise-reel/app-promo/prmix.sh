@@ -3,4 +3,4 @@ ffmpeg -nostdin -v error -y -i rr/promo.wav -i rr/promo_vo.wav -filter_complex "
 ffmpeg -nostdin -v error -y -framerate 30 -i rr/promo/%04d.jpg -i rr/pm.wav -c:v libx264 -crf 16 -preset medium -pix_fmt yuv420p -c:a aac -b:a 256k -shortest -movflags +faststart $O/With_Music.mp4
 ffmpeg -nostdin -v error -y -i $O/With_Music.mp4 -i rr/pn.wav -map 0:v -map 1:a -c:v copy -af loudnorm=I=-14:TP=-1.5 -ar 48000 -c:a aac -b:a 256k -movflags +faststart $O/No_Music.mp4
 for f in With_Music No_Music; do ffprobe -v error -show_entries format=duration,size -of csv=p=0 $O/$f.mp4; ffmpeg -nostdin -i $O/$f.mp4 -af ebur128 -f null - 2>&1 | grep "I:" | tail -1; done
-ffmpeg -nostdin -v error -y -i $O/With_Music.mp4 -vf "fps=2,scale=200:-1,tile=11x3" -frames:v 1 ../ref9/prs.jpg
+ffmpeg -nostdin -v error -y -i $O/With_Music.mp4 -vf "fps=2,scale=200:-1,tile=12x3" -frames:v 1 ../ref9/prs.jpg
