@@ -1620,6 +1620,22 @@ export async function skipRestDay(userId: string, programId: string, restIndex: 
   }
 }
 
+/** The water logged on one past day (today has its own faster read above). */
+export async function getWaterLogsForDate(userId: string, date: Date): Promise<NormalizedWaterLog[]> {
+  const start = new Date(date); start.setHours(0, 0, 0, 0);
+  const end = new Date(date); end.setHours(23, 59, 59, 999);
+  try {
+    const snap = await safeGetEvents(userId, 'WATER_LOGGED', Timestamp.fromDate(start), Timestamp.fromDate(end));
+    return snap.docs.map((d) => ({
+      id: d.id,
+      amountMl: Number((d.data().payload as Record<string, unknown>).amountMl ?? 0),
+      loggedAt: d.data().createdAt,
+    }));
+  } catch {
+    return [];
+  }
+}
+
 export async function getMealsForDate(userId: string, date: Date): Promise<NormalizedMeal[]> {
   const start = new Date(date);
   start.setHours(0, 0, 0, 0);

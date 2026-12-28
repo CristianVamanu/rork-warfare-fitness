@@ -6,6 +6,7 @@ import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronLeft, Heart, MessageCircle, Send, Image as ImageIcon, X, Clock, AlertTriangle, Trash2, MoreHorizontal, Loader2, Flag, Pin, ChevronsDown, Megaphone, Pencil, ArrowBigUp, Lightbulb, Tag } from 'lucide-react';
+import { ScreenTitle } from '@/components/ui/ScreenTitle';
 import { compressImage } from '@/lib/imageCompress';
 import { uploadUserContent, resolveStorageProvider } from '@/lib/uploadVideo';
 import { extractVideoThumbnail } from '@/lib/videoThumbnail';
@@ -1032,7 +1033,7 @@ export default function ChannelPage() {
           <div className="flex items-center gap-2 flex-1 min-w-0">
             <span className="text-xl flex-shrink-0">{channel.emoji || '#'}</span>
             <div className="min-w-0">
-              <p className="text-sm font-bold text-white truncate">{channel.name}</p>
+              <ScreenTitle>{channel.name}</ScreenTitle>
               {channel.slowModeDays > 0 && (
                 <p className="text-xs text-text-tertiary flex items-center gap-1">
                   <Clock className="w-3 h-3" /> {channel.slowModeDays}-day slow mode

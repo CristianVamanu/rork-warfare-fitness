@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { Bell, MessageCircle, LifeBuoy, ChevronLeft, Settings } from 'lucide-react';
 import { ThemeSwitcherButton } from '@/components/ui/ThemePicker';
 import Image from 'next/image';
+import { ScreenTitle } from '@/components/ui/ScreenTitle';
 import { Avatar } from '@/components/ui/Avatar';
 import { useAuth } from '@/contexts/AuthContext';
 import { useHeaderData } from '@/contexts/HeaderDataContext';
@@ -49,7 +50,7 @@ export function Header({ title, showActions = true, rightElement, showBack = fal
     >
       <div className={`flex items-center justify-between px-4 ${overlay ? 'pt-3 pb-3 pl-5' : 'py-3'} max-w-lg md:max-w-2xl lg:max-w-4xl mx-auto`}>
         {title ? (
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 min-w-0">
             {showBack && (
               <button
                 onClick={() => (onBack ? onBack() : router.back())}
@@ -59,7 +60,7 @@ export function Header({ title, showActions = true, rightElement, showBack = fal
                 <ChevronLeft className="w-[19px] h-[19px]" strokeWidth={1.75} />
               </button>
             )}
-            <h1 className="text-lg font-bold text-foreground">{title}</h1>
+            <ScreenTitle>{title}</ScreenTitle>
           </div>
         ) : (
           <div className="relative flex items-center">
@@ -73,7 +74,7 @@ export function Header({ title, showActions = true, rightElement, showBack = fal
           </div>
         )}
 
-        <div className={`flex items-center ${overlay ? 'gap-[10px] [&_.wf-icon-tile]:!w-[35px] [&_.wf-icon-tile]:!h-[35px] [&_.wf-icon-tile]:!rounded-full [&_.wf-icon-tile]:!bg-black/45 [&_.wf-icon-tile]:!border-white/20 [&_.wf-icon-tile]:!text-white' : 'gap-2'}`}>
+        <div className={`flex items-center ${title ? 'wf-titled-acts flex-none' : ''} ${overlay ? 'gap-[10px] [&_.wf-icon-tile]:!w-[35px] [&_.wf-icon-tile]:!h-[35px] [&_.wf-icon-tile]:!rounded-full [&_.wf-icon-tile]:!bg-black/45 [&_.wf-icon-tile]:!border-white/20 [&_.wf-icon-tile]:!text-white' : 'gap-2'}`}>
           {rightElement}
           {showActions && (
             <>
@@ -137,7 +138,7 @@ export function Header({ title, showActions = true, rightElement, showBack = fal
                 <Link
                   href="/settings"
                   aria-label="Settings"
-                  className="wf-icon-tile overflow-hidden p-[3px]"
+                  className="wf-icon-tile wf-head-me overflow-hidden p-[3px]"
                 >
                   <Avatar src={profile?.photoURL} name={profile?.displayName} size="sm" />
                 </Link>

@@ -1,23 +1,23 @@
 'use client';
 export const dynamic = 'force-dynamic';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Camera, Barcode, Flame, Beef, Wheat, Droplets, Trash2, Settings, X, Check, ChevronLeft, ChevronRight, Sparkles, Pencil, Zap } from 'lucide-react';
+import { Plus, Camera, Barcode, Flame, Beef, Wheat, Droplet, Trash2, Settings, X, Check, ChevronLeft, ChevronRight, ChevronDown, Sparkles, Pencil, Zap, Brain, Activity, CalendarDays, BicepsFlexed, Salad, Utensils, Soup, Apple } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
-import { getTodayMeals, getTodayWaterLogs, deleteWaterLog, deleteMeal, updateUserGoals, getMealsForDate } from '@/lib/firestore';
+import { getTodayMeals, getTodayWaterLogs, deleteWaterLog, deleteMeal, updateUserGoals, getMealsForDate, getWaterLogsForDate } from '@/lib/firestore';
 import { HealthSources } from '@/components/nutrition/HealthSources';
 import { logWaterAction, logMealAction } from '@/lib/actions';
 import toast from 'react-hot-toast';
 import { AdaptiveCaloriesCard } from '@/components/nutrition/AdaptiveCaloriesCard';
 import { Header } from '@/components/layout/Header';
 import { Card } from '@/components/ui/Card';
-import { Ring } from '@/components/dashboard/Ring';
+import { WaterDrop } from '@/components/nutrition/WaterDrop';
+import { GlowRing } from '@/components/nutrition/GlowRing';
+import s from '@/components/nutrition/nutrition.module.css';
 import { Medallion } from '@/components/dashboard/Medallion';
 import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
-import { ProgressBar } from '@/components/ui/ProgressBar';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { Modal } from '@/components/ui/Modal';
 import { AiDisclaimer } from '@/components/ui/AiDisclaimer';
@@ -25,6 +25,10 @@ import { TechField, TechBackdrop, techInputClass } from '@/components/ui/TechFie
 import type { Meal, UserGoals } from '@/types';
 
 const MEAL_TYPES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
+const MEAL_ICONS = { breakfast: Salad, lunch: Utensils, dinner: Soup, snack: Apple } as const;
+/** One tap on the plus. */
+const GLASS_ML = 250;
+const tint = (c: string) => ({ color: `color-mix(in srgb, ${c} 72%, var(--foreground))`, background: `color-mix(in srgb, ${c} 15%, transparent)` });
 const DEFAULT_GOALS: UserGoals = { calories: 2200, protein: 160, carbs: 250, fat: 70, water: 3000 };
 
 interface WaterLog { id: string; amountMl: number; loggedAt: unknown }
@@ -53,7 +57,12 @@ function NutritionPageInner() {
   const [editGoals, setEditGoals] = useState<UserGoals>(DEFAULT_GOALS);
   const [savingGoals, setSavingGoals] = useState(false);
   const [customWaterMl, setCustomWaterMl] = useState('');
-  const [showWaterHistory, setShowWaterHistory] = useState(false);
+  const [showWaterMore, setShowWaterMore] = useState(false);
+  // Which day the meals and water in state belong to. Until it matches the day
+  // on screen, the droplet waits, so changing day never looks like a pour.
+  const [loadedDay, setLoadedDay] = useState('');
+  const dayRef = useRef('');
+  const pendingWater = useRef(0);
   const [selectedDate, setSelectedDate] = useState<Date>(() => {
     const d = new Date(); d.setHours(0, 0, 0, 0); return d;
   });
@@ -62,6 +71,9 @@ function NutritionPageInner() {
 
   const isToday = selectedDate.toDateString() === new Date().toDateString();
   const waterMl = waterLogs.reduce((sum, w) => sum + w.amountMl, 0);
+
+  const dayReady = !loading && loadedDay === selectedDate.toDateString();
+  dayRef.current = selectedDate.toDateString();
 
   const shiftDate = (delta: number) => {
     setSelectedDate((prev) => {
@@ -78,10 +90,13 @@ function NutritionPageInner() {
     const localDateStr = new Date().toLocaleDateString('sv-SE');
     const [m, wLogs] = await Promise.all([
       isCurrentDay ? getTodayMeals(user.uid, localDateStr) : getMealsForDate(user.uid, selectedDate),
-      isCurrentDay ? getTodayWaterLogs(user.uid, localDateStr) : Promise.resolve([] as WaterLog[]),
+      isCurrentDay ? getTodayWaterLogs(user.uid, localDateStr) : getWaterLogsForDate(user.uid, selectedDate),
     ]);
+    // A slow read for a day the member has already left must not land here.
+    if (dayRef.current !== selectedDate.toDateString()) return;
     setMeals(m as Meal[]);
     setWaterLogs(wLogs);
+    setLoadedDay(selectedDate.toDateString());
   }, [user, selectedDate]);
 
   useEffect(() => {
@@ -140,12 +155,21 @@ function NutritionPageInner() {
     // Optimistic update — show immediately, revert on failure
     const tempId = `temp-${Date.now()}`;
     setWaterLogs((prev) => [...prev, { id: tempId, amountMl: ml, loggedAt: new Date() }]);
+    pendingWater.current += 1;
     try {
       await logWaterAction(user.uid, ml);
+      pendingWater.current -= 1;
       toast.success(`+${ml}ml logged`);
-      // Background sync to replace temp entry with real Firestore doc
-      getTodayWaterLogs(user.uid, new Date().toLocaleDateString('sv-SE')).then(setWaterLogs).catch(console.error);
+      // Background sync to replace temp entries with the real docs. Only once
+      // the last of several quick taps has saved: syncing in between would drop
+      // the taps still on their way and the level would jump down and up again.
+      if (pendingWater.current === 0) {
+        getTodayWaterLogs(user.uid, new Date().toLocaleDateString('sv-SE')).then((logs) => {
+          if (pendingWater.current === 0 && dayRef.current === new Date().toDateString()) setWaterLogs(logs);
+        }).catch(console.error);
+      }
     } catch (err: unknown) {
+      pendingWater.current -= 1;
       setWaterLogs((prev) => prev.filter((w) => w.id !== tempId));
       const e = err as Error & { code?: string };
       const isPermission = e?.code === 'permission-denied';
@@ -267,33 +291,46 @@ function NutritionPageInner() {
   return (
     <div className="relative">
       <div className="relative">
-      <Header title="Nutrition" rightElement={
-        <button onClick={() => { setEditGoals(goals); setShowGoalsModal(true); }} className="p-2 text-text-secondary hover:text-white" aria-label="Daily goals">
-          <Settings className="w-5 h-5" />
-        </button>
-      } />
+        <Header title="Nutrition" rightElement={
+          <>
+            <Link href="/nutrition/meal-planner" className={`wf-icon-tile ${s.aiTile}`} aria-label="AI meal ideas">
+              <Sparkles className="w-[18px] h-[18px]" strokeWidth={1.75} />
+            </Link>
+            <button onClick={() => { setEditGoals(goals); setShowGoalsModal(true); }} className={`wf-icon-tile order-2`} aria-label="Daily goals">
+              <Settings className="w-[19px] h-[19px]" strokeWidth={1.75} />
+            </button>
+          </>
+        } />
 
-      <div className="px-4 py-4 space-y-4">
-        {/* Date navigator — a pill, not a bar under the header */}
+      <div className="px-4 py-3 space-y-4">
+        {/* Date navigator */}
         <div className="flex items-center justify-between">
-          <button
-            onClick={() => shiftDate(-1)}
-            aria-label="Previous day"
-            className="w-9 h-9 rounded-full bg-surface border border-white/8 text-text-secondary hover:text-white flex items-center justify-center transition-colors"
-          >
-            <ChevronLeft className="w-4 h-4" />
+          <button onClick={() => shiftDate(-1)} aria-label="Previous day" className={`${s.pill} w-[46px] h-10 flex items-center justify-center`}>
+            <ChevronLeft className="w-[18px] h-[18px]" />
           </button>
-          <div className="text-center">
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-text-tertiary">{isToday ? 'Today' : 'Day'}</p>
-            <p className="text-sm font-extrabold text-white">{formatDate(selectedDate)}</p>
-          </div>
-          <button
-            onClick={() => shiftDate(1)}
-            disabled={isToday}
-            aria-label="Next day"
-            className="w-9 h-9 rounded-full bg-surface border border-white/8 text-text-secondary hover:text-white flex items-center justify-center transition-colors disabled:opacity-30"
-          >
-            <ChevronRight className="w-4 h-4" />
+          <label className={`${s.pill} relative h-11 px-4 flex items-center gap-4 cursor-pointer`}>
+            <CalendarDays className="w-[17px] h-[17px]" strokeWidth={1.6} />
+            <span className="text-center min-w-[72px]">
+              <span className="block text-[9px] font-semibold uppercase tracking-[0.24em] text-text-secondary leading-none">{isToday ? 'Today' : 'Day'}</span>
+              <span className="block text-[16px] font-bold text-white leading-tight mt-0.5">{selectedDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
+            </span>
+            <ChevronDown className="w-[17px] h-[17px]" strokeWidth={1.6} />
+            {/* The phone's own date picker, laid invisibly over the pill. */}
+            <input
+              type="date"
+              aria-label="Choose a day"
+              value={selectedDate.toLocaleDateString('sv-SE')}
+              max={new Date().toLocaleDateString('sv-SE')}
+              onClick={(e) => { try { e.currentTarget.showPicker?.(); } catch { /* opens by itself */ } }}
+              onChange={(e) => {
+                const d = new Date(`${e.target.value}T00:00:00`);
+                if (!Number.isNaN(d.getTime()) && d.getTime() <= Date.now()) setSelectedDate(d);
+              }}
+              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+            />
+          </label>
+          <button onClick={() => shiftDate(1)} disabled={isToday} aria-label="Next day" className={`${s.pill} w-[46px] h-10 flex items-center justify-center disabled:opacity-35`}>
+            <ChevronRight className="w-[18px] h-[18px]" />
           </button>
         </div>
 
@@ -327,216 +364,227 @@ function NutritionPageInner() {
         )}
 
         {/* Calories + macros — the hero */}
-        <div className="wf-rise">
-          <Card glass className="p-5 border-accent/30 shadow-glow-sm">
-            <div className="flex items-center justify-between gap-4">
-              <div className="min-w-0">
-                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-accent">Calories</p>
-                {/* A zero here is not "no calories yet", it is "we have not
-                    looked". The two are indistinguishable on screen, so the
-                    hero used to state a confident 0 of your target for as long
-                    as the read took. A placeholder says the honest thing. */}
-                {loading ? (
-                  <>
-                    <Skeleton className="h-[34px] w-28 mt-1.5" />
-                    <Skeleton className="h-[12px] w-40 mt-2.5" />
-                  </>
-                ) : (
-                  <>
-                    <p className="text-[34px] font-black text-white leading-none tracking-tight tabular-nums mt-1.5">
-                      {totals.calories.toLocaleString()}
-                    </p>
-                    <p className="text-[12px] text-text-secondary mt-1.5 tabular-nums">
-                      {overBy > 0
-                        ? <span className="text-danger">{overBy.toLocaleString()} over your {goals.calories.toLocaleString()} target</span>
-                        : `${Math.max(0, -overBy).toLocaleString()} left of ${goals.calories.toLocaleString()}`}
-                    </p>
-                  </>
-                )}
-              </div>
-              <Ring value={loading ? 0 : calPct} size={84} stroke={8} color={overBy > 0 ? '#EF4444' : 'var(--accent)'}>
-                {loading
-                  ? <span className="text-[17px] font-black text-text-tertiary tabular-nums">·</span>
-                  : <span className="text-[17px] font-black text-white tabular-nums">{Math.round(calPct * 100)}<span className="text-[10px] font-bold text-text-secondary">%</span></span>}
-              </Ring>
-            </div>
+        <div className={`wf-rise ${s.card} overflow-hidden`}>
+          <div className="relative flex items-start justify-between pl-4 pr-4 pt-3">
+            {/* Opens the AI photo scan, the part of this screen that is AI. */}
+            <Link href="/nutrition/analyze" className="relative flex items-center gap-2 h-7 pr-7 -ml-1 pl-1">
+              <Brain className="w-[15px] h-[15px] text-accent" strokeWidth={1.6} />
+              <span className="text-[9.5px] font-semibold uppercase tracking-[0.13em] text-white">AI nutrition engine</span>
+              <svg className={`${s.lines} opacity-50`} viewBox="0 0 170 28" preserveAspectRatio="none" aria-hidden><path d="M0 27.5 H140 L160 4 Q163 .5 170 .5" vectorEffect="non-scaling-stroke" /></svg>
+            </Link>
+            <Activity className="w-5 h-5 text-accent mt-1" strokeWidth={1.5} aria-hidden />
+          </div>
 
-            <div className="grid grid-cols-3 gap-2.5 mt-5 pt-4 border-t border-white/8">
-              {[
-                { label: 'Protein', value: totals.protein, goal: goals.protein, color: '#EF4444' },
-                { label: 'Carbs', value: totals.carbs, goal: goals.carbs, color: 'var(--accent)' },
-                { label: 'Fat', value: totals.fat, goal: goals.fat, color: 'var(--accent)' },
-              ].map(({ label, value, goal, color }) => (
-                <div key={label} className="flex flex-col items-center text-center gap-1.5">
-                  <Ring value={goal > 0 ? value / goal : 0} size={52} stroke={5} color={color}>
-                    <span className="text-[12px] font-black text-white tabular-nums">{value}<span className="text-[9px] font-bold text-text-secondary">g</span></span>
-                  </Ring>
-                  <p className="text-[10px] font-bold uppercase tracking-wide text-text-tertiary">{label}</p>
-                  <p className="text-[10px] text-text-tertiary -mt-1 tabular-nums">of {goal}g</p>
-                </div>
-              ))}
+          <div className="relative h-[152px]">
+            <div className="absolute left-4 top-4 z-10">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.2em] text-white">Calories</p>
+              {/* A zero here is not "no calories yet", it is "we have not
+                  looked". A placeholder says the honest thing. */}
+              {!dayReady ? (
+                <>
+                  <Skeleton className="h-[38px] w-24 mt-2" />
+                  <Skeleton className="h-[12px] w-28 mt-3" />
+                </>
+              ) : (
+                <>
+                  <p className={`${s.big} font-extrabold text-white leading-none tracking-tight tabular-nums mt-1.5 ${totals.calories >= 1000 ? 'text-[36px] max-[379px]:text-[31px]' : 'text-[46px]'}`}>
+                    {totals.calories.toLocaleString()}<span className="text-[12px] font-medium tracking-normal ml-1">kcal</span>
+                  </p>
+                  <p className="text-[12px] text-text-secondary mt-2 tabular-nums">
+                    {overBy > 0
+                      ? <span className="text-danger">{overBy.toLocaleString()} over {goals.calories.toLocaleString()}</span>
+                      : `${Math.max(0, -overBy).toLocaleString()} left of ${goals.calories.toLocaleString()}`}
+                  </p>
+                </>
+              )}
             </div>
-          </Card>
+            <div className="absolute left-[52%] -translate-x-1/2 -top-2" aria-hidden>
+              <div className={s.figure}>
+                <svg className={s.orbits} viewBox="0 0 132 158">
+                  <path d="M22 36 C-12 62 36 98 96 91 C126 86 120 56 92 44" opacity=".45" />
+                  <ellipse cx="66" cy="126" rx="56" ry="12" opacity=".9" /><ellipse cx="66" cy="128" rx="44" ry="8" opacity=".4" />
+                  <circle cx="22" cy="36" r="2" /><circle cx="110" cy="85" r="2" /><circle cx="98" cy="8" r="1.8" />
+                </svg>
+                <div className={s.body} />
+              </div>
+            </div>
+            <div className="absolute right-3 top-1">
+              <GlowRing value={dayReady ? calPct : 0} size={122} stroke={12} color={overBy > 0 ? '#EF4444' : 'var(--accent)'} halo>
+                {dayReady
+                  ? <span className="text-[26px] font-bold text-white tabular-nums">{Math.round(calPct * 100)}<span className="text-[14px] font-medium">%</span></span>
+                  : <span className="text-[24px] font-bold text-text-tertiary">·</span>}
+              </GlowRing>
+            </div>
+          </div>
+
+          <svg className={`${s.lines} !static !h-6 block opacity-70`} viewBox="0 0 360 24" preserveAspectRatio="none" aria-hidden><path d="M0 23 C10 23 14 18 20 11 Q28 2 40 2 H330" vectorEffect="non-scaling-stroke" /></svg>
+
+          <div className="relative grid grid-cols-3 pb-4 -mt-1">
+            {[
+              { label: 'Protein', value: totals.protein, goal: goals.protein, color: 'var(--macro-protein)', icon: BicepsFlexed },
+              { label: 'Carbs', value: totals.carbs, goal: goals.carbs, color: 'var(--macro-carbs)', icon: Wheat },
+              { label: 'Fat', value: totals.fat, goal: goals.fat, color: 'var(--macro-fat)', icon: Droplet },
+            ].map(({ label, value, goal, color, icon: Icon }, i) => (
+              <div key={label} className={`flex flex-col items-center text-center ${i ? 'border-l border-accent/15' : ''}`}>
+                <GlowRing value={dayReady && goal > 0 ? value / goal : 0} size={68} stroke={6.5} color={color}>
+                  <span className="text-[15px] font-bold text-white tabular-nums">{dayReady ? (value >= 100 ? Math.round(value) : value) : '·'}<span className="text-[11px] font-medium">g</span></span>
+                </GlowRing>
+                <p className="mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-white">
+                  <Icon className="w-[15px] h-[15px]" strokeWidth={1.6} style={{ color }} />{label}
+                </p>
+                <p className="text-[11.5px] text-text-secondary tabular-nums mt-0.5">of {goal}g</p>
+              </div>
+            ))}
+          </div>
         </div>
 
-        {/* Water — today only for logging, history for any day */}
-        <div id="water" className="wf-rise scroll-mt-24" style={{ animationDelay: `${0.05}s` }}>
-          <Card glass className="p-4">
-            <div className="flex items-center gap-4">
-              <Ring value={goals.water > 0 ? waterMl / goals.water : 0} size={56} stroke={6} color="#3B82F6">
-                <Droplets className="w-5 h-5 text-blue-400" strokeWidth={2} />
-              </Ring>
-              <div className="flex-1 min-w-0">
-                <span className="text-[10px] font-semibold text-text-tertiary uppercase tracking-[0.24em]">Hydration</span>
-                <p className="text-[22px] font-black text-white leading-none tabular-nums mt-0.5">
-                  {(waterMl / 1000).toFixed(2)}<span className="text-sm font-bold text-text-secondary">L</span>
-                  <span className="text-[12px] font-medium text-text-tertiary"> of {goals.water / 1000}L</span>
-                </p>
+        {/* Water: the droplet holds the day. Adding is for today, any day can be looked at. */}
+        <div id="water" className={`wf-rise scroll-mt-24 ${s.card} px-3 py-3`} style={{ animationDelay: '0.05s' }}>
+          <div className="flex items-center gap-3">
+            <WaterDrop key={selectedDate.toDateString()} ml={dayReady ? waterMl : 0} goalMl={goals.water} ready={dayReady} />
+            <span className="self-stretch w-px my-1 bg-gradient-to-b from-transparent via-accent/50 to-transparent" />
+            <div className="flex-1 min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white">Hydration</p>
+              <p className="text-white leading-none tabular-nums mt-1.5 whitespace-nowrap">
+                <span className={`${s.big} text-[29px] max-[379px]:text-[24px] font-bold`}>{dayReady ? (waterMl / 1000).toFixed(2) : '·'}</span>
+                <span className="text-[13px] font-medium text-text-secondary"> L of {goals.water / 1000}L</span>
+              </p>
+              <div className="mt-2.5 h-[9px] rounded-full border border-accent/35 p-[1.5px]">
+                <div className={`${s.barFill} h-full rounded-full min-w-[5px]`} style={{ width: `${Math.min(100, goals.water > 0 && dayReady ? (waterMl / goals.water) * 100 : 0)}%` }} />
               </div>
-              {waterLogs.length > 0 && (
-                <button onClick={() => setShowWaterHistory(!showWaterHistory)} className="text-xs font-semibold text-blue-400">
-                  {showWaterHistory ? 'Hide' : 'History'}
+              {(isToday || waterLogs.length > 0) && (
+                <button onClick={() => setShowWaterMore((v) => !v)} aria-expanded={showWaterMore} className="mt-1 -mb-1 h-7 flex items-center gap-1 text-[11.5px] font-medium text-text-secondary">
+                  {dayReady && goals.water > 0 && waterMl >= goals.water ? 'Goal reached' : isToday ? 'Other amounts' : 'History'}
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showWaterMore ? 'rotate-180' : ''}`} />
                 </button>
               )}
             </div>
             {isToday && (
-              <div className="grid grid-cols-4 gap-2 mt-4">
-                {[250, 500, 750, 1000].map((ml) => (
-                  <button
-                    key={ml}
-                    onClick={() => addWater(ml)}
-                    className="h-10 rounded-xl text-xs font-bold text-blue-200 bg-blue-400/10 border border-blue-400/20 hover:bg-blue-400/20 hover:border-blue-300/40 hover:shadow-[0_0_18px_rgba(96,165,250,0.25)] active:scale-[0.97] transition-all tabular-nums"
-                  >
-                    +{ml >= 1000 ? `${ml / 1000}L` : `${ml}ml`}
-                  </button>
-                ))}
-              </div>
+              <button onClick={() => addWater(GLASS_ML)} disabled={!dayReady} aria-label={`Add a ${GLASS_ML} ml glass of water`} className={`${s.plus} w-12 h-12 flex-none flex items-center justify-center`}>
+                <Plus className="w-5 h-5" strokeWidth={1.75} />
+              </button>
             )}
-            {isToday && (
-              <div className="flex gap-2 mt-2 items-stretch">
-                <label className="flex-1 min-w-0 flex items-center gap-2 rounded-xl border border-white/10 bg-black/25 px-3 focus-within:border-blue-400/60 focus-within:shadow-[0_0_0_1px_rgba(96,165,250,0.35),0_0_20px_rgba(96,165,250,0.15)] transition-all">
-                  <span className="text-[10px] font-semibold tracking-[0.24em] text-text-tertiary uppercase">Custom</span>
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    placeholder="0"
-                    value={customWaterMl}
-                    onChange={(e) => setCustomWaterMl(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleCustomWater()}
-                    className="flex-1 min-w-0 h-10 bg-transparent text-white text-sm text-right outline-none placeholder:text-text-tertiary/60 tabular-nums"
-                  />
-                  <span className="text-[11px] font-bold text-text-tertiary">ml</span>
-                </label>
-                <button onClick={handleCustomWater} aria-label="Add custom amount" className="w-10 flex-shrink-0 rounded-xl bg-blue-400/15 border border-blue-400/25 text-blue-200 flex items-center justify-center hover:bg-blue-400/25 hover:shadow-[0_0_18px_rgba(96,165,250,0.3)] active:scale-95 transition-all">
-                  <Plus className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-            <AnimatePresence>
-              {showWaterHistory && (
-                <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="mt-3 space-y-1.5 overflow-hidden">
+          </div>
+          <AnimatePresence>
+            {showWaterMore && (
+              <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
+                <div className="pt-3 space-y-2">
+                  {isToday && (
+                    <>
+                      <div className="grid grid-cols-4 gap-2">
+                        {[250, 500, 750, 1000].map((ml) => (
+                          <button key={ml} onClick={() => addWater(ml)} className={`${s.chip} h-10 text-xs font-bold active:scale-[0.97] transition-transform tabular-nums`}>
+                            +{ml >= 1000 ? `${ml / 1000}L` : `${ml}ml`}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex gap-2 items-stretch">
+                        <label className={`${s.chip} flex-1 min-w-0 flex items-center gap-2 px-3`}>
+                          <span className="text-xs font-semibold text-text-secondary">Custom</span>
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            placeholder="0"
+                            value={customWaterMl}
+                            onChange={(e) => setCustomWaterMl(e.target.value)}
+                            onKeyDown={(e) => e.key === 'Enter' && handleCustomWater()}
+                            className="flex-1 min-w-0 h-10 bg-transparent text-white text-base text-right outline-none placeholder:text-text-tertiary tabular-nums"
+                          />
+                          <span className="text-[11px] font-bold text-text-secondary">ml</span>
+                        </label>
+                        <button onClick={handleCustomWater} aria-label="Add custom amount" className={`${s.chip} w-11 flex-none flex items-center justify-center !text-accent`}>
+                          <Plus className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </>
+                  )}
                   {waterLogs.map((w) => (
-                    <div key={w.id} className="flex items-center justify-between bg-surface-elevated rounded-xl px-3 py-2">
+                    <div key={w.id} className="flex items-center justify-between bg-surface-elevated rounded-xl pl-3 pr-1 h-10">
                       <span className="text-sm text-white tabular-nums">+{w.amountMl} ml</span>
-                      <button onClick={() => removeWaterLog(w.id, w.amountMl)} aria-label="Remove" className="text-text-tertiary hover:text-danger transition-colors">
+                      <button onClick={() => removeWaterLog(w.id, w.amountMl)} aria-label={`Remove ${w.amountMl} ml`} className="w-10 h-10 flex items-center justify-center text-text-secondary hover:text-danger transition-colors">
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   ))}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </Card>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         {/* Log something — today only */}
         {isToday && (
           <div className="grid grid-cols-3 gap-2.5">
             {[
-              { href: '/nutrition/analyze', icon: Camera, label: 'Photo scan', sub: 'AI', tone: 'bg-green-400/15 text-green-300 border-green-400/25 shadow-[0_0_20px_rgba(74,222,128,0.18)]' },
-              { href: '/nutrition/barcode', icon: Barcode, label: 'Barcode', sub: 'Scan', tone: 'bg-purple-400/15 text-purple-300 border-purple-400/25 shadow-[0_0_20px_rgba(192,132,252,0.18)]' },
-              { href: '/nutrition/meal-planner', icon: Sparkles, label: 'Meal ideas', sub: 'AI', tone: 'bg-accent/15 text-accent border-accent/30 shadow-[0_0_20px_rgb(var(--accent-rgb)/0.22)]' },
-            ].map(({ href, icon: Icon, label, sub, tone }) => (
-              <Link key={href} href={href} className="block">
-                <Card glass className="relative h-[92px] flex flex-col items-center justify-center gap-2 card-float overflow-hidden">
-                  <span className="absolute top-2 right-2.5 text-[9px] font-semibold tracking-[0.22em] text-text-tertiary uppercase">{sub}</span>
-                  <span className={`w-10 h-10 rounded-2xl border flex items-center justify-center ${tone}`}>
-                    <Icon className="w-5 h-5" strokeWidth={1.75} />
-                  </span>
-                  <span className="text-[11px] font-semibold text-white">{label}</span>
-                </Card>
+              { href: '/nutrition/analyze', icon: Camera, label: 'Photo scan' },
+              { href: '/nutrition/barcode', icon: Barcode, label: 'Barcode' },
+              { href: '/nutrition/meal-planner', icon: Sparkles, label: 'Meal ideas' },
+            ].map(({ href, icon: Icon, label }) => (
+              <Link key={href} href={href} className={`${s.pill} h-11 flex items-center justify-center gap-2`}>
+                <Icon className="w-4 h-4 text-accent" strokeWidth={1.75} />
+                <span className="text-[12px] font-semibold text-white whitespace-nowrap">{label}</span>
               </Link>
             ))}
           </div>
         )}
 
         {/* Meals by type */}
-        {loading ? (
+        {!dayReady ? (
           <div className="space-y-2">
             <Skeleton className="h-20 rounded-2xl" />
             <Skeleton className="h-20 rounded-2xl" />
           </div>
         ) : (
           <div className="space-y-4">
-            {MEAL_TYPES.map((type) => (
-              <div key={type} className="wf-rise">
-                <div className="flex items-center gap-3 px-0.5 mb-2">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-text-tertiary">{type}</p>
-                  <span className="flex-1 h-px bg-gradient-to-r from-white/10 to-transparent" />
-                  <span className={`text-[11px] font-bold tabular-nums px-2 py-0.5 rounded-md border ${mealsByType[type].length ? 'text-accent border-accent/25 bg-accent/10' : 'text-text-tertiary border-white/8'}`}>
-                    {mealsByType[type].reduce((s, m) => s + (m.calories || 0), 0)} kcal
-                  </span>
-                </div>
-                {mealsByType[type].length === 0 ? (
-                  <div className="grid grid-cols-2 gap-2">
-                    {isToday && (
-                      <Link href={`/nutrition/analyze?mealType=${type}`}>
-                        <div className="h-12 rounded-xl border border-dashed border-white/15 bg-black/20 px-3 flex items-center gap-2.5 text-text-secondary hover:border-green-400/40 hover:text-white hover:shadow-[0_0_18px_rgba(74,222,128,0.12)] transition-all cursor-pointer">
-                          <span className="w-7 h-7 rounded-lg bg-green-400/12 text-green-300 flex items-center justify-center"><Camera className="w-3.5 h-3.5" strokeWidth={1.75} /></span>
-                          <span className="text-xs font-semibold">Photo scan</span>
-                        </div>
-                      </Link>
-                    )}
-                    <button onClick={() => openManualAdd(type)} className={isToday ? '' : 'col-span-2'}>
-                      <div className="h-12 rounded-xl border border-dashed border-white/15 bg-black/20 px-3 flex items-center gap-2.5 text-text-secondary hover:border-accent/40 hover:text-white hover:shadow-[0_0_18px_rgb(var(--accent-rgb)/0.14)] transition-all cursor-pointer">
-                        <span className="w-7 h-7 rounded-lg bg-accent/12 text-accent flex items-center justify-center"><Plus className="w-3.5 h-3.5" strokeWidth={2} /></span>
-                        <span className="text-xs font-semibold">Add manually</span>
-                      </div>
-                    </button>
+            {MEAL_TYPES.map((type) => {
+              const Icon = MEAL_ICONS[type];
+              const list = mealsByType[type];
+              return (
+                <section key={type} aria-label={type}>
+                  <div className="flex items-center gap-3 px-1 mb-2">
+                    <Icon className="w-[18px] h-[18px] text-accent flex-none" strokeWidth={1.6} />
+                    <h2 className="text-[13px] font-semibold uppercase tracking-[0.22em] text-white">{type}</h2>
+                    <span className={`flex-1 ${s.rule}`} />
+                    <span className={`${s.kcal} ${list.length ? s.kcalOn : ''} tabular-nums`}>{Math.round(list.reduce((sum, m) => sum + (m.calories || 0), 0)).toLocaleString()} kcal</span>
                   </div>
-                ) : (
                   <div className="space-y-2">
-                    {mealsByType[type].map((meal) => (
-                      <Card glass key={meal.id} className="p-3 flex items-center justify-between gap-3 border-l-2 border-l-accent/60">
-                        <button onClick={() => openManualEdit(meal)} className="text-left flex-1 min-w-0">
-                          <p className="text-sm font-semibold text-white truncate">{meal.name}</p>
-                          <p className="mt-1 flex items-center gap-1.5 text-[10px] font-bold tabular-nums">
-                            <span className="px-1.5 py-0.5 rounded-md bg-red-400/10 text-red-300">P {meal.protein}</span>
-                            <span className="px-1.5 py-0.5 rounded-md bg-accent/10 text-accent">C {meal.carbs}</span>
-                            <span className="px-1.5 py-0.5 rounded-md bg-orange-400/10 text-orange-300">F {meal.fat}</span>
-                          </p>
-                        </button>
-                        <div className="flex items-center gap-1.5 flex-shrink-0">
-                          <Badge variant="muted">{meal.calories} kcal</Badge>
-                          <button onClick={() => openManualEdit(meal)} aria-label="Edit" className="text-text-tertiary hover:text-white transition-colors p-1.5">
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          <button onClick={() => removeMeal(meal)} aria-label="Delete" className="text-text-tertiary hover:text-danger transition-colors p-1.5">
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                    {list.map((meal) => (
+                      <div key={meal.id} className={`${s.card} !rounded-[18px] p-2.5 flex items-center gap-3`}>
+                        <span className={`${s.chip} w-[54px] h-[54px] flex-none flex items-center justify-center !text-accent`} aria-hidden><Icon className="w-6 h-6" strokeWidth={1.4} /></span>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center -mt-1">
+                            <button onClick={() => openManualEdit(meal)} className="flex-1 min-w-0 h-9 text-left text-[14.5px] font-semibold text-white truncate">{meal.name}</button>
+                            <button onClick={() => openManualEdit(meal)} aria-label={`Edit ${meal.name}`} className="w-9 h-9 flex-none flex items-center justify-center text-text-secondary hover:text-white transition-colors">
+                              <Pencil className="w-4 h-4" strokeWidth={1.6} />
+                            </button>
+                            <button onClick={() => removeMeal(meal)} aria-label={`Delete ${meal.name}`} className="w-9 h-9 -mr-1.5 flex-none flex items-center justify-center text-text-secondary hover:text-danger transition-colors">
+                              <Trash2 className="w-4 h-4" strokeWidth={1.6} />
+                            </button>
+                          </div>
+                          <div className="flex items-center gap-1.5 text-[11px] font-semibold tabular-nums">
+                            {([['P', meal.protein, 'protein'], ['C', meal.carbs, 'carbs'], ['F', meal.fat, 'fat']] as const).map(([k, g, m]) => (
+                              <span key={k} className="px-1.5 py-0.5 rounded-lg whitespace-nowrap" style={tint(`var(--macro-${m})`)}>{k} {Math.round(g || 0)}g</span>
+                            ))}
+                            <span className={`${s.kcal} !px-2 !text-[11px] ml-auto`}>{Math.round(meal.calories || 0).toLocaleString()} kcal</span>
+                          </div>
                         </div>
-                      </Card>
-                    ))}
-                    <button onClick={() => openManualAdd(type)} className="w-full">
-                      <div className="h-10 rounded-xl border border-dashed border-white/12 flex items-center justify-center gap-1.5 text-text-tertiary hover:border-accent/40 hover:text-white transition-all cursor-pointer">
-                        <Plus className="w-3.5 h-3.5" />
-                        <span className="text-xs font-semibold">Add another {type}</span>
                       </div>
-                    </button>
+                    ))}
+                    <div className={`${s.add} h-12 flex items-stretch`}>
+                      <button onClick={() => openManualAdd(type)} className="flex-1 flex items-center gap-4 pl-5 text-[14px] font-medium">
+                        <Plus className="w-[18px] h-[18px] text-accent" strokeWidth={1.6} />
+                        {list.length ? `Add another ${type}` : 'Add manually'}
+                      </button>
+                      {isToday && (
+                        <Link href={`/nutrition/analyze?mealType=${type}`} aria-label={`Scan a photo of your ${type}`} className="w-14 flex items-center justify-center text-accent">
+                          <Camera className="w-[18px] h-[18px]" strokeWidth={1.6} />
+                        </Link>
+                      )}
+                    </div>
                   </div>
-                )}
-              </div>
-            ))}
+                </section>
+              );
+            })}
           </div>
         )}
         {/* Real maintenance from your own logs, with a one-tap target. */}
@@ -603,16 +651,17 @@ function NutritionPageInner() {
 
                 <div className="grid grid-cols-3 gap-2.5">
                   {([
-                    { key: 'protein', label: 'Protein', tone: 'text-red-300' },
-                    { key: 'carbs', label: 'Carbs', tone: 'text-accent' },
-                    { key: 'fat', label: 'Fat', tone: 'text-orange-300' },
+                    { key: 'protein', label: 'Protein', tone: 'var(--macro-protein)' },
+                    { key: 'carbs', label: 'Carbs', tone: 'var(--macro-carbs)' },
+                    { key: 'fat', label: 'Fat', tone: 'var(--macro-fat)' },
                   ] as const).map(({ key, label, tone }) => (
                     <TechField key={key} label={label} hint="g">
                       <input
                         type="number" inputMode="numeric" min={0} placeholder="0"
                         value={manualEntry[key]}
                         onChange={(e) => setManualEntry((m) => m && { ...m, [key]: e.target.value })}
-                        className={`${techInputClass} text-xl font-black ${tone}`}
+                        style={{ color: tint(tone).color }}
+                        className={`${techInputClass} text-xl font-black`}
                       />
                     </TechField>
                   ))}

@@ -102,6 +102,14 @@ html.light {
   --accent-ink: #1A130A;
 }
 
+/* Protein, carbs and fat each have their own colour, and none may match the
+   theme's accent, which is the calorie ring. Themes whose accent would clash
+   swap that one colour. */
+html { --macro-protein: #FF4D4F; --macro-carbs: #34D399; --macro-fat: #4DA3FF; }
+html[data-theme="neon"] { --macro-fat: #FBBF24; }
+html[data-theme="matrix"], html[data-theme="mint"] { --macro-carbs: #FBBF24; }
+html[data-theme="blush"] { --macro-protein: #F97316; }
+
 /* ── The eight themes (lib/themes.ts): the approved HEX specification. ── */
 html[data-theme="signature"].light {
   --background: #FFF9ED;
@@ -979,6 +987,26 @@ html[data-wf-session="1"] [data-landing-body] { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .wf-icon-tile { transition: none; }
 }
+
+/* ── Screen titles ─────────────────────────────────────────────────────────
+   One look for the title of every screen: italic, with a lit edge above and
+   below that turns down at the left. The shared Header uses it, and so do the
+   few screens that draw a header of their own. */
+.wf-title {
+  position: relative; min-width: 0; padding: 7px 10px 7px 7px;
+  font-size: 21px; line-height: 1.25; font-style: italic; font-weight: 600; letter-spacing: .01em;
+  color: var(--foreground); text-shadow: 0 0 18px rgb(var(--accent-rgb) / .45);
+}
+.wf-title[data-len="mid"] { font-size: 18px; }
+.wf-title[data-len="long"] { font-size: 15.5px; letter-spacing: 0; padding-right: 4px; }
+.wf-title > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-right: 3px; }
+.wf-title::before, .wf-title::after { content: ''; position: absolute; left: 0; height: 9px; pointer-events: none; background: linear-gradient(90deg, var(--accent), transparent); }
+.wf-title::before { top: 0; width: 62%; clip-path: polygon(0 100%, 9px 0, 100% 0, 100% 1.2px, 9.6px 1.2px, 1.4px 100%); }
+.wf-title::after { bottom: 0; width: 100%; clip-path: polygon(0 0, 9px 100%, 100% 100%, 100% calc(100% - 1.2px), 9.6px calc(100% - 1.2px), 1.4px 0); }
+/* Beside a title the icons sit bare, so the title and the photo lead. */
+.wf-titled-acts.wf-titled-acts { gap: 1px; }
+.wf-titled-acts .wf-icon-tile { width: 34px; height: 34px; border-color: transparent; background: none; color: var(--foreground); flex: none; }
+.wf-titled-acts .wf-head-me { order: 3; margin-left: 5px; padding: 1px; border-radius: 999px; border: 1.5px solid var(--accent); box-shadow: 0 0 14px rgb(var(--accent-rgb) / .4); }
 
 /* ── Shape and type (web, PWA and the phone apps) ──────────────────────────
    The brand colours stay as defined above (black and amber). This only

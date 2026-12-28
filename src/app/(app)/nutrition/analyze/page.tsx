@@ -5,6 +5,7 @@ import { useState, useRef, useCallback, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, Camera, Upload, Flame, Beef, Wheat, AlertCircle, AlertTriangle, ScanBarcode } from 'lucide-react';
+import { ScreenTitle } from '@/components/ui/ScreenTitle';
 import toast from 'react-hot-toast';
 import { getIdToken } from 'firebase/auth';
 import { useAuth } from '@/contexts/AuthContext';
@@ -263,7 +264,7 @@ function AnalyzeFoodPageInner() {
           <button onClick={() => router.back()} className="p-2 rounded-xl text-text-secondary hover:text-white hover:bg-white/5">
             <ArrowLeft className="w-5 h-5" />
           </button>
-          <h1 className="text-base font-bold text-white">AI Food Analyzer</h1>
+          <ScreenTitle>AI Food Analyzer</ScreenTitle>
         </div>
       </div>
 

@@ -8,6 +8,7 @@ import {
   ArrowLeft, Scan, Flame, Beef, Wheat, AlertCircle,
   Smartphone, RefreshCw, ZapOff, Info,
 } from 'lucide-react';
+import { ScreenTitle } from '@/components/ui/ScreenTitle';
 import toast from 'react-hot-toast';
 import { getIdToken } from 'firebase/auth';
 import { useAuth } from '@/contexts/AuthContext';
@@ -380,7 +381,7 @@ export default function BarcodePage() {
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
-          <h1 className="text-base font-bold text-white">Barcode Scanner</h1>
+          <ScreenTitle>Barcode Scanner</ScreenTitle>
         </div>
       </div>
 

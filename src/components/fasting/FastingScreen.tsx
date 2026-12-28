@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { doc, updateDoc, deleteField, Timestamp } from 'firebase/firestore';
 import { Utensils, Droplet, Flame, Zap, Sparkles, Pencil, Info, ChevronLeft, ChevronRight, Hourglass, Check } from 'lucide-react';
+import { ScreenTitle } from '@/components/ui/ScreenTitle';
 import toast from 'react-hot-toast';
 import { db } from '@/lib/firebase';
 import { useAuth } from '@/contexts/AuthContext';
@@ -148,7 +149,7 @@ export function FastingScreen({ demo }: { demo?: { startedAgoH: number } } = {})
       <div className="fast min-h-screen bg-[var(--fb)] overflow-x-hidden">
       <div className="max-w-lg mx-auto px-4 pt-[max(0.75rem,env(safe-area-inset-top))] flex items-center gap-2 h-16">
         <button type="button" onClick={() => router.back()} aria-label="Back" className="w-10 h-10 -ml-2 flex items-center justify-center text-[color:var(--ft)]"><ChevronLeft className="w-6 h-6" /></button>
-        <h1 className="flex-1 text-xl font-black text-[color:var(--ft)]">Fasting</h1>
+        <div className="flex-1 min-w-0 flex"><ScreenTitle>Fasting</ScreenTitle></div>
         <button type="button" onClick={() => setPlanModal(true)} className="h-10 px-4 rounded-full border border-[color:var(--fl)] bg-[var(--fc)] text-sm font-bold text-[color:var(--ft)] flex items-center gap-1.5">{plan.id} <Pencil className="w-3.5 h-3.5" /></button>
         <button type="button" onClick={() => setInfoModal(true)} aria-label="About fasting" className="w-10 h-10 rounded-full border border-[color:var(--fl)] bg-[var(--fc)] text-[color:var(--ft)] flex items-center justify-center"><Info className="w-4 h-4" /></button>
       </div>

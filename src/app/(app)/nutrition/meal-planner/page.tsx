@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, Sparkles, Flame, Beef, ChevronDown, Plus, Loader2 } from 'lucide-react';
+import { ScreenTitle } from '@/components/ui/ScreenTitle';
 import toast from 'react-hot-toast';
 import { getIdToken } from 'firebase/auth';
 import { useAuth } from '@/contexts/AuthContext';
@@ -125,7 +126,7 @@ export default function MealPlannerPage() {
           <div className="w-14 h-14 rounded-2xl bg-accent-muted flex items-center justify-center mx-auto mb-3">
             <Sparkles className="w-7 h-7 text-accent" />
           </div>
-          <h1 className="text-xl font-black text-white">Smart Meal Planner</h1>
+          <div className="inline-block"><ScreenTitle>Smart Meal Planner</ScreenTitle></div>
           <p className="text-text-secondary text-sm mt-1">Tell me what you have, I&apos;ll tell you what to cook.</p>
         </div>
 
