@@ -1,3 +1,4 @@
+import { withHouseSwaps } from './houseSwaps';
 import 'server-only';
 import { cache } from 'react';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
@@ -71,7 +72,7 @@ async function loadPublicPrograms(): Promise<PublicProgram[]> {
     : MOCK_PROGRAMS.filter((p) => !fpIds.has(p.id) && !deletedIds.has(p.id) && p.isPublic !== false);
 
   return [...firestorePrograms, ...mocks]
-    .map((p) => ({ ...p, slug: programSlug(p.name) }))
+    .map((p) => ({ ...withHouseSwaps(p), slug: programSlug(p.name) }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 

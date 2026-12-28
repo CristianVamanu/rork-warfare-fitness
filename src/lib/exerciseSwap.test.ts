@@ -80,7 +80,7 @@ describe('equipment order', () => {
     const names = swapOptions({ name: 'Push-Up' }, [], 8, 'minimal').map((o) => o.name);
     expect(names.slice(0, 2)).toEqual(['Incline Push-Up', 'Knee Push-Up']);
     expect(swapOptions({ name: 'Pull-Up' }, [], 8, 'minimal').map((o) => o.name).slice(0, 3)).toEqual(['Assisted Pull-Up', 'Chin-Up', 'Inverted Row']);
-    expect(swapOptions({ name: 'Bodyweight Squat' }, [], 8, 'minimal')[0].name).toBe('Split Squat');
+    expect(swapOptions({ name: 'Bodyweight Squat' }, [], 8, 'minimal')[0].name).toBe('Reverse Lunge');
   });
   it('lists dumbbell choices before machines for a home member, and keeps the rest', () => {
     const names = swapOptions({ name: 'Bench Press' }, [], 8, 'home').map((o) => o.name);

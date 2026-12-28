@@ -10,6 +10,7 @@
 import type { Exercise, Program, ProgramDay } from '@/types';
 import { exerciseKey } from './exerciseName';
 import { libraryFinder } from './demo3d/key';
+import { houseSwap, mapExercises, replacementFor, withHouseSwaps } from './houseSwaps';
 import { movementPattern, swapKitTier } from './exerciseSwap';
 import { getScheduleForWeek, stripWeekdayPrefix } from './programs';
 import { isCardioName, isTimedHold } from './timedHold';
@@ -150,6 +151,8 @@ export function videoSwaps(ex: Exercise, library: LibraryEntry[], opts: { equipm
   const from = kitOf(ex.name), n = parseInt(String(ex.reps), 10);
   const used = new Set([ex.videoUrl, clip(ex.name)].filter(Boolean));
   const fits = GROUPS[group]
+    // Replaced lifts are not offered: their demo shows the replacement.
+    .filter((l) => !replacementFor(l.name))
     .map((l) => ({ l, url: clip(l.lib ?? l.name) }))
     .filter(({ l, url }) => url && !used.has(url) && l.kit <= kitLimit
       && exerciseKey(l.name) !== self && !sameLift(ex.name, l) && !opts.exclude?.has(exerciseKey(l.name))
@@ -176,26 +179,24 @@ export function swapExercise(ex: Exercise, swap: ProgramSwap): Exercise {
 
 /** The program as this member trains it. Returns the same object when there is nothing to change. */
 export function withSwaps<T extends Program | null | undefined>(program: T, swaps: SwapMap | undefined | null): T {
-  if (!program || !swaps || Object.keys(swaps).length === 0) return program;
-  const one = (ex: Exercise): Exercise => {
-    if (!isSwappable(ex)) return ex;
-    const s = swaps[exerciseKey(ex.name)];
-    return s?.name ? swapExercise(ex, s) : ex;
-  };
-  const days = (list?: ProgramDay[]) => list?.map((d) => (d.exercises?.length ? { ...d, exercises: d.exercises.map(one) } : d));
-  return {
-    ...program,
-    ...(program.exercises ? { exercises: program.exercises.map(one) } : {}),
-    ...(program.schedule ? { schedule: days(program.schedule) } : {}),
-    ...(program.phases ? { phases: program.phases.map((p) => ({ ...p, schedule: days(p.schedule) ?? [] })) } : {}),
-  };
+  if (!program) return program;
+  return mapExercises(program, (orig, day) => {
+    const ex = houseSwap(orig, day);
+    if (!swaps || !(isSwappable(ex) || isSwappable(orig))) return ex;
+    // Saved under the program's name for it, or the one it had before.
+    const s = swaps[exerciseKey(ex.name)] ?? swaps[exerciseKey(orig.name)];
+    if (!s?.name) return ex;
+    const to = replacementFor(s.name);
+    return to === ex.name ? ex : swapExercise(ex, to ? { ...s, name: to, videoUrl: undefined } : s);
+  }) as T;
 }
 
 export interface WeekItem { key: string; name: string; sets: number; reps: number | string; muscle?: string; videoUrl?: string; locked: boolean; options: VideoSwap[] }
 export interface WeekDay { label: string; items: WeekItem[] }
 
 /** Week 1 with its possible swaps, for the cards. Rest days are left out. */
-export function firstWeek(program: Program, library: LibraryEntry[], equipment?: string): WeekDay[] {
+export function firstWeek(stored: Program, library: LibraryEntry[], equipment?: string): WeekDay[] {
+  const program = withHouseSwaps(stored);
   const week = getScheduleForWeek(program, 1) ?? [{ label: 'Training', isRest: false, exercises: program.exercises ?? [] } as ProgramDay];
   const clip = libraryFinder(library.filter((e) => e.videoUrl));
   // A swap carries through the whole program, so it must not land on a day that already has that lift.

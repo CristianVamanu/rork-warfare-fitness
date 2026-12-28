@@ -9,12 +9,13 @@ import Link from 'next/link';
 import { Header } from '@/components/layout/Header';
 import { ChevronLeft, ChevronRight, Dumbbell, X, CalendarDays, RefreshCw, Pencil, Plus, CheckCircle2, Loader2, Play, GripVertical } from 'lucide-react';
 import { ExerciseDemo, stillClass } from '@/components/workout/ExerciseDemo';
+import { withHouseSwaps } from '@/lib/houseSwaps';
 import { libraryFinder } from '@/lib/demo3d/key';
 import { ExercisePicker } from '@/components/workout/ExercisePicker';
 import { AiProgramWizard, StepBar, MEDICAL_NOTE } from '@/components/workout/AiProgramWizard';
 import { describeAnswers } from '@/lib/aiProgram';
 import type { BuildAnswers } from '@/lib/aiProgram';
-import type { ExerciseVideo } from '@/types';
+import type { ExerciseVideo, Program } from '@/types';
 import { ExerciseListEditor, ExerciseNameList } from '@/components/workout/ExerciseListEditor';
 import { useExerciseNames } from '@/lib/useExerciseNames';
 import { useAuth } from '@/contexts/AuthContext';
@@ -73,7 +74,7 @@ export default function BuildProgramPage() {
   useEffect(() => {
     if (!editId || !user) return;
     getProgram(editId).then((p) => {
-      const prog = p as { name?: string; weeks?: number; ongoing?: boolean; ownerId?: string; schedule?: CustomDay[] } | null;
+      const prog = (p && withHouseSwaps(p as unknown as Program)) as { name?: string; weeks?: number; ongoing?: boolean; ownerId?: string; schedule?: CustomDay[] } | null;
       if (!prog || prog.ownerId !== user.uid) { toast.error('Program not found'); router.replace('/training'); return; }
       setName(prog.name ?? ''); setOngoing(prog.ongoing === true); setWeeks(prog.ongoing === true ? 8 : (prog.weeks ?? 8));
       setWeek(DAY_NAMES.map((_, i) => { const d = prog.schedule?.[i]; return d ? { label: d.isRest ? '' : d.label, isRest: !!d.isRest, exercises: (d.exercises ?? []).map((e) => ({ name: e.name, sets: Number(e.sets) || 3, ...readReps(e.reps), restSeconds: Number(e.restSeconds) || 90 })) } : { label: '', isRest: true, exercises: [] }; }));

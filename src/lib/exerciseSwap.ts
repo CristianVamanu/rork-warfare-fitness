@@ -8,6 +8,7 @@
  * Pure, unit-tested.
  */
 import { exerciseKey } from './exerciseName';
+import { replacementFor } from './houseSwaps';
 import { libraryFinder } from './demo3d/key';
 
 export interface SwapOption { name: string; videoUrl?: string; note: string }
@@ -34,7 +35,7 @@ const PATTERNS: { label: string; match: RegExp; options: string[] }[] = [
   { label: 'lunge', match: /lunge|split squat|step.?up/i, options: ['Walking Lunge', 'Reverse Lunge', 'Bulgarian Split Squat', 'Step-Up'] },
   { label: 'swing', match: /swing/i, options: ['Kettlebell Swing', 'Dumbbell Swing', 'Hip Thrust', 'Dumbbell Romanian Deadlift', 'Glute Bridge'] },
   { label: 'hinge', match: /deadlift|rdl|hip thrust|good morning|back extension|glute bridge/i, options: ['Romanian Deadlift', 'Dumbbell Romanian Deadlift', 'Trap Bar Deadlift', 'Hip Thrust', 'Back Extension', 'Glute Bridge', 'Single-Leg Glute Bridge'] },
-  { label: 'squat', match: /squat|leg press|hack/i, options: ['Back Squat', 'Goblet Squat', 'Leg Press', 'Hack Squat', 'Smith Machine Squat', 'Bodyweight Squat', 'Split Squat'] },
+  { label: 'squat', match: /squat|leg press|hack/i, options: ['Back Squat', 'Goblet Squat', 'Leg Press', 'Hack Squat', 'Smith Machine Squat', 'Bodyweight Squat', 'Reverse Lunge'] },
   { label: 'vertical pull', match: /pull.?up|chin.?up|pulldown|pull.?down/i, options: ['Lat Pulldown', 'Assisted Pull-Up', 'Pull-Up', 'Chin-Up', 'Single-Arm Cable Pulldown', 'Band Pulldown', 'Inverted Row'] },
   // Whole word only: "Medicine Ball Throw" and "Narrow Push-Up" contain "row".
   { label: 'row', match: /\brows?\b/i, options: ['Dumbbell Row', 'Seated Cable Row', 'Chest-Supported Row', 'Machine Row', 'Barbell Row', 'Inverted Row', 'Band Row'] },
@@ -97,7 +98,7 @@ export function swapOptions(
   const seen = new Set([key]);
   const add = (name: string, note: string) => {
     const k = exerciseKey(name);
-    if (!k || seen.has(k)) return;
+    if (!k || seen.has(k) || replacementFor(name)) return;
     seen.add(k);
     const lib = find(name);
     out.push({ name: lib?.name ?? name, videoUrl: lib?.videoUrl || undefined, note });

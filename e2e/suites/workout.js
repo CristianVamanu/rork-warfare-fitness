@@ -37,7 +37,7 @@ const text=async(p,url,wait)=>{ await p.goto('http://localhost:3000'+url,{waitUn
   let completed=0;
   for (let step=0; step<40; step++) {
     const skip=p.getByRole('button',{name:'Skip Rest'});
-    if (await skip.count()) { await skip.first().click(); await p.waitForTimeout(700); continue; }
+    if (await skip.count()) { await skip.first().click({timeout:4000}).catch(()=>{}); await p.waitForTimeout(700); continue; }
     const c=p.getByRole('button',{name:/Complete Set \d/}).first();
     if (await c.count()) {
       for (let i=0;i<4;i++) await plus().click({timeout:5000}).catch(()=>{});

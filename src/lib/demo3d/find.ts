@@ -41,6 +41,9 @@ export function findDemo(name?: string, url?: string | null): Demo | null {
 
 export interface LibraryItem { id?: string; name: string; aliases?: string[]; muscleGroups?: string[]; equipment?: string[]; videoUrl?: string; thumbnailUrl?: string }
 
+/** Cut-off names in the old library that say no exercise. Nothing uses them. */
+const NOT_ONE = new Set(['dumbbell single leg', 'stretching seated', 'stretching single', 'stretching sitting', 'stretching slope']);
+
 /**
  * The exercise library members see: the 3D exercises, plus the entries of the
  * old video library that have no 3D match yet. An old entry with a match
@@ -52,7 +55,7 @@ export function with3D<T extends LibraryItem>(old: T[]): T[] {
   const rest: T[] = [];
   for (const v of old) {
     const id = demoIdFor(String(v.name ?? ''));
-    if (!id) { rest.push(v); continue; }
+    if (!id) { if (!NOT_ONE.has(demoKey(String(v.name ?? '')))) rest.push(v); continue; }
     extra.set(id, [...(extra.get(id) ?? []), v.name, ...(v.aliases ?? []).filter((a) => { const other = demoIdFor(String(a)); return !other || other === id; })]);
   }
   const solid = Object.entries(all).map(([id, ex]) => ({

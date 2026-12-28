@@ -1,4 +1,4 @@
-"""Build src/lib/demo3d/{meta,suggest}.json from the 3D catalogue and the hand-made lists here.
+"""Build src/lib/demo3d/{meta,swaps}.json from the 3D catalogue and the hand-made lists here.
 Usage: python3 docs/demo3d-build/build.py <bare clone> <git ref>"""
 import json, os, re, struct, subprocess, sys, collections
 here = os.path.dirname(os.path.abspath(__file__)); out = os.path.join(here, '../../src/lib/demo3d')
@@ -50,6 +50,8 @@ def kit(x, h):
         if re.search(r, gear): return [k]
     return ['Bodyweight']
 head = lambda i: (lambda b: json.loads(b[8:struct.unpack_from('<I', b, 4)[0]].rstrip(b'\0 ')))(git('show', f'{ref}:data/clips/{i}-male.bin'))
+for a, ns in rows('accepted.txt'):
+    if a in T: spelled[T[a]['id']] += [n for n in ns if key(n) not in names]
 ex = {}; missing = set()
 for x in C:
     for m in x['mistakes'][:3]:
@@ -60,14 +62,18 @@ for x in C:
     ex[i] = dict(n=RENAME.get(i, x['name']), m=[[m['name'], m['share']] for m in mus], x=[[m['id'], m['region'], m['label'], *(SP.get((i, m['label'])) or tips[m['label']])] for m in x['mistakes'][:3]],
         g=list(dict.fromkeys([COARSE[t] for t in top] + [m['name'] for m in mus if m['share'] >= .35])), k=kit(x, head(i)), a=list(dict.fromkeys(n for n in spelled[i] if key(n) != key(RENAME.get(i, x['name'])))))
 sug = {}
-for a, ns in rows('suggest.txt'):
+for a, ns in rows('accepted.txt'):
     if a not in T: print('UNKNOWN 3D', a); continue
     for n in ns:
         if key(n) in names: print('already matched', n); continue
         if key(n) in sug and sug[key(n)] != T[a]['id']: print('TWO', n)
         sug[key(n)] = T[a]['id']
 save = lambda f, d: open(os.path.join(out, f), 'w').write(json.dumps(d, ensure_ascii=False, separators=(',', ':')))
-save('meta.json', dict(names=names, ex=ex)); json.dump(sug, open(os.path.join(here, 'suggest.json'), 'w'), indent=0)
+# Accepted replacements: the old name finds the new demo, and programs show the new name.
+ALT = {'band pull apart': 'prone-y-t-raises', 'superman row with towel': 'prone-y-t-raises'}  # when the day already has the first pick
+swaps = {k: [i, ex[i]['n'], *([ALT[k], ex[ALT[k]]['n']] if k in ALT else [])] for k, i in sug.items()}; assert set(ALT) <= set(swaps)
+names.update(sug)
+save('meta.json', dict(names=names, ex=ex)); save('swaps.json', swaps)
 print(len(ex), 'exercises', len(names), 'names', len(sug), 'suggestions')
 by = collections.defaultdict(list)
 for i, x in ex.items(): by[x['k'][0]].append(x['n'])
