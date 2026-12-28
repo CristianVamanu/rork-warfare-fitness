@@ -243,11 +243,11 @@ function Clip({ name, src, words, still, className = '' }: { name: string; src?:
   const show = solid || (!!src && !failed);
   return (
     <div className={`relative w-full rounded-xl overflow-hidden ${solid ? 'd3-ground' : 'bg-white'} ${className}`}>
-      {/* Behind the clip too, so a slow or missing one is never an empty card. */}
-      <span className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 text-accent">
+      {/* Behind the clip too, so a slow or missing one is never an empty card. The 3D one says it is loading by itself. */}
+      {!solid && <span className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 text-accent">
         {show ? <Loader2 className="w-5 h-5 animate-spin opacity-60" /> : <Dumbbell className="w-8 h-8" />}
         {words && !show && <span className="text-[13px] text-text-secondary">No demo clip for this one yet</span>}
-      </span>
+      </span>}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {show && (solid && still ? <img src={stillFor(name, src)} alt="" className="d3-still absolute inset-0 w-full h-full object-contain" />
         : <ExerciseDemo name={name} videoUrl={src} quiet onFail={() => setFailed(true)} className="absolute inset-0 w-full h-full object-contain pointer-events-none" />)}
