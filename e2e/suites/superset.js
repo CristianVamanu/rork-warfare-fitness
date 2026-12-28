@@ -18,7 +18,7 @@ const active=(id,name,last,done,total)=>({activeProgram:{programId:id,programNam
 async function login(b,u){ const c=await b.newContext({viewport:{width:393,height:900},isMobile:true,hasTouch:true,bypassCSP:true}); await c.addInitScript(()=>{try{localStorage.setItem('theme','signature');localStorage.setItem('wf:appTourDone','1');}catch(e){}});
   const p=await c.newPage(); await p.goto('http://localhost:3000/login',{waitUntil:'domcontentloaded'}); await p.waitForSelector('input[type=email]',{timeout:120000}); await p.fill('input[type=email]',u.email); await p.fill('input[type=password]','ShotPass12345'); await p.locator('button[type=submit]').click(); await p.waitForURL(x=>/dashboard|admin|verify/.test(String(x)),{timeout:120000}); return p; }
 const text=async(p,url,wait)=>{ await p.goto('http://localhost:3000'+url,{waitUntil:'domcontentloaded',timeout:120000}); if(wait) await p.getByText(wait,{exact:false}).first().waitFor({timeout:60000}).catch(()=>{}); await p.waitForTimeout(2500); return (await p.locator('body').innerText()).replace(/\s+/g,' '); };
-// Supersets in the session, and the 3D body scan on Progress.
+// Supersets in the session, and the body on Progress.
 (async()=>{
   await put('config/membership',{enabled:true,fullLock:true,trialDays:7});
   await put('programs/ss-ppl',prog('Superset Test',{}));
@@ -54,16 +54,15 @@ const text=async(p,url,wait)=>{ await p.goto('http://localhost:3000'+url,{waitUn
   t=await body();
   ok('superset · all six sets get logged and the workout completes', completed===6 && /Workout Complete/.test(t), 'sets '+completed+' '+t.slice(-300));
   await p.getByRole('button',{name:'Save Workout'}).click(); await p.waitForTimeout(9000);
-  // The body scan
-  const errs=[]; p.on('console',m=>{ if(m.type()==='error') errs.push(m.text().slice(0,160)); });
+  // The body
+  const errs=[]; p.on('console',m=>{ if(m.type()==='error') errs.push(m.text().slice(0,2500)); });
   await p.goto('http://localhost:3000/progress',{waitUntil:'domcontentloaded',timeout:120000}); await p.waitForTimeout(6000);
   await p.getByRole('button',{name:/Analytics/}).first().click().catch(()=>{}); await p.waitForTimeout(9000);
-  const cv=p.locator('canvas[aria-label^="3D body scan"]');
-  ok('scan · the 3D body scan is on Progress → Analytics', await cv.count()===1, errs.join(' | '));
-  const drawn=await cv.evaluate(c=>{ const gl=c.getContext('webgl'); const px=new Uint8Array(4); const o=[]; for(const fy of [0.3,0.45,0.6,0.7]){ gl.readPixels(Math.floor(c.width/2),Math.floor(c.height*fy),1,1,gl.RGBA,gl.UNSIGNED_BYTE,px); o.push(px[3]); } return o; }).catch(e=>String(e));
-  console.log('[scan pixels]', JSON.stringify(drawn), 'canvas', await cv.evaluate(c=>c.width+'x'+c.height).catch(()=>''));
+  const fig=p.locator('[role=img][aria-label^="Your body"]');
+  ok('body · the figure is on Progress → Analytics with all its pictures', await fig.count()===1 && await fig.getAttribute('data-ready')==='1' && await fig.locator('[data-shown="1"] img').evaluate(i=>i.complete&&i.naturalWidth>300), errs.join(' | '));
+  const hyd=errs.find(e=>/hydrat/i.test(e)); if(hyd) console.log('[hydration]', hyd);
   t=await body();
-  ok('scan · the recovery card lists the sets just logged', /Sets in the last 7 days/i.test(t) && /Chest/.test(t) && !/Everything is fresh/.test(t), t.slice(0,600));
+  ok('body · the recovery card lists the sets just logged', /Sets in the last 7 days/i.test(t) && /Chest/.test(t) && !/Everything is fresh/.test(t), t.slice(0,600));
   await p.screenshot({path:process.argv[2]+'/scan.png',fullPage:true});
   console.log(fail?`\n${fail} FAILED`:'\nALL PASS');
   await b.close();
