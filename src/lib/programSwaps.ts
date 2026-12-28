@@ -152,7 +152,7 @@ export function videoSwaps(ex: Exercise, library: LibraryEntry[], opts: { equipm
   const used = new Set([ex.videoUrl, clip(ex.name)].filter(Boolean));
   const fits = GROUPS[group]
     // Replaced lifts are not offered: their demo shows the replacement.
-    .filter((l) => !replacementFor(l.name))
+    .filter((l) => !replacementFor(l.name) && !(l.lib && replacementFor(l.lib)))
     .map((l) => ({ l, url: clip(l.lib ?? l.name) }))
     .filter(({ l, url }) => url && !used.has(url) && l.kit <= kitLimit
       && exerciseKey(l.name) !== self && !sameLift(ex.name, l) && !opts.exclude?.has(exerciseKey(l.name))

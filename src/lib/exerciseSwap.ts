@@ -118,6 +118,9 @@ export function swapOptions(
       .sort((a, b) => b.overlap - a.overlap)
       .forEach(({ e }) => add(e.name, `Works ${(e.muscleGroups ?? []).slice(0, 2).join(' and ').toLowerCase()}`));
   }
+  // With the library loaded, only swaps that can be shown; the rest are a last resort.
+  const shown = out.filter((o) => o.videoUrl);
+  if (shown.length >= 3) out.splice(0, out.length, ...shown);
   const rank = equipment ? KIT_RANK[equipment] : undefined;
   if (rank === undefined) return out.slice(0, max);
   const fits = (o: SwapOption) => swapKitTier(o.name) <= rank;
