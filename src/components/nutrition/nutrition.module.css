@@ -49,22 +49,11 @@
 /* ── Water ── */
 .dropBox { width: 112px; flex: none; margin: -8px 0; }
 .dropSvg { display: block; width: 100%; height: auto; overflow: visible; }
-.glass { fill: rgb(var(--accent-rgb) / .07); }
-.edge { fill: none; stroke-width: 2; }
-.glassA { stop-color: var(--foreground); stop-opacity: .95; }
-.glassB { stop-color: var(--accent); stop-opacity: .55; }
-.glassC { stop-color: var(--accent-light); stop-opacity: 1; }
-.shine { fill: none; stroke: #fff; stroke-width: 3.4; stroke-linecap: round; opacity: .5; }
-.glint { fill: #fff; opacity: .3; }
-.level { transition: transform 1.3s cubic-bezier(.3, 1.25, .5, 1) .5s; }
-.waveBack { animation: drift 5.2s linear infinite reverse; }
-.waveFront { animation: drift 3.6s linear infinite; }
-.slosh { transform-box: view-box; transform-origin: 50px 60px; animation: slosh 1.9s ease-out .5s; }
-.fall { animation: fall .56s cubic-bezier(.55, 0, .9, .5) both; transform-box: fill-box; transform-origin: 50% 0; }
+.dropBox { position: relative; }
+.dropGl { position: absolute; inset: 0; width: 100%; height: 100%; }
+.plainWater { fill: #3BA7D6; opacity: .75; }
+.plainGlass { fill: none; stroke: #BFE6F7; stroke-width: 1.6; }
 .ripple { fill: none; stroke: var(--accent-light); stroke-width: 1.6; opacity: 0; transform-box: fill-box; transform-origin: center; animation: ripple 1.2s ease-out; }
-.bubbles circle { fill: #fff; opacity: 0; animation: bubble 1.3s ease-in; }
-.spark { fill: var(--accent-light); opacity: 0; transform-box: fill-box; transform-origin: center; animation: sparkle 1.4s ease-out; }
-.dropBox[data-full] .edge { animation: fullGlow 1.8s ease-out 1s; }
 .barFill { background: linear-gradient(90deg, var(--accent-deep), var(--accent-light)); box-shadow: 0 0 12px rgb(var(--accent-rgb) / .7); transition: width 1.2s cubic-bezier(.2, .9, .3, 1) .5s; }
 .plus { border-radius: 14px; border: 1px solid rgb(var(--accent-rgb) / .55); color: var(--accent); background: linear-gradient(180deg, rgb(var(--accent-rgb) / .16), rgb(var(--accent-rgb) / .04)); box-shadow: 0 0 18px -4px rgb(var(--accent-rgb) / .5); transition: transform .12s; }
 .plus:active { transform: scale(.92); }
@@ -75,18 +64,11 @@
 .kcal { border-radius: 999px; border: 1px solid var(--border-subtle); padding: 3px 11px; font-size: 12px; font-weight: 600; color: var(--foreground); background: color-mix(in srgb, var(--surface-elevated) 70%, transparent); white-space: nowrap; }
 .kcalOn { border-color: var(--accent); box-shadow: 0 0 14px -2px rgb(var(--accent-rgb) / .5); background: rgb(var(--accent-rgb) / .12); }
 
-@keyframes drift { from { transform: translateX(-50px); } to { transform: translateX(0); } }
-@keyframes slosh { 0% { transform: none; } 12% { transform: translateY(3px) rotate(4deg); } 34% { transform: translateY(-3px) rotate(-3.4deg); } 56% { transform: rotate(2.2deg); } 78% { transform: rotate(-1.1deg); } 100% { transform: none; } }
-@keyframes fall { 0% { transform: scale(0); opacity: 1; } 30% { transform: scale(1); } 96% { opacity: 1; } 100% { transform: translateY(var(--fall)) scale(.95, 1.15); opacity: 0; } }
 @keyframes ripple { 0% { transform: scale(.35); opacity: .95; } 100% { transform: scale(1.22); opacity: 0; } }
-@keyframes bubble { 0% { transform: none; opacity: 0; } 25% { opacity: .7; } 100% { transform: translateY(-34px); opacity: 0; } }
-@keyframes sparkle { 0% { transform: scale(0); opacity: 0; } 35% { transform: scale(1.5); opacity: 1; } 100% { transform: translateY(-9px) scale(0); opacity: 0; } }
-@keyframes fullGlow { 30% { stroke-width: 4; filter: drop-shadow(0 0 9px var(--accent)); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .waveBack, .waveFront, .slosh, .fall, .ripple, .bubbles circle, .spark, .dropBox[data-full] .edge { animation: none; }
-  .fall { opacity: 0; }
-  .level, .barFill, .arc { transition: none; }
+  .ripple { animation: none; }
+  .barFill, .arc { transition: none; }
 }
 
 /* Small phones */

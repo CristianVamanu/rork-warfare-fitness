@@ -15,7 +15,7 @@ const OUT=process.argv[2]||'.';
 const THEMES=['obsidian','signature','neon','matrix','cyber','blush','lavender','mint'];
 const ev=(uid,type,when,payload)=>fetch(`${FS}/events`,{method:'POST',headers:H,body:JSON.stringify({fields:{userId:V(uid),type:V(type),trainerId:V('unknown'),createdAt:V(when),payload:V(payload)}})});
 (async()=>{
-  const b=await chromium.launch();
+  const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});
   try{
     await put('config/membership',{enabled:true,fullLock:true,trialDays:7});
     const u=await mk('Alex','user',{goals:{calories:2463,protein:202,carbs:261,fat:68,water:2500}});
@@ -44,6 +44,7 @@ const ev=(uid,type,when,payload)=>fetch(`${FS}/events`,{method:'POST',headers:H,
     for(let i=0;i<4;i++){await glass.click();await p.waitForTimeout(60);} await p.waitForTimeout(3500);
     ok('five quick glasses are half of 2.5 L',(await drop()).startsWith('50%')&&/1\.25/.test(await water()),await water());
     await p.screenshot({path:OUT+'/n-half.png'});
+    ok('the water is drawn, not the plain fallback',await p.evaluate(()=>{const c=document.querySelector('#water canvas');return !!c&&!c.getContext('webgl').isContextLost()&&document.querySelectorAll('#water canvas').length===1&&!!document.querySelector('#water [data-water=live]');}));
     await p.getByRole('button',{name:'Other amounts'}).click(); await p.waitForTimeout(400);
     await p.getByRole('button',{name:'+1L',exact:true}).click(); await p.waitForTimeout(1500);
     await p.locator('#water input').fill('250'); await p.getByLabel('Add custom amount').click(); await p.waitForTimeout(1300);
