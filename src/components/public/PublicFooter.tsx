@@ -20,6 +20,7 @@ export function PublicFooter({ appName = 'Warfare Fitness', flush = false }: {
           <Link href="/trainers" className="text-xs text-text-tertiary hover:text-white transition-colors">For Trainers</Link>
           <Link href="/privacy" className="text-xs text-text-tertiary hover:text-white transition-colors">Privacy</Link>
           <Link href="/terms" className="text-xs text-text-tertiary hover:text-white transition-colors">Terms</Link>
+          <a href="/demo3d/LICENSE.txt" className="text-xs text-text-tertiary hover:text-white transition-colors">Licences</a>
         </div>
       </div>
     </footer>
