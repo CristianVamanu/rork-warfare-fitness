@@ -69,7 +69,7 @@ const val=(m,k)=>m.mapValue?.fields?.[k]?.stringValue;
   await p.waitForTimeout(3500); t=await txt(); ok('home shows the swapped exercise, not the original',t.includes(alt),t.slice(0,500));
   await p.goto(B+'/training/session?programId=p16&dow=0',{waitUntil:'domcontentloaded',timeout:120000}); await p.getByText('Your swap.').waitFor({timeout:60000}).catch(()=>{}); await p.waitForTimeout(1500); await shot('session');
   t=await txt(); ok('the workout opens on the swap and says so',t.includes(alt)&&t.includes('Your swap. The program has '+first),t.slice(0,400));
-  const openSwap=async()=>{ await p.getByRole('button',{name:'Swap',exact:true}).first().click(); await p.waitForTimeout(500); };
+  const openSwap=async()=>{ await p.getByRole('button',{name:'Workout options'}).click(); await p.getByRole('button',{name:'Swap exercise'}).first().click(); await p.waitForTimeout(500); };
   await openSwap(); await shot('swap-list');
   const pick=p.locator('button:has-text("Same muscles")').first(); const third=(await pick.locator('span.font-bold').innerText()).trim(); await pick.click(); await p.waitForTimeout(400); await shot('how-long');
   await p.getByRole('button',{name:'Just today'}).click(); await p.waitForTimeout(1200);

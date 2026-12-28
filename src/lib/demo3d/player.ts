@@ -28,6 +28,8 @@ export interface PlayerOptions {
   onMuscle?: (muscle: number) => void
   /** Reads a data file. By default it is fetched from `data`. */
   read?: ReadFile
+  /** The place of the ring on the floor, whenever it changes. */
+  onRing?: (ring: { left: number; top: number; width: number; height: number } | null) => void
   /** Space in pixels to leave free around the body and the machine. */
   inset?: { top: number; bottom: number; side: number }
 }
@@ -86,6 +88,7 @@ export class ExercisePlayer {
   private wrong = false
   speed = 1
   private points: number[] | null = null
+  private footprint: [number, number, number] = [0, 0, 0.5]
   /** Two lights behind the body. They take the theme colour. */
   private readonly rim = [-1, 1].map(() => new THREE.DirectionalLight(0xffffff, 2.6))
 
@@ -106,8 +109,6 @@ export class ExercisePlayer {
     for (const light of this.rim) this.scene.add(light)
     this.controls = new OrbitControls(this.camera, canvas)
     this.controls.enablePan = false
-    this.controls.addEventListener('start', () => {
-    })
     this.controls.addEventListener('change', () => this.wake())
     this.size = new ResizeObserver(() => this.resize())
     this.size.observe(canvas)
@@ -137,7 +138,7 @@ export class ExercisePlayer {
   /** `opacity` is the strength of each muscle of the clip, from 0 to 1. */
   /**
    * `points` are the outermost points of the body and the machine over the
-   * whole movement, right and wrong (see scripts/demo3d). One camera spot that
+   * whole movement, right and wrong (see survey). One camera spot that
    * holds them all means nothing is cut off and the camera never jumps.
    */
   async load(id: string, sex: Sex, opacity: number[] = [], points: number[] | null = null) {
@@ -448,6 +449,84 @@ export class ExercisePlayer {
     return { target, from: out, distance }
   }
 
+  /**
+   * Walk through the whole movement once, right and wrong, and note how far it
+   * reaches and where it touches the floor. The camera then has one spot that
+   * holds everything, and the ring on the floor has everything inside it.
+   */
+  survey(mistakes: string[]) {
+    if (!this.loaded) return
+    const { group, body, props, skin } = this.loaded
+    const { center, from } = skin.clip.header.camera
+    const f = new THREE.Vector3(...from).normalize()
+    const x = new THREE.Vector3(0, 1, 0).cross(f).normalize()
+    const y = f.clone().cross(x)
+    const o = new THREE.Vector3(...center)
+    const v = new THREE.Vector3()
+    const kept = { weights: this.weights, clock: this.clock }
+    const points: number[] = []
+    const ground: number[] = []
+    const moving = new Set<THREE.Object3D>(props.map(([, object]) => object))
+    for (const id of ['good', ...mistakes]) {
+      for (let k = 0; k < 8; k++) {
+        this.weights = { [id]: 1 }
+        this.clock = (k * this.frames) / 8
+        this.draw()
+        group.updateMatrixWorld(true)
+        group.traverse((object) => {
+          if (!(object instanceof THREE.Mesh) || !object.visible) return
+          const at = object.geometry.getAttribute('position') as THREE.BufferAttribute
+          if (at.count <= 4) return
+          const step = Math.max(1, Math.floor(at.count / 500))
+          const stands = id === 'good' && (k === 0 || object.geometry === body || moving.has(object))
+          for (let i = 0; i < at.count; i += stands ? 2 : step) {
+            v.fromBufferAttribute(at, i).applyMatrix4(object.matrixWorld)
+            if (stands && v.y < 0.1) ground.push(v.x, v.z)
+            if (i % step && stands) continue
+            v.sub(o)
+            if (Number.isFinite(v.x)) points.push(v.dot(x), v.dot(y), v.dot(f))
+          }
+        })
+      }
+    }
+    this.weights = kept.weights
+    this.clock = kept.clock
+    this.draw()
+    // Smallest circle round everything that touches the floor.
+    let [cx, cz, r] = [ground[0] ?? center[0], ground[1] ?? center[2], ground.length ? 0 : 0.5]
+    for (let n = 1; n <= 120 && ground.length; n++) {
+      let [far, most] = [0, -1]
+      for (let i = 0; i < ground.length; i += 2) {
+        const d = Math.hypot(ground[i] - cx, ground[i + 1] - cz)
+        if (d > most) [far, most] = [i, d]
+      }
+      r = most
+      cx += (ground[far] - cx) / (n + 1)
+      cz += (ground[far + 1] - cz) / (n + 1)
+    }
+    this.points = points
+    this.footprint = [cx, cz, r]
+    this.home = this.view(skin.clip.header.camera)
+    this.look(this.home)
+    this.options.onRing?.(this.ring())
+    this.wake()
+  }
+
+  /** Where the ring on the floor sits in the canvas, in pixels. */
+  private ring() {
+    const [x, z, r] = this.footprint
+    const { clientWidth: w, clientHeight: h } = this.canvas
+    if (!this.home || !w || !h) return null
+    const { target, from, distance } = this.home
+    const across = new THREE.Vector3(0, 1, 0).cross(from).normalize()
+    const above = from.clone().cross(across)
+    const q = new THREE.Vector3(x, 0, z).sub(target)
+    const scale = h / (2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * (distance - q.dot(from)))
+    const width = Math.min(w - 12, 2 * scale * Math.max(0.6, r + 0.17))
+    const left = Math.min(w - 6 - width / 2, Math.max(6 + width / 2, w / 2 + q.dot(across) * scale))
+    return { left, top: h / 2 - q.dot(above) * scale, width, height: width * Math.abs(from.y) * 1.25 }
+  }
+
   private look({ target, from, distance }: View) {
     this.controls.target.copy(target)
     this.camera.position.copy(target).addScaledVector(from, distance)
@@ -464,6 +543,7 @@ export class ExercisePlayer {
     if (header) {
       this.home = this.view(header.camera)
       this.look(this.home)
+      if (this.points) this.options.onRing?.(this.ring())
     }
     this.wake()
   }

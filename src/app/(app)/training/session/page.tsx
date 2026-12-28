@@ -20,7 +20,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   X, Check, CheckCircle, Timer, AlertTriangle, ChevronLeft, ChevronRight,
   Copy, SkipForward, Plus, Minus, Dumbbell, Zap, Play, Pause, RotateCcw, Info, Lock, Crown, ArrowLeftRight,
-  Link2,
+  Link2, MoreHorizontal, PersonStanding,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { resolveProgram, getExerciseHistory, getMembershipConfig, getExerciseVideos } from '@/lib/firestore';
@@ -31,7 +31,6 @@ import { trainingContext } from '@/lib/trainingContext';
 import { swapOptions } from '@/lib/exerciseSwap';
 import { withSwaps, isSwappable, repsFor, sameWords, videoSwaps, type SwapMap } from '@/lib/programSwaps';
 import { saveProgramSwap, removeProgramSwap } from '@/lib/programSwapsStore';
-import { LoopClip } from '@/components/workout/LoopClip';
 import { cleanAreas, flaggedAreas, areaLabel, isSessionMinutes, estimateSessionMinutes, shortSessionKeep, SESSION_SLACK_MINUTES } from '@/lib/sessionFit';
 import { getProgramDayForDow } from '@/lib/programs';
 import { getProgramDayLimit } from '@/lib/membership';
@@ -44,8 +43,8 @@ import type { WorkoutScore } from '@/lib/strength/server';
 import toast from 'react-hot-toast';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
-import { WeightSlider } from '@/components/workout/WeightSlider';
-import { useDoubleTap } from '@/lib/useDoubleTap';
+import { SetLogger } from '@/components/workout/SetLogger';
+import { ExerciseHero } from '@/components/workout/ExerciseHero';
 import { PlateCalculatorButton } from '@/components/workout/PlateCalculator';
 import type { Exercise, Program, ExerciseVideo } from '@/types';
 import { parseDistance, type DistanceUnit } from '@/lib/distance';
@@ -1073,41 +1072,11 @@ function HiitTimerRow({
 interface SetRowProps {
   setNum: number;
   state: SetState;
-  isActive: boolean;
   weightUnit: string;
-  /** The member's own smallest jump, when they set one. */
-  weightStep?: number;
   onActivate: () => void;
-  onWeightChange: (v: number) => void;
-  onRepsChange: (delta: number) => void;
-  /** Absolute value, for the typed entry — the ± buttons use onRepsChange. */
-  onRepsSet: (reps: number) => void;
-  onApplySuggestion: (weight: number, reps: number) => void;
-  onComplete: () => void;
-  onSkip: () => void;
-  onDuplicate: () => void;
-  /** Warm-up flag and reps in reserve. */
-  onMeta: (patch: { warmup?: boolean; rir?: number | undefined }) => void;
 }
 
-function SetRow({
-  setNum, state, isActive, weightUnit, weightStep,
-  onActivate, onWeightChange, onRepsChange, onRepsSet, onApplySuggestion, onComplete, onSkip, onDuplicate, onMeta,
-}: SetRowProps) {
-  // Typed reps entry. Same gesture as the weight: double-tap the number,
-  // numeric keypad, Done. Hooks sit above the early returns so their order
-  // is stable whichever branch renders.
-  const [editingReps, setEditingReps] = useState(false);
-  const [repsDraft, setRepsDraft] = useState(String(state.reps));
-  const repsInputRef = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (editingReps) repsInputRef.current?.focus(); }, [editingReps]);
-  const startEditingReps = useDoubleTap(() => { setRepsDraft(String(state.reps)); setEditingReps(true); });
-  function commitReps() {
-    const parsed = parseInt(repsDraft, 10);
-    if (!isNaN(parsed)) onRepsSet(Math.max(1, Math.min(999, parsed)));
-    setEditingReps(false);
-  }
-
+function SetRow({ setNum, state, weightUnit, onActivate }: SetRowProps) {
   const isCompleted = state.status === 'completed';
   const isSkipped = state.status === 'skipped';
   const isPending = state.status === 'pending';
@@ -1169,266 +1138,13 @@ function SetRow({
     );
   }
 
-  // Active set — full weight wheel + reps control
+  // The active set is the logging card itself (SetLogger).
   return (
-    <motion.div
-      layout
-      initial={{ opacity: 0.6, scale: 0.985 }}
-      animate={{ opacity: 1, scale: 1 }}
-      className="rounded-[28px] ws-active overflow-hidden"
-    >
-      {/* Set header */}
-      <div className="flex items-center justify-between px-4 py-3.5 ws-divider ws-c-sethead">
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-full ws-num-active flex items-center justify-center">
-            <span className="text-base font-black">{setNum}</span>
-          </div>
-          <div>
-            <span className="block text-[15px] font-bold text-white leading-tight">Set {setNum}</span>
-            <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-accent leading-tight">Active</span>
-          </div>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <button
-            onClick={onDuplicate}
-            title="Copy previous set"
-            className="flex items-center gap-1 px-3 h-9 rounded-full text-xs font-semibold ws-chip transition-colors"
-          >
-            <Copy className="w-3.5 h-3.5" />
-            Copy
-          </button>
-          {state.weight > 0 && <PlateCalculatorButton targetWeight={state.weight} unit={weightUnit} />}
-          <button
-            onClick={onSkip}
-            className="flex items-center gap-1 px-3 h-9 rounded-full text-xs font-semibold ws-chip transition-colors"
-          >
-            Skip
-          </button>
-        </div>
-      </div>
-
-      {/* Progressive-overload suggestion — only shown while the weight is
-          still untouched; tapping it fills the slider, it never fills itself. */}
-      {state.suggestion && state.weight === 0 && (
-        <div className="ws-c-sug mx-4 mt-3 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-accent/10 border border-accent/20">
-          <div className="min-w-0">
-            <p className="text-xs text-text-secondary">
-              Last time: <span className="text-white font-semibold">{state.suggestion.lastWeight}{weightUnit} × {state.suggestion.lastReps}</span>
-              {' → '}
-              <span className="text-accent font-bold">Today {state.suggestion.weight}{weightUnit} × {state.suggestion.reps}</span>
-              {state.suggestion.kind === 'increase' && state.suggestion.weight > state.suggestion.lastWeight && <span className="ml-1 text-success font-bold">▲</span>}
-              {state.suggestion.kind === 'deload' && state.suggestion.weight < state.suggestion.lastWeight && <span className="ml-1 text-text-tertiary font-bold">▼</span>}
-            </p>
-            {state.suggestion.reason && <p className="text-[11px] text-text-tertiary mt-0.5 leading-snug">{state.suggestion.reason}</p>}
-          </div>
-          <button
-            onClick={() => onApplySuggestion(state.suggestion!.weight, state.suggestion!.reps)}
-            className="flex-shrink-0 px-3 h-8 rounded-full ws-cta text-xs font-bold"
-          >
-            Use
-          </button>
-        </div>
-      )}
-
-      {/* Weight slider */}
-      <div className="px-4 pt-4 pb-2 ws-c-weight">
-        <WeightSlider
-          value={state.weight}
-          onChange={onWeightChange}
-          step={weightStep ?? (weightUnit === 'lbs' ? 5 : 2.5)}
-          max={weightUnit === 'lbs' ? 660 : 300}
-          unit={weightUnit}
-        />
-      </div>
-
-      {/* Reps */}
-      <div className="px-4 pb-4 ws-c-reps">
-        <p className="text-[10px] font-bold text-text-secondary uppercase tracking-[0.18em] text-center mb-2">
-          Reps completed
-        </p>
-        <div className="flex items-center justify-center gap-5">
-          <button
-            onClick={() => onRepsChange(-1)}
-            aria-label="One rep fewer"
-            className="w-14 h-14 rounded-full ws-step flex items-center justify-center active:scale-95 transition-all"
-          >
-            <Minus className="w-5 h-5" />
-          </button>
-          <div className="text-center w-24">
-            {editingReps ? (
-              // inputMode="numeric" is the plain digit keypad — reps are
-              // whole numbers, so no decimal point to mis-tap.
-              <input
-                ref={repsInputRef}
-                type="text"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                autoComplete="off"
-                enterKeyHint="done"
-                value={repsDraft}
-                onChange={(e) => setRepsDraft(e.target.value.replace(/\D/g, ''))}
-                onFocus={(e) => e.target.select()}
-                onBlur={commitReps}
-                onKeyDown={(e) => { if (e.key === 'Enter') commitReps(); }}
-                aria-label="Reps completed"
-                className="ws-c-repnum w-full text-center text-[56px] leading-none font-black text-white bg-transparent focus:outline-none tabular-nums"
-              />
-            ) : (
-              <button
-                type="button"
-                onClick={startEditingReps}
-                aria-label={`${state.reps} reps — double-tap to type a number`}
-                className="w-full"
-              >
-                <motion.p
-                  key={state.reps}
-                  initial={{ scale: 0.85, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  transition={{ type: 'spring', stiffness: 500, damping: 25 }}
-                  className="ws-c-repnum text-[56px] leading-none font-black text-white tabular-nums"
-                >
-                  {state.reps}
-                </motion.p>
-              </button>
-            )}
-            <p className="text-xs font-semibold text-text-secondary mt-1">reps</p>
-          </div>
-          <button
-            onClick={() => onRepsChange(1)}
-            aria-label="One rep more"
-            className="w-14 h-14 rounded-full ws-step flex items-center justify-center active:scale-95 transition-all"
-          >
-            <Plus className="w-5 h-5" />
-          </button>
-        </div>
-        <p className="text-[10px] text-text-tertiary text-center mt-2">
-          {editingReps ? 'Type the reps, then Done' : 'Double-tap the number to type reps'}
-        </p>
-      </div>
-
-      {/* Reps in reserve: optional, one tap */}
-      <div className="px-4 pb-4 ws-c-rir">
-        {!state.warmup && (
-          <div className="flex flex-col items-center gap-2" role="group" aria-label="Reps left in reserve (optional)">
-            <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-text-secondary">Reps left in the tank</span>
-            <div className="flex items-center gap-2">
-            {[0, 1, 2, 3, 4].map((n) => (
-              <button
-                key={n}
-                type="button"
-                aria-pressed={state.rir === n}
-                aria-label={`${n === 4 ? '4 or more' : n} reps in reserve`}
-                onClick={() => onMeta({ rir: state.rir === n ? undefined : n })}
-                className={`w-11 h-11 rounded-full text-sm font-bold transition-all ${state.rir === n ? 'ws-chip-on' : 'ws-chip-off'}`}
-              >
-                {n === 4 ? '4+' : n}
-              </button>
-            ))}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Complete button */}
-      <div className="px-4 pb-4 ws-c-done">
-        <motion.button
-          whileTap={{ scale: 0.97 }}
-          onClick={onComplete}
-          className="w-full h-14 rounded-full ws-cta font-black text-base flex items-center justify-center gap-2 transition-transform"
-        >
-          <CheckCircle className="w-4 h-4" />
-          Complete Set {setNum}
-        </motion.button>
-      </div>
-    </motion.div>
-  );
-}
-
-// ─── Exercise Info Button ────────────────────────────────────────────────────
-// Single entry point for "how do I do this" — combines the demo video (if the
-// library has one) and the short form-cue tip into one tap target and one
-// expanded view, instead of two separate buttons for related info.
-// Short (~5s), muted clips from the exercise library are small enough to
-// autoplay inline without the buffering issues a full-screen modal player had.
-
-/**
- * The little demo clip beside the exercise name.
- *
- * It used to sit black for a few seconds on every exercise: a bare <video>
- * over a black box shows nothing until the first frame is decoded, and the
- * element remounts (key=videoUrl) each time the workout moves on, so the
- * wait came back on every exercise. It also asked for CORS
- * (crossOrigin="anonymous") — playback never needed it, and against a
- * cached non-CORS copy at the CDN the request is refused outright, which is
- * the same failure the community carousel had. Now: the library's still for
- * that video is the poster, so the frame is there from the first paint, and
- * the clip plays over it when it is ready.
- */
-function ExerciseInfoButton({ videoUrl, poster, tip, name }: { videoUrl?: string; poster?: string; tip?: string; name: string }) {
-  const [expanded, setExpanded] = useState(false);
-  // Exercises without a demo video always show the "i" button — even with
-  // no tip text, tapping it still confirms there's nothing more to show
-  // rather than the button silently not existing (previously: no video AND
-  // no tip meant nothing rendered at all, which looked like a missing
-  // feature rather than "this exercise has no extra notes").
-
-  return (
-    <>
-      <button
-        onClick={() => setExpanded(true)}
-        className="ws-demo w-[76px] h-[76px] rounded-2xl overflow-hidden flex-shrink-0 relative active:scale-95 transition-transform"
-        aria-label={videoUrl ? `${name} demo` : 'How to perform'}
-      >
-        {videoUrl ? (
-          // Only one <video> for this clip is ever mounted at a time — having
-          // both the corner thumb and the expanded view play simultaneously
-          // doubled the decode/network load and caused stutter.
-          !expanded && (
-            <LoopClip key={videoUrl} src={videoUrl} poster={poster} className="absolute inset-0 w-full h-full object-cover" />
-          )
-        ) : (
-          <span className="absolute inset-0 -top-3 flex items-center justify-center text-accent"><Info className="w-6 h-6" /></span>
-        )}
-        {videoUrl && <span aria-hidden className="absolute inset-x-0 bottom-0 h-8" style={{ background: 'linear-gradient(180deg, transparent, rgba(0,0,0,.7))' }} />}
-        {videoUrl && <span aria-hidden className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full ws-play flex items-center justify-center"><Play className="w-2.5 h-2.5 ml-[1px]" fill="currentColor" /></span>}
-        <span className={`absolute bottom-1.5 inset-x-0 text-center text-[10px] font-bold ${videoUrl ? 'ws-on-video' : 'text-white'}`}>{videoUrl ? 'Demo' : 'Form tip'}</span>
-      </button>
-      {expanded && (
-        <div
-          className="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4"
-          onClick={() => setExpanded(false)}
-        >
-          <div className="relative w-full max-w-sm" onClick={(e) => e.stopPropagation()}>
-            {videoUrl && (
-              <video
-                key={videoUrl}
-                src={videoUrl}
-                muted
-                loop
-                autoPlay
-                playsInline
-                poster={poster}
-                className="w-full rounded-2xl bg-black"
-              />
-            )}
-            {(tip || !videoUrl) && (
-              <div className={`bg-surface-elevated rounded-2xl p-4 border border-white/10 ${videoUrl ? 'mt-3' : ''}`}>
-                <p className="text-sm font-bold text-white mb-1.5">{name}</p>
-                <p className="text-sm text-text-secondary leading-relaxed">
-                  {tip || 'No extra notes for this exercise — focus on good form and control.'}
-                </p>
-              </div>
-            )}
-            <button
-              onClick={() => setExpanded(false)}
-              className="absolute -top-2.5 -right-2.5 w-10 h-10 rounded-full bg-white flex items-center justify-center shadow-lg"
-            >
-              <X className="w-4 h-4 text-black" />
-            </button>
-          </div>
-        </div>
-      )}
-    </>
+    <div className="flex items-center gap-3 px-4 min-h-[56px] py-2.5 rounded-[20px] ws-c-row ws-row">
+      <div className="w-8 h-8 rounded-full ws-num-active flex items-center justify-center flex-shrink-0"><span className="text-sm font-black">{setNum}</span></div>
+      <span className="text-sm font-bold text-white flex-1">Set {setNum}</span>
+      <span className="text-xs font-semibold text-accent">Now</span>
+    </div>
   );
 }
 
@@ -1888,6 +1604,12 @@ function WorkoutSessionPageInner() {
   // per session; the workout's exercises only carry the video URL, the
   // thumbnail lives on the library entry.
   const [posters, setPosters] = useState<Record<string, string>>({});
+  const [menuOpen, setMenuOpen] = useState(false);
+  // The body in the 3D demo: the member's own by default, changed from the menu.
+  const [demoSexPick, setDemoSex] = useState<'male' | 'female' | null>(() => {
+    try { const v = localStorage.getItem('wf:demoSex'); return v === 'male' || v === 'female' ? v : null; } catch { return null; }
+  });
+  const demoSex = demoSexPick ?? ((profile?.onboarding?.sex ?? (profile as { sex?: string } | null)?.sex) === 'female' ? 'female' : 'male');
   const [library, setLibrary] = useState<ExerciseVideo[]>([]);
   useEffect(() => {
     let alive = true;
@@ -2419,153 +2141,23 @@ function WorkoutSessionPageInner() {
     ? `Get ready for Set ${nextPendingIdx + 1}`
     : exStates[currentExIdx + 1] ? `Up next: ${exStates[currentExIdx + 1].name}` : 'Last set done. Great work.';
 
-  return (
-    // No opaque bg-background fill on the root — that was painting flat
-    // solid black straight over AppLayout's fixed AppBackground grid
-    // texture, which is only ever visible through content that leaves it
-    // transparent. Matches the community channel page's own fix for the
-    // exact same look — root + header both transparent, only the fixed
-    // bottom bar stays translucent (bg-background/95) since it needs to
-    // stay legible over changing content scrolling behind it.
-    <div className="min-h-screen flex flex-col ws-page">
-      {/* ── Sticky header ─────────────────────────────────────────────── */}
-      <div className="sticky top-0 z-30 pt-2 pb-2 ws-header-fade ws-c-headwrap">
-        <div className="mx-3 px-3.5 py-3 max-w-lg md:max-w-2xl lg:max-w-4xl md:mx-auto rounded-[26px] ws-glass ws-header-glass ws-c-head">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setQuitModal(true)}
-              aria-label="Quit workout"
-              className="w-11 h-11 rounded-full ws-icon-btn flex items-center justify-center hover:text-danger transition-colors flex-shrink-0"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <div className="flex-1 min-w-0">
-              <p key={currentEx.name} className="ws-swap text-[17px] font-black text-white truncate leading-tight">
-                {currentEx.name}
-              </p>
-              <p className="text-[11px] text-text-secondary mt-0.5 truncate">
-                Exercise {currentExIdx + 1} of {exStates.length}
-                {currentEx.muscleGroup && <span className="capitalize"> · {currentEx.muscleGroup}</span>}
-              </p>
-              {eased && <p className="text-[10px] font-bold uppercase tracking-wider text-accent">Lighter session · fewer sets</p>}
-            </div>
-
-            <div className="text-right flex-shrink-0">
-              <p className="text-[22px] font-black text-white leading-none tabular-nums">
-                {completedSets}<span className="text-text-tertiary text-[15px]">/{totalSets}</span>
-              </p>
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-text-tertiary mt-1">sets</p>
-            </div>
-          </div>
-          <div className="mt-3 h-1.5 rounded-full ws-track overflow-hidden ws-c-prog" role="progressbar" aria-valuemin={0} aria-valuemax={totalSets} aria-valuenow={completedSets} aria-label="Workout progress">
-            <motion.div className="h-full rounded-full ws-fill" animate={{ width: `${totalSets ? (completedSets / totalSets) * 100 : 0}%` }} transition={{ type: 'spring', stiffness: 120, damping: 20 }} />
-          </div>
-        </div>
-      </div>
-
-      {/* ── Body ──────────────────────────────────────────────────────── */}
-      <div className="flex-1 overflow-y-auto pb-40 ws-c-body">
-        <div className="px-4 py-4 max-w-lg md:max-w-2xl lg:max-w-4xl mx-auto space-y-3 ws-c-inner">
-          {/* Exercise title card */}
-          {/* The next exercise replaces this one at once. It used to wait for
-              the old one to animate out, then fade the new one in from
-              invisible, both driven by script: while the phone was busy
-              building the new exercise the screen sat empty for a second or
-              two. Now nothing is ever hidden, and the short slide is a CSS
-              animation, which keeps running when the script is busy. */}
-            {offerShort && minutesLimit && (
-              <div data-testid="short-offer" className="rounded-2xl border border-white/10 px-3.5 py-3 flex items-center gap-3" style={{ backgroundColor: 'var(--surface-elevated)' }}>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm font-bold text-white">About {sessionEstimate} minutes today</p>
-                  <p className="text-[11px] text-text-secondary mt-0.5">Only have {minutesLimit}? Keep the first {shortKeep} exercises and leave the last {exStates.length - shortKeep} for another day.</p>
-                </div>
-                <div className="flex flex-col gap-1.5 flex-shrink-0">
-                  <Button size="sm" onClick={takeShortSession}>Short session</Button>
-                  <button type="button" onClick={() => setShortDismissed(true)} className="text-[11px] font-semibold text-text-tertiary hover:text-white">Full session</button>
-                </div>
-              </div>
-            )}
-            <div key={currentEx.id} className="ws-swap">
-              <div className="flex items-start gap-3 px-1 mb-1 ws-c-target">
-                <div className="flex-1 min-w-0 pt-1">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-accent mb-1">Target</p>
-                  <p className="text-[17px] font-bold text-white leading-snug">
-                    {currentEx.isHiit
-                      ? `HIIT · ${currentEx.hiitRounds} rounds · ${currentEx.hiitWorkSeconds}s on / ${currentEx.hiitRestSeconds}s off`
-                      : currentEx.isDistance
-                      ? `Target: ${currentEx.targetDistanceValue}${currentEx.targetDistanceUnit}`
-                      : currentEx.isCardio
-                      ? `${currentEx.targetSets} sets · ${Math.floor(currentEx.cardioDurationSeconds / 60)}:${String(currentEx.cardioDurationSeconds % 60).padStart(2, '0')} each`
-                      : `${currentEx.targetSets} sets × ${currentEx.targetReps} reps${currentEx.restSeconds > 0 ? ` · ${currentEx.restSeconds}s rest` : ''}`
-                    }
-                  </p>
-                  {/* "RPE 8" means nothing to most people, so it is spelled
-                      out. Intensity is the instruction that decides whether a
-                      set builds anything, and until now the member never saw
-                      it even though the program always carried it. */}
-                  {typeof currentEx.rpe === 'number' && currentEx.rpe > 0 && !currentEx.isHiit && !currentEx.isDistance && (
-                    <p className="text-xs text-accent font-medium mt-0.5">
-                      Effort: RPE {currentEx.rpe}/10 — {rpeMeaning(currentEx.rpe)}
-                    </p>
-                  )}
-                  {/* The button to the right has no label; a first-timer
-                      does not know the little clip opens anything. */}
-                  <p className="text-[10px] text-text-tertiary mt-1">
-                    {currentEx.videoUrl ? 'Tap the clip for the demo and form cue' : 'Tap ⓘ for the form cue'}
-                  </p>
-                </div>
-                <div className="flex flex-col items-center gap-1.5 flex-shrink-0">
-                  <ExerciseInfoButton videoUrl={currentEx.videoUrl} poster={currentEx.videoUrl ? posters[currentEx.videoUrl] : undefined} tip={currentEx.notes} name={currentEx.name} />
-                  {!currentEx.isCardio && !currentEx.isHiit && !currentEx.sets.some((st) => st.status === 'completed') && (
-                    <button onClick={() => setSwapOpen(true)} className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-text-secondary hover:text-white" style={{ backgroundColor: 'var(--card-glass-bg)', border: '1px solid var(--card-glass-border)' }}>
-                      <ArrowLeftRight className="w-3 h-3" /> Swap
-                    </button>
-                  )}
-                </div>
-              </div>
-              {currentEx.swappedFrom && (
-                <p className="text-[11px] text-text-tertiary mt-1">{currentEx.swapSaved ? `Your swap. The program has ${currentEx.swappedFrom}.` : `Swapped from ${currentEx.swappedFrom} for today`}</p>
-              )}
-              {/* Superset: one set of each exercise back to back, rest after the last. */}
-              {inSuperset && (
-                <div data-testid="superset-bar" className="mt-2 rounded-xl border border-accent/40 bg-accent/10 px-3 py-2.5">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-accent">Superset · {currentExIdx - ssRange[0] + 1} of {ssRange[1] - ssRange[0] + 1}</p>
-                  <p className="text-xs text-white leading-snug mt-0.5">{exStates.slice(ssRange[0], ssRange[1] + 1).map((e) => e.name).join(' + ')}</p>
-                  <p className="text-[11px] text-text-secondary mt-0.5">One set of each, back to back. You rest after {exStates[ssRange[1]].name}.</p>
-                </div>
-              )}
-              {canLinkNext && (
-                <button type="button" data-testid="superset-toggle" onClick={() => setLinks((l) => toggleSuperset(l, currentExIdx))} aria-pressed={links.has(currentExIdx)}
-                  className="mt-2 w-full flex items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold text-text-secondary hover:text-white" style={{ backgroundColor: 'var(--card-glass-bg)', border: '1px solid var(--card-glass-border)' }}>
-                  <Link2 className="w-3.5 h-3.5 flex-shrink-0 text-accent" />
-                  <span className="flex-1 min-w-0 truncate">{links.has(currentExIdx) ? `Supersetted with ${nextEx.name}` : `Superset with next: ${nextEx.name}`}</span>
-                  <span className="flex-shrink-0 text-accent">{links.has(currentExIdx) ? 'Undo' : 'Link'}</span>
-                </button>
-              )}
-              {/* An area they asked us to protect. Marked, with a swap offered;
-                  the choice stays theirs. */}
-              {flagged.length > 0 && (
-                <div data-testid="area-flag" className="mt-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2.5 flex items-center gap-2.5">
-                  <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0" />
-                  <p className="flex-1 min-w-0 text-xs text-white leading-snug">
-                    This loads your {flaggedText}, which you asked us to protect.
-                  </p>
-                  {!currentEx.sets.some((st) => st.status === 'completed') && (
-                    <button type="button" onClick={() => setSwapOpen(true)} className="flex-shrink-0 rounded-lg bg-amber-400 text-[11px] font-bold px-2.5 py-1.5" style={{ color: '#000' }}>See swaps</button>
-                  )}
-                </div>
-              )}
-
-              {/* The member's own line for this lift: heaviest set from each
-                  recent session. Hidden for cardio/HIIT and until there are
-                  two sessions to compare. */}
-              {!currentEx.isCardio && !currentEx.isHiit && (
-                <ExerciseProgressCard compact userId={user?.uid} exerciseName={currentEx.name} unit={weightUnit === 'lbs' ? 'lb' : 'kg'} />
-              )}
-
-              {/* Set rows */}
-              <div className="space-y-2 mt-3 ws-c-sets">
+  // The logging card is for lifting; timed, distance and HIIT work keep their own rows.
+  const lifting = !currentEx.isCardio && !currentEx.isHiit && !currentEx.isDistance;
+  const activeIdx = currentEx.sets.findIndex((st) => st.status === 'active');
+  const active = lifting && activeIdx >= 0 ? currentEx.sets[activeIdx] : undefined;
+  const setPos = activeIdx >= 0 ? activeIdx + 1 : Math.min(currentEx.sets.length, currentEx.sets.filter((st) => st.status === 'completed').length + 1);
+  const subtitle = [
+    `Set ${setPos} of ${currentEx.sets.length}`,
+    currentEx.isHiit ? `${currentEx.hiitRounds} rounds, ${currentEx.hiitWorkSeconds}s on, ${currentEx.hiitRestSeconds}s off`
+      : currentEx.isDistance ? `Target: ${currentEx.targetDistanceValue}${currentEx.targetDistanceUnit}`
+      : currentEx.isCardio ? `Target: ${Math.floor(currentEx.cardioDurationSeconds / 60)}:${String(currentEx.cardioDurationSeconds % 60).padStart(2, '0')}`
+      : `Target: ${currentEx.targetReps} reps`,
+    ...(!currentEx.isHiit && currentEx.restSeconds > 0 ? [`${currentEx.restSeconds}s rest`] : []),
+  ].join(' • ');
+  const canSwapNow = !currentEx.isCardio && !currentEx.isHiit && !currentEx.sets.some((st) => st.status === 'completed');
+  const closeMenu = (then: () => void) => () => { setMenuOpen(false); then(); };
+  const setRows = (
+    <div className="space-y-2">
                 {currentEx.sets.map((setState, si) => (
                   currentEx.isHiit ? (
                     <HiitTimerRow
@@ -2619,87 +2211,130 @@ function WorkoutSessionPageInner() {
                       key={si}
                       setNum={si + 1}
                       state={setState}
-                      isActive={setState.status === 'active'}
                       weightUnit={weightUnit}
-                      weightStep={memberStep(profile?.weightStep, weightUnit === 'lbs' ? 'lbs' : 'kg')}
-                      onActivate={() => activateSet(currentExIdx, si)}
-                      onWeightChange={(v) => updateSet(currentExIdx, si, { weight: v })}
-                      onRepsChange={(delta) =>
-                        updateSet(currentExIdx, si, {
-                          reps: Math.max(1, setState.reps + delta),
-                        })
-                      }
-                      onRepsSet={(reps) => updateSet(currentExIdx, si, { reps })}
-                      onApplySuggestion={(weight, reps) => updateSet(currentExIdx, si, { weight, reps })}
-                      onComplete={() => completeSet(currentExIdx, si)}
-                      onSkip={() => skipSet(currentExIdx, si)}
-                      onDuplicate={() => duplicatePrevSet(currentExIdx, si)}
-                      onMeta={(patch) => updateSet(currentExIdx, si, patch)}
+                      onActivate={() => { activateSet(currentExIdx, si); setMenuOpen(false); }}
                     />
                   )
                 ))}
+    </div>
+  );
+
+  return (
+    <div className="ws-page sl-page">
+      <header className="sl-top">
+        <button type="button" className="sl-icon" onClick={() => setQuitModal(true)} aria-label="Quit workout"><X /></button>
+        <div>
+          <h1>{currentEx.name}</h1>
+          <p>{subtitle}</p>
+        </div>
+        <button type="button" className="sl-icon" onClick={() => setMenuOpen(true)} aria-label="Workout options" aria-haspopup="dialog"><MoreHorizontal /></button>
+      </header>
+      <div className="sl-prog" role="progressbar" aria-valuemin={0} aria-valuemax={totalSets} aria-valuenow={completedSets} aria-label="Workout progress">
+        <i style={{ width: `${totalSets ? (completedSets / totalSets) * 100 : 0}%` }} />
+      </div>
+
+      <ExerciseHero
+        key={currentEx.name}
+        name={currentEx.name}
+        sex={demoSex}
+        videoUrl={currentEx.videoUrl}
+        poster={currentEx.videoUrl ? posters[currentEx.videoUrl] : undefined}
+        tip={currentEx.notes}
+        onPrev={currentExIdx > 0 ? () => setCurrentExIdx((i) => i - 1) : undefined}
+        onNext={currentExIdx < exStates.length - 1 ? () => setCurrentExIdx((i) => i + 1) : undefined}
+      />
+
+      <div className="sl-sheet">
+            {offerShort && minutesLimit && (
+              <div data-testid="short-offer" className="mb-2 rounded-2xl border border-white/10 px-3.5 py-3 flex items-center gap-3" style={{ backgroundColor: 'var(--surface-elevated)' }}>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-bold text-white">About {sessionEstimate} minutes today</p>
+                  <p className="text-[11px] text-text-secondary mt-0.5">Only have {minutesLimit}? Keep the first {shortKeep} exercises and leave the last {exStates.length - shortKeep} for another day.</p>
+                </div>
+                <div className="flex flex-col gap-1.5 flex-shrink-0">
+                  <Button size="sm" onClick={takeShortSession}>Short session</Button>
+                  <button type="button" onClick={() => setShortDismissed(true)} className="text-[11px] font-semibold text-text-tertiary hover:text-white">Full session</button>
+                </div>
               </div>
-            </div>
-        </div>
+            )}
+        {eased && <p className="text-xs font-semibold text-accent mb-2">Lighter session, fewer sets</p>}
+              {/* Superset: one set of each exercise back to back, rest after the last. */}
+              {inSuperset && (
+                <div data-testid="superset-bar" className="mb-2 rounded-xl border border-accent/40 bg-accent/10 px-3 py-2.5">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-accent">Superset · {currentExIdx - ssRange[0] + 1} of {ssRange[1] - ssRange[0] + 1}</p>
+                  <p className="text-xs text-white leading-snug mt-0.5">{exStates.slice(ssRange[0], ssRange[1] + 1).map((e) => e.name).join(' + ')}</p>
+                  <p className="text-[11px] text-text-secondary mt-0.5">One set of each, back to back. You rest after {exStates[ssRange[1]].name}.</p>
+                </div>
+              )}
+              {/* An area they asked us to protect. Marked, with a swap offered;
+                  the choice stays theirs. */}
+              {flagged.length > 0 && (
+                <div data-testid="area-flag" className="mb-2 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-2.5 flex items-center gap-2.5">
+                  <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0" />
+                  <p className="flex-1 min-w-0 text-xs text-white leading-snug">
+                    This loads your {flaggedText}, which you asked us to protect.
+                  </p>
+                  {!currentEx.sets.some((st) => st.status === 'completed') && (
+                    <button type="button" onClick={() => setSwapOpen(true)} className="flex-shrink-0 rounded-lg bg-amber-400 text-[11px] font-bold px-2.5 py-1.5" style={{ color: '#000' }}>See swaps</button>
+                  )}
+                </div>
+              )}
+
+        {currentEx.swappedFrom && (
+          <p className="text-xs text-text-secondary mb-2">{currentEx.swapSaved ? `Your swap. The program has ${currentEx.swappedFrom}.` : `Swapped from ${currentEx.swappedFrom} for today`}</p>
+        )}
+        {active ? (
+          <SetLogger
+            key={`${currentEx.id}:${activeIdx}`}
+            setNum={activeIdx + 1}
+            setCount={currentEx.sets.length}
+            weight={active.weight}
+            reps={active.reps}
+            rir={active.rir}
+            warmup={active.warmup}
+            unit={weightUnit}
+            step={memberStep(profile?.weightStep, weightUnit === 'lbs' ? 'lbs' : 'kg') ?? (weightUnit === 'lbs' ? 5 : 2.5)}
+            last={active.suggestion ? { weight: active.suggestion.lastWeight, reps: active.suggestion.lastReps } : undefined}
+            suggestion={active.suggestion}
+            onWeight={(weight) => updateSet(currentExIdx, activeIdx, { weight })}
+            onReps={(reps) => updateSet(currentExIdx, activeIdx, { reps })}
+            onRir={(rir) => updateSet(currentExIdx, activeIdx, { rir })}
+            onUseSuggestion={() => { if (active.suggestion) updateSet(currentExIdx, activeIdx, { weight: active.suggestion.weight, reps: active.suggestion.reps }); }}
+            onComplete={() => completeSet(currentExIdx, activeIdx)}
+          />
+        ) : setRows}
+        {allExercisesDone && !completeModal && (
+          <button type="button" onClick={() => setCompleteModal(true)} className="sl-cta mt-3"><CheckCircle /> Finish Workout</button>
+        )}
       </div>
 
-      {/* ── Finish Workout button (shown when all sets done) ─────────── */}
-      {allExercisesDone && !completeModal && (
-        <div className="fixed bottom-20 left-4 right-4 z-50 max-w-lg md:max-w-2xl lg:max-w-4xl mx-auto">
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-            <button onClick={() => setCompleteModal(true)} className="w-full h-14 rounded-full ws-cta font-black text-base flex items-center justify-center gap-2">
-              <CheckCircle className="w-5 h-5" /> Finish Workout
+      {/* Everything that is not needed for every set. */}
+      <Modal open={menuOpen} onClose={() => setMenuOpen(false)} title={`Exercise ${currentExIdx + 1} of ${exStates.length}`}>
+        <div className="sl-menu">
+          {typeof currentEx.rpe === 'number' && currentEx.rpe > 0 && !currentEx.isHiit && !currentEx.isDistance && (
+            <p className="text-sm text-text-secondary px-3 pb-1">Effort: RPE {currentEx.rpe}/10, {rpeMeaning(currentEx.rpe)}</p>
+          )}
+          {active && activeIdx > 0 && <button type="button" onClick={closeMenu(() => duplicatePrevSet(currentExIdx, activeIdx))}><Copy /> Copy the last set</button>}
+          {active && <button type="button" onClick={closeMenu(() => skipSet(currentExIdx, activeIdx))}><SkipForward /> Skip this set</button>}
+          {canSwapNow && <button type="button" onClick={closeMenu(() => setSwapOpen(true))}><ArrowLeftRight /> Swap exercise</button>}
+          {canLinkNext && (
+            <button type="button" data-testid="superset-toggle" aria-pressed={links.has(currentExIdx)} onClick={closeMenu(() => setLinks((l) => toggleSuperset(l, currentExIdx)))}>
+              <Link2 /> {links.has(currentExIdx) ? `Undo superset with ${nextEx.name}` : `Superset with next: ${nextEx.name}`}
             </button>
-          </motion.div>
-        </div>
-      )}
-
-      {/* ── Exercise nav ──────────────────────────────────────────────── */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 px-3 chat-dock pointer-events-none">
-        <div className="ws-c-nav pointer-events-auto px-2 py-2 max-w-lg md:max-w-2xl lg:max-w-4xl mx-auto flex items-center gap-2 rounded-full ws-glass">
-          <button
-            disabled={currentExIdx === 0}
-            onClick={() => setCurrentExIdx((i) => i - 1)}
-            aria-label="Previous exercise"
-            className="w-11 h-11 rounded-full ws-icon-btn flex items-center justify-center flex-shrink-0 disabled:opacity-30"
-          >
-            <ChevronLeft className="w-5 h-5" />
+          )}
+          <button type="button" onClick={closeMenu(() => { const next = demoSex === 'male' ? 'female' : 'male'; setDemoSex(next); try { localStorage.setItem('wf:demoSex', next); } catch { /* blocked */ } })}>
+            <PersonStanding /> Show the {demoSex === 'male' ? 'female' : 'male'} body
           </button>
-
-          <div className="flex-1 min-w-0 flex flex-col items-center gap-1.5">
-            <div className="flex gap-1.5 justify-center flex-wrap">
-              {exStates.map((ex, i) => {
-                const allDone = ex.sets.every((st) => st.status === 'completed' || st.status === 'skipped');
-                return (
-                  <button
-                    key={i}
-                    onClick={() => setCurrentExIdx(i)}
-                    aria-label={`Exercise ${i + 1}: ${ex.name}${allDone ? ', done' : ''}`}
-                    aria-current={i === currentExIdx ? 'step' : undefined}
-                    className="py-2 -my-2"
-                  >
-                    <span className={`block h-1.5 rounded-full transition-all duration-300 ${
-                      i === currentExIdx ? 'w-7 ws-fill ws-dot-glow' : allDone ? 'w-3 ws-dot-done' : 'w-3 ws-dot'
-                    }`} />
-                  </button>
-                );
-              })}
-            </div>
-            <p className="text-[10px] font-semibold text-text-tertiary truncate max-w-full">
-              {exStates[currentExIdx + 1] ? `Next: ${exStates[currentExIdx + 1].name}` : 'Last exercise'}
-            </p>
-          </div>
-
-          <button
-            disabled={currentExIdx === exStates.length - 1}
-            onClick={() => setCurrentExIdx((i) => i + 1)}
-            aria-label="Next exercise"
-            className="w-11 h-11 rounded-full ws-icon-btn flex items-center justify-center flex-shrink-0 disabled:opacity-30"
-          >
-            <ChevronRight className="w-5 h-5" />
-          </button>
+          {active && active.weight > 0 && <div className="px-3 py-1"><PlateCalculatorButton targetWeight={active.weight} unit={weightUnit} /></div>}
+          {lifting && (
+            <>
+              <ExerciseProgressCard compact userId={user?.uid} exerciseName={currentEx.name} unit={weightUnit === 'lbs' ? 'lb' : 'kg'} />
+              <p className="text-sm font-semibold text-text-secondary px-3 pt-2">Sets</p>
+              {setRows}
+            </>
+          )}
         </div>
-      </div>
+      </Modal>
 
       {/* ── Rest Timer Pill ───────────────────────────────────────────── */}
       <AnimatePresence>

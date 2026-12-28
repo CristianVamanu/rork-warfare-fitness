@@ -31,9 +31,9 @@ const text=async(p,url,wait)=>{ await p.goto('http://localhost:3000'+url,{waitUn
   const dump=async(tag)=>{ const t=(await p.locator('body').innerText()).replace(/\s+/g,' '); console.log('['+tag+']', t.slice(0,700)); const btns=await p.locator('button:visible').allInnerTexts(); console.log('  buttons:', btns.map(x=>x.replace(/\s+/g,' ').trim()).filter(Boolean).slice(0,30).join(' | ')); };
   await p.getByRole('button',{name:'Reject'}).click().catch(()=>{});
   // put a weight on the bar: the + button a few times
-  for (let i=0;i<4;i++) await p.locator('button').filter({hasText:/^\+$/}).first().click();
+  for (let i=0;i<4;i++) await p.getByRole('button',{name:/^\+(2\.5|5)$/}).first().click();
   await dump('weight');
-  const plus=()=>p.locator('button').filter({hasText:/^\+$/}).first();
+  const plus=()=>p.getByRole('button',{name:/^\+(2\.5|5)$/}).first();
   let completed=0;
   for (let step=0; step<40; step++) {
     const skip=p.getByRole('button',{name:'Skip Rest'});
@@ -62,7 +62,7 @@ const text=async(p,url,wait)=>{ await p.goto('http://localhost:3000'+url,{waitUn
   // the same lift a week later (cycle 2, week 2) builds on what was just logged
   await p.goto('http://localhost:3000/training/session?programId=cy-ppl&dow=35',{waitUntil:'domcontentloaded',timeout:120000}); await p.waitForTimeout(9000);
   t=(await p.locator('body').innerText()).replace(/\s+/g,' ');
-  const m=t.match(/Last time: ([\d.]+)kg × 8 → Today ([\d.]+)kg/);
+  const m=t.match(/Last: ([\d.]+) kg × 8.*?Today ([\d.]+) kg/);
   ok('workout · next week the same lift builds on what was logged (last time → a heavier target)', /Bench Press/.test(t) && !!m && Number(m[2])>Number(m[1]), m?m[0]:t.slice(0,400));
   await p.screenshot({path:process.argv[2]+'/session-nextweek.png'});
   console.log(fail?`\n${fail} FAILED`:'\nALL PASS');

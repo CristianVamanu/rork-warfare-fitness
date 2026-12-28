@@ -29,9 +29,9 @@ const text=async(p,url,wait)=>{ await p.goto('http://localhost:3000'+url,{waitUn
   await p.waitForTimeout(9000);
   await p.getByRole('button',{name:'Reject'}).click().catch(()=>{});
   const body=async()=>(await p.locator('body').innerText()).replace(/\s+/g,' ');
-  const plus=()=>p.locator('button').filter({hasText:/^\+$/}).first();
+  const plus=()=>p.getByRole('button',{name:/^\+(2\.5|5)$/}).first();
   const done=async()=>{ for(let i=0;i<3;i++) await plus().click({timeout:5000}).catch(()=>{}); await p.getByRole('button',{name:/Complete Set \d/}).first().click(); await p.waitForTimeout(1500); };
-  let t=await body();
+  await p.getByRole('button',{name:'Workout options'}).click(); await p.waitForTimeout(400); let t=await body();
   ok('superset · the first exercise offers to superset with the next one', /Superset with next: Overhead Press/.test(t), t.slice(0,400));
   await p.getByTestId('superset-toggle').click(); await p.waitForTimeout(400);
   t=await body();
