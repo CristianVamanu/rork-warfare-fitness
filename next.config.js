@@ -505,6 +505,11 @@ const nextConfig = {
         headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
       },
       {
+        // Sent as text only so that Next and Cloudflare compress them: a third to a half less to download.
+        source: '/demo3d/:folder/:file(.*\\.bin)',
+        headers: [{ key: 'Content-Type', value: 'text/plain; charset=utf-8' }],
+      },
+      {
         source: '/demo3d/:path*',
         headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
       },

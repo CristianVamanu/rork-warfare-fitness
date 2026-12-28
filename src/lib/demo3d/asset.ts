@@ -100,7 +100,9 @@ const fetchFile = (base: string): ReadFile => async (path, signal) => {
   return response.arrayBuffer()
 }
 
-const KEEP_CLIPS = 8
+// A whole workout fits, so going back and forth in it never waits.
+const KEEP_CLIPS = 16
+const KEEP_EQUIPMENT = 32
 
 /** Fetches clips, and keeps the rigs and equipment that many clips share. */
 export class Library {
@@ -133,7 +135,16 @@ export class Library {
   }
 
   skin(sex: Sex) {
-    return `${this.base}/skins/${sex}.jpg?v=${DEMO_EDITION}`
+    return `${this.base}/skins/${sex}.webp?v=${DEMO_EDITION}`
+  }
+
+  /** Fetch everything one exercise needs, so that showing it does not wait for the network. */
+  async prime(id: string, sex: Sex) {
+    const { rig, prop, stationary, pieces = [], rigid = [] } = (await this.clip(id, sex)).header
+    await Promise.all([
+      this.rig(rig),
+      ...[prop, stationary, ...pieces.map(([name]) => name), ...rigid].map((name) => name && this.equipment(name)),
+    ])
   }
 
   private pair(folder: string, name: string) {
@@ -143,7 +154,12 @@ export class Library {
       asset = this.read(path).then((bytes) => readClip(bytes) as unknown as Asset)
       // A failed download may be tried again.
       asset.catch(() => this.shared.delete(path))
-      this.shared.set(path, asset)
+    }
+    // The ones used last stay.
+    this.shared.delete(path)
+    this.shared.set(path, asset)
+    if (this.shared.size > KEEP_EQUIPMENT) {
+      for (const old of this.shared.keys()) if (!old.startsWith('rigs/')) { this.shared.delete(old); break }
     }
     return asset
   }

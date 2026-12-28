@@ -9,7 +9,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform, type PanInfo } from 'framer-motion';
 import { ArrowLeftRight, Check, ChevronLeft, ChevronRight, Dumbbell, Loader2, Lock, Undo2, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { ExerciseDemo, preloadDemo, stillFor } from '@/components/workout/ExerciseDemo';
+import { ExerciseDemo, savedDemoSex, stillFor } from '@/components/workout/ExerciseDemo';
+import { fetchAhead } from '@/lib/demo3d/ahead';
 import { findDemo, isDemoUrl } from '@/lib/demo3d/find';
 import { areaLabel, flaggedAreas } from '@/lib/sessionFit';
 import type { AreaId } from '@/lib/aiProgram';
@@ -111,9 +112,11 @@ export function MakeItYours({ programName, weeks, ongoing, daysPerWeek, days, av
   });
 
   const card = cards[at];
-  const ahead = card && [free(card)[0], cards[at + 1]?.item];
-  useEffect(() => { if (view === 'cards') ahead?.forEach((x) => { if (x) preloadDemo(x.name, x.videoUrl); }); // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, at]);
+  // The next few cards, and what this one would be swapped for, are fetched before they are asked for.
+  useEffect(() => {
+    if (view === 'plan' || !card) return;
+    void fetchAhead([card.item, ...free(card).slice(0, 1), ...cards.slice(at + 1, at + 5).map((c) => c.item)], savedDemoSex() ?? 'male'); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, at, cards]);
   return (
     <div data-onb-focus data-testid="make-it-yours" className="onb-shell fixed inset-x-0 top-0 isolate h-[100dvh] flex flex-col overflow-hidden"
       style={vv ? { height: vv.h, transform: vv.top ? `translateY(${vv.top}px)` : undefined } : undefined}>

@@ -6,7 +6,13 @@ describe('starting weight', () => {
   it('guesses by equipment, never for bodyweight', () => {
     expect(guessWeight('Barbell Bench Press', 'kg')).toBe(40);
     expect(guessWeight('Barbell Bench Press', 'lbs')).toBe(95);
-    expect(guessWeight('Dumbbell Lateral Raise', 'kg')).toBe(10);
+    expect(guessWeight('Dumbbell Lateral Raise', 'kg')).toBe(5);
+    expect(guessWeight('Lat Pulldown', 'kg')).toBe(30);
+    expect(guessWeight('Mid-Back Row Machine', 'kg')).toBe(40);
+    expect(guessWeight('Leg Extension', 'kg')).toBe(40);
+    expect(guessWeight('Triceps Rope Pushdowns', 'kg')).toBe(15);
+    expect(guessWeight('Barbell Curls', 'kg')).toBe(20);
+    expect(guessWeight('Dumbbell Bench Press', 'kg')).toBe(10);
     expect(guessWeight('Push-Up', 'kg')).toBe(0);
     expect(guessWeight('Plank', 'kg')).toBe(0);
   });

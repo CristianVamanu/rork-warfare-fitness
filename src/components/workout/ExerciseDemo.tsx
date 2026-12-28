@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useState } from 'react';
-import { DEMO_EDITION, DEMO_FILES, demoStill, findDemo, isDemoUrl } from '@/lib/demo3d/find';
+import { DEMO_FILES, demoStill, findDemo, isDemoUrl } from '@/lib/demo3d/find';
 import type { Sex } from '@/lib/demo3d/player';
 import { LoopClip } from './LoopClip';
 
@@ -18,12 +18,6 @@ export const stillFor = (name: string, videoUrl?: string, thumb?: string) => { c
 
 /** True when `still` is one of ours, which the theme tints (see .d3-still). */
 export const stillClass = (src?: string) => (src?.startsWith(DEMO_FILES) ? 'd3-still' : '');
-
-/** Fetches a demo ahead of time, so it is there when its card comes up. */
-export function preloadDemo(name: string, videoUrl?: string, sex: Sex = 'male') {
-  const d = findDemo(name, videoUrl);
-  if (d) fetch(`${DEMO_FILES}/clips/${d.id}-${sex}.bin?v=${DEMO_EDITION}`).then((r) => r.arrayBuffer()).catch(() => {});
-}
 
 /**
  * An exercise being shown: in 3D when there is a match, else its video. Fills

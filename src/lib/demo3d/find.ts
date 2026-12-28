@@ -3,7 +3,7 @@ import { demoKey } from './key';
 
 /** Where the 3D files are, and which edition: a new edition gets new addresses, so phones can keep files for good. */
 export const DEMO_FILES = '/demo3d';
-export const DEMO_EDITION = '61230a8';
+export const DEMO_EDITION = '61230a8b';
 
 export interface DemoCue { id: string; region: string; mistake: string; label: string; tip: string }
 export interface Demo { id: string; name: string; muscles: [string, number][]; cues: DemoCue[] }

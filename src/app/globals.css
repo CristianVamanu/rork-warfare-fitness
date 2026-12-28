@@ -3646,6 +3646,9 @@ html .sl-page.ws-page::before { display: none; }
 
 .sl-hero { position: relative; z-index: 1; flex: 1 1 0; min-height: 150px; display: flex; flex-direction: column; }
 .sl-stage { flex: 1; min-height: 0; position: relative; } .d3-box, .d3-canvas { position: absolute; inset: 0; } .d3-canvas { transition: opacity .25s; }
+.d3-poster { position: absolute; inset: 16px 6px 15px; width: calc(100% - 12px); height: calc(100% - 31px); transition: opacity .25s; pointer-events: none; }
+.d3-reset { position: absolute; right: 13px; bottom: 6px; width: 40px; height: 40px; border-radius: 99px; display: grid; place-items: center; color: var(--text-secondary); background: var(--sl-well); border: 1px solid var(--sl-edge); animation: d3-in .2s ease-out; } .d3-reset svg { width: 17px; height: 17px; } .d3-reset:active { color: var(--accent); }
+@keyframes d3-in { from { opacity: 0; scale: .8; } }
 .d3-ground { background: var(--surface); }
 /* The stills are drawn once, in the default gold; each theme turns the hue to its own accent. */
 .d3-still { object-fit: contain !important; } html[data-theme="neon"] .d3-still { filter: hue-rotate(174deg); } html[data-theme="matrix"] .d3-still { filter: hue-rotate(105deg); } html[data-theme="cyber"] .d3-still { filter: hue-rotate(234deg); } html[data-theme="blush"] .d3-still { filter: hue-rotate(303deg); } html[data-theme="lavender"] .d3-still { filter: hue-rotate(218deg); } html[data-theme="mint"] .d3-still { filter: hue-rotate(137deg); }

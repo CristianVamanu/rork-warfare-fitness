@@ -41,6 +41,8 @@ import { AREAS, type AreaId } from '@/lib/aiProgram';
 import { SESSION_MINUTES, isSessionMinutes, cleanAreas, areaLabel, SESSION_SLACK_MINUTES, type SessionMinutes } from '@/lib/sessionFit';
 import { whyThisFits, shortProgramName } from '@/lib/onboardingIntake';
 import { RevealOffer } from './RevealOffer';
+import { fetchAhead } from '@/lib/demo3d/ahead';
+import { savedDemoSex } from '@/components/workout/ExerciseDemo';
 import { MakeItYours, buildCards, liveSwaps } from './MakeItYours';
 import type { SwapMap, WeekDay } from '@/lib/programSwaps';
 import { saveProgramSwaps } from '@/lib/programSwapsStore';
@@ -674,6 +676,11 @@ function OnboardingPageInner() {
   const mySwaps = pickedId ? liveSwaps(Array.isArray(pickedWeek) ? pickedWeek : undefined, protectAreas, swaps[pickedId]) : {};
   // Nothing to swap (or the week could not be loaded): straight on to the offer.
   const canMakeYours = !!previewProgram && pickedWeek !== 'failed' && (!pickedWeek || buildCards(pickedWeek, protectAreas).length > 0);
+
+  // The first 3D demos while the program is still being looked at, so the cards open with them there.
+  useEffect(() => {
+    if (Array.isArray(pickedWeek)) void fetchAhead(buildCards(pickedWeek, protectAreas).slice(0, 3).map((c) => c.item), savedDemoSex() ?? 'male');
+  }, [pickedWeek, protectAreas]);
 
   // The analysing screen holds for a few seconds while the match request
   // above runs, then moves on by itself. It shows what is being done with

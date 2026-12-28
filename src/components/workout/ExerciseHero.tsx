@@ -40,7 +40,7 @@ export function ExerciseHero({ name, sex, onSex, onTip, videoUrl, poster, tip }:
   return (
     <section className="sl-hero" aria-label={`${name} demo`}>
       <div className="sl-stage">
-        {solid ? <Demo3D demo={demo} sex={sex} cue={open} wrong={wrong} onFail={() => setBroken(true)} />
+        {solid ? <Demo3D demo={demo} sex={sex} cue={open} wrong={wrong} reset onFail={() => setBroken(true)} />
           : videoUrl && !isDemoUrl(videoUrl) ? <LoopClip key={videoUrl} src={videoUrl} poster={poster} className="sl-clip" />
           : <span className="sl-wait">No demo for this one yet</span>}
         {solid && (

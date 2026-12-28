@@ -8,6 +8,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { Demo3DBackup } from './Demo3DBackup';
 
 // Collections an admin can restore in one go. Deliberately the ones where a
 // bad write or an accidental delete is recoverable in isolation — restoring
@@ -238,6 +239,7 @@ export function RestorePanel() {
           )}
         </Card>
       )}
+      <Demo3DBackup />
     </div>
   );
 }

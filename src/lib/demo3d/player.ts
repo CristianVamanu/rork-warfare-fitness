@@ -28,8 +28,12 @@ export interface PlayerOptions {
   onMuscle?: (muscle: number) => void
   /** Reads a data file. By default it is fetched from `data`. */
   read?: ReadFile
+  /** Shared by several players, so nothing is fetched twice. */
+  library?: Library
   /** The place of the ring on the floor, whenever it changes. */
   onRing?: (ring: { left: number; top: number; width: number; height: number } | null) => void
+  /** The member turned or zoomed the view, or it is back where it opened. */
+  onTurned?: (turned: boolean) => void
   /** Space in pixels to leave free around the body and the machine. */
   inset?: { top: number; bottom: number; side: number }
 }
@@ -82,6 +86,8 @@ export class ExercisePlayer {
   private weights: Weights = { good: 1 }
   private change: { from: Weights; to: string; time: number } | null = null
   private home: View | null = null
+  private turned = false
+  private settle: { from: THREE.Spherical; time: number } | null = null
   private opacity: number[] = []
   private muscle = 0
   private mistake: Mistake | null = null
@@ -94,9 +100,10 @@ export class ExercisePlayer {
 
   constructor(
     readonly canvas: HTMLCanvasElement,
-    private readonly options: PlayerOptions,
+    /** The callbacks may be changed when the player gets a new place on the page. */
+    readonly options: PlayerOptions,
   ) {
-    this.library = new Library(options.data.replace(/\/$/, ''), options.read)
+    this.library = options.library ?? new Library(options.data.replace(/\/$/, ''), options.read)
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true })
     this.renderer.setPixelRatio(Math.min(2, devicePixelRatio))
     this.setColors(options.accent ?? 0xff5a4e, options.background ?? null)
@@ -110,6 +117,14 @@ export class ExercisePlayer {
     this.controls = new OrbitControls(this.camera, canvas)
     this.controls.enablePan = false
     this.controls.addEventListener('change', () => this.wake())
+    // Only a hand on it fires 'start'; a plain tap does not turn anything.
+    this.controls.addEventListener('end', () => {
+      const home = this.home
+      if (!home || this.settle) return
+      const at = this.camera.position.clone().sub(this.controls.target)
+      const turn = at.angleTo(home.from)
+      this.moved(turn > 0.02 || Math.abs(at.length() / home.distance - 1) > 0.02)
+    })
     this.size = new ResizeObserver(() => this.resize())
     this.size.observe(canvas)
     let down = [0, 0]
@@ -117,6 +132,11 @@ export class ExercisePlayer {
     canvas.addEventListener('pointerup', (e) => {
       if (Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5) this.pick(e)
     })
+  }
+
+  /** The phone took the 3D view away (it does, in the background). */
+  get lost() {
+    return this.renderer.getContext().isContextLost()
   }
 
   get playing() {
@@ -156,7 +176,9 @@ export class ExercisePlayer {
     ])
     if (request.signal.aborted) return false
     const skin = new Skin(clip, bones)
-    this.clear()
+    // The last exercise goes only once this one is drawn: they share compiled shaders, and those are slow to make again.
+    const before = this.loaded
+    if (before) this.scene.remove(before.group)
 
     const group = new THREE.Group()
     const body = new THREE.BufferGeometry()
@@ -207,18 +229,46 @@ export class ExercisePlayer {
     this.look(this.home)
     this.draw()
     this.repaint()
+    if (before) {
+      this.renderer.render(this.scene, this.camera)
+      discard(before.group)
+    }
     this.wake()
     return true
   }
 
   /** Fetch an exercise ahead of time, so that showing it does not wait for the network. */
   async prime(id: string, sex: Sex) {
-    const { rig, prop, stationary, pieces = [], rigid = [] } = (await this.library.clip(id, sex)).header
-    await Promise.all([
-      this.library.rig(rig),
-      this.texture(sex),
-      ...[prop, stationary, ...pieces.map(([name]) => name), ...rigid].map((name) => name && this.library.equipment(name)),
-    ])
+    await Promise.all([this.library.prime(id, sex), this.texture(sex)])
+  }
+
+  /** Stop, keeping the 3D view itself for the next exercise. */
+  park() {
+    this.request?.abort()
+    this.points = null
+    this.home = null
+    this.settle = null
+    this.turned = false
+    this.controls.enabled = true
+    this.last = 0
+    cancelAnimationFrame(this.raf)
+    this.raf = 0
+  }
+
+  /** Back to the view it opened with, zoom included. */
+  reset() {
+    if (!this.home) return
+    if (still()) { this.look(this.home); this.moved(false); this.wake(); return }
+    const from = this.camera.position.clone().sub(this.controls.target)
+    this.controls.enabled = false
+    this.settle = { from: new THREE.Spherical().setFromVector3(from), time: 0 }
+    this.wake()
+  }
+
+  private moved(turned: boolean) {
+    if (turned === this.turned) return
+    this.turned = turned
+    this.options.onTurned?.(turned)
   }
 
   play() {
@@ -286,14 +336,7 @@ export class ExercisePlayer {
   private clear() {
     if (!this.loaded) return
     this.scene.remove(this.loaded.group)
-    this.loaded.group.traverse((object) => {
-      if (!(object instanceof THREE.Mesh)) return
-      object.geometry.dispose()
-      for (const material of [object.material].flat() as THREE.Material[]) {
-        if (material instanceof THREE.MeshBasicMaterial) material.map?.dispose()
-        material.dispose()
-      }
-    })
+    discard(this.loaded.group)
     this.loaded = null
   }
 
@@ -416,6 +459,25 @@ export class ExercisePlayer {
       }
       if (stale) this.draw()
     }
+    if (this.settle && this.home) {
+      this.settle.time += dt
+      const t = Math.min(1, this.settle.time / 0.35)
+      const to = new THREE.Spherical().setFromVector3(this.home.from.clone().multiplyScalar(this.home.distance))
+      const { radius, phi, theta } = this.settle.from
+      // The short way round.
+      const turn = Math.atan2(Math.sin(to.theta - theta), Math.cos(to.theta - theta))
+      const k = ease(t)
+      const at = new THREE.Spherical(radius + (to.radius - radius) * k, phi + (to.phi - phi) * k, theta + turn * k)
+      this.controls.target.copy(this.home.target)
+      this.camera.position.setFromSpherical(at).add(this.home.target)
+      this.camera.lookAt(this.home.target)
+      if (t === 1) {
+        this.settle = null
+        this.look(this.home)
+        this.controls.enabled = true
+        this.moved(false)
+      }
+    }
     const { x, z } = this.camera.position
     const d = Math.hypot(x, z) || 1
     this.rim.forEach((light, i) => {
@@ -423,7 +485,7 @@ export class ExercisePlayer {
       light.position.set((-x * 5 + z * side) / d, 1.8, (-z * 5 - x * side) / d)
     })
     this.renderer.render(this.scene, this.camera)
-    if (this.loaded && (this.running || this.change)) this.wake()
+    if (this.loaded && (this.running || this.change || this.settle)) this.wake()
     else this.last = 0
   }
 
@@ -531,6 +593,9 @@ export class ExercisePlayer {
   }
 
   private look({ target, from, distance }: View) {
+    this.settle = null
+    this.controls.enabled = true
+    this.moved(false)
     this.controls.target.copy(target)
     this.camera.position.copy(target).addScaledVector(from, distance)
     this.camera.lookAt(target)
@@ -580,6 +645,17 @@ export class ExercisePlayer {
     })
     this.options.onMuscle(muscle)
   }
+}
+
+function discard(group: THREE.Group) {
+  group.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) return
+    object.geometry.dispose()
+    for (const material of [object.material].flat() as THREE.Material[]) {
+      if (material instanceof THREE.MeshBasicMaterial) material.map?.dispose()
+      material.dispose()
+    }
+  })
 }
 
 function equipment(asset: Asset<Header>) {

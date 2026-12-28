@@ -44,6 +44,7 @@ import toast from 'react-hot-toast';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { startFor } from '@/lib/startWeight';
+import { fetchAhead } from '@/lib/demo3d/ahead';
 import { libraryFinder } from '@/lib/demo3d/key';
 import { SetLogger, TipLine, type FormTip } from '@/components/workout/SetLogger';
 import { ExerciseHero } from '@/components/workout/ExerciseHero';
@@ -1632,6 +1633,11 @@ function WorkoutSessionPageInner() {
     try { const v = localStorage.getItem('wf:demoSex'); return v === 'male' || v === 'female' ? v : null; } catch { return null; }
   });
   const demoSex = demoSexPick ?? ((profile?.onboarding?.sex ?? (profile as { sex?: string } | null)?.sex) === 'female' ? 'female' : 'male');
+  // Every demo of the workout is fetched as it opens, this exercise first, so the next one is there at once.
+  const demoNames = exStates.map((e) => e.name).join('|');
+  useEffect(() => {
+    if (demoNames) void fetchAhead([...exStates.slice(currentExIdx), ...exStates.slice(0, currentExIdx)], demoSex); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demoNames, demoSex]);
   const [library, setLibrary] = useState<ExerciseVideo[]>([]);
   useEffect(() => {
     let alive = true;
