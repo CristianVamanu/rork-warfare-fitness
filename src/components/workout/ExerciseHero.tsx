@@ -50,7 +50,7 @@ export function ExerciseHero({ name, sex, onSex, videoUrl, poster, tip }: Props)
       {cues.length > 0 && (
         <div className="sl-cues" role="group" aria-label="Form cues">
           {cues.slice(0, 3).map((c, i) => (
-            <button key={c.label} type="button" aria-pressed={open === i} className={wrong && solid && open === i ? 'bad' : undefined} onClick={() => { setOpen(open === i ? null : i); }}>{c.label}</button>
+            <button key={c.label} type="button" aria-pressed={open === i} className={solid && open === i ? (wrong ? 'bad' : 'good') : undefined} onClick={() => { setOpen(open === i ? null : i); }}>{c.label}</button>
           ))}
         </div>
       )}

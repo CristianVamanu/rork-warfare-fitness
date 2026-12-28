@@ -340,7 +340,9 @@ export class ExercisePlayer {
     const { skin, body } = this.loaded
     const radius = this.mistake && skin.clip.header.guides?.[this.mistake.id]?.radius
     const spot = this.mistake && radius ? paintSpot(skin, this.mistake.region, radius) : null
-    const weights = spot ?? paintMuscles(skin, this.opacity, this.muscle)
+    // Right form: the working muscles go green too, with the spot to watch brightest.
+    const good = spot && !this.wrong ? paintMuscles(skin, this.opacity, 0) : null
+    const weights = spot && good ? spot.map((w, i) => Math.max(w, good[i] * 0.55)) : spot ?? paintMuscles(skin, this.opacity, this.muscle)
     const { tint, bias, gain, most } = this.paint
     if (spot) {
       tint.value.set(this.wrong ? BAD : GOOD)
