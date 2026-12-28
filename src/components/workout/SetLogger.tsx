@@ -38,6 +38,8 @@ export interface SetLoggerProps {
   onReps: (v: number) => void;
   onRir: (v: number) => void;
   onComplete: () => void;
+  /** The set is logged: the card only shows, until the next thing takes its place. */
+  done?: boolean;
 }
 
 export const DEFAULT_RIR = 2;
@@ -104,24 +106,27 @@ export function SetLogger(p: SetLoggerProps) {
   const setReps = (v: number) => p.onReps(clamp(Math.round(v), 1, 999));
   const top = Math.max(20, reps);
 
+  const last = p.last && (
+    <button type="button" className="sl-last" aria-label={`Last time ${p.last.weight} ${unit} for ${p.last.reps}. Today's target ${p.suggestion?.weight} ${unit} for ${p.suggestion?.reps}, why?`}
+      onClick={() => toast(`Today ${p.suggestion?.weight} ${unit} × ${p.suggestion?.reps}. ${p.suggestion?.reason ?? ''}`.trim(), { id: 'why-weight', duration: 6000 })}>
+      Last: {p.last.weight.toFixed(1)} {unit} × {p.last.reps} <Info aria-hidden />
+    </button>
+  );
+
   return (
     <section className="sl" aria-label={`Set ${p.setNum} of ${p.setCount}`}>
       <header className="sl-head">
         {p.tip ? <TipLine tip={p.tip} /> : (
           <>
             <b><i aria-hidden />SET {p.setNum} OF {p.setCount}{p.warmup && ' · WARM-UP'}</b>
-            {p.last && (
-              <button type="button" className="sl-last" aria-label={`Last time ${p.last.weight} ${unit} for ${p.last.reps}. Today's target ${p.suggestion?.weight} ${unit} for ${p.suggestion?.reps}, why?`}
-                onClick={() => toast(`Today ${p.suggestion?.weight} ${unit} × ${p.suggestion?.reps}. ${p.suggestion?.reason ?? ''}`.trim(), { id: 'why-weight', duration: 6000 })}>
-                Last: {p.last.weight.toFixed(1)} {unit} × {p.last.reps} <Info aria-hidden />
-              </button>
-            )}
+            {last}
           </>
         )}
       </header>
 
       <div>
-        <p className="sl-label">Weight</p>
+        {/* An open form tip has the title line, so last time goes here. */}
+        <div className="sl-label sl-label-row">Weight{p.tip && last}</div>
         <StepRow label="Weight" by={step} unit="weight" change={(d) => setWeight(weight + d)}>
           {typing === 'weight'
             ? <Typed value={weight} decimal label={`Weight in ${unit}`} onDone={(v) => { if (v !== null) setWeight(v); setTyping(null); }} />
@@ -163,8 +168,8 @@ export function SetLogger(p: SetLoggerProps) {
         </div>
       )}
 
-      <button type="button" className="sl-cta" onClick={() => { haptic('success'); p.onComplete(); }}>
-        <Check aria-hidden /> Complete Set {p.setNum}
+      <button type="button" className="sl-cta" disabled={p.done} onClick={() => { haptic('success'); p.onComplete(); }}>
+        <Check aria-hidden /> {p.done ? `Set ${p.setNum} done` : `Complete Set ${p.setNum}`}
       </button>
     </section>
   );

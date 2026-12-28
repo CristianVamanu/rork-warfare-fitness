@@ -19,8 +19,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   X, Check, CheckCircle, Timer, AlertTriangle, ChevronLeft, ChevronRight,
-  SkipForward, Plus, Minus, Dumbbell, Zap, Play, Pause, RotateCcw, Info, Lock, Crown, ArrowLeftRight,
-  Link2, ListChecks, MoreHorizontal,
+  FastForward, SkipForward, Plus, Minus, Dumbbell, Zap, Play, Pause, RotateCcw, Info, Lock, Crown, ArrowLeftRight,
+  Link2, SlidersHorizontal, MoreHorizontal,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { resolveProgram, getExerciseHistory, getMembershipConfig, getExerciseVideos } from '@/lib/firestore';
@@ -47,6 +47,8 @@ import { startFor } from '@/lib/startWeight';
 import { fetchAhead } from '@/lib/demo3d/ahead';
 import { libraryFinder } from '@/lib/demo3d/key';
 import { SetLogger, TipLine, type FormTip } from '@/components/workout/SetLogger';
+import { KitIcon } from '@/components/workout/KitIcon';
+import { kitOf, usesPlates } from '@/lib/kit';
 import { ExerciseHero } from '@/components/workout/ExerciseHero';
 import { PlateCalculatorButton } from '@/components/workout/PlateCalculator';
 import type { Exercise, Program, ExerciseVideo } from '@/types';
@@ -1851,6 +1853,10 @@ function WorkoutSessionPageInner() {
   // legitimate rapid tap on a genuinely different set right after isn't
   // blocked by this.
   const completingSetRef = useRef<string | null>(null);
+  // The exercise whose last set was logged a moment ago. Its card stays as it was behind the rest timer and
+  // the finish box; without this the list of done sets shows there for an instant.
+  const [heldEx, setHeldEx] = useState<number | null>(null);
+  useEffect(() => { setHeldEx(null); }, [currentExIdx]);
   const completeSet = useCallback(
     (exIdx: number, setIdx: number) => {
       const key = `${exIdx}:${setIdx}`;
@@ -1860,6 +1866,7 @@ function WorkoutSessionPageInner() {
 
       stopRest();
       supersetJumpRef.current = null;
+      setHeldEx(exIdx);
 
       setExStates((prev) => {
         const next = [...prev];
@@ -2173,6 +2180,10 @@ function WorkoutSessionPageInner() {
   const lifting = !currentEx.isCardio && !currentEx.isHiit && !currentEx.isDistance;
   const activeIdx = currentEx.sets.findIndex((st) => st.status === 'active');
   const active = lifting && activeIdx >= 0 ? currentEx.sets[activeIdx] : undefined;
+  const lastLogged = currentEx.sets.reduce((last, st, i) => (st.status === 'completed' ? i : last), -1);
+  const held = lifting && !active && heldEx === currentExIdx && lastLogged >= 0 ? currentEx.sets[lastLogged] : undefined;
+  const shown = active ?? held;
+  const shownIdx = active ? activeIdx : lastLogged;
   const setPos = activeIdx >= 0 ? activeIdx + 1 : Math.min(currentEx.sets.length, currentEx.sets.filter((st) => st.status === 'completed').length + 1);
   const subtitle = [
     `Set ${setPos} of ${currentEx.sets.length}`,
@@ -2311,37 +2322,39 @@ function WorkoutSessionPageInner() {
         {currentEx.swappedFrom && (
           <p className="text-xs text-text-secondary mb-2">{currentEx.swapSaved ? `Your swap. The program has ${currentEx.swappedFrom}.` : `Swapped from ${currentEx.swappedFrom} for today`}</p>
         )}
-        {active ? (
+        {shown ? (
           <SetLogger
+            done={!active}
             tip={formTip}
-            key={`${currentEx.id}:${activeIdx}`}
-            setNum={activeIdx + 1}
+            key={`${currentEx.id}:${shownIdx}`}
+            setNum={shownIdx + 1}
             setCount={currentEx.sets.length}
-            weight={active.weight}
-            reps={active.reps}
-            rir={active.rir}
-            warmup={active.warmup}
+            weight={shown.weight}
+            reps={shown.reps}
+            rir={shown.rir}
+            warmup={shown.warmup}
             unit={weightUnit}
             step={memberStep(profile?.weightStep, weightUnit === 'lbs' ? 'lbs' : 'kg') ?? (weightUnit === 'lbs' ? 5 : 2.5)}
-            last={active.suggestion ? { weight: active.suggestion.lastWeight, reps: active.suggestion.lastReps } : undefined}
-            suggestion={active.suggestion}
-            onWeight={(weight) => updateSet(currentExIdx, activeIdx, { weight, seeded: 'set' })}
-            onReps={(reps) => updateSet(currentExIdx, activeIdx, { reps })}
-            onRir={(rir) => updateSet(currentExIdx, activeIdx, { rir })}
-            onComplete={() => completeSet(currentExIdx, activeIdx)}
+            last={shown.suggestion ? { weight: shown.suggestion.lastWeight, reps: shown.suggestion.lastReps } : undefined}
+            suggestion={shown.suggestion}
+            onWeight={(weight) => updateSet(currentExIdx, shownIdx, { weight, seeded: 'set' })}
+            onReps={(reps) => updateSet(currentExIdx, shownIdx, { reps })}
+            onRir={(rir) => updateSet(currentExIdx, shownIdx, { rir })}
+            onComplete={() => completeSet(currentExIdx, shownIdx)}
           />
         ) : <>{formTip && <div className="py-3"><TipLine tip={formTip} /></div>}{setRows}</>}
-        {allExercisesDone && !completeModal && (
+        {allExercisesDone && !completeModal && !held && (
           <button type="button" onClick={() => setCompleteModal(true)} className="sl-cta mt-3"><CheckCircle /> Finish Workout</button>
         )}
       </div>
 
       {/* Everything that is not needed for every set. */}
-      <Modal open={menuOpen} onClose={() => setMenuOpen(false)} title="Workout options">
+      <Modal open={menuOpen} onClose={() => setMenuOpen(false)} title={menuSets ? 'Sets' : 'Workout Options'} subtitle={currentEx.name}
+        icon={<span className="sl-kit"><KitIcon kit={kitOf(currentEx.name)} /></span>}>
         <div className="sl-menu">
           {menuSets ? (
             <>
-              <button type="button" onClick={() => setMenuSets(false)}><ChevronLeft /> Sets</button>
+              <button type="button" className="sl-back" onClick={() => setMenuSets(false)}><ChevronLeft aria-hidden /> All options</button>
               {typeof currentEx.rpe === 'number' && currentEx.rpe > 0 && (
                 <p className="text-sm text-text-secondary px-3 pb-1">Effort: RPE {currentEx.rpe}/10, {rpeMeaning(currentEx.rpe)}</p>
               )}
@@ -2355,15 +2368,27 @@ function WorkoutSessionPageInner() {
                 <p><b>{currentEx.name}</b><span>Exercise {currentExIdx + 1} of {exStates.length}</span></p>
                 <button type="button" className="sl-icon" disabled={currentExIdx >= exStates.length - 1} onClick={() => setCurrentExIdx((i) => i + 1)} aria-label="Next exercise"><ChevronRight /></button>
               </div>
-              {canSwapNow && <button type="button" onClick={closeMenu(() => setSwapOpen(true))}><ArrowLeftRight /> Swap exercise</button>}
-              {active && <button type="button" onClick={closeMenu(() => skipSet(currentExIdx, activeIdx))}><SkipForward /> Skip this set</button>}
-              {canLinkNext && (
-                <button type="button" data-testid="superset-toggle" aria-pressed={links.has(currentExIdx)} onClick={() => setLinks((l) => toggleSuperset(l, currentExIdx))}>
-                  <Link2 /> Superset with next {links.has(currentExIdx) && <Check className="ml-auto" />}
+              {active && (
+                <button type="button" className="hot" onClick={closeMenu(() => skipSet(currentExIdx, activeIdx))}>
+                  <FastForward aria-hidden /><span><b>Skip this set</b><small>{activeIdx < currentEx.sets.length - 1 ? `Go to set ${activeIdx + 2}` : nextEx ? 'Move to the next exercise' : 'Finish the workout'}</small></span><ChevronRight aria-hidden />
                 </button>
               )}
-              {active && active.weight > 0 && <PlateCalculatorButton row targetWeight={active.weight} unit={weightUnit} />}
-              {lifting && <button type="button" onClick={() => setMenuSets(true)}><ListChecks /> Sets <ChevronRight className="ml-auto" /></button>}
+              {canLinkNext && (
+                <button type="button" data-testid="superset-toggle" aria-pressed={links.has(currentExIdx)} onClick={() => setLinks((l) => toggleSuperset(l, currentExIdx))}>
+                  <Link2 className="-rotate-45" aria-hidden /><span><b>Superset with next</b><small>{links.has(currentExIdx) ? 'Joined. Tap to undo' : 'Combine with the next exercise'}</small></span>{links.has(currentExIdx) ? <Check aria-hidden /> : <ChevronRight aria-hidden />}
+                </button>
+              )}
+              {active && active.weight > 0 && usesPlates(currentEx.name) && <PlateCalculatorButton row targetWeight={active.weight} unit={weightUnit} />}
+              {lifting && (
+                <button type="button" onClick={() => setMenuSets(true)}>
+                  <SlidersHorizontal aria-hidden /><span><b>Sets</b><small>See and change your sets</small></span><ChevronRight aria-hidden />
+                </button>
+              )}
+              {!currentEx.isCardio && !currentEx.isHiit && (
+                <button type="button" className="dark" disabled={!canSwapNow} onClick={closeMenu(() => setSwapOpen(true))}>
+                  <Zap aria-hidden /><span><b>Swap exercise</b><small>{canSwapNow ? 'Same muscles' : 'Before your first set only'}</small></span>{canSwapNow && <em>View <ChevronRight aria-hidden /></em>}
+                </button>
+              )}
             </>
           )}
         </div>
@@ -2454,7 +2479,7 @@ function WorkoutSessionPageInner() {
       </Modal>
 
       {/* ── Complete Modal ────────────────────────────────────────────── */}
-      <Modal open={completeModal} onClose={() => !saving && setCompleteModal(false)} title={saved ? '🎉 Saved!' : 'Workout Complete!'}>
+      <Modal open={completeModal} onClose={() => { if (!saving) { setCompleteModal(false); setHeldEx(null); } }} title={saved ? '🎉 Saved!' : 'Workout Complete!'}>
         {saved && workoutResult ? (
           <>
           <StrengthResults score={strengthScore} />

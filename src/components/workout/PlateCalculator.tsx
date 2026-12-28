@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Calculator } from 'lucide-react';
+import { Calculator, ChevronRight, Database } from 'lucide-react';
 import { Modal } from '@/components/ui/Modal';
 
 // 15kg/35lb and 25kg/25lb plates are excluded by default — most gyms and
@@ -73,8 +73,8 @@ export function PlateCalculatorButton({ targetWeight, unit, row }: Props) {
         type="button"
         className={row ? undefined : 'flex items-center gap-1 px-3 h-9 rounded-full text-xs font-semibold ws-chip transition-colors'}
       >
-        <Calculator className="w-3.5 h-3.5" />
-        Plates
+        {row ? <><Database aria-hidden /><span><b>Plates</b><small>See what to load on the bar</small></span><ChevronRight aria-hidden /></>
+          : <><Calculator className="w-3.5 h-3.5" /> Plates</>}
       </button>
 
       <Modal open={open} onClose={() => setOpen(false)} title="Plate Calculator">

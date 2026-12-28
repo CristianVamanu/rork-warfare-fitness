@@ -11,6 +11,9 @@ interface ModalProps {
   open: boolean;
   onClose: () => void;
   title?: string;
+  /** A line under the title, and a tile before it. */
+  subtitle?: string;
+  icon?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
   /**
@@ -32,7 +35,7 @@ interface ModalProps {
 
 const FOCUSABLE = 'a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
-export function Modal({ open, onClose, title, children, className, footer, dismissOnOverlay = true }: ModalProps) {
+export function Modal({ open, onClose, title, subtitle, icon, children, className, footer, dismissOnOverlay = true }: ModalProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   // Where focus was before the modal opened, so closing puts it back —
@@ -163,12 +166,18 @@ export function Modal({ open, onClose, title, children, className, footer, dismi
             )}
           >
             <div className="flex items-center justify-between px-5 pt-5 pb-2 flex-shrink-0">
-              {title && <h2 id={titleId} className="text-[20px] font-extrabold text-white">{title}</h2>}
+              {icon && <span className="mr-3.5 flex-shrink-0">{icon}</span>}
+              {title && (
+                <div className="min-w-0">
+                  <h2 id={titleId} className="text-[20px] font-extrabold text-white">{title}</h2>
+                  {subtitle && <p className="text-[15px] leading-snug text-text-secondary">{subtitle}</p>}
+                </div>
+              )}
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close"
-                className="ml-auto w-9 h-9 rounded-full wf-round flex items-center justify-center hover:text-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+                className="ml-auto flex-shrink-0 w-9 h-9 rounded-full wf-round flex items-center justify-center hover:text-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>

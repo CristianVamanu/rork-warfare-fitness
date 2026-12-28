@@ -63,7 +63,7 @@ const text=async(p,url,wait)=>{ await p.goto('http://localhost:3000'+url,{waitUn
   // the same lift a week later (cycle 2, week 2) builds on what was just logged
   await p.goto('http://localhost:3000/training/session?programId=cy-ppl&dow=35',{waitUntil:'domcontentloaded',timeout:120000}); await p.waitForTimeout(9000);
   t=(await p.locator('body').innerText()).replace(/\s+/g,' ');
-  const m=t.match(/Last: ([\d.]+) kg × 8.*?Weight.*?([\d.]+) ?kg/);
+  const m=t.match(/Last: ([\d.]+) kg × 8.*?\s([\d.]+) ?kg/);
   ok('workout · next week the same lift builds on what was logged (last time → a heavier target)', /Bench Press/.test(t) && !!m && Number(m[2])>Number(m[1]), m?m[0]:t.slice(0,400));
   await p.screenshot({path:process.argv[2]+'/session-nextweek.png'});
   console.log(fail?`\n${fail} FAILED`:'\nALL PASS');

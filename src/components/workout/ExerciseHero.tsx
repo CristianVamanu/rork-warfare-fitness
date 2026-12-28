@@ -25,7 +25,8 @@ interface Props {
 export function ExerciseHero({ name, sex, onSex, onTip, videoUrl, poster, tip }: Props) {
   const demo = useMemo(() => findDemo(name, videoUrl), [name, videoUrl]);
   const [broken, setBroken] = useState(false);
-  const [open, setOpen] = useState<number | null>(null);
+  // The right way shows from the start: the first cue is open until the member closes it.
+  const [open, setOpen] = useState<number | null>(demo?.cues.length ? 0 : null);
   // Stays as it was left while the member goes from cue to cue.
   const [wrong, setWrong] = useState(false);
   const cues = useMemo(() => (demo ? demo.cues : tip ? [{ label: 'Form tip', tip, mistake: '' }] : []), [demo, tip]);
