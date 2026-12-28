@@ -30,8 +30,6 @@ import { HealthCard } from '@/components/dashboard/HealthCard';
 import { HomeCommand } from '@/components/dashboard/HomeCommand';
 import { WeeklyReportCard } from '@/components/dashboard/WeeklyReportCard';
 import { precachePage } from '@/lib/offlinePages';
-import { fetchAhead } from '@/lib/demo3d/ahead';
-import { savedDemoSex } from '@/components/workout/ExerciseDemo';
 import { updateWidget } from '@/lib/native/widget';
 import { easeSummary, todaysEaseChoice } from '@/lib/recoveryEase';
 import { GetTheAppCard } from '@/components/dashboard/GetTheAppCard';
@@ -363,10 +361,14 @@ export default function DashboardPage() {
   }, [activeProgram?.programId, nextAbsIdx, isRestToday]);
   // Its 3D demos as well, once Home has settled: they are there when Start is tapped.
   const nextNames = isRestToday ? '' : (todayDay?.exercises ?? []).map((e) => e.name).join('|');
-  const demoBody = savedDemoSex() ?? ((profile?.onboarding?.sex ?? (profile as { sex?: string } | null)?.sex) === 'female' ? 'female' : 'male');
+  const demoBody = ((profile?.onboarding?.sex ?? (profile as { sex?: string } | null)?.sex) === 'female' ? 'female' as const : 'male' as const);
   useEffect(() => {
     if (!nextNames) return;
-    const t = setTimeout(() => { void fetchAhead(nextNames.split('|').map((name) => ({ name })), demoBody); }, 2500);
+    // Loaded only now, so Home itself opens no slower.
+    const t = setTimeout(() => {
+      Promise.all([import('@/lib/demo3d/ahead'), import('@/components/workout/ExerciseDemo')])
+        .then(([{ fetchAhead }, { savedDemoSex }]) => fetchAhead(nextNames.split('|').map((name) => ({ name })), savedDemoSex() ?? demoBody)).catch(() => {});
+    }, 2500);
     return () => clearTimeout(t);
   }, [nextNames, demoBody]);
   // The main tabs too, so they open without signal and are warm when tapped.
