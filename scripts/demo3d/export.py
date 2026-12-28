@@ -1,9 +1,9 @@
 """Copy the 3D demos the app uses out of a clone of the exercise library.
-Usage: python3 scripts/demo3d/export.py <path to the bare clone>   -> public/demo3d"""
+Usage: python3 scripts/demo3d/export.py <path to the bare clone> <git ref>   -> public/demo3d"""
 import json, os, struct, subprocess, sys
 root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 out = os.path.join(root, 'public', 'demo3d')
-def read(p): return subprocess.run(['git', '-C', sys.argv[1], 'show', 'HEAD:' + p], capture_output=True, check=True).stdout
+def read(p): return subprocess.run(['git', '-C', sys.argv[1], 'show', sys.argv[2] + ':' + p], capture_output=True, check=True).stdout
 def save(p, b):
     q = os.path.join(out, p); os.makedirs(os.path.dirname(q), exist_ok=True); open(q, 'wb').write(b)
 ids = json.load(open(os.path.join(root, 'src/lib/demo3d/meta.json')))['ex']

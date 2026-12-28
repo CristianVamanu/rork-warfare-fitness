@@ -32,8 +32,8 @@ const text=async(p,url,wait)=>{ await p.goto('http://localhost:3000'+url,{waitUn
   const plus=()=>p.getByRole('button',{name:/^\+(2\.5|5)$/}).first();
   const done=async()=>{ for(let i=0;i<3;i++) await plus().click({timeout:5000}).catch(()=>{}); await p.getByRole('button',{name:/Complete Set \d/}).first().click(); await p.waitForTimeout(1500); };
   await p.getByRole('button',{name:'Workout options'}).click(); await p.waitForTimeout(400); let t=await body();
-  ok('superset · the first exercise offers to superset with the next one', /Superset with next: Overhead Press/.test(t), t.slice(0,400));
-  await p.getByTestId('superset-toggle').click(); await p.waitForTimeout(400);
+  ok('superset · the first exercise offers to superset with the next one', /Superset with next/.test(t), t.slice(0,400));
+  await p.getByTestId('superset-toggle').click(); await p.keyboard.press('Escape'); await p.waitForTimeout(600);
   t=await body();
   ok('superset · linking shows the pair and the order', /Superset · 1 of 2/i.test(t) && /Bench Press \+ Overhead Press/.test(t), t.slice(0,500));
   await done(); t=await body();

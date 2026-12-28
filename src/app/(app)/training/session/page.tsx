@@ -19,8 +19,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   X, Check, CheckCircle, Timer, AlertTriangle, ChevronLeft, ChevronRight,
-  Copy, SkipForward, Plus, Minus, Dumbbell, Zap, Play, Pause, RotateCcw, Info, Lock, Crown, ArrowLeftRight,
-  Link2, MoreHorizontal,
+  SkipForward, Plus, Minus, Dumbbell, Zap, Play, Pause, RotateCcw, Info, Lock, Crown, ArrowLeftRight,
+  Link2, ListChecks, MoreHorizontal,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { resolveProgram, getExerciseHistory, getMembershipConfig, getExerciseVideos } from '@/lib/firestore';
@@ -43,6 +43,8 @@ import type { WorkoutScore } from '@/lib/strength/server';
 import toast from 'react-hot-toast';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
+import { startFor } from '@/lib/startWeight';
+import { libraryFinder } from '@/lib/demo3d/key';
 import { SetLogger, TipLine, type FormTip } from '@/components/workout/SetLogger';
 import { ExerciseHero } from '@/components/workout/ExerciseHero';
 import { PlateCalculatorButton } from '@/components/workout/PlateCalculator';
@@ -63,6 +65,8 @@ interface SetState {
   // silently change what actually gets saved. `lastWeight`/`lastReps` are
   // what was actually logged last time; `weight`/`reps` are the suggested
   // next attempt (bumped up if the target reps were hit last time).
+  /** The app filled the weight in: 'guess' may still be replaced by a suggestion. Undefined: not filled in yet. */
+  seeded?: 'guess' | 'set';
   suggestion?: { weight: number; reps: number; lastWeight: number; lastReps: number; reason?: string; kind?: 'increase' | 'repeat' | 'deload' | 'hold' };
   // Distance-mode logging (ruck marches, timed runs) — the actual distance
   // covered (defaults to the exercise's target, editable) and the elapsed
@@ -1421,6 +1425,7 @@ function WorkoutSessionPageInner() {
   // only fills in `suggestion` on sets still at their default weight of 0,
   // never touches weight/reps a user (or a restored session) has already set.
   const suggestionsFetched = useRef(false);
+  const [plansReady, setPlansReady] = useState(false);
   // Watch data (same 15-day window the home screen loads, so it is usually
   // already in memory). The suggestions wait for it, but never longer than
   // two seconds: a slow or failed read must not hold them back.
@@ -1457,14 +1462,29 @@ function WorkoutSessionPageInner() {
         if (!sug) return ex;
         return {
           ...ex,
-          sets: ex.sets.map((s, si) => (s.weight !== 0 ? s : {
+          sets: ex.sets.map((s, si) => (s.weight !== 0 && s.seeded !== 'guess' ? s : {
             ...s,
             suggestion: { ...planFor(sug, si), reason: sug.reason, kind: sug.kind },
           })),
         };
       }));
+      setPlansReady(true);
     })();
   }, [user, profile, exStates, weightUnit, eased, healthSettled, watch]);
+
+  // The slider opens on a real weight, not on zero: see startFor.
+  useEffect(() => {
+    if (!plansReady) return;
+    const ex = exStates[currentExIdx];
+    if (!ex || ex.isCardio || ex.isHiit || ex.isDistance) return;
+    const i = ex.sets.findIndex((s) => s.status === 'active');
+    const set = ex.sets[i];
+    if (!set || set.seeded === 'set' || (set.weight !== 0 && !set.seeded) || (set.seeded === 'guess' && !set.suggestion)) return;
+    const start = startFor(ex.name, ex.sets, i, weightUnit === 'lbs' ? 'lbs' : 'kg');
+    setExStates((prev) => prev.map((e, k) => (k !== currentExIdx ? e : {
+      ...e, sets: e.sets.map((s, n) => (n !== i ? s : { ...s, weight: start.weight, reps: start.reps ?? s.reps, seeded: start.guess ? 'guess' as const : 'set' as const })),
+    })));
+  }, [plansReady, exStates, currentExIdx, weightUnit]);
 
   const startedTrackedRef = useRef(false);
   useEffect(() => {
@@ -1605,6 +1625,7 @@ function WorkoutSessionPageInner() {
   // thumbnail lives on the library entry.
   const [posters, setPosters] = useState<Record<string, string>>({});
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuSets, setMenuSets] = useState(false);
   const [formTip, setFormTip] = useState<FormTip | null>(null);
   // The body in the 3D demo: the member's own by default, changed from the menu.
   const [demoSexPick, setDemoSex] = useState<'male' | 'female' | null>(() => {
@@ -1632,12 +1653,11 @@ function WorkoutSessionPageInner() {
   useEffect(() => {
     if (library.length === 0 || exStates.length === 0) return;
     if (!exStates.some((ex) => !ex.videoUrl && !ex.isCardio && !ex.isHiit)) return;
-    const byKey = new Map<string, ExerciseVideo>();
-    for (const v of library) if (v.videoUrl) for (const n of [v.name, ...(v.aliases ?? [])]) { const k = exerciseKey(n); if (k && !byKey.has(k)) byKey.set(k, v); }
+    const find = libraryFinder(library.filter((v) => v.videoUrl));
     let changed = false;
     const next = exStates.map((ex) => {
       if (ex.videoUrl) return ex;
-      const hit = byKey.get(exerciseKey(ex.name));
+      const hit = find(ex.name);
       if (!hit) return ex;
       changed = true;
       return { ...ex, videoUrl: hit.videoUrl, muscleGroup: ex.muscleGroup || hit.muscleGroups?.[0] };
@@ -1694,7 +1714,7 @@ function WorkoutSessionPageInner() {
       notes: sided ? 'Do every rep on one side, then the other.' : undefined,
       swappedFrom: back ? undefined : original,
       swapSaved: always && !back,
-      sets: ex.sets.map((st) => ({ ...st, reps: newReps, suggestion: undefined })),
+      sets: ex.sets.map((st) => ({ ...st, reps: newReps, suggestion: undefined, ...(st.seeded ? { weight: 0, seeded: undefined } : {}) })),
     })));
     setSwapOpen(false);
     setSwapCustom('');
@@ -1709,7 +1729,7 @@ function WorkoutSessionPageInner() {
     if (!sug) return;
     setExStates((prev) => prev.map((ex, i) => (i !== idx || ex.name !== clean ? ex : {
       ...ex,
-      sets: ex.sets.map((st, si) => (st.weight !== 0 ? st : { ...st, suggestion: { ...planFor(sug, si), reason: sug.reason, kind: sug.kind } })),
+      sets: ex.sets.map((st, si) => (st.weight !== 0 && st.seeded !== 'guess' ? st : { ...st, suggestion: { ...planFor(sug, si), reason: sug.reason, kind: sug.kind } })),
     })));
   };
 
@@ -1996,16 +2016,6 @@ function WorkoutSessionPageInner() {
     [exStates, stopRest],
   );
 
-  const duplicatePrevSet = useCallback(
-    (exIdx: number, setIdx: number) => {
-      if (setIdx === 0) return;
-      const prev = exStates[exIdx]?.sets[setIdx - 1];
-      if (!prev) return;
-      updateSet(exIdx, setIdx, { weight: prev.weight, reps: prev.reps });
-    },
-    [exStates, updateSet],
-  );
-
   // ── Save workout ────────────────────────────────────────────────────────
 
   const saveWorkout = async () => {
@@ -2228,7 +2238,7 @@ function WorkoutSessionPageInner() {
           <h1>{currentEx.name}</h1>
           <p>{subtitle}</p>
         </div>
-        <button type="button" className="sl-icon" onClick={() => setMenuOpen(true)} aria-label="Workout options" aria-haspopup="dialog"><MoreHorizontal /></button>
+        <button type="button" className="sl-icon" onClick={() => { setMenuSets(false); setMenuOpen(true); }} aria-label="Workout options" aria-haspopup="dialog"><MoreHorizontal /></button>
       </header>
       <div className="sl-prog" role="progressbar" aria-valuemin={0} aria-valuemax={totalSets} aria-valuenow={completedSets} aria-label="Workout progress">
         <i style={{ width: `${totalSets ? (completedSets / totalSets) * 100 : 0}%` }} />
@@ -2298,10 +2308,9 @@ function WorkoutSessionPageInner() {
             step={memberStep(profile?.weightStep, weightUnit === 'lbs' ? 'lbs' : 'kg') ?? (weightUnit === 'lbs' ? 5 : 2.5)}
             last={active.suggestion ? { weight: active.suggestion.lastWeight, reps: active.suggestion.lastReps } : undefined}
             suggestion={active.suggestion}
-            onWeight={(weight) => updateSet(currentExIdx, activeIdx, { weight })}
+            onWeight={(weight) => updateSet(currentExIdx, activeIdx, { weight, seeded: 'set' })}
             onReps={(reps) => updateSet(currentExIdx, activeIdx, { reps })}
             onRir={(rir) => updateSet(currentExIdx, activeIdx, { rir })}
-            onUseSuggestion={() => { if (active.suggestion) updateSet(currentExIdx, activeIdx, { weight: active.suggestion.weight, reps: active.suggestion.reps }); }}
             onComplete={() => completeSet(currentExIdx, activeIdx)}
           />
         ) : <>{formTip && <div className="py-3"><TipLine tip={formTip} /></div>}{setRows}</>}
@@ -2311,27 +2320,33 @@ function WorkoutSessionPageInner() {
       </div>
 
       {/* Everything that is not needed for every set. */}
-      <Modal open={menuOpen} onClose={() => setMenuOpen(false)} title={`Exercise ${currentExIdx + 1} of ${exStates.length}`}>
+      <Modal open={menuOpen} onClose={() => setMenuOpen(false)} title="Workout options">
         <div className="sl-menu">
-          {typeof currentEx.rpe === 'number' && currentEx.rpe > 0 && !currentEx.isHiit && !currentEx.isDistance && (
-            <p className="text-sm text-text-secondary px-3 pb-1">Effort: RPE {currentEx.rpe}/10, {rpeMeaning(currentEx.rpe)}</p>
-          )}
-          {active && activeIdx > 0 && <button type="button" onClick={closeMenu(() => duplicatePrevSet(currentExIdx, activeIdx))}><Copy /> Copy the last set</button>}
-          {active && <button type="button" onClick={closeMenu(() => skipSet(currentExIdx, activeIdx))}><SkipForward /> Skip this set</button>}
-          {canSwapNow && <button type="button" onClick={closeMenu(() => setSwapOpen(true))}><ArrowLeftRight /> Swap exercise</button>}
-          {canLinkNext && (
-            <button type="button" data-testid="superset-toggle" aria-pressed={links.has(currentExIdx)} onClick={closeMenu(() => setLinks((l) => toggleSuperset(l, currentExIdx)))}>
-              <Link2 /> {links.has(currentExIdx) ? `Undo superset with ${nextEx.name}` : `Superset with next: ${nextEx.name}`}
-            </button>
-          )}
-          {currentExIdx < exStates.length - 1 && <button type="button" onClick={closeMenu(() => setCurrentExIdx((i) => i + 1))}><ChevronRight /> Next exercise</button>}
-          {currentExIdx > 0 && <button type="button" onClick={closeMenu(() => setCurrentExIdx((i) => i - 1))}><ChevronLeft /> Previous exercise</button>}
-          {active && active.weight > 0 && <div className="px-3 py-1"><PlateCalculatorButton targetWeight={active.weight} unit={weightUnit} /></div>}
-          {lifting && (
+          {menuSets ? (
             <>
+              <button type="button" onClick={() => setMenuSets(false)}><ChevronLeft /> Sets</button>
+              {typeof currentEx.rpe === 'number' && currentEx.rpe > 0 && (
+                <p className="text-sm text-text-secondary px-3 pb-1">Effort: RPE {currentEx.rpe}/10, {rpeMeaning(currentEx.rpe)}</p>
+              )}
               <ExerciseProgressCard compact userId={user?.uid} exerciseName={currentEx.name} unit={weightUnit === 'lbs' ? 'lb' : 'kg'} />
-              <p className="text-sm font-semibold text-text-secondary px-3 pt-2">Sets</p>
               {setRows}
+            </>
+          ) : (
+            <>
+              <div className="sl-step">
+                <button type="button" className="sl-icon" disabled={currentExIdx === 0} onClick={() => setCurrentExIdx((i) => i - 1)} aria-label="Previous exercise"><ChevronLeft /></button>
+                <p><b>{currentEx.name}</b><span>Exercise {currentExIdx + 1} of {exStates.length}</span></p>
+                <button type="button" className="sl-icon" disabled={currentExIdx >= exStates.length - 1} onClick={() => setCurrentExIdx((i) => i + 1)} aria-label="Next exercise"><ChevronRight /></button>
+              </div>
+              {canSwapNow && <button type="button" onClick={closeMenu(() => setSwapOpen(true))}><ArrowLeftRight /> Swap exercise</button>}
+              {active && <button type="button" onClick={closeMenu(() => skipSet(currentExIdx, activeIdx))}><SkipForward /> Skip this set</button>}
+              {canLinkNext && (
+                <button type="button" data-testid="superset-toggle" aria-pressed={links.has(currentExIdx)} onClick={() => setLinks((l) => toggleSuperset(l, currentExIdx))}>
+                  <Link2 /> Superset with next {links.has(currentExIdx) && <Check className="ml-auto" />}
+                </button>
+              )}
+              {active && active.weight > 0 && <PlateCalculatorButton row targetWeight={active.weight} unit={weightUnit} />}
+              {lifting && <button type="button" onClick={() => setMenuSets(true)}><ListChecks /> Sets <ChevronRight className="ml-auto" /></button>}
             </>
           )}
         </div>
@@ -2391,7 +2406,7 @@ function WorkoutSessionPageInner() {
                 <button key={o.name} onClick={() => pickSwap(o.name, o.videoUrl)} className="w-full text-left rounded-xl px-3.5 py-3 flex items-center justify-between gap-3 hover:bg-white/5" style={{ backgroundColor: 'var(--card-glass-bg)', border: '1px solid var(--card-glass-border)' }}>
                   <span className="min-w-0">
                     <span className="block text-sm font-bold text-white truncate">{o.name}</span>
-                    <span className="block text-[11px] text-text-tertiary">{o.note}{o.videoUrl ? ' · has demo video' : ''}</span>
+                    <span className="block text-[11px] text-text-tertiary">{o.note}{o.videoUrl ? ' · has a demo' : ''}</span>
                   </span>
                   <ArrowLeftRight className="w-4 h-4 text-accent flex-shrink-0" />
                 </button>

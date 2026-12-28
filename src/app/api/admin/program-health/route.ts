@@ -13,6 +13,7 @@ export const dynamic = 'force-dynamic';
 import { firstWeek } from '@/lib/programSwaps';
 import { isPersonalProgram } from '@/lib/programMatch';
 import { isCoachingProgram } from '@/lib/coachingPrograms';
+import { with3D, findDemo } from '@/lib/demo3d/find';
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAdmin } from '@/lib/verifyAdmin';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
@@ -75,7 +76,7 @@ export async function GET(req: NextRequest) {
       db.collection('exerciseLibrary').get(),
     ]);
 
-    const library = librarySnap.docs.map((d) => d.data() as ExerciseVideo);
+    const library = with3D(librarySnap.docs.map((d) => d.data() as ExerciseVideo));
     const programs = programsSnap.docs.map((d) => ({ id: d.id, ...d.data() }) as Program);
 
     const findings: {
@@ -101,7 +102,7 @@ export async function GET(req: NextRequest) {
       for (const ex of exercises) {
         const missingMuscleGroup = !ex.muscleGroup?.trim();
         const missingVideoMatch = !ex.isCardio && library.length > 0
-          ? !library.some((v) => isVideoMatch(ex.name, v))
+          ? !findDemo(ex.name) && !library.some((v) => isVideoMatch(ex.name, v))
           : false;
 
         if (missingMuscleGroup || missingVideoMatch) {

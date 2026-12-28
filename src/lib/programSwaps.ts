@@ -9,6 +9,7 @@
  */
 import type { Exercise, Program, ProgramDay } from '@/types';
 import { exerciseKey } from './exerciseName';
+import { libraryFinder } from './demo3d/key';
 import { movementPattern, swapKitTier } from './exerciseSwap';
 import { getScheduleForWeek, stripWeekdayPrefix } from './programs';
 import { isCardioName, isTimedHold } from './timedHold';
@@ -102,9 +103,6 @@ export function repsFor(original: Exercise, newName: string): number | string {
   return reps;
 }
 
-// The library spells some names "Barebell" and "Dumbell".
-const libKey = (n: string) => exerciseKey(n.replace(/barebell/gi, 'Barbell').replace(/dumbell/gi, 'Dumbbell'));
-
 /**
  * "Dumbbell Curl" for "Seated Dumbbell Curls": the program's own lift under a
  * plainer name, not a swap. Only compared within the same kit, so a push-up
@@ -146,14 +144,13 @@ function plainClip(name: string, clip: (lift: Lift) => string | undefined): stri
 export function videoSwaps(ex: Exercise, library: LibraryEntry[], opts: { equipment?: string; exclude?: Set<string>; max?: number } = {}): VideoSwap[] {
   const group = isSwappable(ex) ? groupOf(ex.name) : null;
   if (!group) return [];
-  const clip = new Map<string, string>();
-  for (const e of library) if (e.videoUrl) for (const n of [e.name, ...(e.aliases ?? [])]) { const k = libKey(n); if (k && !clip.has(k)) clip.set(k, e.videoUrl); }
+  const find = libraryFinder(library.filter((e) => e.videoUrl)), clip = (n: string) => find(n)?.videoUrl;
   const self = exerciseKey(ex.name);
   const kitLimit = ({ minimal: 0, home: 1, 'full-gym': 2 } as Record<string, number>)[opts.equipment ?? ''] ?? 2;
   const from = kitOf(ex.name), n = parseInt(String(ex.reps), 10);
-  const used = new Set([ex.videoUrl, clip.get(self)].filter(Boolean));
+  const used = new Set([ex.videoUrl, clip(ex.name)].filter(Boolean));
   const fits = GROUPS[group]
-    .map((l) => ({ l, url: clip.get(libKey(l.lib ?? l.name)) }))
+    .map((l) => ({ l, url: clip(l.lib ?? l.name) }))
     .filter(({ l, url }) => url && !used.has(url) && l.kit <= kitLimit
       && exerciseKey(l.name) !== self && !sameLift(ex.name, l) && !opts.exclude?.has(exerciseKey(l.name))
       // Twenty-five push-ups do not become twenty-five bench presses.
@@ -200,8 +197,7 @@ export interface WeekDay { label: string; items: WeekItem[] }
 /** Week 1 with its possible swaps, for the cards. Rest days are left out. */
 export function firstWeek(program: Program, library: LibraryEntry[], equipment?: string): WeekDay[] {
   const week = getScheduleForWeek(program, 1) ?? [{ label: 'Training', isRest: false, exercises: program.exercises ?? [] } as ProgramDay];
-  const clip = new Map<string, LibraryEntry>();
-  for (const e of library) if (e.videoUrl) for (const n of [e.name, ...(e.aliases ?? [])]) { const k = libKey(n); if (k && !clip.has(k)) clip.set(k, e); }
+  const clip = libraryFinder(library.filter((e) => e.videoUrl));
   // A swap carries through the whole program, so it must not land on a day that already has that lift.
   const all = [...(program.schedule ?? []), ...(program.phases ?? []).flatMap((p) => p.schedule ?? [])];
   const sameDays = (key: string) => {
@@ -214,11 +210,11 @@ export function firstWeek(program: Program, library: LibraryEntry[], equipment?:
     // The same lift twice in a week is one decision: the swap covers both.
     items: d.exercises!.map((ex) => {
       const key = exerciseKey(ex.name);
-      const lib = clip.get(libKey(ex.name));
+      const lib = clip(ex.name);
       const options = videoSwaps(ex, library, { equipment, exclude: sameDays(key) });
       return {
         key, name: ex.name, sets: ex.sets, reps: ex.reps, muscle: ex.muscleGroup || lib?.muscleGroups?.[0],
-        videoUrl: ex.videoUrl || lib?.videoUrl || plainClip(ex.name, (l) => clip.get(libKey(l.lib ?? l.name))?.videoUrl), locked: !isSwappable(ex), options,
+        videoUrl: ex.videoUrl || lib?.videoUrl || plainClip(ex.name, (l) => clip(l.lib ?? l.name)?.videoUrl), locked: !isSwappable(ex), options,
       };
     }),
   }));

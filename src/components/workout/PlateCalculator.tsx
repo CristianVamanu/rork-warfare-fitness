@@ -44,11 +44,13 @@ function calculatePlates(perSide: number, available: number[]): number[] {
 }
 
 interface Props {
+  /** Shown as a line of the workout menu. */
+  row?: boolean;
   targetWeight: number;
   unit: string;
 }
 
-export function PlateCalculatorButton({ targetWeight, unit }: Props) {
+export function PlateCalculatorButton({ targetWeight, unit, row }: Props) {
   const [open, setOpen] = useState(false);
   const [barWeight, setBarWeight] = useState(unit === 'lbs' ? 45 : 20);
   const [includeOddPlates, setIncludeOddPlates] = useState(false);
@@ -68,7 +70,8 @@ export function PlateCalculatorButton({ targetWeight, unit }: Props) {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="flex items-center gap-1 px-3 h-9 rounded-full text-xs font-semibold ws-chip transition-colors"
+        type="button"
+        className={row ? undefined : 'flex items-center gap-1 px-3 h-9 rounded-full text-xs font-semibold ws-chip transition-colors'}
       >
         <Calculator className="w-3.5 h-3.5" />
         Plates

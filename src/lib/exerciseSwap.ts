@@ -8,6 +8,7 @@
  * Pure, unit-tested.
  */
 import { exerciseKey } from './exerciseName';
+import { libraryFinder } from './demo3d/key';
 
 export interface SwapOption { name: string; videoUrl?: string; note: string }
 interface LibraryEntry { name: string; aliases?: string[]; muscleGroups?: string[]; equipment?: string[]; videoUrl?: string }
@@ -81,11 +82,8 @@ export function swapOptions(
   equipment?: string,
 ): SwapOption[] {
   const key = exerciseKey(current.name);
-  const byKey = new Map<string, LibraryEntry>();
-  for (const e of library) {
-    for (const n of [e.name, ...(e.aliases ?? [])]) if (n) byKey.set(exerciseKey(n), e);
-  }
-  const self = byKey.get(key);
+  const find = libraryFinder(library);
+  const self = find(current.name);
   // Labels that say nothing about the movement ("Full body", a day name)
   // used to match everything: a pull-up on a full-body day was offered
   // lunges. They are ignored for matching.
@@ -101,7 +99,7 @@ export function swapOptions(
     const k = exerciseKey(name);
     if (!k || seen.has(k)) return;
     seen.add(k);
-    const lib = byKey.get(k);
+    const lib = find(name);
     out.push({ name: lib?.name ?? name, videoUrl: lib?.videoUrl || undefined, note });
   };
 

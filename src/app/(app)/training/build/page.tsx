@@ -8,6 +8,8 @@ import toast from 'react-hot-toast';
 import Link from 'next/link';
 import { Header } from '@/components/layout/Header';
 import { ChevronLeft, ChevronRight, Dumbbell, X, CalendarDays, RefreshCw, Pencil, Plus, CheckCircle2, Loader2, Play, GripVertical } from 'lucide-react';
+import { ExerciseDemo, stillClass } from '@/components/workout/ExerciseDemo';
+import { libraryFinder } from '@/lib/demo3d/key';
 import { ExercisePicker } from '@/components/workout/ExercisePicker';
 import { AiProgramWizard, StepBar, MEDICAL_NOTE } from '@/components/workout/AiProgramWizard';
 import { describeAnswers } from '@/lib/aiProgram';
@@ -92,12 +94,8 @@ export default function BuildProgramPage() {
   // Each exercise's demo from the library, by name and alias: the still for
   // the row and the clip that plays when the row's picture is tapped.
   const demos = useMemo(() => {
-    const m = new Map<string, Demo>();
-    for (const v of library) {
-      if (!v.thumbnailUrl && !v.videoUrl) continue;
-      for (const n of [v.name, ...(v.aliases ?? [])]) { const k = exerciseKey(n); if (k && !m.has(k)) m.set(k, { name: v.name, thumb: v.thumbnailUrl || undefined, video: v.videoUrl || undefined }); }
-    }
-    return m;
+    const find = libraryFinder(library.filter((v) => v.thumbnailUrl || v.videoUrl));
+    return (name: string): Demo | undefined => { const v = find(name); return v && { name: v.name, thumb: v.thumbnailUrl || undefined, video: v.videoUrl || undefined }; };
   }, [library]);
   const [demo, setDemo] = useState<Demo | null>(null);
 
@@ -295,7 +293,7 @@ export default function BuildProgramPage() {
                       <p className="text-sm text-text-tertiary pt-2">Rest day. Tap Edit to make it a training day.</p>
                     ) : (
                       <Reorder.Group axis="y" values={done} onReorder={(next) => setDay(i, { exercises: next as CustomExercise[] })} className="pt-1">
-                        {done.map((e) => <ExerciseRow key={keyOf(e)} exercise={e} demo={demos.get(exerciseKey(e.name))} onDemo={setDemo} />)}
+                        {done.map((e) => <ExerciseRow key={keyOf(e)} exercise={e} demo={demos(e.name)} onDemo={setDemo} />)}
                       </Reorder.Group>
                     )}
                     <button type="button" onClick={() => addExercise(i)}
@@ -346,13 +344,13 @@ export default function BuildProgramPage() {
 
 /** Screen 5: the plan in one card, every training day's exercises, and Save. */
 function PlanReview({ name, answers, week, weeks, ongoing, demos, onDemo, busy, onSave, onCustomise, onChange }: {
-  name: string; answers: BuildAnswers; week: CustomDay[]; weeks: number; ongoing?: boolean; demos: Map<string, Demo>; onDemo: (d: Demo) => void;
+  name: string; answers: BuildAnswers; week: CustomDay[]; weeks: number; ongoing?: boolean; demos: DemoFinder; onDemo: (d: Demo) => void;
   busy: boolean; onSave: () => void; onCustomise: () => void; onChange: () => void;
 }) {
   const d = describeAnswers(answers);
   const days = week.map((day, i) => ({ day, i })).filter(({ day }) => !day.isRest);
   const allNames = [...new Set(days.flatMap(({ day }) => day.exercises.map((e) => e.name)))];
-  const hero = allNames.map((n) => demos.get(exerciseKey(n))).find((x) => x?.thumb || x?.video);
+  const hero = allNames.map((n) => demos(n)).find((x) => x?.thumb || x?.video);
   return (
     <div className="space-y-3">
       <StepBar step={5} />
@@ -363,7 +361,7 @@ function PlanReview({ name, answers, week, weeks, ongoing, demos, onDemo, busy, 
         <div className="mt-4 rounded-2xl p-3 flex gap-3" style={ROW}>
           <span className="w-[88px] h-[88px] rounded-xl overflow-hidden flex-shrink-0 relative flex items-center justify-center bg-surface-elevated border border-white/10">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            {hero?.thumb ? <img src={hero.thumb} alt="" className="absolute inset-0 w-full h-full object-cover" />
+            {hero?.thumb ? <img src={hero.thumb} alt="" className={`${stillClass(hero.thumb)} absolute inset-0 w-full h-full object-cover`} />
               : hero?.video ? <video src={`${hero.video}#t=0.1`} preload="metadata" muted playsInline className="absolute inset-0 w-full h-full object-cover" />
               : <Dumbbell className="w-8 h-8 text-accent" />}
           </span>
@@ -393,7 +391,7 @@ function PlanReview({ name, answers, week, weeks, ongoing, demos, onDemo, busy, 
           <ul className="mt-2">
             {day.exercises.map((e, k) => (
               <li key={k} className="flex items-center gap-3 py-1.5 border-b border-white/5 last:border-0">
-                <DemoThumb demo={demos.get(exerciseKey(e.name))} onDemo={onDemo} className="w-12 h-9" />
+                <DemoThumb demo={demos(e.name)} onDemo={onDemo} className="w-12 h-9" />
                 <span className="flex-1 min-w-0">
                   <span className="block text-sm font-semibold text-white truncate">{e.name}</span>
                   <span className="block text-[11px] text-text-tertiary">{restLabel(e.restSeconds)} rest</span>
@@ -435,6 +433,7 @@ function SavedCard({ name, id }: { name: string; id: string | null }) {
 
 /** A library exercise's demo: the still, the clip, or both. */
 interface Demo { name: string; thumb?: string; video?: string }
+type DemoFinder = (name: string) => Demo | undefined;
 
 /**
  * The exercise's picture. With a clip behind it, it is a button that plays
@@ -446,7 +445,7 @@ function DemoThumb({ demo, onDemo, className }: { demo?: Demo; onDemo: (d: Demo)
   if (!demo) return <span className={box}><Dumbbell className="w-4 h-4 text-text-tertiary" /></span>;
   const still = demo.thumb
     // eslint-disable-next-line @next/next/no-img-element
-    ? <img src={demo.thumb} alt="" loading="lazy" draggable={false} className="absolute inset-0 w-full h-full object-cover" />
+    ? <img src={demo.thumb} alt="" loading="lazy" draggable={false} className={`${stillClass(demo.thumb)} absolute inset-0 w-full h-full object-cover`} />
     // #t=0.1 makes iPhone Safari paint a frame instead of a black box.
     : <video src={`${demo.video}#t=0.1`} preload="metadata" muted playsInline tabIndex={-1} className="absolute inset-0 w-full h-full object-cover pointer-events-none" />;
   if (!demo.video) return <span className={box}>{still}</span>;
@@ -469,7 +468,7 @@ function DemoOverlay({ demo, onClose }: { demo: Demo; onClose: () => void }) {
     <div className="fixed inset-0 z-[80] bg-black/85 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={`${demo.name} demo`} onClick={onClose}>
       <div className="w-full max-w-sm" onClick={(e) => e.stopPropagation()}>
         <div className="rounded-[22px] overflow-hidden" style={GLOW}>
-          <video src={demo.video} poster={demo.thumb} autoPlay loop muted playsInline className="w-full aspect-square object-cover bg-black" />
+          <div className="relative w-full aspect-square"><ExerciseDemo name={demo.name} videoUrl={demo.video} poster={demo.thumb} className="absolute inset-0 w-full h-full object-cover" /></div>
           <div className="flex items-center gap-3 p-3.5">
             <p className="flex-1 min-w-0 text-[15px] font-black text-white truncate">{demo.name}</p>
             <button type="button" onClick={onClose} className="px-4 h-9 rounded-full text-sm font-bold text-black bg-gradient-accent flex-shrink-0">Close</button>
@@ -502,7 +501,7 @@ function ExerciseRow({ exercise: e, demo, onDemo }: { exercise: CustomExercise; 
 }
 
 /** The week exactly as it will be saved, read-only. */
-function ProgramPreview({ name, weeks, ongoing, week, demos, onDemo, onClose }: { name: string; weeks: number; ongoing?: boolean; week: CustomDay[]; demos: Map<string, Demo>; onDemo: (d: Demo) => void; onClose: () => void }) {
+function ProgramPreview({ name, weeks, ongoing, week, demos, onDemo, onClose }: { name: string; weeks: number; ongoing?: boolean; week: CustomDay[]; demos: DemoFinder; onDemo: (d: Demo) => void; onClose: () => void }) {
   const { value, problems } = cleanCustomProgram({ name, weeks, schedule: week, ongoing });
   const training = value.schedule.filter((d) => !d.isRest);
   const totalSets = training.reduce((a, d) => a + d.exercises.reduce((b, e) => b + e.sets, 0), 0);
@@ -540,7 +539,7 @@ function ProgramPreview({ name, weeks, ongoing, week, demos, onDemo, onClose }: 
                   {d.exercises.map((e, k) => {
                     return (
                       <li key={k} className="flex items-center gap-3 py-1.5 border-b border-white/5 last:border-0">
-                        <DemoThumb demo={demos.get(exerciseKey(e.name))} onDemo={onDemo} className="w-12 h-9" />
+                        <DemoThumb demo={demos(e.name)} onDemo={onDemo} className="w-12 h-9" />
                         <span className="flex-1 min-w-0">
                           <span className="block text-sm font-semibold text-white truncate">{e.name}</span>
                           <span className="block text-[11px] text-text-tertiary">{restLabel(e.restSeconds)} rest</span>

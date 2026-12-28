@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ExercisePlayer, type Sex } from '@/lib/demo3d/player';
-import type { Demo } from '@/lib/demo3d/find';
+import { DEMO_FILES, type Demo } from '@/lib/demo3d/find';
 
 interface Props {
   demo: Demo;
@@ -18,7 +18,7 @@ const accent = () => getComputedStyle(document.documentElement).getPropertyValue
 
 /** One exercise in 3D, with the ring on the floor. Loaded only when it is needed (three.js is big). */
 export default function Demo3D({ demo, sex, cue, wrong, onFail }: Props) {
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLElement>(null);
   const player = useRef<ExercisePlayer | null>(null);
   const fail = useRef(onFail); fail.current = onFail;
@@ -27,16 +27,19 @@ export default function Demo3D({ demo, sex, cue, wrong, onFail }: Props) {
 
   useEffect(() => {
     let p: ExercisePlayer;
+    // A fresh canvas each time: phones allow only a few 3D views, so this one is given back in full when it closes.
+    const canvas = document.createElement('canvas');
+    box.current!.append(canvas);
     try {
-      p = new ExercisePlayer(canvas.current!, {
-        data: '/demo3d', accent: accent(), background: null, inset: { top: 2, bottom: 15, side: 4 },
+      p = new ExercisePlayer(canvas, {
+        data: DEMO_FILES, accent: accent(), background: null, inset: { top: 2, bottom: 15, side: 4 },
         onRing: (r) => { if (r && ring.current) Object.assign(ring.current.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` }); },
       });
-    } catch { fail.current(); return; }
+    } catch { canvas.remove(); fail.current(); return; }
     player.current = p;
     const theme = new MutationObserver(() => p.setColors(accent(), null));
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
-    return () => { theme.disconnect(); p.dispose(); player.current = null; };
+    return () => { theme.disconnect(); p.dispose(); canvas.remove(); player.current = null; };
   }, []);
 
   useEffect(() => {
@@ -58,7 +61,7 @@ export default function Demo3D({ demo, sex, cue, wrong, onFail }: Props) {
   return (
     <>
       <i ref={ring} aria-hidden className="sl-ring" style={{ opacity: ready ? 1 : 0 }} />
-      <canvas ref={canvas} role="img" aria-label={`3D demo${wrong ? ' of the mistake' : ''}, drag to turn`} style={{ opacity: ready ? 1 : 0 }} />
+      <div ref={box} role="img" aria-label={`3D demo of ${demo.name}${wrong ? ', the mistake' : ''}, drag to turn`} className="d3-canvas" style={{ opacity: ready ? 1 : 0 }} />
       {!ready && <span className="sl-wait">Loading demo</span>}
     </>
   );

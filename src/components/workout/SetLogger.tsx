@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Check, Info, Minus, Pencil, Plus } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { haptic } from '@/lib/haptics';
 import { clamp, tidy } from './ruler';
 import { WeightRuler } from './WeightRuler';
@@ -31,12 +32,11 @@ export interface SetLoggerProps {
   unit: string;
   step: number;
   last?: { weight: number; reps: number };
-  /** Today's target from the last session. Offered, never filled in by itself. */
+  /** Today's target from the last session. The set opens on it; tapping "Last" says why. */
   suggestion?: { weight: number; reps: number; reason?: string };
   onWeight: (v: number) => void;
   onReps: (v: number) => void;
   onRir: (v: number) => void;
-  onUseSuggestion: () => void;
   onComplete: () => void;
 }
 
@@ -111,17 +111,15 @@ export function SetLogger(p: SetLoggerProps) {
         {p.tip ? <TipLine tip={p.tip} /> : (
           <>
             <b><i aria-hidden />SET {p.setNum} OF {p.setCount}{p.warmup && ' · WARM-UP'}</b>
-            {p.last && <span>Last: {p.last.weight.toFixed(1)} {unit} × {p.last.reps}</span>}
+            {p.last && (
+              <button type="button" className="sl-last" aria-label={`Last time ${p.last.weight} ${unit} for ${p.last.reps}. Today's target ${p.suggestion?.weight} ${unit} for ${p.suggestion?.reps}, why?`}
+                onClick={() => toast(`Today ${p.suggestion?.weight} ${unit} × ${p.suggestion?.reps}. ${p.suggestion?.reason ?? ''}`.trim(), { id: 'why-weight', duration: 6000 })}>
+                Last: {p.last.weight.toFixed(1)} {unit} × {p.last.reps} <Info aria-hidden />
+              </button>
+            )}
           </>
         )}
       </header>
-
-      {p.suggestion && weight === 0 && (
-        <div className="sl-today">
-          <p><b>Today {p.suggestion.weight} {unit} × {p.suggestion.reps}</b>{p.suggestion.reason && <span>{p.suggestion.reason}</span>}</p>
-          <button type="button" className="sl-pill on" onClick={() => { haptic('medium'); p.onUseSuggestion(); }}>Use</button>
-        </div>
-      )}
 
       <div>
         <p className="sl-label">Weight</p>

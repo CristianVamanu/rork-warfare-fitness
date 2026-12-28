@@ -20,16 +20,17 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { verifyAuthed } from '@/lib/verifyAdmin';
 import { staleCache } from '@/lib/staleCache';
+import { with3D, type LibraryItem } from '@/lib/demo3d/find';
 
 const load = staleCache(async () => {
   const app = getAdminApp();
   if (!app) throw new Error('Firebase Admin not configured');
   const snap = await getAdminDb(app).collection('exerciseLibrary').orderBy('name', 'asc').get();
-  return snap.docs.map((d) => {
+  return with3D(snap.docs.map((d) => {
     const data = d.data() as Record<string, unknown>;
     for (const [k, v] of Object.entries(data)) if (v instanceof Timestamp) data[k] = { seconds: v.seconds, nanoseconds: v.nanoseconds };
-    return { id: d.id, ...data };
-  });
+    return { id: d.id, ...data } as LibraryItem;
+  }));
 }, { ttlMs: 5 * 60_000, errorTtlMs: 15_000 });
 
 export async function GET(req: NextRequest) {

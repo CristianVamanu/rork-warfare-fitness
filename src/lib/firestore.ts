@@ -3539,7 +3539,8 @@ export async function getExerciseVideos(opts: { fresh?: boolean } = {}): Promise
       return body.videos as ExerciseVideo[];
     } catch (err) {
       console.warn('[exercises] Cached library unavailable, reading the database:', err);
-      return readExerciseVideos();
+      const [{ with3D }, list] = await Promise.all([import('./demo3d/find'), readExerciseVideos()]);
+      return with3D(list);
     }
   })();
   exerciseVideosInFlight = mine;

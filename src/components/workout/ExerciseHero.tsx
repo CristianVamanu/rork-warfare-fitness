@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { findDemo } from '@/lib/demo3d/find';
+import { findDemo, isDemoUrl } from '@/lib/demo3d/find';
 import type { Sex } from '@/lib/demo3d/player';
 import { LoopClip } from './LoopClip';
 import type { FormTip } from './SetLogger';
@@ -23,7 +23,7 @@ interface Props {
 
 /** The exercise itself: 3D when there is a hand-checked match, else its video. Mount with key={name}. */
 export function ExerciseHero({ name, sex, onSex, onTip, videoUrl, poster, tip }: Props) {
-  const demo = useMemo(() => findDemo(name), [name]);
+  const demo = useMemo(() => findDemo(name, videoUrl), [name, videoUrl]);
   const [broken, setBroken] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   // Stays as it was left while the member goes from cue to cue.
@@ -41,7 +41,7 @@ export function ExerciseHero({ name, sex, onSex, onTip, videoUrl, poster, tip }:
     <section className="sl-hero" aria-label={`${name} demo`}>
       <div className="sl-stage">
         {solid ? <Demo3D demo={demo} sex={sex} cue={open} wrong={wrong} onFail={() => setBroken(true)} />
-          : videoUrl ? <LoopClip key={videoUrl} src={videoUrl} poster={poster} className="sl-clip" />
+          : videoUrl && !isDemoUrl(videoUrl) ? <LoopClip key={videoUrl} src={videoUrl} poster={poster} className="sl-clip" />
           : <span className="sl-wait">No demo for this one yet</span>}
         {solid && (
           <div className="sl-sex" role="radiogroup" aria-label="Body in the demo">

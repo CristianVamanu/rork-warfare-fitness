@@ -25,6 +25,7 @@ import { verifyAuthedNotTfaPending } from '@/lib/verifyAdmin';
 import { hasActiveSubscription } from '@/lib/membership';
 import { checkAndIncrementUsage, refundUsage, getRemainingUsage, resolveLocalDate, ORG_BUDGET_MSG } from '@/lib/usageLimit';
 import { cleanAnswers, candidateExercises, buildPrompt, sanitizeAiProgram, monthKey, MIN_CANDIDATES, MONTHLY_BUILDS, type LibraryExercise } from '@/lib/aiProgram';
+import { with3D } from '@/lib/demo3d/find';
 
 const FEATURE = 'ai-program';
 // Members: MONTHLY_BUILDS a calendar month. A program is meant to be followed
@@ -85,10 +86,11 @@ async function build(req: NextRequest): Promise<NextResponse> {
   // everything that loads an area they flagged.
   const db = getAdminDb(app);
   const snap = await db.collection('exerciseLibrary').limit(2000).get();
-  const library: LibraryExercise[] = snap.docs.map((d) => {
+  // Tests and cooldowns are in the library to look up, not to be programmed.
+  const library: LibraryExercise[] = with3D(snap.docs.map((d) => {
     const v = d.data();
     return { name: String(v.name ?? ''), aliases: Array.isArray(v.aliases) ? v.aliases.map(String) : [], muscleGroups: Array.isArray(v.muscleGroups) ? v.muscleGroups.map(String) : [], equipment: Array.isArray(v.equipment) ? v.equipment.map(String) : [] };
-  });
+  })).filter((v) => !/\btest\b|range of motion|cooldown|warmup/i.test(v.name));
   const menu = candidateExercises(library, answers);
   if (menu.length < MIN_CANDIDATES) {
     return NextResponse.json({

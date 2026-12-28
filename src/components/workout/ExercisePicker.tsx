@@ -3,6 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { X, Search, Plus, Check, Play, Dumbbell } from 'lucide-react';
 import type { ExerciseVideo } from '@/types';
+import { ExerciseDemo, stillClass } from './ExerciseDemo';
+
+/** Rows drawn at a time; more come as the list is scrolled. */
+const PAGE = 40;
 
 /**
  * The exercise library as a picker: search, filter by muscle, watch the
@@ -26,6 +30,7 @@ export function ExercisePicker({ open, library, loading, added, onAdd, onClose, 
 }) {
   const [q, setQ] = useState('');
   const [muscle, setMuscle] = useState('all');
+  const [limit, setLimit] = useState(PAGE);
   const [playing, setPlaying] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -51,6 +56,8 @@ export function ExercisePicker({ open, library, loading, added, onAdd, onClose, 
     if (!term) return true;
     return [v.name, ...(v.aliases ?? []), ...(v.muscleGroups ?? []), ...(v.equipment ?? [])].some((s) => String(s).toLowerCase().includes(term));
   }), [library, muscle, term]);
+
+  useEffect(() => { setLimit(PAGE); }, [term, muscle]);
 
   const addedSet = useMemo(() => new Set(added.map((n) => n.trim().toLowerCase())), [added]);
   const typed = q.trim();
@@ -83,7 +90,7 @@ export function ExercisePicker({ open, library, loading, added, onAdd, onClose, 
         )}
       </div>
 
-      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom)+20px)]">
+      <div onScroll={(e) => { const el = e.currentTarget; if (el.scrollHeight - el.scrollTop - el.clientHeight < 900 && limit < shown.length) setLimit((n) => n + PAGE); }} className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom)+20px)]">
         <div className="max-w-2xl mx-auto space-y-2">
           {canAddTyped && (
             <button type="button" onClick={() => { onAdd(typed); setQ(''); }}
@@ -96,7 +103,7 @@ export function ExercisePicker({ open, library, loading, added, onAdd, onClose, 
           {!loading && shown.length === 0 && !canAddTyped && (
             <p className="text-sm text-text-secondary text-center py-10">{library.length === 0 ? 'The exercise library could not be loaded. Check your connection, or type a name above to add your own.' : 'No exercise matches. Try another word.'}</p>
           )}
-          {shown.map((v) => {
+          {shown.slice(0, limit).map((v) => {
             const isAdded = addedSet.has(v.name.trim().toLowerCase());
             const isPlaying = playing === v.id;
             return (
@@ -105,7 +112,7 @@ export function ExercisePicker({ open, library, loading, added, onAdd, onClose, 
                   <button type="button" onClick={() => setPlaying(isPlaying ? null : v.id)} disabled={!v.videoUrl} aria-label={`${isPlaying ? 'Close' : 'Play'} ${v.name} demo`} aria-expanded={isPlaying}
                     className="relative w-[72px] h-[56px] rounded-xl overflow-hidden flex-shrink-0 flex items-center justify-center bg-surface-elevated border border-white/10">
                     {/* eslint-disable @next/next/no-img-element */}
-                    {v.thumbnailUrl ? <img src={v.thumbnailUrl} alt="" loading="lazy" className="absolute inset-0 w-full h-full object-cover" />
+                    {v.thumbnailUrl ? <img src={v.thumbnailUrl} alt="" loading="lazy" className={`${stillClass(v.thumbnailUrl)} absolute inset-0 w-full h-full object-cover`} />
                       // No still on the library entry: show the clip's own first frame rather than a placeholder.
                       : v.videoUrl ? <video src={`${v.videoUrl}#t=0.1`} preload="metadata" muted playsInline tabIndex={-1} className="absolute inset-0 w-full h-full object-cover pointer-events-none" />
                       : <Dumbbell className="w-5 h-5 text-text-tertiary" />}
@@ -113,7 +120,7 @@ export function ExercisePicker({ open, library, loading, added, onAdd, onClose, 
                   </button>
                   <div className="flex-1 min-w-0">
                     <p className="text-[15px] font-bold text-white leading-tight truncate">{v.name}</p>
-                    <p className="text-xs text-text-secondary capitalize truncate mt-0.5">{[...(v.muscleGroups ?? []), ...(v.equipment ?? [])].filter(Boolean).slice(0, 3).join(' · ') || 'Exercise'}</p>
+                    <p className="text-xs text-text-secondary capitalize truncate mt-0.5">{[...(v.muscleGroups ?? []), ...(v.equipment ?? [])].filter(Boolean).slice(0, 3).join(', ') || 'Exercise'}</p>
                   </div>
                   <button type="button" onClick={() => { if (!isAdded) onAdd(v.name); }} aria-label={isAdded ? `${v.name} added` : `Add ${v.name}`} disabled={isAdded}
                     className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${isAdded ? 'bg-success/20 text-success' : 'bg-gradient-accent text-black shadow-glow-sm active:scale-95 transition-transform'}`}>
@@ -121,7 +128,7 @@ export function ExercisePicker({ open, library, loading, added, onAdd, onClose, 
                   </button>
                 </div>
                 {isPlaying && v.videoUrl && (
-                  <video src={v.videoUrl} poster={v.thumbnailUrl} autoPlay muted loop playsInline controls={false} className="w-full aspect-video object-cover bg-black" />
+                  <div className="relative w-full h-[260px]"><ExerciseDemo name={v.name} videoUrl={v.videoUrl} poster={v.thumbnailUrl} className="absolute inset-0 w-full h-full object-contain" /></div>
                 )}
               </div>
             );

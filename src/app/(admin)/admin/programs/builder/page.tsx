@@ -7,6 +7,8 @@ import {
   Sparkles, Plus, Trash2, ChevronUp, ChevronDown, Save,
   Users, CheckCircle, Loader2, Moon, Dumbbell, AlertCircle, Video, Search, X, Play, Upload, FileText,
 } from 'lucide-react';
+import { ExerciseDemo } from '@/components/workout/ExerciseDemo';
+import { with3D } from '@/lib/demo3d/find';
 import toast from 'react-hot-toast';
 import {
   getProgram, createProgram, updateProgram, upsertProgram, getAllUsers, enrollInProgram, getPrograms,
@@ -901,8 +903,7 @@ function BuilderInner() {
     if (videoLibrary.length === 0) {
       setVideoLibraryLoading(true);
       try {
-        const lib = await getExerciseVideos({ fresh: true });
-        setVideoLibrary(lib);
+        setVideoLibrary(with3D(await getExerciseVideos({ fresh: true })));
       } catch {
         toast.error('Failed to load video library');
       } finally {
@@ -1777,16 +1778,7 @@ function BuilderInner() {
                                       title="Preview"
                                     >
                                       {isPreviewing ? (
-                                        <video
-                                          key={ex.videoUrl}
-                                          src={ex.videoUrl}
-                                          muted
-                                          loop
-                                          autoPlay
-                                          playsInline
-                                          crossOrigin="anonymous"
-                                          className="w-full h-full object-cover"
-                                        />
+                                        <ExerciseDemo key={ex.videoUrl} name={ex.name} videoUrl={ex.videoUrl} quiet className="w-full h-full object-cover" />
                                       ) : (
                                         <>
                                           {libEntry?.thumbnailUrl && (
@@ -1986,16 +1978,7 @@ function BuilderInner() {
                     title="Preview"
                   >
                     {previewingId === v.id ? (
-                      <video
-                        key={v.videoUrl}
-                        src={v.videoUrl}
-                        muted
-                        loop
-                        autoPlay
-                        playsInline
-                        crossOrigin="anonymous"
-                        className="w-full h-full object-cover"
-                      />
+                      <ExerciseDemo key={v.videoUrl} name={v.name} videoUrl={v.videoUrl} quiet className="w-full h-full object-cover" />
                     ) : (
                       <>
                         {v.thumbnailUrl && (

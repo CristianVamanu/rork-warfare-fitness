@@ -7,6 +7,7 @@ import { programPool } from '@/lib/programMatch';
 import { firstWeek } from '@/lib/programSwaps';
 import { rateLimit, clientIp } from '@/lib/rateLimit';
 import { staleCache } from '@/lib/staleCache';
+import { with3D } from '@/lib/demo3d/find';
 
 /**
  * Week 1 of a program with the swaps on offer, for the "Make it yours" cards
@@ -24,7 +25,7 @@ const library = staleCache(async () => {
   const app = getAdminApp();
   if (!app) return [];
   const snap = await getAdminDb(app).collection('exerciseLibrary').get();
-  return snap.docs.map((d) => d.data() as { name: string; aliases?: string[]; muscleGroups?: string[]; videoUrl?: string });
+  return with3D(snap.docs.map((d) => d.data() as { name: string; aliases?: string[]; muscleGroups?: string[]; videoUrl?: string }));
 }, { ttlMs: 5 * 60_000, errorTtlMs: 15_000 });
 
 export async function GET(req: NextRequest) {

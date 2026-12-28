@@ -9,7 +9,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform, type PanInfo } from 'framer-motion';
 import { ArrowLeftRight, Check, ChevronLeft, ChevronRight, Dumbbell, Loader2, Lock, Undo2, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
-import { LoopClip } from '@/components/workout/LoopClip';
+import { ExerciseDemo, preloadDemo, stillFor } from '@/components/workout/ExerciseDemo';
+import { findDemo, isDemoUrl } from '@/lib/demo3d/find';
 import { areaLabel, flaggedAreas } from '@/lib/sessionFit';
 import type { AreaId } from '@/lib/aiProgram';
 import type { SwapMap, VideoSwap, WeekDay, WeekItem } from '@/lib/programSwaps';
@@ -110,6 +111,9 @@ export function MakeItYours({ programName, weeks, ongoing, daysPerWeek, days, av
   });
 
   const card = cards[at];
+  const ahead = card && [free(card)[0], cards[at + 1]?.item];
+  useEffect(() => { if (view === 'cards') ahead?.forEach((x) => { if (x) preloadDemo(x.name, x.videoUrl); }); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, at]);
   return (
     <div data-onb-focus data-testid="make-it-yours" className="onb-shell fixed inset-x-0 top-0 isolate h-[100dvh] flex flex-col overflow-hidden"
       style={vv ? { height: vv.h, transform: vv.top ? `translateY(${vv.top}px)` : undefined } : undefined}>
@@ -133,7 +137,7 @@ export function MakeItYours({ programName, weeks, ongoing, daysPerWeek, days, av
               <div className="grid grid-cols-3 divide-x divide-white/[0.06]">
                 {[...cards].sort((a, b) => Number(!!b.item.videoUrl) - Number(!!a.item.videoUrl)).slice(0, 3).map((c) => (
                   <div key={c.item.key} className="text-center px-1.5 pt-2.5 pb-2.5 min-w-0">
-                    <Clip src={c.item.videoUrl} className="h-24" />
+                    <Clip name={c.item.name} src={c.item.videoUrl} still className="h-24" />
                     <p className="text-[12.5px] font-semibold text-white leading-tight mt-1.5 line-clamp-2">{c.item.name}</p>
                   </div>
                 ))}
@@ -163,7 +167,7 @@ export function MakeItYours({ programName, weeks, ongoing, daysPerWeek, days, av
               <SwipeCard key={`${card.item.key}:${now(card).name}`} what={now(card)} from={card.item.name} card={card} onKeep={keep} onSwap={swap} />
             </AnimatePresence>
             {/* The next clip is fetched ahead, so its card is never blank. */}
-            {[free(card)[0]?.videoUrl, cards[at + 1]?.item.videoUrl].filter((u): u is string => !!u).map((u) => <video key={u} src={u} preload="auto" muted playsInline aria-hidden tabIndex={-1} className="absolute w-px h-px opacity-0 pointer-events-none" />)}
+            {[free(card)[0]?.videoUrl, cards[at + 1]?.item.videoUrl].filter((u): u is string => !!u && !isDemoUrl(u)).map((u) => <video key={u} src={u} preload="auto" muted playsInline aria-hidden tabIndex={-1} className="absolute w-px h-px opacity-0 pointer-events-none" />)}
           </div>
           <div className="flex items-center justify-between min-h-[48px] pt-3">
             <span className="text-[13px] text-text-secondary">Not sure? Keep it.</span>
@@ -233,17 +237,20 @@ function Foot({ children }: { children: React.ReactNode }) {
 }
 
 /** A demo clip on white, whole figure in view. The library's clips have white grounds. */
-function Clip({ src, words, className = '' }: { src?: string; words?: boolean; className?: string }) {
+function Clip({ name, src, words, still, className = '' }: { name: string; src?: string; words?: boolean; still?: boolean; className?: string }) {
+  const solid = !!findDemo(name, src);
   const [failed, setFailed] = useState(false);
-  const show = !!src && !failed;
+  const show = solid || (!!src && !failed);
   return (
-    <div className={`relative w-full bg-white rounded-xl overflow-hidden ${className}`}>
+    <div className={`relative w-full rounded-xl overflow-hidden ${solid ? 'd3-ground' : 'bg-white'} ${className}`}>
       {/* Behind the clip too, so a slow or missing one is never an empty card. */}
       <span className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 text-accent">
         {show ? <Loader2 className="w-5 h-5 animate-spin opacity-60" /> : <Dumbbell className="w-8 h-8" />}
         {words && !show && <span className="text-[13px] text-text-secondary">No demo clip for this one yet</span>}
       </span>
-      {show && <LoopClip src={src} onFail={() => setFailed(true)} className="absolute inset-0 w-full h-full object-contain pointer-events-none" />}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      {show && (solid && still ? <img src={stillFor(name, src)} alt="" className="d3-still absolute inset-0 w-full h-full object-contain" />
+        : <ExerciseDemo name={name} videoUrl={src} quiet onFail={() => setFailed(true)} className="absolute inset-0 w-full h-full object-contain pointer-events-none" />)}
     </div>
   );
 }
@@ -269,7 +276,7 @@ function SwipeCard({ what, from, card, onKeep, onSwap }: {
       className={`onb-card absolute inset-0 !rounded-[26px] overflow-hidden flex flex-col select-none ${gone ? 'z-20 pointer-events-none' : 'z-10 cursor-grab active:cursor-grabbing'}`}>
       <motion.span aria-hidden style={{ opacity: keepO }} className="absolute z-10 left-4 top-5 -rotate-6 rounded-xl px-4 py-1 text-[28px] font-extrabold bg-[#1D8A4A] !text-white onb-stamp">Keep</motion.span>
       <motion.span aria-hidden style={{ opacity: swapO }} className="absolute z-10 right-4 top-5 rotate-6 rounded-xl px-4 py-1 text-[28px] font-extrabold bg-[#D63A26] !text-white onb-stamp">Swap</motion.span>
-      <div className="flex-1 min-h-0 p-3 pb-0"><Clip key={what.videoUrl} src={what.videoUrl} words className="h-full" /></div>
+      <div className="flex-1 min-h-0 p-3 pb-0"><Clip key={what.videoUrl} name={what.name} src={what.videoUrl} words className="h-full" /></div>
       <div className="px-5 pt-2.5 pb-4">
         {what.swapped && <p className="text-[13px] font-semibold text-accent">Instead of {from}</p>}
         <h2 className="text-[23px] leading-tight font-extrabold text-white" style={{ textWrap: 'balance' }}>{what.name}</h2>

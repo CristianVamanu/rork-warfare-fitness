@@ -11,6 +11,8 @@ const withPWA = require('next-pwa')({
   dest: process.env.NEXT_PWA_DEST || 'public',
   disable: process.env.NODE_ENV === 'development',
   register: true,
+  // The 3D demos are hundreds of files; a phone keeps only the ones it has shown.
+  publicExcludes: ['!noprecache/**/*', '!demo3d/**/*'],
   skipWaiting: true,
   customWorkerDir: 'worker',
   // app-build-manifest.json is an internal Next.js build artifact that's
@@ -42,6 +44,13 @@ const withPWA = require('next-pwa')({
   // static assets (JS/CSS/images/fonts) keep their normal caching, this
   // only affects the HTML document request itself.
   runtimeCaching: [
+    // 3D demos: kept once shown, so a workout still has them with no signal.
+    // Their addresses change with each edition (DEMO_EDITION), so a kept copy is never out of date.
+    {
+      urlPattern: ({ url }) => url.origin === self.location.origin && url.pathname.startsWith('/demo3d/'),
+      handler: 'CacheFirst',
+      options: { cacheName: 'demo3d', expiration: { maxEntries: 260, maxAgeSeconds: 60 * 24 * 60 * 60, purgeOnQuotaError: true }, cacheableResponse: { statuses: [200] } },
+    },
     // Offline workouts: the member app's training screens and Home are kept
     // as a fallback copy, so a gym with no signal can still open today's
     // session (its data comes from Firestore's on-device cache, and the
@@ -494,6 +503,10 @@ const nextConfig = {
       {
         source: '/api/:path*',
         headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
+      {
+        source: '/demo3d/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
       },
       {
         source: '/sw.js',

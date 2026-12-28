@@ -280,6 +280,7 @@ export class ExercisePlayer {
     this.clear()
     for (const skin of this.skins.values()) void skin.then((t) => t.dispose())
     this.renderer.dispose()
+    this.renderer.forceContextLoss()
   }
 
   private clear() {

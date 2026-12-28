@@ -14,6 +14,8 @@ import { useAuth } from '@/contexts/AuthContext';
 import Link from 'next/link';
 import { RankBadge, RankProgress, Leaderboard } from '@/components/strength/StrengthBits';
 import { StrengthShare } from '@/components/strength/StrengthShare';
+import { ExerciseDemo } from '@/components/workout/ExerciseDemo';
+import { findDemo } from '@/lib/demo3d/find';
 import { LogLift } from '@/components/strength/LogLift';
 
 export default function LiftStrengthPage() {
@@ -23,6 +25,7 @@ export default function LiftStrengthPage() {
   const [me, setMe] = useState<StrengthMe | null>(null);
   const [error, setError] = useState('');
   const [video, setVideo] = useState('');
+  const [demoOpen, setDemoOpen] = useState(false);
   const [w, setW] = useState(''); const [reps, setReps] = useState('5');
 
   useEffect(() => { getStrengthMe().then(setMe).catch((e) => setError((e as Error).message)); }, []);
@@ -118,10 +121,10 @@ export default function LiftStrengthPage() {
           {sex && (bw || model.metric === 'reps') ? null : <p className="text-sm text-text-secondary mt-3">Add your sex and bodyweight to your <Link href="/profile" className="font-bold text-accent">profile</Link> to get rated.</p>}
         </Card>
 
-        {video && (
-          <details className="sr-demo">
+        {(video || findDemo(model.name)) && (
+          <details className="sr-demo" onToggle={(e) => setDemoOpen(e.currentTarget.open)}>
             <summary>Watch the {model.name.toLowerCase()} demo</summary>
-            <video src={video} muted loop playsInline autoPlay controls={false} aria-label={`${model.name} demonstration`} />
+            {demoOpen && <div className="relative h-[300px]"><ExerciseDemo name={model.name} videoUrl={video} sex={me.profile.sex} className="absolute inset-0 w-full h-full" /></div>}
           </details>
         )}
 

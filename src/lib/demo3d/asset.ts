@@ -90,10 +90,12 @@ export function readClip(bytes: ArrayBuffer): Asset<ClipHeader> {
   return new Asset(header, bytes, start)
 }
 
+import { DEMO_EDITION } from './find'
+
 export type ReadFile = (path: string, signal?: AbortSignal) => Promise<ArrayBuffer>
 
 const fetchFile = (base: string): ReadFile => async (path, signal) => {
-  const response = await fetch(`${base}/${path}`, { signal })
+  const response = await fetch(`${base}/${path}?v=${DEMO_EDITION}`, { signal })
   if (!response.ok) throw new Error(`${response.status} for ${path}`)
   return response.arrayBuffer()
 }
@@ -131,7 +133,7 @@ export class Library {
   }
 
   skin(sex: Sex) {
-    return `${this.base}/skins/${sex}.jpg`
+    return `${this.base}/skins/${sex}.jpg?v=${DEMO_EDITION}`
   }
 
   private pair(folder: string, name: string) {
