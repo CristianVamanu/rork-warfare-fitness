@@ -141,3 +141,16 @@ export function readyToTrain(states: MuscleState[], count = 3): MuscleState[] {
     .sort((a, b) => (b.lastTrainedHours ?? 1e9) - (a.lastTrainedHours ?? 1e9) || a.weeklySets - b.weeklySets)
     .slice(0, count);
 }
+
+/** The exercises that trained a muscle in the last seven days and how many sets of each, most first. Only ones where it does a real share of the work. */
+export function recentExercisesFor(workouts: LoggedWorkout[], muscle: Muscle, now = Date.now()): { name: string; sets: number }[] {
+  const sets = new Map<string, number>();
+  for (const w of workouts) {
+    const at = toMs(w.completedAt); if (!Number.isFinite(at) || at > now || now - at > 7 * 24 * HOUR) continue;
+    for (const ex of Array.isArray(w.exercises) ? w.exercises : []) {
+      const n = doneSets(ex?.sets); if (!n || !ex?.name || (musclesWorked(ex.name)[muscle] ?? 0) < .4) continue;
+      sets.set(ex.name, (sets.get(ex.name) ?? 0) + n);
+    }
+  }
+  return [...sets].map(([name, n]) => ({ name, sets: n })).sort((a, b) => b.sets - a.sets);
+}

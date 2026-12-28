@@ -1,5 +1,6 @@
 import numpy as np, cv2, sys
-b=open('public/progress/body-male.bin','rb').read()
+import subprocess
+b=subprocess.run(['git','show','80dd34d:public/progress/body-male.bin'],capture_output=True,check=True).stdout  # the old scan, no longer shipped
 nv,nt=[int(x) for x in np.frombuffer(b,'<u4',2)]
 P=np.frombuffer(b,'<i2',nv*4,8).reshape(-1,4)[:,:3].astype(np.float32)/32767
 N=np.frombuffer(b,'i1',nv*4,8+nv*8).reshape(-1,4)[:,:3].astype(np.float32)/127

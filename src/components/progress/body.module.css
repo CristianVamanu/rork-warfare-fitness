@@ -1,0 +1,41 @@
+/* The stage the figure stands on (Progress → Analytics), and the panel for a selected muscle. */
+.stage { position: absolute; inset: 0; container-type: size; overflow: hidden; }
+/* On the dark themes the stage is black, so the figure is the brightest thing on it. */
+:global(html:not(.light)) .stage { background:
+  radial-gradient(60% 24% at 50% 93%, rgb(var(--accent-rgb) / .30), transparent),
+  radial-gradient(70% 55% at 50% 40%, rgb(var(--accent-rgb) / .07), transparent),
+  linear-gradient(180deg, rgb(0 0 0 / .62), rgb(0 0 0 / .80)); }
+.figure { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+.figure:active { cursor: grabbing; }
+/* One picture of the person, standing on the ring. The one in view fades and swings in as the last one leaves. */
+.person { position: absolute; left: 50%; bottom: calc(100cqh - var(--feet)); height: min(91cqh, 190cqw); opacity: 0; transform: translateX(-50%) scaleX(calc(var(--flip) * .72)); transition: opacity .2s ease-in, transform .3s cubic-bezier(.2, .7, .3, 1); pointer-events: none; }
+.person[data-shown='1'] { opacity: 1; transform: translateX(-50%) scaleX(var(--flip)); transition-timing-function: ease-out, cubic-bezier(.2, .7, .3, 1); }
+.person img, .person canvas { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; -webkit-user-drag: none; }
+.person canvas { opacity: 0; transition: opacity .3s; filter: drop-shadow(0 0 5px rgb(245 166 35 / .55)); }
+.person canvas[data-on='1'] { opacity: 1; }
+:global(html:not(.light)) .person img { filter: drop-shadow(0 0 7px rgb(var(--accent-rgb) / .22)); }
+@media (prefers-reduced-motion: reduce) { .person, .person[data-shown='1'] { transition: none; } }
+
+.floor, .beam, .figure { --feet: 96.5cqh; }
+.floor, .beam { position: absolute; left: 50%; pointer-events: none; --ring: min(86cqw, 46cqh); }
+.floor { top: calc(var(--feet) - 1.6cqh); width: var(--ring); aspect-ratio: 1 / .23; transform: translate(-50%, -50%); }
+.floor i { position: absolute; border-radius: 50%; }
+.floor i:nth-child(1) { inset: 0; border: 1px solid rgb(var(--accent-rgb) / .28); background: radial-gradient(closest-side, rgb(var(--accent-rgb) / .20), rgb(var(--accent-rgb) / .05) 70%, transparent); }
+.floor i:nth-child(2) { inset: 13%; border: 1.5px solid rgb(var(--accent-rgb) / .95); box-shadow: 0 0 14px rgb(var(--accent-rgb) / .75), inset 0 0 12px rgb(var(--accent-rgb) / .35); }
+.floor i:nth-child(3) { inset: 22%; border: 1px dashed rgb(var(--accent-rgb) / .35); }
+.floor i:nth-child(4) { inset: 26% 24%; background: radial-gradient(closest-side, rgb(0 0 0 / .7), rgb(0 0 0 / .3) 60%, transparent); }
+.beam { bottom: calc(100cqh - var(--feet)); width: calc(var(--ring) * .74); height: 30cqh; transform: translateX(-50%);
+  background: linear-gradient(0deg, rgb(var(--accent-rgb) / .34), rgb(var(--accent-rgb) / .08) 45%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, rgb(0 0 0 / .3) 26%, rgb(0 0 0 / .3) 74%, #000 91%, transparent); mask-image: linear-gradient(90deg, transparent, #000 9%, rgb(0 0 0 / .3) 26%, rgb(0 0 0 / .3) 74%, #000 91%, transparent); }
+
+.views { position: absolute; left: 6px; bottom: 8px; display: flex; flex-direction: column; border-radius: 10px; background: var(--hc-tile-bg); border: 1px solid var(--hc-tile-border); }
+.views button { position: relative; width: 29px; height: 42px; border-radius: 9px; border: 1px solid transparent; transition: border-color .25s, background-color .25s; }
+/* Easier to hit than it looks. */
+.views button::after { content: ''; position: absolute; inset: 0 -9px 0 -6px; }
+.views button + button { margin-top: 1px; }
+.views span { position: absolute; inset: 4px; background: var(--shot) center / contain no-repeat; -webkit-mask: var(--shot) center / contain no-repeat; mask: var(--shot) center / contain no-repeat; filter: grayscale(1) brightness(1.15); opacity: .75; }
+.views button[aria-pressed='true'] { border-color: rgb(var(--accent-rgb) / .9); background: rgb(var(--accent-rgb) / .14); }
+.views button[aria-pressed='true'] span { background-color: var(--accent); background-blend-mode: hard-light; filter: none; opacity: 1; }
+.spin { position: absolute; left: 7px; top: 7px; width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; color: var(--text-secondary, #a3a3a3); background: var(--hc-tile-bg); border: 1px solid var(--hc-tile-border); transition: color .2s, border-color .2s; }
+.spin[aria-pressed='true'] { color: var(--accent); border-color: rgb(var(--accent-rgb) / .8); }
+.views button:focus-visible, .spin:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

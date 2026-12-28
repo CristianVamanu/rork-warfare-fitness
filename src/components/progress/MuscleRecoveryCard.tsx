@@ -1,8 +1,7 @@
 'use client';
 
 /**
- * Muscle recovery and weekly volume, shown under the body scan (which is
- * coloured with the same states): the sets each muscle has had in the last seven days. All of it comes from the
+ * Muscle recovery and weekly volume, shown under the body scan: the sets each muscle has had in the last seven days. All of it comes from the
  * member's own logged workouts (lib/muscleRecovery); the recovery figure is an
  * estimate and the card says so.
  */
@@ -14,10 +13,10 @@ import type { Muscle, MuscleState } from '@/lib/muscleRecovery';
 
 const FATIGUED = '#ff4d2e', RECOVERING = '#f5a623', FRESH = '#34c98a';
 export const recoveryTone = (r: number) => (r < 40 ? FATIGUED : r < 85 ? RECOVERING : FRESH);
-const word = (r: number) => (r < 40 ? 'Fatigued' : r < 85 ? 'Recovering' : 'Fresh');
+export const recoveryWord = (r: number) => (r < 40 ? 'Fatigued' : r < 85 ? 'Recovering' : 'Fresh');
 
-const span = (h: number) => (h < 24 ? `${h} h` : `${Math.round(h / 24)} day${Math.round(h / 24) === 1 ? '' : 's'}`);
-const ago = (h: number | null) => (h === null ? 'Not this week' : h < 1 ? 'Just now' : `${span(h)} ago`);
+export const span = (h: number) => (h < 24 ? `${h} h` : `${Math.round(h / 24)} day${Math.round(h / 24) === 1 ? '' : 's'}`);
+export const ago = (h: number | null) => (h === null ? 'Not this week' : h < 1 ? 'Just now' : `${span(h)} ago`);
 
 export function MuscleRecoveryCard({ states }: { states: MuscleState[] }) {
   const [open, setOpen] = useState<Muscle | null>(null);
@@ -27,9 +26,9 @@ export function MuscleRecoveryCard({ states }: { states: MuscleState[] }) {
 
   return (
     <Hud className="p-4 sm:p-5">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-[11px] uppercase tracking-[.18em] font-bold text-accent whitespace-nowrap">Muscle recovery</p>
-        <div className="flex items-center gap-2.5 text-[10px] text-text-secondary shrink-0">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[11px] uppercase tracking-[.12em] font-bold text-accent whitespace-nowrap">Muscle recovery</p>
+        <div className="flex items-center gap-2 text-[10px] text-text-secondary shrink-0">
           {[[FRESH, 'Fresh'], [RECOVERING, 'Recovering'], [FATIGUED, 'Fatigued']].map(([c, l]) => (
             <span key={l} className="flex items-center gap-1"><span className="w-2 h-2 rounded-full" style={{ background: c }} />{l}</span>))}
         </div>
@@ -50,7 +49,7 @@ export function MuscleRecoveryCard({ states }: { states: MuscleState[] }) {
                 <span className="block h-full rounded-full" style={{ width: `${Math.min(100, (s.weeklySets / maxSets) * 100)}%`, background: recoveryTone(s.recovery) }} />
               </span>
               <span className="text-[12px] tabular-nums text-text-secondary text-right whitespace-nowrap">
-                <span className="text-white font-bold">{s.weeklySets}</span> sets · <span style={{ color: recoveryTone(s.recovery) }}>{word(s.recovery)}</span>
+                <span className="text-white font-bold">{s.weeklySets}</span> sets · <span style={{ color: recoveryTone(s.recovery) }}>{recoveryWord(s.recovery)}</span>
               </span>
             </button>
             {open === s.muscle && (

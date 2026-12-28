@@ -27,8 +27,9 @@ import { Button } from '@/components/ui/Button';
 import TrendChart from '@/components/progress/TrendChart';
 import { Hud } from '@/components/progress/Hud';
 import { MuscleRecoveryCard, recoveryTone } from '@/components/progress/MuscleRecoveryCard';
-import { muscleStates, type LoggedWorkout, type Muscle } from '@/lib/muscleRecovery';
-import { BodyScan3D } from '@/components/progress/BodyScan3D';
+import { muscleStates, recentExercisesFor, MUSCLES, MUSCLE_LABEL, type LoggedWorkout, type Muscle } from '@/lib/muscleRecovery';
+import { BodyFigure } from '@/components/progress/BodyFigure';
+import { MusclePanel } from '@/components/progress/MusclePanel';
 
 const GLOW: React.CSSProperties = { border: '1px solid transparent', background: 'var(--hc-card-bg)', boxShadow: 'var(--hc-card-shadow)' };
 // `load`: how many recent workouts each view needs. Only the month is loaded until a longer view is opened.
@@ -210,9 +211,9 @@ export function AnalyticsLab() {
   const unit = lbs ? 'lb' : 'kg';
   const metricLabel = METRICS.find((m) => m.k === metric)!.label;
   const recovery = useMemo(() => muscleStates((workouts ?? []) as unknown as LoggedWorkout[]), [workouts]);
-  // How fatigued each muscle is, 0 to 1: a muscle that is still recovering pulses on the scan (lib/muscleMap decides which regions may).
-  const fatigue = Object.fromEntries(recovery.map((x) => [x.muscle, x.recovery >= 85 ? 0 : 1 - x.recovery / 100])) as Record<Muscle, number>;
   const [picked, setPicked] = useState<Muscle | null>(null);
+  const [turnTo, setTurnTo] = useState<{ muscle: Muscle } | null>(null);
+  const [closeUps, setCloseUps] = useState<Partial<Record<Muscle, string>>>({});
   const [flat, setFlat] = useState(false);
   const pickedState = picked ? recovery.find((x) => x.muscle === picked) ?? null : null;
   const female = ((profile as { sex?: string } | null)?.sex ?? profile?.onboarding?.sex) === 'female';
@@ -220,33 +221,24 @@ export function AnalyticsLab() {
   return (
     <div className="space-y-4">
       {/* Body scanner + composition */}
-      <div className="grid grid-cols-[1.12fr_1fr] gap-3 wf-rise">
-        {/* The 3D figure stands on the theme's own card colour, with the grid. Only the flat hologram fallback needs a black screen. */}
-        <Hud dark={flat} className="h-[372px]">
+      <div className="grid grid-cols-[minmax(0,1.16fr)_minmax(0,1fr)] h-[412px] gap-3 wf-rise">
+        {/* The figure stands on the theme's own card colour, with the grid. Only the flat hologram fallback needs a black screen. */}
+        <Hud dark={flat} outerClassName="h-full min-w-0">
           <div aria-hidden className="absolute inset-0 wf-hud-grid" />
-          <div aria-hidden className="absolute left-1/2 top-[46%] w-[76%] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ backgroundColor: 'var(--accent)', opacity: 0.14, filter: 'blur(40px)' }} />
-          {/* The 3D figure spins and can be tapped. The flat artwork stays as the fallback when 3D is unavailable. */}
+          <div aria-hidden className="absolute left-1/2 top-[46%] w-[76%] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full" style={{ backgroundColor: 'var(--accent)', opacity: 0.12, filter: 'blur(40px)' }} />
+          {/* The figure turns and can be tapped. The flat artwork stays as the fallback when its pictures cannot load. */}
           {!flat ? (
-            <>
-              <BodyScan3D src={female ? '/progress/body-female.bin' : '/progress/body-male.bin'} fatigue={fatigue} selected={picked} onSelect={setPicked} onFail={() => setFlat(true)} />
-              {/* The hint sits above the head, clear of the figure and the ring under its feet. */}
-              {!pickedState && <p className="absolute inset-x-0 top-1.5 pointer-events-none text-center text-[9px] uppercase tracking-wider text-text-secondary whitespace-nowrap">Drag to spin · tap a muscle</p>}
-              <div className="absolute inset-x-2 bottom-2 pointer-events-none text-center">
-                {pickedState ? (
-                  <div className="inline-block rounded-xl px-3 py-1.5 text-left" style={{ background: 'rgb(0 0 0 / 0.72)', border: `1px solid ${recoveryTone(pickedState.recovery)}` }}>
-                    <p className="text-[13px] font-black leading-tight" style={{ color: '#fff' }}>{pickedState.label} <span style={{ color: recoveryTone(pickedState.recovery) }}>{pickedState.recovery}%</span></p>
-                    <p className="text-[10px] leading-tight mt-0.5" style={{ color: 'rgb(255 255 255 / 0.75)' }}>{pickedState.weeklySets} sets this week · {pickedState.freshInHours === 0 ? 'ready now' : `fresh in about ${pickedState.freshInHours < 24 ? `${pickedState.freshInHours} h` : `${Math.round(pickedState.freshInHours / 24)} d`}`}</p>
-                  </div>
-                ) : null}
-              </div>
-            </>
+            <BodyFigure figure={female ? 'female' : 'male'} selected={picked} turnTo={turnTo} onSelect={setPicked} onFail={() => setFlat(true)}
+              onCloseUp={(m, image) => setCloseUps((x) => ({ ...x, [m]: image }))} />
           ) : <HoloScan art={female ? 'scan-female' : 'scan-male'} />}
         </Hud>
-        <Hud className="h-[372px] p-3 flex flex-col">
+        {pickedState ? (
+          <Hud outerClassName="h-full min-w-0" className="p-3 flex flex-col"><MusclePanel state={pickedState} image={closeUps[pickedState.muscle]} exercises={recentExercisesFor((workouts ?? []) as unknown as LoggedWorkout[], pickedState.muscle)} onClose={() => setPicked(null)} /></Hud>
+        ) : <Hud outerClassName="h-full min-w-0" className="p-3 flex flex-col">
           <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-text-secondary leading-snug">Body<br />composition</p>
           {fat !== null ? (
             <>
-              <button type="button" onClick={() => { setFatInput(String(fat)); setFatOpen(true); }} className="relative mx-auto mt-2 w-[128px] h-[128px] flex-shrink-0 active:scale-95 transition-transform" aria-label={`Body fat ${fat} percent. Tap to add a new reading.`}>
+              <button type="button" onClick={() => { setFatInput(String(fat)); setFatOpen(true); }} className="relative mx-auto my-auto w-[128px] h-[128px] flex-shrink-0 active:scale-95 transition-transform" aria-label={`Body fat ${fat} percent. Tap to add a new reading.`}>
                 <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90">
                   <circle cx="50" cy="50" r="44" fill="none" stroke="var(--progress-track)" strokeWidth="7" />
                   <circle cx="50" cy="50" r="34" fill="none" style={{ stroke: 'rgb(var(--accent-rgb) / 0.28)' }} strokeWidth="1" />
@@ -257,13 +249,13 @@ export function AnalyticsLab() {
                   <span className="text-[11px] text-text-secondary mt-1">Body Fat</span>
                 </span>
               </button>
-              <div className="mt-auto rounded-xl px-2.5" style={{ background: 'var(--hc-tile-bg)', border: '1px solid var(--hc-tile-border)' }}>
+              <div className="rounded-xl px-2" style={{ background: 'var(--hc-tile-bg)', border: '1px solid var(--hc-tile-border)' }}>
                 {([{ icon: 'lean', label: 'Lean mass', v: leanKg }, { icon: 'fat', label: 'Fat mass', v: fatKg }] as const).map(({ icon, label, v }, i) => (
-                  <div key={label} className="flex items-center gap-2.5 py-2.5" style={i ? { borderTop: '1px solid var(--hc-divider)' } : undefined}>
-                    <HoloIcon name={icon} size={40} />
+                  <div key={label} className="flex items-center gap-2 py-2.5" style={i ? { borderTop: '1px solid var(--hc-divider)' } : undefined}>
+                    <HoloIcon name={icon} size={34} />
                     <span className="min-w-0">
-                      <span className="block text-[10px] uppercase tracking-wider text-text-secondary">{label}</span>
-                      <span className="block text-xl font-black text-white leading-tight tabular-nums">{v ? mass(v) : '—'} <span className="text-xs font-semibold text-text-secondary">{unit}</span></span>
+                      <span className="block text-[10px] uppercase tracking-wide text-text-secondary whitespace-nowrap">{label}</span>
+                      <span className="block text-xl font-black text-white leading-tight tabular-nums whitespace-nowrap">{v ? mass(v) : '—'} <span className="text-xs font-semibold text-text-secondary">{unit}</span></span>
                     </span>
                   </div>
                 ))}
@@ -277,8 +269,19 @@ export function AnalyticsLab() {
               {weightKg && <p className="text-[11px] text-text-secondary mt-3">Weight: <span className="font-bold text-white">{mass(weightKg)} {unit}</span></p>}
             </div>
           )}
-        </Hud>
+        </Hud>}
       </div>
+
+      {/* Every muscle by name, for the ones that are hard to tap or on the far side. */}
+      {!flat && (
+        <div className="-mx-4 px-4 flex gap-2 overflow-x-auto no-scrollbar" role="group" aria-label="Pick a muscle">
+          {MUSCLES.map((m) => (
+            <button key={m} type="button" aria-pressed={picked === m} onClick={() => { if (picked === m) setPicked(null); else { setPicked(m); setTurnTo({ muscle: m }); } }}
+              className={`flex-shrink-0 rounded-full px-3.5 py-2 text-[13px] font-semibold border transition-colors ${picked === m ? 'text-accent' : 'text-text-secondary'}`}
+              style={picked === m ? { background: 'rgb(var(--accent-rgb) / 0.12)', borderColor: 'var(--accent)' } : { background: 'var(--hc-tile-bg)', borderColor: 'var(--hc-tile-border)' }}>{MUSCLE_LABEL[m]}</button>
+          ))}
+        </div>
+      )}
 
       <div className="wf-rise"><MuscleRecoveryCard states={recovery} /></div>
 
