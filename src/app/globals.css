@@ -3723,3 +3723,12 @@ html .sl-page.ws-page::before { display: none; }
 .sl-seg { border-radius: 10px; padding: 2px; } .sl-seg button { position: relative; font-weight: 400; border-radius: 8px; } .sl-seg button + button::before { content: ''; position: absolute; left: 0; top: 28%; height: 44%; width: 1px; background: var(--sl-edge); }
 .sl-seg [aria-checked=true] { background: var(--sl-fire); color: var(--foreground); font-weight: 700; box-shadow: 0 0 14px -1px rgb(var(--accent-rgb) / .55); } .sl-seg [aria-checked=true]::before, .sl-seg [aria-checked=true] + button::before { display: none; }
 .sl-cta { border-radius: 13px; font-weight: 600; background: var(--sl-fire); color: color-mix(in srgb, var(--accent-ink) 80%, var(--accent-deep)); box-shadow: 0 0 22px -6px rgb(var(--accent-rgb) / .6), inset 0 1px 0 rgb(var(--accent-light-rgb) / .7); margin-top: clamp(2px, .8dvh, 8px); }
+/* Male or female body, beside the character. */
+.sl-sex { position: absolute; right: 12px; top: 50%; translate: 0 -50%; display: grid; padding: 3px; border-radius: 99px; background: var(--sl-well); border: 1px solid var(--sl-edge); }
+.sl-sex button { width: 38px; height: 40px; border-radius: 99px; display: grid; place-items: center; color: var(--text-secondary); } .sl-sex svg { width: 19px; height: 19px; }
+.sl-sex [aria-checked=true] { background: var(--sl-fire); color: var(--sl-on); }
+.sl-cues .bad[aria-pressed=true] { background: var(--danger, #ef4444); border-color: transparent; color: white; }
+/* More room for the character. */
+.sl-top { padding-bottom: 0; } .sl-stage { margin-top: -4px; } .sl-cues { padding: 2px 12px clamp(6px, 1.3dvh, 12px); }
+.sl { gap: clamp(4px, 1dvh, 10px); } .sl-head { padding-top: clamp(15px, 2.2dvh, 20px); padding-bottom: clamp(4px, .8dvh, 8px); } .sl-row { margin: 1px 0 clamp(3px, .6dvh, 6px); }
+.sl-ruler { height: clamp(40px, 5.6dvh, 48px); } .sl-track { height: clamp(32px, 4.4dvh, 38px); } .sl-cta { height: clamp(46px, 5.9dvh, 50px); margin-top: 2px; } .sl-sheet { padding-bottom: max(clamp(8px, 1.6dvh, 14px), env(safe-area-inset-bottom, 0px)); }

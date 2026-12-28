@@ -20,7 +20,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   X, Check, CheckCircle, Timer, AlertTriangle, ChevronLeft, ChevronRight,
   Copy, SkipForward, Plus, Minus, Dumbbell, Zap, Play, Pause, RotateCcw, Info, Lock, Crown, ArrowLeftRight,
-  Link2, MoreHorizontal, PersonStanding,
+  Link2, MoreHorizontal,
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { resolveProgram, getExerciseHistory, getMembershipConfig, getExerciseVideos } from '@/lib/firestore';
@@ -2240,8 +2240,7 @@ function WorkoutSessionPageInner() {
         videoUrl={currentEx.videoUrl}
         poster={currentEx.videoUrl ? posters[currentEx.videoUrl] : undefined}
         tip={currentEx.notes}
-        onPrev={currentExIdx > 0 ? () => setCurrentExIdx((i) => i - 1) : undefined}
-        onNext={currentExIdx < exStates.length - 1 ? () => setCurrentExIdx((i) => i + 1) : undefined}
+        onSex={(next) => { setDemoSex(next); try { localStorage.setItem('wf:demoSex', next); } catch { /* blocked */ } }}
       />
 
       <div className="sl-sheet">
@@ -2322,9 +2321,8 @@ function WorkoutSessionPageInner() {
               <Link2 /> {links.has(currentExIdx) ? `Undo superset with ${nextEx.name}` : `Superset with next: ${nextEx.name}`}
             </button>
           )}
-          <button type="button" onClick={closeMenu(() => { const next = demoSex === 'male' ? 'female' : 'male'; setDemoSex(next); try { localStorage.setItem('wf:demoSex', next); } catch { /* blocked */ } })}>
-            <PersonStanding /> Show the {demoSex === 'male' ? 'female' : 'male'} body
-          </button>
+          {currentExIdx < exStates.length - 1 && <button type="button" onClick={closeMenu(() => setCurrentExIdx((i) => i + 1))}><ChevronRight /> Next exercise</button>}
+          {currentExIdx > 0 && <button type="button" onClick={closeMenu(() => setCurrentExIdx((i) => i - 1))}><ChevronLeft /> Previous exercise</button>}
           {active && active.weight > 0 && <div className="px-3 py-1"><PlateCalculatorButton targetWeight={active.weight} unit={weightUnit} /></div>}
           {lifting && (
             <>

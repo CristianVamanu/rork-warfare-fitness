@@ -29,7 +29,7 @@ export default function Demo3D({ demo, sex, cue, wrong, onFail }: Props) {
     let p: ExercisePlayer;
     try {
       p = new ExercisePlayer(canvas.current!, {
-        data: '/demo3d', accent: accent(), background: null, inset: { top: 8, bottom: 26, side: 12 },
+        data: '/demo3d', accent: accent(), background: null, inset: { top: 2, bottom: 15, side: 4 },
         onRing: (r) => { if (r && ring.current) Object.assign(ring.current.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` }); },
       });
     } catch { fail.current(); return; }
