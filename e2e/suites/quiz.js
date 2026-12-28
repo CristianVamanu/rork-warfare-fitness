@@ -70,6 +70,7 @@ const out=[]; const ok=(n,c,x='')=>{out.push(`${c?'PASS':'FAIL'}  ${n}  ${x}`); 
   const second=p.locator('[data-testid=program-option]').nth(1); const pickedName=(await second.locator('p.font-extrabold').innerText()).trim();
   await second.locator('button[aria-pressed]').click(); await p.waitForTimeout(300);
   ok('picking another program selects it', (await second.getAttribute('data-selected'))==='1' && (await p.locator('[data-testid=program-option]').first().getAttribute('data-selected'))===null, pickedName); await shot('9d'); await cont();
+  await p.getByRole('button',{name:'Start as it is'}).click({timeout:30000}).catch(()=>{});
   await p.waitForSelector('#reveal-email',{timeout:20000}).catch(()=>{});
   t=await txt(); ok('10 offer: name in the headline, email and password on the page', /Sam, you.re a/.test(t) && /YOUR PICK/i.test(t) && t.includes(pickedName) && await p.locator('#reveal-email').count()===1 && await p.locator('#reveal-password').count()===1, await head()); await shot(10);
   { const brief=t; const o=await txt(); const lv=(o.match(/\b(BEGINNER|INTERMEDIATE|ADVANCED)\b/i)||[''])[0].toLowerCase(); ok('offer: same level as the program screen, no repeated description or reasons', !!lv && new RegExp(lv,'i').test(brief) && !/Why this one fits you/i.test(o) && !/Also fits you/i.test(o), 'level on offer: '+lv); }
@@ -103,7 +104,7 @@ const out=[]; const ok=(n,c,x='')=>{out.push(`${c?'PASS':'FAIL'}  ${n}  ${x}`); 
   // second run: existing email
   const p2=await (await b.newContext({...devices['iPhone 14 Pro'],bypassCSP:true})).newPage();
   await p2.addInitScript((email)=>{ if(!localStorage.getItem('seeded')){ localStorage.setItem('seeded','1'); localStorage.setItem('wf_onboarding_draft',JSON.stringify({step:12,goal:'lose-fat',experience:'beginner',trainingDays:3,equipment:'home',equipmentItems:[],limitations:'',sex:'male',age:'30',heightCm:'175',weightKg:'80',targetWeightKg:'75',weightUnit:'kg',heightUnit:'cm',medicalHistory:{},name:'Alex',email:'',trainingFor:null,bodyType:null,problemAreas:[],blocker:null,priority:null,avoidAreas:[],sessionMinutes:60})); } },email);
-  await p2.goto('http://localhost:3000/onboarding',{waitUntil:'domcontentloaded'});  await p2.waitForSelector('[data-testid=program-brief] h1',{timeout:60000}); await p2.waitForTimeout(400); await p2.locator('button:has-text("Continue")').last().click(); await p2.waitForSelector('#reveal-email',{timeout:40000}).catch(async()=>{console.log('P2 STUCK', p2.url(), (await p2.evaluate(()=>document.body.innerText)).slice(0,300)); await p2.screenshot({path:'p2stuck.png'});});
+  await p2.goto('http://localhost:3000/onboarding',{waitUntil:'domcontentloaded'});  await p2.waitForSelector('[data-testid=program-brief] h1',{timeout:60000}); await p2.waitForTimeout(400); await p2.locator('button:has-text("Continue")').last().click(); await p2.getByRole('button',{name:'Start as it is'}).click({timeout:30000}).catch(()=>{}); await p2.waitForSelector('#reveal-email',{timeout:40000}).catch(async()=>{console.log('P2 STUCK', p2.url(), (await p2.evaluate(()=>document.body.innerText)).slice(0,300)); await p2.screenshot({path:'p2stuck.png'});});
   ok('a saved quiz resumes and reaches the offer', /Alex, you.re a/.test(await p2.evaluate(()=>document.body.innerText)));
   await p2.fill('#reveal-email',email); await p2.fill('#reveal-password','Another12345'); await p2.locator('#reveal-cta > button').first().click();
   await p2.waitForFunction(()=>/already has an account/.test(document.body.innerText),null,{timeout:60000}).catch(()=>{});
@@ -112,7 +113,7 @@ const out=[]; const ok=(n,c,x='')=>{out.push(`${c?'PASS':'FAIL'}  ${n}  ${x}`); 
   await p2.screenshot({path:'quiz-dupe.png'});
   await p2.locator('button[aria-label="Back to your answers"]').click(); await p2.waitForTimeout(1200);
   const t3=await p2.evaluate(()=>document.body.innerText);
-  ok('Back from the offer returns to the program screen', /Choose your\s+program/i.test(t3), t3.split('\n').filter(Boolean).slice(0,2).join(' | '));
+  ok('Back from the offer returns to the program that is ready', /is\s+ready/i.test(t3), t3.split('\n').filter(Boolean).slice(0,2).join(' | '));
   ok('no page errors', errs.length===0, errs.join(' ; '));
   await b.close(); console.log('SUMMARY', out.filter(x=>x.startsWith('PASS')).length+'/'+out.length);
 })().catch(e=>{console.log("CRASH",e.stack.split("\n").filter(l=>/quiz.js/.test(l)).join(" | "),e.message.slice(0,200));process.exit(1)});
