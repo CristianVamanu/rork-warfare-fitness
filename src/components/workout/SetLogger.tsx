@@ -6,7 +6,21 @@ import { haptic } from '@/lib/haptics';
 import { clamp, tidy } from './ruler';
 import { WeightRuler } from './WeightRuler';
 
+export interface FormTip { text: string; wrong: boolean; flip?: () => void }
+
+/** A form cue in the card's title line: what to do, or the mistake being shown. */
+export function TipLine({ tip }: { tip: FormTip }) {
+  return (
+    <div className={`sl-tip${tip.wrong ? ' bad' : ''}`} role="status">
+      <i aria-hidden /><p>{tip.text}</p>
+      {tip.flip && <button type="button" className="sl-pill" onClick={tip.flip}>{tip.wrong ? 'Show right' : 'Show wrong'}</button>}
+    </div>
+  );
+}
+
 export interface SetLoggerProps {
+  /** Takes the place of the set title while a form cue is open. */
+  tip?: FormTip | null;
   setNum: number;
   setCount: number;
   weight: number;
@@ -94,8 +108,12 @@ export function SetLogger(p: SetLoggerProps) {
   return (
     <section className="sl" aria-label={`Set ${p.setNum} of ${p.setCount}`}>
       <header className="sl-head">
-        <b><i aria-hidden />SET {p.setNum} OF {p.setCount}{p.warmup && ' · WARM-UP'}</b>
-        {p.last && <span>Last: {p.last.weight.toFixed(1)} {unit} × {p.last.reps}</span>}
+        {p.tip ? <TipLine tip={p.tip} /> : (
+          <>
+            <b><i aria-hidden />SET {p.setNum} OF {p.setCount}{p.warmup && ' · WARM-UP'}</b>
+            {p.last && <span>Last: {p.last.weight.toFixed(1)} {unit} × {p.last.reps}</span>}
+          </>
+        )}
       </header>
 
       {p.suggestion && weight === 0 && (

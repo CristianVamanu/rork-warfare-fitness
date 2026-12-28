@@ -43,7 +43,7 @@ import type { WorkoutScore } from '@/lib/strength/server';
 import toast from 'react-hot-toast';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
-import { SetLogger } from '@/components/workout/SetLogger';
+import { SetLogger, TipLine, type FormTip } from '@/components/workout/SetLogger';
 import { ExerciseHero } from '@/components/workout/ExerciseHero';
 import { PlateCalculatorButton } from '@/components/workout/PlateCalculator';
 import type { Exercise, Program, ExerciseVideo } from '@/types';
@@ -1605,6 +1605,7 @@ function WorkoutSessionPageInner() {
   // thumbnail lives on the library entry.
   const [posters, setPosters] = useState<Record<string, string>>({});
   const [menuOpen, setMenuOpen] = useState(false);
+  const [formTip, setFormTip] = useState<FormTip | null>(null);
   // The body in the 3D demo: the member's own by default, changed from the menu.
   const [demoSexPick, setDemoSex] = useState<'male' | 'female' | null>(() => {
     try { const v = localStorage.getItem('wf:demoSex'); return v === 'male' || v === 'female' ? v : null; } catch { return null; }
@@ -2237,6 +2238,7 @@ function WorkoutSessionPageInner() {
         key={currentEx.name}
         name={currentEx.name}
         sex={demoSex}
+        onTip={setFormTip}
         videoUrl={currentEx.videoUrl}
         poster={currentEx.videoUrl ? posters[currentEx.videoUrl] : undefined}
         tip={currentEx.notes}
@@ -2284,6 +2286,7 @@ function WorkoutSessionPageInner() {
         )}
         {active ? (
           <SetLogger
+            tip={formTip}
             key={`${currentEx.id}:${activeIdx}`}
             setNum={activeIdx + 1}
             setCount={currentEx.sets.length}
@@ -2301,7 +2304,7 @@ function WorkoutSessionPageInner() {
             onUseSuggestion={() => { if (active.suggestion) updateSet(currentExIdx, activeIdx, { weight: active.suggestion.weight, reps: active.suggestion.reps }); }}
             onComplete={() => completeSet(currentExIdx, activeIdx)}
           />
-        ) : setRows}
+        ) : <>{formTip && <div className="py-3"><TipLine tip={formTip} /></div>}{setRows}</>}
         {allExercisesDone && !completeModal && (
           <button type="button" onClick={() => setCompleteModal(true)} className="sl-cta mt-3"><CheckCircle /> Finish Workout</button>
         )}

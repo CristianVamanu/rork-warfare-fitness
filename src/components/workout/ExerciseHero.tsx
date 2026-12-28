@@ -1,10 +1,11 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { findDemo } from '@/lib/demo3d/find';
 import type { Sex } from '@/lib/demo3d/player';
 import { LoopClip } from './LoopClip';
+import type { FormTip } from './SetLogger';
 
 const Demo3D = dynamic(() => import('./Demo3D'), { ssr: false });
 
@@ -12,6 +13,8 @@ interface Props {
   name: string;
   sex: Sex;
   onSex: (sex: Sex) => void;
+  /** The open form cue, for the card to show in its title line. */
+  onTip: (tip: FormTip | null) => void;
   videoUrl?: string;
   poster?: string;
   /** The program's own form note, for exercises without a 3D demo. */
@@ -19,15 +22,20 @@ interface Props {
 }
 
 /** The exercise itself: 3D when there is a hand-checked match, else its video. Mount with key={name}. */
-export function ExerciseHero({ name, sex, onSex, videoUrl, poster, tip }: Props) {
+export function ExerciseHero({ name, sex, onSex, onTip, videoUrl, poster, tip }: Props) {
   const demo = useMemo(() => findDemo(name), [name]);
   const [broken, setBroken] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   // Stays as it was left while the member goes from cue to cue.
   const [wrong, setWrong] = useState(false);
-  const cues = demo ? demo.cues : tip ? [{ label: 'Form tip', tip, mistake: '' }] : [];
+  const cues = useMemo(() => (demo ? demo.cues : tip ? [{ label: 'Form tip', tip, mistake: '' }] : []), [demo, tip]);
   const cue = open === null ? null : cues[open];
-  const solid = demo && !broken;
+  const solid = !!demo && !broken;
+  const tell = useRef(onTip); tell.current = onTip;
+  useEffect(() => {
+    tell.current(cue ? { text: solid && wrong ? cue.mistake : cue.tip, wrong: solid && wrong, flip: solid ? () => setWrong((w) => !w) : undefined } : null);
+  }, [cue, wrong, solid]);
+  useEffect(() => () => tell.current(null), []);
 
   return (
     <section className="sl-hero" aria-label={`${name} demo`}>
@@ -52,12 +60,6 @@ export function ExerciseHero({ name, sex, onSex, videoUrl, poster, tip }: Props)
           {cues.slice(0, 3).map((c, i) => (
             <button key={c.label} type="button" aria-pressed={open === i} className={solid && open === i ? (wrong ? 'bad' : 'good') : undefined} onClick={() => { setOpen(open === i ? null : i); }}>{c.label}</button>
           ))}
-        </div>
-      )}
-      {cue && (
-        <div className="sl-tip" role="status">
-          <p>{wrong ? `${cue.mistake}. ${cue.tip}` : cue.tip}</p>
-          {solid && <button type="button" className="sl-pill" aria-pressed={wrong} onClick={() => setWrong((w) => !w)}>{wrong ? 'Show right' : 'Show wrong'}</button>}
         </div>
       )}
     </section>
