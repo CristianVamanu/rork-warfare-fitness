@@ -41,16 +41,16 @@ export function SessionPreview({ exercises }: { exercises: readonly Exercise[] }
   if (exercises.length === 0) return null;
   return (
     <>
-      <SessionKit exercises={exercises} />
-      <div className="mt-1 rounded-xl border border-white/8 bg-black/20 divide-y divide-white/6">
+      <ol className="tr-list">
         {exercises.map((ex, i) => (
-          <div key={ex.id ?? i} className="flex items-center gap-2.5 px-3 py-2 text-sm">
-            <span className="w-5 text-[10px] font-black text-accent/80 tabular-nums">{String(i + 1).padStart(2, '0')}</span>
-            <span className="flex-1 min-w-0 truncate text-text-secondary">{ex.name}</span>
-            <span className="text-text-tertiary text-[11px] font-semibold tabular-nums">{ex.sets}×{ex.reps}</span>
-          </div>
+          <li key={ex.id ?? i}>
+            <i aria-hidden>{String(i + 1).padStart(2, '0')}</i>
+            <span>{ex.name}</span>
+            <b>{ex.sets}×{ex.reps}</b>
+          </li>
         ))}
-      </div>
+      </ol>
+      <div className="mt-3"><SessionKit exercises={exercises} /></div>
     </>
   );
 }

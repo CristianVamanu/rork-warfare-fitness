@@ -149,7 +149,7 @@ export function SetLogger(p: SetLoggerProps) {
       </div>
 
       {!p.warmup && (
-        <div>
+        <div className="relative">
           <p className="sl-label">RIR (Reps in Reserve)
             <button type="button" aria-label="What is RIR?" aria-expanded={rirHelp} onClick={() => setRirHelp((v) => !v)}><Info /></button>
           </p>

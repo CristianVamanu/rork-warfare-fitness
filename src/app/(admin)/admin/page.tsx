@@ -19,6 +19,7 @@ import { IdeasPanel } from '@/components/admin/IdeasPanel';
 import { collection, getDocs, query, where, orderBy, Timestamp, doc as fsDoc, getDoc as fsGetDoc, updateDoc as fsUpdateDoc, deleteField } from 'firebase/firestore';
 import { db } from '@/lib/firebase';
 import { RestorePanel } from '@/components/admin/RestorePanel';
+import { Demo3DLibrary } from '@/components/admin/Demo3DLibrary';
 import { PromoCodesPanel } from '@/components/admin/PromoCodesPanel';
 import { EmailsPanel } from '@/components/admin/EmailsPanel';
 import { AiBalancePanel } from '@/components/admin/AiBalancePanel';
@@ -4810,13 +4811,14 @@ function AdminPageInner() {
       {tab === 'library' && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
-            <StatTile label="Clips" value={exerciseLibrary.length} caption="in the library" />
+            <StatTile label="Old clips" value={exerciseLibrary.length} caption="uploaded videos" />
             <StatTile label="Categories" value={muscleCategories.length} caption="muscle groups" />
             <StatTile label="Uncategorised" value={uncategorizedCount} caption={uncategorizedCount > 0 ? 'need a muscle group' : 'all sorted'} />
             <StatTile label="On Firebase" value={firebaseHostedCount} caption={firebaseHostedCount > 0 ? 're-upload to R2' : 'everything on R2'} />
           </div>
+          <Demo3DLibrary clips={exerciseLibrary} />
           <p className="text-xs text-text-secondary">
-            Bulk-upload by category — names are parsed from filenames automatically, and programs draw their demo clips from here.
+            Bulk-upload by category. Names are read from the filenames. A clip plays only for an exercise with no 3D version.
           </p>
           <label className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-surface border border-white/10 text-xs font-bold text-white cursor-pointer hover:border-accent/40 transition-colors">
             <input type="file" accept="application/json,.json" className="hidden" onChange={handleCleanupFile} disabled={cleaningLibrary} />
@@ -4948,7 +4950,7 @@ function AdminPageInner() {
 
           {/* ── Single add / edit form ────────────────────────────────────────── */}
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <p className="text-xs text-text-secondary">Library ({exerciseLibrary.length})</p>
+            <p className="text-xs text-text-secondary">Old clips ({exerciseLibrary.length})</p>
             <div className="flex items-center gap-2">
               {exerciseLibrary.some(e => !e.thumbnailUrl) && (
                 <Button size="sm" variant="ghost" onClick={() => handleBackfillThumbnails(false)} loading={backfillRunning}>

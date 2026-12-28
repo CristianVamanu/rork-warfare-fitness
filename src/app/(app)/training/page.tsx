@@ -313,7 +313,17 @@ export default function TrainingPage() {
       <div className="relative">
       <Header title="Training" />
       <div className="px-4 pb-4 space-y-4">
-        <section className="tr-hero wf-dark" aria-label="Training" style={artPath('hero') ? { ['--tr-hero' as string]: `url(${artPath('hero')})` } : undefined}>
+        <section className="tr-hero" aria-label="Training">
+          {/* Cut ribbons in the theme's own colour, no photo: the same banner in all eight themes. */}
+          <svg className="tr-hero-cut" viewBox="0 0 360 170" preserveAspectRatio="xMaxYMid slice" aria-hidden>
+            <defs>
+              <linearGradient id="tr-lit" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="var(--accent-deep)" /><stop offset="1" stopColor="var(--accent-light)" /></linearGradient>
+              <linearGradient id="tr-pale" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="var(--accent)" stopOpacity=".02" /><stop offset="1" stopColor="var(--accent)" stopOpacity=".34" /></linearGradient>
+            </defs>
+            <path fill="url(#tr-pale)" d="M150 170 320 0h58L208 170zM262 170 400 32v44l-94 94z" />
+            <path fill="url(#tr-lit)" d="m292 170 76-76v30l-46 46zM336 0h12l-34 34h-12z" />
+            <path fill="none" stroke="url(#tr-lit)" strokeWidth="1.2" d="M236 170 406 0M130 170 300 0" opacity=".55" />
+          </svg>
           <h1>Training</h1>
           <p>Plan. Train. Progress.</p>
           <i aria-hidden />
@@ -327,47 +337,17 @@ export default function TrainingPage() {
               <p className="text-text-secondary text-sm mt-1">Your progress is safe. Pick another program below to carry on.</p>
             </Card>
           ) : activeProgram ? (
-            <Card glass className="relative overflow-hidden p-5 border-accent/40 shadow-[0_0_44px_-10px_rgb(var(--accent-rgb)/0.5)]">
-              {/* Ember wash + hairline grid — the home hero's surface, so the
-                  active program is unmistakably the live object on this tab
-                  and the browse list below reads as the library. */}
-              <div
-                className="pointer-events-none absolute inset-0"
-                style={{
-                  background: [
-                    'radial-gradient(110% 120% at 100% 0%, rgb(var(--accent-rgb) / 0.24) 0%, transparent 55%)',
-                    'linear-gradient(rgb(var(--accent-rgb) / 0.06) 1px, transparent 1px)',
-                    'linear-gradient(90deg, rgb(var(--accent-rgb) / 0.06) 1px, transparent 1px)',
-                  ].join(','),
-                  backgroundSize: '100% 100%, 22px 22px, 22px 22px',
-                }}
-              />
-              <div className="relative">
-              <div className="flex items-start justify-between gap-3">
+            <section className="tr-now" aria-label="Active program">
+              <div>
+              <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.18em] text-accent">
                     <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" /> Active program
                   </p>
-                  <h3 className="text-[22px] font-black text-white leading-tight mt-1 truncate">{activeProgram.programName}</h3>
+                  <h3 className="text-[27px] font-extrabold tracking-tight text-white leading-[1.1] mt-1.5 line-clamp-2">{activeProgram.programName}</h3>
                   {todayDay && isRestToday && (
                     <p className="text-text-secondary text-sm mt-1">Rest day — recover, or skip it below</p>
                   )}
-                </div>
-                {/* An ongoing program has no percentage: the ring shows the week instead. */}
-                {dayProgress?.ongoing ? (
-                  // A cycle of several weeks fills the ring as the cycle goes; a single repeating week just shows its number.
-                  <Ring value={(dayProgress.cycleWeeks ?? 1) > 1 ? (dayProgress.weekInCycle ?? 1) / (dayProgress.cycleWeeks ?? 1) : 1} size={64} stroke={6}>
-                    <span className="text-[9px] font-bold uppercase tracking-wider text-text-secondary leading-none block text-center">Week</span>
-                    <span className="text-[15px] font-black text-white tabular-nums leading-tight block text-center">
-                      {(dayProgress.cycleWeeks ?? 1) > 1 ? <>{dayProgress.weekInCycle ?? 1}<span className="text-[10px] font-bold text-text-secondary">/{dayProgress.cycleWeeks}</span></> : (dayProgress.weekNumber ?? 1)}
-                    </span>
-                  </Ring>
-                ) : (
-                  <Ring value={pct / 100} size={64} stroke={6}>
-                    <span className="text-[15px] font-black text-white tabular-nums">{pct}<span className="text-[10px] font-bold text-text-secondary">%</span></span>
-                  </Ring>
-                )}
-              </div>
               <div className="flex items-center gap-1.5 mt-3 flex-wrap">
                 <Badge variant="accent">{programFinished ? '🎉 Program complete' : dayProgress?.ongoing ? ((dayProgress.cycleWeeks ?? 1) > 1 ? `Cycle ${dayProgress.cycleNumber ?? 1} · Week ${dayProgress.weekInCycle ?? 1} of ${dayProgress.cycleWeeks}` : `Ongoing · Day ${dayProgress.dayNumber}`) : `Day ${dayProgress?.dayNumber ?? 1} of ${dayProgress?.totalDays ?? activeProgram.totalWorkouts}`}</Badge>
                 {!programFinished && (
@@ -379,29 +359,34 @@ export default function TrainingPage() {
                   <Badge variant="success"><CheckCircle2 className="w-3 h-3 inline mr-0.5" />Day {Math.max(1, completedWorkouts)} done today</Badge>
                 )}
               </div>
-              {/* The session itself, not just its name: the same kit strip and
-                  exercise list the home card and the program page show. */}
+                </div>
+                {/* An ongoing program has no percentage: the ring shows the week instead. */}
+                {dayProgress?.ongoing ? (
+                  // A cycle of several weeks fills the ring as the cycle goes; a single repeating week just shows its number.
+                  <Ring value={(dayProgress.cycleWeeks ?? 1) > 1 ? (dayProgress.weekInCycle ?? 1) / (dayProgress.cycleWeeks ?? 1) : 1} size={92} stroke={9}>
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-text-secondary leading-none block text-center">Week</span>
+                    <span className="text-[15px] font-black text-white tabular-nums leading-tight block text-center">
+                      {(dayProgress.cycleWeeks ?? 1) > 1 ? <>{dayProgress.weekInCycle ?? 1}<span className="text-[10px] font-bold text-text-secondary">/{dayProgress.cycleWeeks}</span></> : (dayProgress.weekNumber ?? 1)}
+                    </span>
+                  </Ring>
+                ) : (
+                  <Ring value={pct / 100} size={92} stroke={9}>
+                    <span className="text-[22px] font-extrabold text-white tabular-nums">{pct}<span className="text-[13px] font-bold text-text-secondary">%</span></span>
+                  </Ring>
+                )}
+              </div>
               {todayDay && !isRestToday && !programFinished && (
-                <div className="mt-4">
-                  {/* Same header as the program page's Next Workout card:
-                      icon, "Up next · Day N", the session name, Start. */}
-                  <div className="flex items-center justify-between gap-3 mb-3">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="w-9 h-9 flex-shrink-0 rounded-xl flex items-center justify-center bg-gradient-accent text-black shadow-glow-sm">
-                        <Dumbbell className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-accent/90">Up next · Day {nextAbsIdx + 1}</p>
-                        <p className="text-sm font-bold text-white leading-snug truncate">{stripWeekdayPrefix(todayDay.label)}</p>
-                      </div>
-                    </div>
-                    <Button size="sm" className="!text-white" onClick={() => router.push(`/training/session?programId=${activeProgram.programId}&dow=${nextAbsIdx}`)}>
-                      {/* Always "Start": this is the next session, not a repeat of today's. */}
-                      <Play className="w-4 h-4" /> Start
-                    </Button>
+                <>
+                  {/* Always "Start": this is the next session, not a repeat of today's. */}
+                  <button type="button" className="tr-start" onClick={() => router.push(`/training/session?programId=${activeProgram.programId}&dow=${nextAbsIdx}`)}>
+                    <Play aria-hidden /> Start Workout <ChevronRight aria-hidden />
+                  </button>
+                  <div className="tr-next">
+                    <p>Up next · Day {nextAbsIdx + 1}</p>
+                    <span>{stripWeekdayPrefix(todayDay.label)}</span>
                   </div>
                   <SessionPreview exercises={todayDay.exercises} />
-                </div>
+                </>
               )}
               {/* Still running, next already chosen: one quiet line. */}
               {!programFinished && nextPlan && dayProgress && !dayProgress.ongoing && (
@@ -470,7 +455,7 @@ export default function TrainingPage() {
                 </div>
               </div>
               </div>
-            </Card>
+            </section>
           ) : (
             <Card glass className="p-5">
               <p className="text-[10px] font-bold uppercase tracking-wide text-text-tertiary">No active program</p>

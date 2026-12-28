@@ -106,7 +106,8 @@ export async function GET(req: NextRequest) {
           ? !findDemo(ex.name) && !library.some((v) => isVideoMatch(ex.name, v))
           : false;
 
-        if (missingMuscleGroup || missingVideoMatch) {
+        // Once per program: the same line on six days is one thing to fix.
+        if ((missingMuscleGroup || missingVideoMatch) && !findings.some((f) => f.programId === program.id && f.exerciseName === ex.name && f.missingMuscleGroup === missingMuscleGroup)) {
           findings.push({
             programId: program.id,
             programName: program.name,

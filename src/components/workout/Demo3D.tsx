@@ -38,7 +38,7 @@ function takePlayer() {
 }
 
 function givePlayer(p: ExercisePlayer) {
-  p.options.onRing = p.options.onTurned = undefined;
+  p.options.onTurned = undefined;
   p.park(); p.canvas.remove();
   if (spare || p.lost) { p.dispose(); return; }
   spare = p;
@@ -46,20 +46,19 @@ function givePlayer(p: ExercisePlayer) {
   clearing = setTimeout(() => { spare?.dispose(); spare = null; }, 60_000);
 }
 
-/** One exercise in 3D, with the ring on the floor. Loaded only when it is needed (three.js is big). */
+/** One exercise in 3D. Loaded only when it is needed (three.js is big). */
 export default function Demo3D({ demo, sex, cue, wrong, onFail, reset }: Props) {
   const box = useRef<HTMLDivElement>(null);
-  const ring = useRef<HTMLElement>(null);
   const player = useRef<ExercisePlayer | null>(null);
   const fail = useRef(onFail); fail.current = onFail;
   const [ready, setReady] = useState('');
+  const [slow, setSlow] = useState(false);
   const [turned, setTurned] = useState(false);
   const want = `${demo.id}-${sex}`;
 
   useEffect(() => {
     let p: ExercisePlayer;
     try { p = takePlayer(); } catch { fail.current(); return; }
-    p.options.onRing = (r) => { if (r && ring.current) Object.assign(ring.current.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` }); };
     p.options.onTurned = setTurned;
     box.current!.append(p.canvas);
     player.current = p;
@@ -78,6 +77,8 @@ export default function Demo3D({ demo, sex, cue, wrong, onFail, reset }: Props) 
     return () => { live = false; };
   }, [demo, sex]);
 
+  useEffect(() => { const t = setTimeout(() => setSlow(true), 400); return () => clearTimeout(t); }, []);
+
   // The other body too, once this one shows and the phone has nothing better to do.
   useEffect(() => {
     if (!ready || !reset) return;
@@ -92,10 +93,10 @@ export default function Demo3D({ demo, sex, cue, wrong, onFail, reset }: Props) 
 
   return (
     <>
-      <i ref={ring} aria-hidden className="sl-ring" style={{ opacity: ready ? 1 : 0 }} />
-      {/* Its picture until the 3D is there, so there is always something to see. */}
+      {/* Its picture, only when the 3D is slow to come. It is drawn at another size and in another
+          pose, so the two are never on screen together: fading one into the other looks like a zoom. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={demoStill(demo.id)} alt="" aria-hidden className="d3-still d3-poster" style={{ opacity: ready ? 0 : 1 }} />
+      {!ready && <img src={demoStill(demo.id)} alt="" aria-hidden className="d3-still d3-poster" style={{ opacity: slow ? 1 : 0 }} />}
       <div ref={box} role="img" aria-label={`3D demo of ${demo.name}${wrong ? ', the mistake' : ''}, drag to turn`} className="d3-canvas" style={{ opacity: ready ? 1 : 0 }} />
       {reset && turned && (
         <button type="button" className="d3-reset" aria-label="Reset the view" onClick={() => player.current?.reset()}>
