@@ -387,10 +387,10 @@ function NutritionPageInner() {
                 </>
               ) : (
                 <>
-                  <p className={`${s.big} font-extrabold text-white leading-none tracking-tight tabular-nums mt-1.5 ${totals.calories >= 1000 ? 'text-[36px] max-[379px]:text-[31px]' : 'text-[46px]'}`}>
-                    {totals.calories.toLocaleString()}<span className="text-[12px] font-medium tracking-normal ml-1">kcal</span>
+                  <p className={`${s.big} font-extrabold text-white leading-none tracking-tight tabular-nums mt-1.5 text-[52px] max-[379px]:text-[42px]`}>
+                    {totals.calories.toLocaleString()}<span className="text-[14px] font-medium tracking-normal ml-1.5">kcal</span>
                   </p>
-                  <p className="text-[12px] text-text-secondary mt-2 tabular-nums">
+                  <p className="text-[13px] text-text-secondary mt-2.5 tabular-nums">
                     {overBy > 0
                       ? <span className="text-danger">{overBy.toLocaleString()} over {goals.calories.toLocaleString()}</span>
                       : `${Math.max(0, -overBy).toLocaleString()} left of ${goals.calories.toLocaleString()}`}
@@ -398,20 +398,10 @@ function NutritionPageInner() {
                 </>
               )}
             </div>
-            <div className="absolute left-[52%] -translate-x-1/2 -top-2" aria-hidden>
-              <div className={s.figure}>
-                <svg className={s.orbits} viewBox="0 0 132 158">
-                  <path d="M22 36 C-12 62 36 98 96 91 C126 86 120 56 92 44" opacity=".45" />
-                  <ellipse cx="66" cy="126" rx="56" ry="12" opacity=".9" /><ellipse cx="66" cy="128" rx="44" ry="8" opacity=".4" />
-                  <circle cx="22" cy="36" r="2" /><circle cx="110" cy="85" r="2" /><circle cx="98" cy="8" r="1.8" />
-                </svg>
-                <div className={s.body} />
-              </div>
-            </div>
-            <div className="absolute right-3 top-1">
-              <GlowRing value={dayReady ? calPct : 0} size={122} stroke={12} color={overBy > 0 ? '#EF4444' : 'var(--accent)'} halo>
+            <div className="absolute right-4 top-0">
+              <GlowRing value={dayReady ? calPct : 0} size={138} stroke={13} color={overBy > 0 ? '#EF4444' : 'var(--accent)'} halo>
                 {dayReady
-                  ? <span className="text-[26px] font-bold text-white tabular-nums">{Math.round(calPct * 100)}<span className="text-[14px] font-medium">%</span></span>
+                  ? <span className="text-[30px] font-bold text-white tabular-nums">{Math.round(calPct * 100)}<span className="text-[14px] font-medium">%</span></span>
                   : <span className="text-[24px] font-bold text-text-tertiary">·</span>}
               </GlowRing>
             </div>

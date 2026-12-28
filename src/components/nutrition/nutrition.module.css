@@ -1,5 +1,5 @@
 /* The nutrition screen. Every colour comes from the theme's own variables, so
-   the glow, the figure and the water follow whichever theme is on. */
+   the glow and the glass follow whichever theme is on. */
 
 /* ── Header: the highlighted AI button ── */
 .aiTile.aiTile { border: 1px solid var(--accent); background: linear-gradient(180deg, rgb(var(--accent-rgb) / .26), rgb(var(--accent-rgb) / .08)); color: var(--accent-light); box-shadow: 0 0 16px rgb(var(--accent-rgb) / .35); }
@@ -29,18 +29,6 @@
 .tab { border-radius: 0 0 14px 0; }
 .big { text-shadow: 0 0 22px rgb(var(--accent-rgb) / .35); }
 .rule { height: 1px; background: linear-gradient(90deg, var(--accent), rgb(var(--accent-rgb) / .15) 70%, transparent); }
-
-/* ── The figure ── */
-.figure { position: relative; width: 104px; height: 150px; flex: none; }
-.body {
-  position: absolute; left: 50%; top: 0; width: 92px; height: 144px; transform: translateX(-50%);
-  background: linear-gradient(180deg, var(--accent-light), var(--accent) 60%, var(--accent-deep));
-  -webkit-mask: url('/home/nutrition-body.webp') center / contain no-repeat; mask: url('/home/nutrition-body.webp') center / contain no-repeat;
-  filter: brightness(1.25) drop-shadow(0 0 5px rgb(var(--accent-rgb) / .7));
-}
-:global(html.light) .body { background: var(--accent-deep); }
-.orbits { position: absolute; left: -14px; top: 0; width: 132px; height: 158px; fill: none; stroke: var(--accent); overflow: visible; pointer-events: none; }
-.orbits circle { fill: var(--accent-light); stroke: none; }
 
 /* ── Rings ── */
 .ring { fill: none; stroke: var(--accent); stroke-width: 1; }
@@ -73,6 +61,5 @@
 
 /* Small phones */
 @media (max-width: 379px) {
-  .figure { transform: scale(.84); transform-origin: 60% 60%; }
   .dropBox { width: 92px; }
 }
