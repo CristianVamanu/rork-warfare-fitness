@@ -20,7 +20,7 @@ Use this for every promo. Do not change it unless the owner asks. New words and 
 - Graphics on a dark grid: red for the problem (0% PROGRESS), orange for the work (bar loading up in kg).
 - 16 numbered tiles for the 16 programs.
 - Tilted 3D phones with real app screens and one button popping out.
-- End card, about 5 seconds: burning Warfare crest, flames, warfarefitness.com, "Join us".
+- End card, about 5 seconds: burning Warfare Fitness crest, flames, warfarefitness.com, "Join us".
 
 ## Story
 Hard opening shot, the easy life, "how's that working out?", training, the app, call to action, end card.
@@ -46,6 +46,6 @@ The current look for motivation promos. Masters: "January 1st" and "Nobody is co
 - Original backgrounds stay, painted too. No plain orange cartoon backgrounds.
 - Big 3D capital words sit behind the person from the first frame, never in front first. Lower the person in the frame so the word still reads above the head. No person repeated in a reel. Skin tones stay true to the footage.
 - Hard cuts on bass drops, deep American male voice, small white captions.
-- Always ends on the burning Warfare logo with warfarefitness.com and "Join us".
+- Always ends on the burning Warfare Fitness logo with warfarefitness.com and "Join us".
 
 Exercise demos and comparisons use `docs/EXERCISE_REEL_FORMAT.md`.

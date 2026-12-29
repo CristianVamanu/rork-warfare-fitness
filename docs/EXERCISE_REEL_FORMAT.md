@@ -20,7 +20,7 @@ For "right way / wrong way" reels and "exercise vs exercise" reels with the 3D b
 ## Order
 - Mistakes: hook (2 s), then 3 mistakes, each wrong (2.5 s) then right (2.8 s) with one short tip.
 - Comparison: both together with VS, each exercise with its main muscles, then the verdict.
-- **Always ends on the burning Warfare logo** (about 5 s) with a line such as "Save this for leg day", warfarefitness.com and "Join us".
+- **Always ends on the burning Warfare Fitness logo** (about 5 s) with a line such as "Save this for leg day", warfarefitness.com and "Join us".
 
 ## Rules
 - Form tips must match the exercise data. No made-up numbers.
