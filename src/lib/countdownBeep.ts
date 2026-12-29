@@ -38,3 +38,5 @@ export const beepTick = () => tone(880, 0.11);
 export const beepGo = () => tone(1320, 0.45, 0, 0.28);
 /** Two rising tones when the timer finishes. */
 export const beepDone = () => { tone(990, 0.16); tone(1480, 0.5, 0.18, 0.28); };
+/** A short rising fanfare for a finished challenge day. */
+export const beepCheer = () => { [784, 988, 1175].forEach((f, i) => tone(f, 0.14, i * 0.11)); tone(1568, 0.7, 0.33, 0.28); };

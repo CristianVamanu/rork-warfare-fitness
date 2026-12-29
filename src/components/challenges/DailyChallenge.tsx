@@ -4,28 +4,36 @@
  * A daily challenge, played: "Day 12 of 75", the days, and today's pack.
  *
  * Each day there is a pack. Slashing it opens it and shows what today
- * asks for; a separate "Mark done" button logs the day once the work is
+ * asks for; the timer or a separate "Mark done" button logs the day once the work is
  * done, so a slash can never complete a day by accident. Slashing the
  * challenge's own pack to start already opens day 1, so nobody slashes
- * twice in a row. An opened pack stays open if the screen is left and
+ * twice in a row. The open pack shows the exercise in 3D; one counted in
+ * time has a timer that logs the day when it reaches zero. Finishing either
+ * way is celebrated (DayParty). An opened pack stays open if the screen is left and
  * come back to. A day marked by mistake can be undone until midnight. A
  * finished day (and the finished challenge) can be posted to the channel.
  */
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
-import { Check, Flame, RotateCcw, Trophy, Send, ArrowUp, LogOut } from 'lucide-react';
+import { Check, Flame, RotateCcw, Trophy, Send, ArrowUp, LogOut, Play } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { useLocalDate } from '@/hooks/useLocalDate';
-import { dailyView, tasksOf, tasksForDay, taskTarget, taskRange, formatTarget, passesFor, totalDays, hasLevels, isDailyLevel, DAILY_LEVELS, levelUpOffer, levelUpDeadline, nextLevel, isTier, tierRank, LEVEL_TIER, TIER_LABEL, type DailyLevel } from '@/lib/challengeDaily';
+import { dailyView, dayComplete, tasksOf, tasksForDay, taskTarget, taskRange, formatTarget, passesFor, totalDays, hasLevels, isDailyLevel, DAILY_LEVELS, levelUpOffer, levelUpDeadline, nextLevel, isTier, tierRank, LEVEL_TIER, TIER_LABEL, type DailyLevel } from '@/lib/challengeDaily';
 import { packPrint, type PackPrint } from '@/lib/challengePack';
+import { packDemo, timerSeconds } from '@/lib/challengeDemo';
+import { primeBeep } from '@/lib/countdownBeep';
+import { ExerciseDemo } from '@/components/workout/ExerciseDemo';
 import { dailyChallengeAction, shareChallengeDay } from '@/lib/challenges';
 import { DEFAULT_CHALLENGE_XP, type Challenge, type ChallengeEntry, type ChallengeTask } from '@/types';
 import { ChallengeWheel, type WheelItem } from './ChallengeWheel';
 import { DayGrid } from './DayGrid';
+import { DayParty, type Party } from './DayParty';
+import { PackTimer } from './PackTimer';
 import { RipPack } from './RipPack';
 import { ShareToChannel } from './ShareToChannel';
 import { TierBadge } from './TierBadge';
+import s from './play.module.css';
 
 const UNIT_WORD: Record<ChallengeTask['unit'], string> = { check: '', reps: 'reps', seconds: 'sec', minutes: 'min' };
 
@@ -33,7 +41,7 @@ function taskPrint(t: ChallengeTask, day: number, total: number): PackPrint {
   return { color: t.color, big: t.title.trim().slice(0, 26), mid: '', small: `Day ${day} of ${total}` };
 }
 
-export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Challenge; entry: ChallengeEntry | null; uid: string; live: boolean }) {
+export function DailyChallenge({ challenge, entry, uid, live, sex }: { challenge: Challenge; entry: ChallengeEntry | null; uid: string; live: boolean; sex?: 'male' | 'female' }) {
   const today = useLocalDate();
   const view = useMemo(() => dailyView(challenge, entry?.daily, today), [challenge, entry?.daily, today]);
   const every = tasksOf(challenge);
@@ -57,6 +65,8 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
   // After a finish: the levels still above the badge already earned.
   const higher = levels ? DAILY_LEVELS.filter((l) => tierRank(LEVEL_TIER[l.id]) > tierRank(earned)) : [];
   const [open, setOpen] = useState<ChallengeTask | null>(null);
+  const [timing, setTiming] = useState<{ task: ChallengeTask; seconds: number } | null>(null);
+  const [party, setParty] = useState<Party | null>(null);
   // Which of today's packs are open (slashed), remembered on this device for the day.
   const openKey = `wf.ch.open.${challenge.id}.${entry?.daily?.startedOn ?? ''}.${view.day}`;
   const [opened, setOpened] = useState<string[]>([]);
@@ -117,14 +127,23 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
     } catch (e) { toast.error((e as Error).message || 'Could not start'); }
     finally { setBusy(false); }
   };
-  const markDone = async (t: ChallengeTask) => {
+  /** Logs a pack and celebrates it. False when it could not be saved. */
+  const markDone = async (t: ChallengeTask): Promise<boolean> => {
     setBusy(true);
     try {
       const target = taskTarget(t, view.day, total, `${uid}|${challenge.id}`, level);
       const res = await dailyChallengeAction(challenge.id, 'task', { taskId: t.id, amount: target ?? 1 });
-      setOpen(null);
-      if (res.finished) toast.success(res.xp ? `Challenge complete. +${res.xp} XP${res.tier ? ` · ${TIER_LABEL[res.tier]} badge` : ''}` : `Challenge complete. ${res.tier ? `${TIER_LABEL[res.tier]} badge earned` : ''}`);
-    } catch (e) { toast.error((e as Error).message || 'Could not save'); }
+      const done = { ...(entry?.daily?.log?.[String(view.day)]?.done ?? {}), [t.id]: target ?? 1 };
+      const dayDone = dayComplete(challenge, done, view.day);
+      setOpen(null); setTiming(null);
+      setParty({
+        what: target == null ? t.title : t.unit === 'reps' ? `${target} ${t.title.toLowerCase()}` : `${formatTarget(t, target)} · ${t.title}`,
+        day: view.day, total, daysDone: view.doneCount + (dayDone && !view.doneToday ? 1 : 0),
+        packsLeft: dayDone ? 0 : tasks.filter((x) => done[x.id] == null).length,
+        finished: res.finished, xp: res.xp, tier: res.tier,
+      });
+      return true;
+    } catch (e) { toast.error((e as Error).message || 'Could not save'); return false; }
     finally { setBusy(false); }
   };
 
@@ -154,14 +173,28 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
     const n = entry?.daily?.log?.[String(view.day)]?.done?.[t.id];
     return t.unit === 'check' || n == null ? t.title : t.unit === 'seconds' ? `${formatTarget(t, n)} · ${t.title}` : `${n} ${UNIT_WORD[t.unit]} · ${t.title}`;
   };
-  /** The open pack: today's task in full, and the button that logs it. */
-  const card = (t: ChallengeTask) => (
-    <div className="rounded-2xl border border-accent/50 bg-accent/[0.09] p-6" style={{ boxShadow: '0 0 60px rgb(var(--accent-rgb) / 0.22)' }}>
-      {ask(t)}
-      <Button fullWidth className="mt-5" onClick={() => markDone(t)} loading={busy}><Flame className="w-4 h-4" /> Mark day {view.day} done</Button>
-      <p className="text-center text-[11px] text-text-tertiary mt-2">Do it first, then mark it done.</p>
-    </div>
-  );
+  /** The open pack: today's task in full, how it is done, and what logs it: the timer, or the button. */
+  const card = (t: ChallengeTask) => {
+    const seconds = timerSeconds(t, taskTarget(t, view.day, total, `${uid}|${challenge.id}`, level));
+    const demo = packDemo(t.title);
+    return (
+      <div className="rounded-2xl border border-accent/50 bg-accent/[0.09] px-6 py-5" style={{ boxShadow: '0 0 60px rgb(var(--accent-rgb) / 0.22)' }}>
+        {ask(t)}
+        {/* The way to start comes straight after the number, so it is on screen without scrolling. */}
+        {seconds != null && <Button fullWidth className="mt-4" onClick={() => { primeBeep(); setTiming({ task: t, seconds }); }} disabled={busy}><Play className="w-4 h-4" fill="currentColor" /> Start the timer</Button>}
+        {demo && <div className={s.demo} data-testid="pack-demo"><ExerciseDemo name={demo.name} sex={sex} /></div>}
+        {demo?.cues[0] && <p className={s.cue}>{demo.cues[0].tip}</p>}
+        {seconds != null ? (
+          <button type="button" onClick={() => { primeBeep(); void markDone(t); }} disabled={busy} className="block w-full text-center text-xs text-text-secondary underline mt-2 py-2.5 disabled:opacity-50">Did it without the timer? Mark it done</button>
+        ) : (
+          <>
+            <Button fullWidth className="mt-5" onClick={() => { primeBeep(); void markDone(t); }} loading={busy}><Flame className="w-4 h-4" /> {all && tasks.length > 1 ? 'Mark it done' : `Mark day ${view.day} done`}</Button>
+            <p className="text-center text-[11px] text-text-tertiary mt-2">Do it first, then mark it done.</p>
+          </>
+        )}
+      </div>
+    );
+  };
   const ask = (t: ChallengeTask) => {
     const target = taskTarget(t, view.day, total, `${uid}|${challenge.id}`, level);
     return (
@@ -186,7 +219,7 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
     return a.min === b.min && a.max === b.max ? `${one(a)} a day` : `${one(a)} on day 1, ${one(b)} on day ${total}`;
   };
   const levelPicker = levels && (
-    <div className="rounded-2xl border border-white/8 bg-surface p-3">
+    <div className="rounded-2xl border border-white/10 bg-surface p-3">
       <p className="text-xs font-bold text-white mb-2">Your level</p>
       <div role="radiogroup" aria-label="Your level" className="grid grid-cols-3 gap-2">
         {DAILY_LEVELS.map((l) => (
@@ -241,7 +274,7 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
           <DayGrid view={view} />
           {!alreadyShared && <Button fullWidth onClick={() => setSharing(true)}><Send className="w-4 h-4" /> Post it to the community</Button>}
           {live && higher.length > 0 && (
-            <div className="rounded-2xl border border-white/8 bg-surface p-3">
+            <div className="rounded-2xl border border-white/10 bg-surface p-3">
               <p className="text-xs font-bold text-white">Go again for a higher badge</p>
               <p className="text-[11px] text-text-tertiary mt-0.5">Starts from day 1. Your {earned ? TIER_LABEL[earned] : ''} badge is kept until you beat it.</p>
               <div className="grid grid-cols-2 gap-2 mt-2">
@@ -362,6 +395,9 @@ export function DailyChallenge({ challenge, entry, uid, live }: { challenge: Cha
           </div>
         )
       )}
+
+      {timing && <PackTimer title={timing.task.title} seconds={timing.seconds} onDone={() => markDone(timing.task)} onClose={() => setTiming(null)} />}
+      {party && <DayParty party={party} title={challenge.title} onClose={() => setParty(null)} onShare={alreadyShared ? undefined : () => { setParty(null); setSharing(true); }} />}
 
       <ShareToChannel open={sharing} onClose={() => setSharing(false)} print={print} title={challenge.title}
         line={view.state === 'complete' ? `All ${total} days done` : `Day ${view.day} of ${total}`}

@@ -96,7 +96,7 @@ export default function ChallengePage() {
   return (
     <PaywallGate feature="community" noTaste>
       <div className="min-h-screen">
-        <div className="sticky top-0 z-30 backdrop-blur-xl border-b border-white/8">
+        <div className="sticky top-0 z-30 backdrop-blur-xl border-b border-white/10">
           <div className="flex items-center gap-3 px-4 py-3 max-w-2xl mx-auto w-full">
             <button onClick={() => router.push('/community/challenges')} className="p-2 rounded-xl text-text-secondary hover:text-white hover:bg-white/5 transition-colors flex-shrink-0" aria-label="Back">
               <ChevronLeft className="w-5 h-5" />
@@ -129,7 +129,7 @@ export default function ChallengePage() {
           </div>
 
           {challenge.kind === 'daily' ? (
-            user && <DailyChallenge challenge={challenge} entry={entry} uid={user.uid} live={live} />
+            user && <DailyChallenge challenge={challenge} entry={entry} uid={user.uid} live={live} sex={(profile?.onboarding?.sex ?? (profile as { sex?: string } | null)?.sex) === 'female' ? 'female' : 'male'} />
           ) : (
             <>
               {/* The pack. Sealed until you enter; slashing it open is entering. */}

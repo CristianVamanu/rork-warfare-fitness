@@ -1,0 +1,56 @@
+/* The full-screen moments of a daily challenge: the timer and the celebration. Theme tokens only. */
+.screen {
+  position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; overflow: hidden auto;
+  padding: calc(env(safe-area-inset-top) + 20px) 24px calc(env(safe-area-inset-bottom) + 24px); color: var(--foreground);
+  background: radial-gradient(70% 42% at 50% 44%, rgb(var(--accent-rgb) / .20), transparent 78%), var(--background); animation: in .22s ease-out;
+}
+.live { background: radial-gradient(85% 52% at 50% 46%, rgb(var(--accent-rgb) / .32), transparent 78%), var(--background); }
+.close { position: absolute; top: calc(env(safe-area-inset-top) + 14px); right: 16px; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--text-secondary); background: color-mix(in srgb, var(--foreground) 8%, transparent); }
+.close svg { width: 20px; height: 20px; }
+.kicker { font-size: 13px; font-weight: 700; color: var(--accent); }
+:global(html.light) .kicker { color: color-mix(in srgb, var(--accent-deep) 60%, var(--foreground)); }
+.title { font-size: 30px; font-weight: 900; font-style: italic; line-height: 1.05; margin-top: 4px; text-transform: uppercase; overflow-wrap: anywhere; }
+.sub { font-size: 14px; color: var(--text-secondary); margin-top: 8px; min-height: 42px; max-width: 280px; }
+.ring { position: relative; width: min(74vw, 40dvh, 320px); aspect-ratio: 1; margin: clamp(14px, 3dvh, 32px) 0; display: grid; place-items: center; }
+.ring svg:first-child { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; overflow: visible; }
+.track, .bar { fill: none; stroke-width: 9; }
+.track { stroke: var(--progress-track); }
+.bar { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset 1s linear; filter: drop-shadow(0 0 10px rgb(var(--accent-rgb) / .6)); }
+.count { font-size: min(32vw, 17dvh, 136px); line-height: 1; font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: -.03em; }
+.long { font-size: min(23vw, 12dvh, 98px); }
+.pop { animation: pop .3s cubic-bezier(.2, 1.4, .4, 1); }
+.tick { position: relative; width: 44%; height: 44%; color: var(--accent); animation: pop .4s cubic-bezier(.2, 1.4, .4, 1); }
+.actions { display: flex; gap: 10px; justify-content: center; min-height: 52px; width: 100%; max-width: 340px; }
+.actions button { flex: 1; min-height: 52px; border-radius: 99px; padding: 0 18px; font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform .12s; }
+.actions button:active { transform: scale(.97); }
+.actions button:focus-visible, .close:focus-visible { outline: 2px solid var(--foreground); outline-offset: 2px; }
+.actions svg { width: 17px; height: 17px; }
+.main { background: var(--accent); color: color-mix(in srgb, var(--accent-ink) 40%, black); box-shadow: 0 0 26px -6px rgb(var(--accent-rgb) / .8); }
+.quiet { background: color-mix(in srgb, var(--foreground) 7%, transparent); border: 1px solid color-mix(in srgb, var(--foreground) 15%, transparent); }
+
+.sparks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.party > :not(.sparks) { position: relative; }
+.medal { width: 132px; height: 132px; display: grid; place-items: center; margin-bottom: 26px; }
+.medal span { width: 104px; height: 104px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: color-mix(in srgb, var(--accent-ink) 40%, black); box-shadow: 0 0 60px rgb(var(--accent-rgb) / .65); animation: pop .55s cubic-bezier(.2, 1.6, .4, 1); }
+.medal span svg { width: 56px; height: 56px; }
+.medal i { position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--accent); opacity: 0; animation: wave 1.5s ease-out .15s 2; }
+.medal i + i { animation-delay: .5s; }
+.huge { font-size: clamp(40px, 12.5vw, 60px); font-weight: 900; font-style: italic; text-transform: uppercase; line-height: .95; margin-top: 6px; }
+.what { font-size: 18px; font-weight: 700; margin-top: 12px; color: var(--text-secondary); }
+.prize { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+.prize b { font-size: 24px; font-weight: 900; color: var(--accent); }
+.run { width: 100%; max-width: 300px; margin: 30px 0 34px; }
+.run > div { height: 8px; border-radius: 9px; background: var(--progress-track); overflow: hidden; }
+.run i { display: block; height: 100%; min-width: 8px; width: var(--to); border-radius: 9px; background: var(--accent); animation: fill .9s cubic-bezier(.2, .7, .2, 1) .35s backwards; }
+.run p { font-size: 13px; color: var(--text-secondary); margin-top: 10px; }
+.up { animation: up .45s cubic-bezier(.2, .8, .3, 1) .12s backwards; }
+
+.demo { position: relative; height: clamp(150px, 22dvh, 210px); margin: 8px -10px 2px; }
+.cue { font-size: 13px; line-height: 1.4; color: var(--text-secondary); text-align: center; margin: 2px auto 0; max-width: 300px; }
+
+@keyframes in { from { opacity: 0; } }
+@keyframes pop { from { scale: .55; opacity: .2; } }
+@keyframes wave { from { scale: .78; opacity: .8; } to { scale: 1.75; opacity: 0; } }
+@keyframes up { from { opacity: 0; translate: 0 16px; } }
+@keyframes fill { from { width: 0; } }
+@media (prefers-reduced-motion: reduce) { .screen, .pop, .tick, .up, .medal span, .medal i, .run i { animation: none; } .bar { transition: none; } }
