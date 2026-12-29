@@ -2405,12 +2405,6 @@ html.light .hc-root .hc-streak .bg-white\/10 { background-color: rgba(0,0,0,0.08
   .wx-mid .wx-strip, .wx-mid .wx-facts { display: block !important; }
 }
 
-/* The demo film, under the two hero buttons on phones and tablets. */
-.wx-demo-link { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; margin-top: 4px; color: #fff; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
-.wx-demo-link svg { width: 13px; height: 13px; fill: currentColor; color: var(--wx-o1); }
-@media (max-width: 599px) { .wx-demo-link { display: flex; width: 100%; justify-content: center; } }
-@media (min-width: 600px) and (max-width: 1023px) { .wx-hero-mob .wx-hero-sub { max-width: 50vw; } }
-
 /* ── Ripz on the landing ── */
 .wx-ripz { padding: 28px 12px 6px; }
 .wx-ripz-in { position: relative; overflow: hidden; border-radius: 22px; border: 1px solid rgb(var(--accent-light-rgb) / .4); background: radial-gradient(120% 90% at 85% 50%, rgba(255,140,0,.18), transparent 60%), linear-gradient(180deg, #14110d, #0a0908); box-shadow: 0 0 30px -12px rgba(255,140,0,.6); padding: 24px 18px; display: grid; gap: 22px; }

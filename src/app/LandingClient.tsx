@@ -532,24 +532,6 @@ export default function LandingPage({
         <WxFacts facts={facts} />
         <WxCards />
       </div>
-      {/* Testimonials — admin-editable only, never fabricated. Hidden
-          entirely until real ones are added in Admin -> Landing Page. */}
-      {landing.testimonials && landing.testimonials.length > 0 && (
-        <section className="max-w-5xl mx-auto px-5 pt-10 pb-8">
-          <div className="text-center mb-8">
-            <h2 className="text-2xl sm:text-3xl font-black text-white">What Members Are Saying</h2>
-          </div>
-          <div className={`grid gap-4 ${landing.testimonials.length > 1 ? 'sm:grid-cols-2 lg:grid-cols-3' : 'max-w-lg mx-auto'}`}>
-            {landing.testimonials.map((t, i) => (
-              <div key={`${t.name}-${i}`} className="rounded-2xl border border-white/8 bg-surface p-5 wf-rise" style={{ animationDelay: `${(i % 3) * 0.05}s` }}>
-                <p className="text-sm text-text-secondary leading-relaxed">&ldquo;{t.quote}&rdquo;</p>
-                <p className="text-sm font-bold text-white mt-3">{t.name}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
       <WxRipz />
       {/* An admin who has uploaded their own screenshots still gets them shown. */}
       {landing.screenshotUrls && landing.screenshotUrls.length >= 3 && (
@@ -586,6 +568,24 @@ export default function LandingPage({
                 {p.caption && (
                   <p className="text-xs text-text-secondary p-3 leading-relaxed">{p.caption}</p>
                 )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Testimonials — admin-editable only, never fabricated. Hidden
+          entirely until real ones are added in Admin -> Landing Page. */}
+      {landing.testimonials && landing.testimonials.length > 0 && (
+        <section className="max-w-5xl mx-auto px-5 pb-16">
+          <div className="text-center mb-8">
+            <h2 className="text-2xl sm:text-3xl font-black text-white">What Members Are Saying</h2>
+          </div>
+          <div className={`grid gap-4 ${landing.testimonials.length > 1 ? 'sm:grid-cols-2 lg:grid-cols-3' : 'max-w-lg mx-auto'}`}>
+            {landing.testimonials.map((t, i) => (
+              <div key={`${t.name}-${i}`} className="rounded-2xl border border-white/8 bg-surface p-5 wf-rise" style={{ animationDelay: `${(i % 3) * 0.05}s` }}>
+                <p className="text-sm text-text-secondary leading-relaxed">&ldquo;{t.quote}&rdquo;</p>
+                <p className="text-sm font-bold text-white mt-3">{t.name}</p>
               </div>
             ))}
           </div>

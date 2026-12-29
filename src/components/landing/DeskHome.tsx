@@ -14,7 +14,6 @@ import { Modal } from '@/components/ui/Modal';
 import { GooglePlayBadge } from '@/components/ui/GooglePlayBadge';
 import { OperatorLine } from '@/components/ui/OperatorLine';
 import { pickCard } from '@/lib/freePlanPick';
-import { UNIT_STANDARDS } from '@/lib/ptStandards';
 import { slugify } from '@/lib/slug';
 import { PLAY_TRADEMARK_LINE } from '@/lib/storeLinks';
 import s from './deskHome.module.css';
@@ -95,20 +94,20 @@ export function DeskHome({ ctaLabel, terms, trialDays, programs, onDemo }: {
             <T x={140} y={66.5} w={95} size={17} c={cls('si2', 'o', 'sp')}>FITNESS</T>
           </g>
           <T x={60} y={137} w={274} size={16} c={cls('si2', 'o')}>{'DISCIPLINE\u00a0 • \u00a0PROGRESS\u00a0 • \u00a0RESULTS'}</T>
-          <g role="heading" aria-level={1} aria-label="Could you pass selection?">
-            <T x={66} y={200} w={582} size={64.5} c={cls('h1', 'gw')}>COULD YOU PASS</T>
-            <T x={59} y={266} w={520} size={76} c={cls('h1', 'go')}>SELECTION?</T>
+          <g role="heading" aria-level={1} aria-label="Train smarter. Get stronger.">
+            <T x={66} y={200} w={582} size={64.5} c={cls('h1', 'gw')}>TRAIN SMARTER.</T>
+            <T x={59} y={266} w={613} size={76} c={cls('h1', 'go')}>GET STRONGER.</T>
           </g>
-          <text x={59} y={303} fontSize={17} className={cls('m', 'w')}>{`Test yourself against ${UNIT_STANDARDS.length} real military fitness standards.`}</text>
-          <text x={59} y={323.5} fontSize={17} className={cls('m', 'w')}>Then get the training plan that gets you there,</text>
-          <text x={59} y={344} fontSize={17} className={cls('m', 'w')}>with every set and every gain tracked.</text>
-          <Pill href="/standards" x={59} y={368} w={169.5} h={43} tx={80} tw={106}>Take Free Test</Pill>
+          <T x={59} y={303} w={374} size={17} c={cls('m', 'w')}>Warfare Fitness is the next generation AI fitness app.</T>
+          <T x={59} y={323.5} w={412} size={17} c={cls('m', 'w')}>Personalised training, real-time progress and a community</T>
+          <T x={59} y={344} w={115} size={17} c={cls('m', 'w')}>that never quits.</T>
+          <Pill href="/onboarding" x={59} y={368} w={169.5} h={43} tx={85} tw={97}>{cta}</Pill>
           <g className={s.ring} role="button" tabIndex={0} aria-label="Watch trailer" onClick={onDemo}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onDemo(); } }}>
             <rect x={255} y={368} width={156} height={43} rx={21.5} />
             <T x={310} y={395} w={80} size={15.5} c={cls('b', 'w')}>Watch Trailer</T>
           </g>
-          <Link href="/onboarding"><text x={59} y={432} fontSize={12.6} className={cls('m', 'w')}><tspan className={cls('b', 'o')} textDecoration="underline">{cta}</tspan>{`\u00a0\u00a0\u00a0${terms}`}</text></Link>
+          <text x={59} y={432} fontSize={12.6} className={cls('m', 'w')}>{terms}</text>
           <Pill href="/onboarding" x={1378} y={26} w={125.5} h={38.5} tx={1398} tw={69} size={15}>Get Started</Pill>
           {FEATURES.map(([x, t, tw, d, dw]) => (
             <g key={t}>
