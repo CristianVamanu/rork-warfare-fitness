@@ -166,6 +166,8 @@ const ONBOARDING_DRAFT_KEY = 'wf_onboarding_draft';
 
 interface OnboardingDraft {
   step: number;
+  /** Saved while the goal question was left out, so `step` counts without it. */
+  goalSkipped?: boolean;
   goal: FitnessGoal | null;
   experience: ExperienceLevel | null;
   trainingDays: number | null;
@@ -236,9 +238,21 @@ function OnboardingPageInner() {
   // index any configuration can reach (the email step); the effect below
   // tightens it once needsAccount resolves and the true TOTAL_STEPS is known.
   const MAX_STEP_INDEX = STEPS_ANON.length - 1;
-  const [step, setStep] = useState(() =>
-    Math.max(0, Math.min(MAX_STEP_INDEX, draft.step ?? 0))
-  );
+  // The goal question is dropped for anyone who already answered it: on /start,
+  // on a home page goal card, or by choosing a program (its page sends one).
+  const [skipGoal] = useState(() => {
+    const qGoal = searchParams.get('goal');
+    return !!qGoal && GOALS.some((g) => g.value === qGoal);
+  });
+  const [step, setStep] = useState(() => {
+    // A draft saved with the goal question in the list and reopened without it
+    // (or the other way round) is one place out; move it to the same question.
+    const goalAt = STEPS_ANON.indexOf('goal');
+    let at = draft.step ?? 0;
+    if (skipGoal && !draft.goalSkipped && at > goalAt) at -= 1;
+    if (!skipGoal && draft.goalSkipped && at >= goalAt) at += 1;
+    return Math.max(0, Math.min(MAX_STEP_INDEX, at));
+  });
   const [goal, setGoal] = useState<FitnessGoal | null>(draft.goal ?? null);
   const [experience, setExperience] = useState<ExperienceLevel | null>(draft.experience ?? null);
   const [trainingDays, setTrainingDays] = useState<number | null>(draft.trainingDays ?? null);
@@ -333,13 +347,13 @@ function OnboardingPageInner() {
   useEffect(() => {
     try {
       const draftToSave: OnboardingDraft = {
-        step, goal, experience, trainingDays, equipment, equipmentItems, limitations,
+        step, goalSkipped: skipGoal, goal, experience, trainingDays, equipment, equipmentItems, limitations,
         sex, age, heightCm, weightKg, targetWeightKg, weightUnit, heightUnit, medicalHistory,
         name, email, trainingFor, bodyType, problemAreas, blocker, priority, avoidAreas, sessionMinutes, swaps,
       };
       localStorage.setItem(ONBOARDING_DRAFT_KEY, JSON.stringify(draftToSave));
     } catch { /* ignore — e.g. private browsing storage quota */ }
-  }, [step, goal, experience, trainingDays, equipment, equipmentItems, limitations, sex, age, heightCm, weightKg, targetWeightKg, weightUnit, heightUnit, medicalHistory, name, email, trainingFor, bodyType, problemAreas, blocker, priority, avoidAreas, sessionMinutes, swaps]);
+  }, [step, skipGoal, goal, experience, trainingDays, equipment, equipmentItems, limitations, sex, age, heightCm, weightKg, targetWeightKg, weightUnit, heightUnit, medicalHistory, name, email, trainingFor, bodyType, problemAreas, blocker, priority, avoidAreas, sessionMinutes, swaps]);
 
   // Pre-fills sex/age from the landing page's quick-start selector (now
   // mandatory there — see LandingClient.tsx). Visitors who didn't come
@@ -359,9 +373,6 @@ function OnboardingPageInner() {
     // A goal card on the landing page opens the quiz with that goal picked.
     const qGoal = searchParams.get('goal');
     if (qGoal && GOALS.some((g) => g.value === qGoal)) setGoal(qGoal as FitnessGoal);
-    // The quiz-first ad page (/start) already asked the goal as its first
-    // screen, so the quiz opens on the second question.
-    if (qGoal && GOALS.some((g) => g.value === qGoal) && searchParams.get('next') === '1') setStep((st) => Math.max(st, 1));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -445,10 +456,9 @@ function OnboardingPageInner() {
   const skipYou = hadPrefilledSex && hadPrefilledAge;
   // A program's own page sends its goal along with the program: someone who
   // chose Alpha Bulk has already said they want to build muscle.
-  const [skipGoal] = useState(() => {
-    const qGoal = searchParams.get('goal');
-    return !!searchParams.get('programId') && !!qGoal && GOALS.some((g) => g.value === qGoal);
-  });
+  // Their goal then follows the weight they want to reach; a goal picked by
+  // hand is kept exactly as picked.
+  const goalFromProgram = skipGoal && !!searchParams.get('programId');
   const STEPS = useMemo(
     () => (needsAccount === false ? STEPS_AUTHED : STEPS_ANON).filter((id) => (id !== 'you' || !skipYou) && (id !== 'goal' || !skipGoal)),
     [needsAccount, skipYou, skipGoal],
@@ -509,11 +519,11 @@ function OnboardingPageInner() {
   // Visitors from a program's page are not asked for a goal (skipGoal): it
   // follows the weight they want to reach, so their calories match it.
   useEffect(() => {
-    if (!skipGoal) return;
+    if (!goalFromProgram) return;
     const fromProgram = searchParams.get('goal') as FitnessGoal;
     setGoal(goalFromWeight(weightNum, targetWeightNum, fromProgram));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [skipGoal, weightNum, targetWeightNum]);
+  }, [goalFromProgram, weightNum, targetWeightNum]);
   const biometricsValid = sexAgeAnswered && heightNum >= 100 && heightNum <= 250
     && weightNum >= 30 && weightNum <= 300 && targetWeightNum >= 30 && targetWeightNum <= 300;
   const emailValid = name.trim().length >= 2 && /^\S+@\S+\.\S+$/.test(email);
@@ -1570,7 +1580,7 @@ function OnboardingPageInner() {
       <div className="flex-shrink-0 px-5 pt-[max(0.75rem,env(safe-area-inset-top))] max-w-lg mx-auto w-full">
         <div className="flex items-center gap-3 h-11">
           {step === 0 ? (
-            <Link href={inApp ? '/welcome' : '/'} prefetch className="-ml-2 w-10 h-10 flex items-center justify-center rounded-full text-white/80 hover:text-white" aria-label="Back">
+            <Link href={inApp ? '/welcome' : searchParams.get('next') === '1' ? '/start' : '/'} prefetch className="-ml-2 w-10 h-10 flex items-center justify-center rounded-full text-white/80 hover:text-white" aria-label="Back">
               <ChevronLeft className="w-6 h-6" />
             </Link>
           ) : (

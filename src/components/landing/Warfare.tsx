@@ -13,6 +13,7 @@
  * Styles are the `wx-` classes at the end of globals.css.
  */
 
+import { UNIT_STANDARDS } from '@/lib/ptStandards';
 import Link from 'next/link';
 import { lengthLabel } from '@/lib/programLength';
 import {
@@ -71,10 +72,6 @@ export function WxHero({ ctaLabel, ctaNote, disclosure, priceLine, onDemo, facts
   /** Only when the admin has uploaded a demo video. */
   onDemo?: () => void;
 }) {
-  // Only when there is a demo video to watch; no stand-in button otherwise.
-  const demo = onDemo
-    ? <button type="button" onClick={onDemo} className="wx-ghost"><Play aria-hidden /> Watch demo</button>
-    : null;
   return (
     <section id="top" className="wx-hero">
       <div className="wx-hero-bg" aria-hidden>
@@ -87,9 +84,9 @@ export function WxHero({ ctaLabel, ctaNote, disclosure, priceLine, onDemo, facts
 
       {/* Desktop: the plan, the goal picker, the button. */}
       <div className="wx-hero-desk wx-enter">
-        <p className="wx-eyebrow">Your personal training plan</p>
-        <h1 className="wx-h1"><span>Your plan.</span><span className="wx-o">Built in 2 minutes.</span></h1>
-        <p className="wx-hero-sub">Answer a few questions. Get a full training program, a calorie target and a coach that adjusts every week. No experience needed.</p>
+        <p className="wx-eyebrow">Military fitness standards</p>
+        <h1 className="wx-h1"><span>Could you pass</span><span className="wx-o">selection?</span></h1>
+        <p className="wx-hero-sub">Test yourself against {UNIT_STANDARDS.length} real military standards. Then get the plan that gets you there. No experience needed.</p>
         <span className="wx-rule" aria-hidden />
         <p className="wx-q">What&apos;s your goal?</p>
         <GoalGrid />
@@ -98,21 +95,21 @@ export function WxHero({ ctaLabel, ctaNote, disclosure, priceLine, onDemo, facts
           {ctaNote === 'No credit card required' && <li><Check aria-hidden /> No card</li>}
           <li><Check aria-hidden /> Cancel anytime</li>
         </ul>
-        {/* The demo button was only on the phone layouts; desktop visitors had no way to open the film. */}
         <div className="wx-desk-ctas">
-          <Link href="/onboarding" className="wx-cta">{ctaLabel} <ArrowRight aria-hidden /></Link>
-          {demo}
+          <Link href="/standards" className="wx-cta">Free test <ArrowRight aria-hidden /></Link>
+          <Link href="/onboarding" className="wx-ghost">{ctaLabel}</Link>
         </div>
         {(disclosure || priceLine) && <p className="wx-fine">{disclosure || priceLine}</p>}
       </div>
 
       {/* Phone: the headline and two buttons, the app beside them. */}
       <div className="wx-hero-mob wx-enter">
-        <p className="wx-eyebrow">Train • Progress • Have fun</p>
-        <h1 className="wx-h1" aria-hidden><span>Build your</span><span className="wx-o">Perfect <i className="wx-chrome">body</i></span></h1>
-        <p className="wx-hero-sub">Your plan, built in two minutes. Every session written out, every set tracked, and real proof you&apos;re getting <b>stronger</b> every single week.<span className="wx-xp"> No experience needed.</span></p>
-        <Link href="/onboarding" className="wx-cta">{ctaLabel} <ArrowRight aria-hidden /></Link>
-        {demo}
+        <p className="wx-eyebrow">Military fitness standards</p>
+        <h1 className="wx-h1" aria-hidden><span>Could you</span><span>pass</span><span className="wx-o">selection?</span></h1>
+        <p className="wx-hero-sub">Test yourself against {UNIT_STANDARDS.length} real military standards. Then get the plan that gets you <b>there</b>.<span className="wx-xp"> No experience needed.</span></p>
+        <Link href="/standards" className="wx-cta">Take the free test <ArrowRight aria-hidden /></Link>
+        <Link href="/onboarding" className="wx-ghost">{ctaLabel}</Link>
+        {onDemo && <button type="button" onClick={onDemo} className="wx-demo-link"><Play aria-hidden /> Watch the demo</button>}
         <p className="wx-note"><ShieldCheck aria-hidden /> {disclosure || priceLine || ctaNote}</p>
         {/* One tap about themselves gets more people into the quiz than a
             button alone. Each card opens it with that goal chosen. */}

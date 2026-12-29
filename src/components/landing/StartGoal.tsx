@@ -4,8 +4,8 @@
  * /start: question one of the quiz, as an ad landing page. Five goal cards on
  * a ring. A tap picks one (and brings it to the front); from then on the card
  * in front is the pick, so what glows is always what is sent. The button opens
- * the quiz at its second question with that goal (onboarding/page.tsx reads
- * ?goal= and ?next=1 and saves it with the other answers).
+ * the quiz with that goal, which then leaves its own goal question out
+ * (onboarding/page.tsx reads ?goal=; ?next=1 sends its back button here).
  */
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';

@@ -2,13 +2,12 @@
 
 import { GooglePlayBadge } from '@/components/ui/GooglePlayBadge';
 import { PLAY_STORE_URL, androidStoreUrl } from '@/lib/storeLinks';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
 import { motion } from 'framer-motion';
 import {
   Apple, Smartphone, Monitor, Share, MoreVertical, PlusSquare,
-  ArrowRight, Crown, Menu, X as XIcon, Zap, Download, ChevronLeft,
+  ArrowRight, Menu, X as XIcon, Download, ChevronLeft,
 } from 'lucide-react';
 import { getSystemConfig } from '@/lib/firestore';
 import { useAuth } from '@/contexts/AuthContext';
@@ -19,58 +18,58 @@ const NAV_LINKS = [
   { href: '/download', label: 'Download App' },
 ];
 
+const B = ({ children }: { children: React.ReactNode }) => <strong className="text-white">{children}</strong>;
+
 const PLATFORMS = [
   {
-    id: 'ios',
-    icon: Apple,
-    label: 'iPhone & iPad',
-    eyebrow: 'Safari',
+    id: 'ios', icon: Apple, label: 'iPhone', short: 'iPhone',
     steps: [
-      { icon: null, text: <>Open the app in <strong className="text-white">Safari</strong> and log in (or sign up).</> },
-      { icon: Share, text: <>Tap the <strong className="text-white">Share icon</strong> — the square with an up-arrow, at the bottom of the screen on iPhone, or top-right on iPad.</> },
-      { icon: PlusSquare, text: <>Scroll down and tap <strong className="text-white">&quot;Add to Home Screen.&quot;</strong></> },
-      { icon: null, text: <>Tap <strong className="text-white">&quot;Add&quot;</strong> in the top-right. The app is now on your home screen.</> },
+      { icon: null, text: <>Open <B>warfarefitness.com</B> in <B>Safari</B>.</> },
+      { icon: Share, text: <>Tap the <B>Share</B> button. Can&apos;t see it? Tap the <B>three dots</B> first.</> },
+      { icon: PlusSquare, text: <>Scroll down and tap <B>Add to Home Screen</B>, then <B>Add</B>.</> },
+      { icon: null, text: <>Open Warfare Fitness from your Home Screen and <B>log in</B>.</> },
     ],
   },
   {
-    id: 'android',
-    icon: Smartphone,
-    label: 'Android',
-    eyebrow: 'Chrome',
+    // Shown only if the Google Play listing is ever switched off.
+    id: 'android', icon: Smartphone, label: 'Android', short: 'Android phone',
     steps: [
-      { icon: null, text: <>Open the app in <strong className="text-white">Chrome</strong> and log in (or sign up).</> },
-      { icon: MoreVertical, text: <>Tap the <strong className="text-white">three-dot menu</strong> in the top-right.</> },
-      { icon: null, text: <>Tap <strong className="text-white">&quot;Install app&quot;</strong> (or &quot;Add to Home screen&quot;).</> },
-      { icon: null, text: <>Tap <strong className="text-white">&quot;Install&quot;</strong> to confirm. The app lands in your app drawer and home screen.</> },
+      { icon: null, text: <>Open <B>warfarefitness.com</B> in <B>Chrome</B>.</> },
+      { icon: MoreVertical, text: <>Tap the <B>three dots</B> in the top right.</> },
+      { icon: null, text: <>Tap <B>Install app</B> or <B>Add to Home screen</B>.</> },
+      { icon: null, text: <>Open Warfare Fitness from your Home Screen and <B>log in</B>.</> },
     ],
   },
   {
-    id: 'desktop',
-    icon: Monitor,
-    label: 'Desktop',
-    eyebrow: 'Chrome, Edge, Brave & similar',
+    id: 'desktop', icon: Monitor, label: 'Computer', short: 'computer',
     steps: [
-      { icon: null, text: <>Open the app in <strong className="text-white">Chrome, Edge, Brave</strong>, or a similar browser.</> },
-      { icon: Download, text: <>Find the <strong className="text-white">install icon</strong> (a monitor with a down-arrow) at the right of the address bar.</> },
-      { icon: null, text: <>Click it, then click <strong className="text-white">&quot;Install.&quot;</strong></> },
-      { icon: null, text: <>The app opens in its own window and pins to your taskbar or dock.</> },
+      { icon: null, text: <>Open <B>warfarefitness.com</B> in <B>Chrome</B> or <B>Edge</B>.</> },
+      { icon: Download, text: <>Click the <B>install icon</B> at the right of the address bar.</> },
+      { icon: null, text: <>Click <B>Install</B>. The app opens in its own window.</> },
     ],
   },
 ];
 
+/** The visitor's own device, so they see one set of steps and it is theirs. */
+function deviceId(): string {
+  const ua = navigator.userAgent;
+  if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
+  return /Android/i.test(ua) ? 'android' : 'desktop';
+}
+const noWatch = () => () => {};
+
 export default function DownloadClient({
   initialAppName,
-  initialLogoUrl,
 }: {
   initialAppName: string;
-  initialLogoUrl: string | null;
 }) {
   const [appName, setAppName] = useState(initialAppName);
-  const [logoUrl, setLogoUrl] = useState<string | null>(initialLogoUrl);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [activePlatform, setActivePlatform] = useState<string>('ios');
-  // Store listings from Settings; the "Add to Home Screen" steps below stay
-  // as the route for platforms without a listing yet.
+  const [picked, setPicked] = useState<string | null>(null);
+  const device = useSyncExternalStore(noWatch, deviceId, () => 'ios');
+  const active = PLATFORMS.find((p) => p.id === (picked ?? device)) ?? PLATFORMS[0];
+  // Store listings from Settings; the steps above are the route for a
+  // device without a listing yet.
   const [storeUrls, setStoreUrls] = useState<{ android: string; ios: string }>({ android: PLAY_STORE_URL, ios: '' });
   // A signed-in member reaches this page from Profile → "Install the app".
   // It lives outside the app shell (no bottom nav, no header back button),
@@ -80,15 +79,13 @@ export default function DownloadClient({
   useEffect(() => {
     getSystemConfig().then((cfg) => {
       if (cfg?.appName) setAppName(cfg.appName as string);
-      if (cfg?.logoUrl) setLogoUrl(cfg.logoUrl as string);
       setStoreUrls({ android: androidStoreUrl(cfg?.androidAppUrl), ios: ((cfg?.iosAppUrl as string) || '').trim() });
     }).catch(() => {});
   }, []);
 
-  function scrollToPlatform(id: string) {
-    setActivePlatform(id);
-    document.getElementById(`platform-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
+  const intro = active.id === 'ios' && !storeUrls.ios
+    ? 'We are not on the App Store yet. Add it from Safari instead: four taps, and it opens full screen like any other app.'
+    : active.id === 'android' && storeUrls.android ? 'It is on Google Play.' : 'It installs straight from your browser.';
 
   return (
     <div className="min-h-screen bg-background overflow-x-hidden relative">
@@ -142,162 +139,52 @@ export default function DownloadClient({
       <section className="relative">
         <div className="orb-drift pointer-events-none absolute rounded-full blur-3xl -top-16 left-1/2 -translate-x-1/2 w-[420px] h-[420px] bg-accent/10" aria-hidden="true" />
         <div className="max-w-3xl mx-auto px-4 pt-14 pb-10 text-center relative">
-          {(storeUrls.android || storeUrls.ios) && (
-            <div className="mb-8 p-4 rounded-2xl border border-accent/25 bg-accent-muted/40">
-              <p className="text-sm font-bold text-white">The native app</p>
-              <p className="text-xs text-text-secondary mt-1">Install from the store and log in with the same email. Your watch&apos;s steps, sleep and heart rate show up on your dashboard.</p>
-              <div className="flex flex-wrap items-center justify-center gap-2 mt-3">
-                {storeUrls.android && <GooglePlayBadge href={storeUrls.android} height={64} />}
-                {storeUrls.ios && (
-                  <a href={storeUrls.ios} target="_blank" rel="noopener noreferrer" className="px-4 py-2 rounded-xl bg-accent text-black text-sm font-bold">Download on the App Store</a>
-                )}
-              </div>
-            </div>
-          )}
-          {/* Platform quick-jump pills */}
-          <div className="inline-flex items-center gap-1 p-1 rounded-full border border-white/10 bg-surface mb-8">
+          <h1 className="text-4xl sm:text-5xl font-black text-white leading-[1.08] mb-3">
+            Get <span className="text-accent">{appName}</span> on your {active.short}
+          </h1>
+          <p className="text-base text-text-secondary leading-relaxed mb-7 max-w-lg mx-auto">{intro}</p>
+
+          <div className="inline-flex items-center gap-1 p-1 rounded-full border border-white/10 bg-surface mb-7" role="group" aria-label="Your device">
             {PLATFORMS.map((p) => (
               <button
                 key={p.id}
-                onClick={() => scrollToPlatform(p.id)}
-                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors ${
-                  activePlatform === p.id ? 'bg-accent text-black' : 'text-text-secondary hover:text-white'
+                type="button"
+                aria-pressed={active.id === p.id}
+                onClick={() => setPicked(p.id)}
+                className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-full text-[13px] font-bold transition-colors ${
+                  active.id === p.id ? 'bg-accent text-black' : 'text-text-secondary hover:text-white'
                 }`}
               >
-                <p.icon className="w-3.5 h-3.5" /> {p.label}
+                <p.icon className="w-4 h-4" /> {p.label}
               </button>
             ))}
           </div>
 
-          <h1 className="text-4xl sm:text-5xl font-black text-white leading-[1.08] mb-4">
-            Download <span className="text-accent">{appName}</span>
-          </h1>
-          <p className="text-base text-text-secondary leading-relaxed mb-8 max-w-lg mx-auto">
-            Install {appName} on any device in under 30 seconds — no App Store, no waiting on a review. Just open your browser, tap install, and start training.
-          </p>
-
-          <div className="flex flex-wrap items-center justify-center gap-3 mb-14">
-            <Link href="/">
-              <button className="px-6 py-3.5 rounded-2xl bg-accent text-black text-base font-bold flex items-center gap-2 hover:brightness-110 transition-all shadow-glow-sm">
-                Get Started Free <ArrowRight className="w-4 h-4" />
-              </button>
-            </Link>
-            <a href="#how-to-install">
-              <button className="px-6 py-3.5 rounded-2xl bg-surface-elevated border border-border text-white text-base font-bold hover:bg-white/5 transition-colors">
-                How to Install ↓
-              </button>
-            </a>
-          </div>
-
-          {/* Decorative laptop + phone mockup — purely illustrative, no
-              real screenshot dependency. Shorter/wider than a single
-              full-height phone so it doesn't dominate the hero. */}
-          <div className="relative mx-auto max-w-[420px] h-[220px] sm:h-[240px]">
-            {/* Laptop */}
-            <div className="absolute left-0 top-0 w-[74%] rounded-t-xl border-2 border-white/15 bg-surface overflow-hidden shadow-2xl">
-              <div className="aspect-[16/10] bg-gradient-to-br from-surface-elevated to-background p-2.5 flex flex-col gap-1.5">
-                <div className="flex items-center gap-1.5">
-                  {logoUrl ? (
-                    <Image src={logoUrl} alt={appName} width={12} height={12} className="rounded-sm" />
-                  ) : (
-                    <div className="w-3 h-3 rounded-sm bg-accent flex items-center justify-center"><Crown className="w-2 h-2 text-black" /></div>
-                  )}
-                  <div className="h-1.5 w-10 rounded-full bg-white/15" />
-                </div>
-                <div className="flex-1 grid grid-cols-3 gap-1.5">
-                  {[0, 1, 2].map((i) => (
-                    <div key={i} className="rounded-md bg-white/[0.06] border border-white/8 p-1.5 flex flex-col justify-end">
-                      <div className="h-1 w-2/3 rounded-full bg-white/20 mb-1" />
-                      <div className="h-1 w-1/2 rounded-full bg-accent/50" />
-                    </div>
-                  ))}
-                </div>
+          <div id="how-to-install" className="max-w-md mx-auto text-left rounded-2xl border border-white/10 bg-surface p-5">
+            {active.id === 'android' && storeUrls.android ? (
+              <div className="text-center py-3">
+                <div className="flex justify-center"><GooglePlayBadge href={storeUrls.android} height={72} /></div>
+                <p className="text-sm text-text-secondary mt-3">Install it, open it and log in with your email.</p>
               </div>
-            </div>
-            {/* Phone, overlapping bottom-right of the laptop */}
-            <div className="absolute right-0 bottom-0 w-[34%] rounded-[1.2rem] border-2 border-white/20 bg-surface shadow-2xl overflow-hidden">
-              <div className="aspect-[9/18] bg-gradient-to-b from-surface-elevated to-background p-1.5 flex flex-col gap-1">
-                <div className="h-1 w-6 mx-auto rounded-full bg-black/40 mb-0.5" />
-                {[0, 1].map((i) => (
-                  <div key={i} className="rounded-md bg-white/[0.06] border border-white/8 p-1">
-                    <div className="h-1 w-2/3 rounded-full bg-white/20 mb-0.5" />
-                    <div className="h-1 w-1/3 rounded-full bg-accent/50" />
-                  </div>
-                ))}
-                <div className="mt-auto rounded-md bg-accent/90 p-1 flex items-center justify-center">
-                  <Zap className="w-2 h-2 text-black" />
-                </div>
+            ) : active.id === 'ios' && storeUrls.ios ? (
+              <div className="text-center py-3">
+                <a href={storeUrls.ios} target="_blank" rel="noopener noreferrer" className="inline-block px-5 py-3 rounded-xl bg-accent text-black text-base font-bold">Download on the App Store</a>
+                <p className="text-sm text-text-secondary mt-3">Install it, open it and log in with your email.</p>
               </div>
-            </div>
-
-            <div className="absolute -inset-8 rounded-[3rem] bg-accent/10 blur-3xl -z-10" aria-hidden="true" />
-          </div>
-
-          {/* Platform icon row */}
-          <div className="flex items-center justify-center gap-5 mt-8">
-            {[
-              { icon: Apple, label: 'iOS' },
-              { icon: Smartphone, label: 'Android' },
-              { icon: Monitor, label: 'Desktop' },
-            ].map(({ icon: Icon, label }) => (
-              <div key={label} className="flex flex-col items-center gap-1.5">
-                <div className="w-10 h-10 rounded-xl bg-surface border border-white/10 flex items-center justify-center">
-                  <Icon className="w-4.5 h-4.5 text-text-secondary" />
-                </div>
-                <span className="text-[10px] font-medium text-text-tertiary">{label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Instructions */}
-      <section id="how-to-install" className="max-w-6xl mx-auto px-4 py-14">
-        <h2 className="text-2xl sm:text-3xl font-black text-white text-center mb-2">Pick your platform</h2>
-        <p className="text-sm text-text-secondary text-center max-w-lg mx-auto mb-10">
-          {appName} runs as a Progressive Web App — install it directly from your browser, no app store required.
-        </p>
-
-        <div className="grid md:grid-cols-3 gap-5">
-          {PLATFORMS.map((platform, pIdx) => (
-            // The id is the scroll target for the platform buttons above —
-            // scrollToPlatform does getElementById(`platform-${id}`). It was
-            // dropped when this stopped being a motion.div, so every one of
-            // those buttons had been silently doing nothing. `scroll-mt-24`
-            // surviving alone is the tell: margin for an anchor that was no
-            // longer there.
-            <div
-              key={platform.id}
-              id={`platform-${platform.id}`}
-              className="rounded-2xl border border-white/10 bg-surface p-5 scroll-mt-24 wf-rise"
-              style={{ animationDelay: `${pIdx * 0.05}s` }}
-            >
-              <p className="text-[11px] font-bold uppercase tracking-widest text-accent mb-2">{platform.eyebrow}</p>
-              <div className="flex items-center gap-2 mb-5">
-                <div className="w-9 h-9 rounded-xl bg-accent-muted flex items-center justify-center">
-                  <platform.icon className="w-5 h-5 text-accent" />
-                </div>
-                <h3 className="text-lg font-black text-white">{platform.label}</h3>
-              </div>
-              <ol className="space-y-3">
-                {platform.steps.map((step, i) => (
-                  <li key={i} className="flex items-start gap-3">
-                    <div className="w-6 h-6 rounded-full bg-surface-elevated border border-white/10 flex items-center justify-center text-xs font-bold text-white flex-shrink-0 mt-0.5">
-                      {i + 1}
-                    </div>
-                    <div className="flex-1">
-                      <p className="text-sm text-text-secondary leading-relaxed">{step.text}</p>
-                      {step.icon && (
-                        <div className="mt-1.5 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/[0.04] border border-white/8">
-                          <step.icon className="w-3.5 h-3.5 text-accent" />
-                        </div>
-                      )}
-                    </div>
+            ) : (
+              <ol className="space-y-5">
+                {active.steps.map((step, i) => (
+                  <li key={i} className="flex items-start gap-3.5">
+                    <span className="w-8 h-8 rounded-full bg-accent text-black flex items-center justify-center text-sm font-black flex-shrink-0">{i + 1}</span>
+                    <p className="flex-1 text-base text-text-secondary leading-relaxed pt-0.5">
+                      {step.text}
+                      {step.icon && <step.icon className="inline-block w-5 h-5 text-accent ml-1.5 align-text-bottom" aria-hidden />}
+                    </p>
                   </li>
                 ))}
               </ol>
-            </div>
-          ))}
+            )}
+          </div>
         </div>
       </section>
 
