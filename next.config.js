@@ -12,7 +12,7 @@ const withPWA = require('next-pwa')({
   disable: process.env.NODE_ENV === 'development',
   register: true,
   // The 3D demos are hundreds of files; a phone keeps only the ones it has shown.
-  publicExcludes: ['!noprecache/**/*', '!demo3d/**/*'],
+  publicExcludes: ['!noprecache/**/*', '!demo3d/**/*', '!call/**/*'],
   skipWaiting: true,
   customWorkerDir: 'worker',
   // app-build-manifest.json is an internal Next.js build artifact that's

@@ -17,7 +17,7 @@ const TEAM_RE = /^[A-Z0-9]{10}$/;
 
 /** Paths that stay in the browser even when the app is installed. */
 export const BROWSER_ONLY = ['/', '/checkout*', '/p/*', '/partner*', '/partners*', '/trainers*', '/admin*', '/api/*', '/privacy', '/terms', '/b2b-terms',
-  '/delete-account', '/install', '/download', '/start*', '/see*', '/ig*', '/free-plan*', '/programs*', '/standards*', '/subscription-required', '/_next/*'];
+  '/delete-account', '/install', '/download', '/start*', '/see*', '/ig*', '/call', '/free-plan*', '/programs*', '/standards*', '/subscription-required', '/_next/*'];
 
 export function buildAppleAppSite(teamId: string | null | undefined, bundleId = IOS_BUNDLE_ID) {
   const team = (teamId ?? '').trim().toUpperCase();

@@ -15,6 +15,8 @@ export const FUNNEL_STEPS = [
   'reveal', 'start', 'account', 'paid',
   // The public Ripz page: opened it, ripped a pack, shared a pull, tapped through to signup, used up the free packs.
   'ripz', 'ripz_rip', 'ripz_share', 'ripz_join', 'ripz_cap',
+  // The phone call page (/call): opened it, answered the first question, got a program, tapped through.
+  'call', 'call_answer', 'call_match', 'call_start',
 ] as const;
 export type FunnelStep = typeof FUNNEL_STEPS[number];
 

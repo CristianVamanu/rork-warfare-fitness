@@ -179,6 +179,17 @@ export function FunnelPanel() {
             </div>
           </Card>
 
+          {/* The phone call page (/call). */}
+          <Card className="p-4 lg:p-5">
+            <p className="text-sm font-bold text-white">Phone call page (/call)</p>
+            <p className="text-xs text-text-secondary mb-3">Each stage counts once per visit. Started means they tapped through to a free week.</p>
+            <div className="grid grid-cols-4 gap-2">
+              {[['Opened', 'call'], ['Replied', 'call_answer'], ['Got a program', 'call_match'], ['Started', 'call_start']].map(([label, id]) => (
+                <div key={id} className="flex flex-col justify-end"><p className="text-[10px] uppercase tracking-wider text-text-tertiary">{label}</p><p className="text-xl font-black text-white tabular-nums">{(t[id] ?? 0).toLocaleString('en-US')}</p></div>
+              ))}
+            </div>
+          </Card>
+
           <Card className="p-4 lg:p-5">
             <p className="text-sm font-bold text-white">Where the quiz loses people</p>
             <p className="text-xs text-text-secondary mb-3">How many reached each question. A big step down points at the question to shorten or move.</p>

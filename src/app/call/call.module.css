@@ -1,0 +1,78 @@
+/* The page draws itself from CallClient, so its parts are named by id. All of it sits under .app. */
+.app{--ink:#0a0706;--bone:#f3e9dc;--ash:#b9aa9d;--ember:#ff8a2b;--them:#2b211b;--yes:#2fbf71;--no:#d8372b;position:fixed;inset:0;max-width:520px;margin:0 auto;overflow:hidden;background:#000;color:var(--bone);font:400 17px/1.4 -apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif;color-scheme:dark}
+.app *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+.app h1,.app h2,.app b{font-family:inherit;font-weight:700}
+.app :global(canvas){position:absolute;inset:0;width:100%;height:100%;background:url(/call/call.jpg) center/cover}
+.app :global(.s){position:absolute;inset:0;display:flex;flex-direction:column;opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s;padding:calc(env(safe-area-inset-top) + 28px) 24px calc(env(safe-area-inset-bottom) + 28px)}
+.app :global(.s.on){opacity:1;visibility:visible;transition:opacity .4s}
+.app :global(button),
+.app :global(a){font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-decoration:none}
+.app :global(button:focus-visible),
+.app :global(a:focus-visible){outline:3px solid var(--bone);outline-offset:3px}
+.app :global(.go){display:block;width:100%;padding:17px;border-radius:16px;background:var(--ember);color:#1a0d04;font-weight:700;font-size:18px;text-align:center}
+.app :global(#gate){background:linear-gradient(180deg,rgba(10,7,6,0) 30%,rgba(10,7,6,.92) 60%,var(--ink));justify-content:flex-end}
+.app :global(#gate h1){font-size:36px;line-height:1.06;letter-spacing:-.02em;text-wrap:balance}
+.app :global(#log){list-style:none;padding:0;margin:20px 0 24px;border-top:1px solid rgba(243,233,220,.16)}
+.app :global(#log li){display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid rgba(243,233,220,.16)}
+.app :global(#log b){color:#ff6a5c;font-weight:600}
+.app :global(#log span),
+.app :global(.hint){color:var(--ash)}
+.app :global(.hint){margin-top:14px;text-align:center;font-size:15px}
+.app :global(#ring){background:linear-gradient(180deg,rgba(0,0,0,.6),transparent 34%,transparent 60%,rgba(0,0,0,.8));text-align:center;justify-content:space-between}
+.app :global(#ring h2){font-size:64px;line-height:1;letter-spacing:-.03em;margin-top:26px}
+.app :global(#ring p){margin-top:10px;font-size:19px}
+.app :global(.pair){display:flex;justify-content:space-around;padding-bottom:14px}
+.app :global(.pair button){display:grid;gap:10px;justify-items:center;font-size:15px}
+.app :global(.dot){width:78px;height:78px;border-radius:50%;display:grid;place-items:center}
+.app :global(.dot svg){width:34px;height:34px;fill:#fff}
+.app :global(.yes .dot){background:var(--yes);animation:nudge 1.5s infinite}
+.app :global(.no .dot){background:var(--no)}
+.app :global(.no svg){transform:rotate(135deg)}
+@keyframes nudge{0%,
+60%,
+100%{transform:none}66%,
+78%{transform:translateY(-9px) rotate(-7deg)}72%,
+84%{transform:translateY(-9px) rotate(7deg)}}
+.app :global(#call){justify-content:space-between;background:linear-gradient(180deg,rgba(0,0,0,.6),transparent 22%,transparent 60%,rgba(0,0,0,.8))}
+.app :global(.top){display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
+.app :global(.top b){font-size:20px}
+.app :global(#cap){min-height:70px;font-size:24px;font-weight:600;text-align:center;text-shadow:0 2px 14px #000;padding-bottom:40px}
+.app :global(#end){align-items:center;justify-content:center;text-align:center;gap:8px;background:#000}
+.app :global(#end h2){font-size:30px}
+.app :global(#end p){color:var(--ash)}
+.app :global(#end .go){width:auto;padding:16px 34px;margin-top:20px}
+.app :global(#note){position:absolute;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 14px);width:calc(100% - 24px);display:flex;gap:12px;align-items:center;text-align:left;padding:14px;border-radius:20px;background:#33271f;transform:translateY(-170%);visibility:hidden;transition:transform .5s cubic-bezier(.2,1.2,.3,1),visibility 0s .5s;z-index:5}
+.app :global(#note.on){transform:none;visibility:visible;transition:transform .5s cubic-bezier(.2,1.2,.3,1)}
+.app :global(.av){flex:none;width:44px;height:44px;border-radius:50%;background:url(/call/av.jpg) center/cover}
+.app :global(#note b),
+.app :global(#note em){display:block;font-style:normal}
+.app :global(#note em){color:var(--ash);font-size:15px}
+.app :global(#msg){background:var(--ink);padding:0}
+.app :global(#msg header){display:flex;gap:12px;align-items:center;padding:calc(env(safe-area-inset-top) + 14px) 18px 12px;border-bottom:1px solid rgba(243,233,220,.14)}
+.app :global(#msg small){display:block;color:var(--ash);font-size:14px}
+.app :global(#feed){flex:1;overflow-y:auto;overscroll-behavior:contain;padding:18px 14px 10px;display:flex;flex-direction:column;gap:6px}
+.app :global(#feed) > :first-child{margin-top:auto}
+.app :global(.bub){align-self:flex-start;max-width:82%;padding:11px 15px;border-radius:20px 20px 20px 6px;background:var(--them);animation:pop .28s cubic-bezier(.2,1.4,.4,1);transform-origin:0 100%;overflow-wrap:break-word}
+.app :global(.me){align-self:flex-end;background:var(--ember);color:#1a0d04;border-radius:20px 20px 6px 20px;transform-origin:100% 100%;margin:8px 0}
+@keyframes pop{from{transform:scale(.8);opacity:0}}
+.app :global(.dots){display:flex;gap:5px;padding:16px 15px}
+.app :global(.dots i){width:8px;height:8px;border-radius:50%;background:var(--ash);animation:b 1s infinite}
+.app :global(.dots i:nth-child(2)){animation-delay:.15s}
+.app :global(.dots i:nth-child(3)){animation-delay:.3s}
+@keyframes b{50%{opacity:.25}}
+.app :global(.card){flex:none;align-self:stretch;margin-top:8px;border-radius:20px;overflow:hidden;background:var(--them);animation:pop .35s cubic-bezier(.2,1.3,.4,1)}
+.app :global(.card img){display:block;width:100%;height:clamp(150px,27dvh,250px);object-fit:cover;object-position:50% 30%}
+.app :global(.card div){padding:16px}
+.app :global(.card b){display:block;font-size:26px;line-height:1.1;letter-spacing:-.01em}
+.app :global(.card p){margin:6px 0 0}
+.app :global(.card .q){color:var(--ash);font-size:15px;margin-bottom:14px}
+.app :global(#opts){display:grid;gap:8px;padding:10px 14px calc(env(safe-area-inset-bottom) + 14px);min-height:calc(env(safe-area-inset-bottom) + 24px)}
+.app :global(#opts button){min-height:50px;padding:12px 16px;border-radius:16px;border:1.5px solid var(--ember);color:var(--bone);font-weight:600;animation:pop .25s}
+.app :global(#opts button:active){background:var(--ember);color:#1a0d04}
+.app :global(#opts .q){border-color:transparent;color:var(--ash);font-weight:400;text-decoration:underline;text-underline-offset:4px}
+@media(max-height:640px){.app :global(#gate h1){font-size:29px}
+.app :global(#log li){padding:8px 0}
+.app :global(#ring h2){font-size:50px}}
+@media(prefers-reduced-motion:reduce){.app :global(*){animation:none!important;transition:none!important}}
+/* Room for the cookie bar while it is up. */
+:global(body:has([data-cookie-bar])) .app{bottom:62px}
