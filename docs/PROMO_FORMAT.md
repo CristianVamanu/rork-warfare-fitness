@@ -44,7 +44,7 @@ Comparison reels (exercise vs exercise) and words-behind-athlete reels are separ
 The current look for motivation promos. Masters: "January 1st" and "Nobody is coming".
 - Real footage repainted as clean, high-quality comic art: sharp ink lines, purple and warm lighting, moving, never still pictures.
 - Original backgrounds stay, painted too. No plain orange cartoon backgrounds.
-- Big 3D capital words sit behind the person. No person repeated in a reel. Skin tones stay true to the footage.
+- Big 3D capital words sit behind the person from the first frame, never in front first. Lower the person in the frame so the word still reads above the head. No person repeated in a reel. Skin tones stay true to the footage.
 - Hard cuts on bass drops, deep American male voice, small white captions.
 - Always ends on the burning Warfare logo with warfarefitness.com and "Join us".
 
