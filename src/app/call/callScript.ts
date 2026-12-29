@@ -1,181 +1,294 @@
 import { funnelHit, landingCampaign } from '@/lib/funnel';
-import { matchCall, type CallGoal, type CallPlace, type CallProgram } from '@/lib/callMatch';
+import { matchCall, type CallGoal, type CallPlace } from '@/lib/callMatch';
+import { createClock } from './callClock';
+import { LINES, type LineKey } from './callLines';
+import { createPicture } from './callPicture';
+import { createSound } from './callSound';
 
 /**
- * Plays /call: ring, dropped call, then the chat. Every sound is made here,
- * so there are no audio files. Returns a function that stops everything.
+ * Plays /call: the phone rings, the caller is you one year from now, he talks
+ * until the line drops, comes back and asks what stopped you, then sends a
+ * training log whose blanks lead to one of the free week programs.
+ * Returns a function that stops everything.
  */
-type Choice = [key: string, text: string];
+type Why = 'time' | 'plan' | 'quit';
 const STOPPED = Symbol('stopped');
+const REASONS: [Why, string][] = [['time', 'I had no time'], ['plan', 'I had no plan'], ['quit', 'I just quit']];
+const ABOUT_WHY = { time: 'at', plan: 'ap', quit: 'aq' } as const;
+/** The hood close up and off centre: who is calling, before you pick up. */
+const HALF_SEEN = { off: [-0.13, -0.1] as [number, number], zoom: 1.22 };
+const DIAL = 616;
 
 export function startCall(root: HTMLElement, opts: { open: string[]; days: number; chooser: string }): () => void {
   const $ = <T extends HTMLElement = HTMLElement>(id: string) => root.querySelector(`#${id}`) as T;
   const still = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
-  let run = 0;
-  let dead = false;
-  let ac: AudioContext | null = null;
-  let ringTimer: ReturnType<typeof setInterval> | undefined;
-  let scene = 'call';
-  let glitch = 0;
-  let skip: (() => void) | null = null;
-  let declined = false;
+  const clock = createClock();
+  const sound = createSound(clock);
+  const picture = createPicture($('cam'), { now: clock.now, level: sound.level, still });
+  const cam = $('cam'), cap = $('cap'), ask = $('ask'), num = $('num'), arc = $('arc');
+  let run = 0, gone = false, asleep = false;
+  let answeredAt: number | null = null, onCall = false;
+  let declines = 0, hangUps = 0, why: Why | null = null;
+  let voiceOn = true, captionsOn = true;
 
   landingCampaign('call');
   funnelHit('call');
 
-  const wait = (ms: number) => new Promise<void>((resolve) => {
-    const t = setTimeout(done, ms);
-    function done() { clearTimeout(t); skip = null; resolve(); }
-    skip = done;
-  });
-  const show = (id: string) => root.querySelectorAll('.s').forEach((el) => el.classList.toggle('on', el.id === id));
-
-  // Sound.
-  const audio = () => {
-    try { ac = ac ?? new AudioContext(); void ac.resume(); } catch { /* silent is fine */ }
-  };
-  const beep = (freq: number, at: number, len: number, vol: number) => {
-    if (!ac) return;
-    const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain();
-    o.type = 'triangle'; o.frequency.value = freq;
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.001, t + len);
-    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len);
-  };
-  const buzz = (p: number | number[]) => { try { navigator.vibrate?.(p); } catch { /* not on this phone */ } };
-  const noise = (len: number) => {
-    if (!ac) return;
-    const n = ac.createBuffer(1, ac.sampleRate * len, ac.sampleRate), a = n.getChannelData(0);
-    let on = 1;
-    for (let i = 0; i < a.length; i++) { if (i % 1800 === 0) on = Math.random() < 0.55 ? 1 : 0.12; a[i] = (Math.random() * 2 - 1) * on; }
-    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
-    f.type = 'bandpass'; f.frequency.value = 1900; f.Q.value = 0.7; g.gain.value = 0.16;
-    s.buffer = n; s.connect(f).connect(g).connect(ac.destination); s.start();
-  };
-  const ringOff = () => { clearInterval(ringTimer); buzz(0); };
-  const ringOn = () => {
-    const f = () => {
-      for (const s of [0, 0.55]) [587, 440, 587, 349].forEach((h, i) => { beep(h, s + i * 0.11, 0.3, 0.26); beep(h / 2, s + i * 0.11, 0.34, 0.15); });
-      buzz([350, 150, 350]);
-    };
-    f(); clearInterval(ringTimer); ringTimer = setInterval(f, 2100);
-  };
-
-  // The call.
-  const ring = (line: string) => { $('sub').textContent = line; scene = 'back'; show('ring'); ringOn(); };
-  const toText = async (title: string, line: string, preview: string) => {
-    scene = 'black'; $('eh').textContent = title; $('ep').textContent = line; $('nt').textContent = preview; show('end');
-    await wait(1500); if (dead) return;
-    beep(880, 0, 0.3, 0.28); beep(1175, 0.12, 0.3, 0.28); buzz(120); $('note').classList.add('on');
-  };
-  $('start').onclick = async () => { audio(); scene = 'black'; show(''); await wait(900); if (!dead) ring('One year from now'); };
-  $('dec').onclick = () => { ringOff(); declined = true; void toText('You declined', 'Like last time.', "I knew you'd do that."); };
-  $('acc').onclick = async () => {
-    ringOff(); declined = false; $('cap').textContent = ''; $('tm').textContent = '0:00'; scene = 'call'; show('call');
-    glitch = performance.now() + 500; noise(0.5);
-    await wait(1300); if (dead) return;
-    $('tm').textContent = '0:01'; $('cap').textContent = 'Hello? Can you...'; noise(1.1); glitch = performance.now() + 900;
-    await wait(1500); if (dead) return;
-    $('tm').textContent = '0:03'; $('cap').textContent = "...listen, I haven't got long..."; noise(1.6); glitch = performance.now() + 1600;
-    await wait(1700); if (dead) return;
-    for (const at of [0, 0.4, 0.8]) beep(480, at, 0.25, 0.2);
-    void toText('Call failed', '0:04', "Bad signal. It's you.");
-  };
-
-  // The chat.
-  const feed = $('feed'), replies = $('opts');
-  const down = () => feed.scrollTo({ top: feed.scrollHeight, behavior: still ? 'auto' : 'smooth' });
-  const el = (tag: string, cls: string, text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
-  const bubble = (text: string, mine = false) => { feed.append(el('div', mine ? 'bub me' : 'bub', text)); down(); };
-  const say = async (...lines: string[]) => {
+  // The story runs as one scene at a time; starting another stops the last.
+  const wait = (ms: number) => {
     const id = run;
-    for (const line of lines) {
-      const dots = el('div', 'bub dots'); dots.append(el('i', ''), el('i', ''), el('i', '')); feed.append(dots); down();
-      await wait(Math.min(1900, 550 + line.length * 24));
-      dots.remove(); if (dead || id !== run) throw STOPPED;
-      bubble(line); beep(990, 0, 0.13, 0.1);
-      await wait(380); if (dead || id !== run) throw STOPPED;
-    }
+    return new Promise<void>((resolve, reject) => { clock.after(ms, () => (id === run ? resolve() : reject(STOPPED))); });
   };
-  const ask = <K extends string>(choices: [K, string][], quiet?: K) => new Promise<K>((resolve) => {
-    replies.replaceChildren(...(choices as Choice[]).map(([key, text]) => {
-      const b = el('button', key === quiet ? 'q' : '', text) as HTMLButtonElement; b.type = 'button';
-      b.onclick = () => { audio(); replies.replaceChildren(); bubble(text, true); beep(700, 0, 0.08, 0.08); resolve(key as K); };
-      return b;
-    }));
-    requestAnimationFrame(down);
-  });
-  const link = (text: string, href: string) => {
-    const a = el('a', 'go', text) as HTMLAnchorElement; a.href = href; a.onclick = () => funnelHit('call_start'); return a;
+  const hush = () => { sound.hush(); sound.ringOff(); cap.textContent = ''; ask.replaceChildren(); };
+  const play = (scene: () => Promise<void>) => { run++; hush(); scene().catch((e) => { if (e !== STOPPED) throw e; }); };
+  const show = (id: string) => {
+    root.querySelectorAll('.s').forEach((el) => el.classList.toggle('on', el.id === id));
+    cam.classList.toggle('pip', id === 'log');
   };
-  const card = (p: CallProgram) => {
-    const c = el('div', 'card'), img = document.createElement('img'), box = el('div', '');
-    img.alt = ''; img.src = `/call/${p.slug}.jpg`; img.onload = down;
-    box.append(el('b', '', p.name), el('p', '', p.line), el('p', 'q', p.meta), link('Start day one', `/free-plan/${p.slug}`), el('p', 'hint', `Free for ${opts.days} days. No account, no card.`));
-    c.append(img, box); feed.append(c); down();
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text) e.textContent = text;
+    return e;
   };
-  const seeAll = (text: string) => { const a = link(text, opts.chooser); a.style.flex = 'none'; a.style.marginTop = '8px'; feed.append(a); down(); };
-  feed.onclick = () => skip?.(); // a tap hurries him up
+  const talked = () => (answeredAt === null ? 0 : (clock.now() - answeredAt) / 1000);
+  const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const tear = (len: number, vol: number) => { sound.tear(len, vol); picture.tear(len * 1000); };
+  const cut = (shot: 'call' | 'close', o = {}) => { tear(0.24, 0.12); clock.after(90, () => picture.show(shot, o)); };
+  clock.every(250, () => { if (onCall) $('timer').textContent = mmss(talked()); });
 
-  const chat = async () => {
-    if (declined) await say("I knew you'd do that.", 'I declined me too.', "It's you. One year from now.");
-    else await say("Bad signal. It's you.", 'One year from now.', "Don't put the phone down.");
-    await say("I remember today. You were scrolling. Telling yourself you'd start on Monday.", 'So what stopped you last time?');
-    const why = await ask([['time', 'I had no time'], ['plan', 'I had no plan'], ['quit', 'I just quit']]);
-    funnelHit('call_answer');
-    await say(...{
-      time: ['I said that too.', 'Then I checked my screen time.', "We don't talk about that."],
-      plan: ['Same. I used to walk in, do some curls, look at my phone and go home.', "Turns out it's easier when something tells you what to do next."],
-      quit: ["At least you're honest.", 'I quit too. Loads of times.', "I just started again one more time than I quit. That's the whole secret."],
-    }[why]);
-    await say("Three quick questions and I'll leave you alone. What do you want?");
-    const goal = await ask<CallGoal>([['fat', 'Lose fat'], ['muscle', 'Build muscle'], ['fit', 'Get fit again']]);
-    await say({ fat: "Good. The stairs get easier too. You'll see.", muscle: "Good. You'll need new t-shirts.", fit: "Good. You'll stop getting out of breath tying your shoes." }[goal], 'Where are you training?');
-    const place = await ask<CallPlace>([['home', 'At home'], ['gym', 'At a gym']]);
-    await say(place === 'home' ? 'Easy. No commute, no excuses.' : "Alright. Nobody's looking at you in there, by the way.", 'Last one. Are you training right now?');
-    const training = (await ask([['no', 'Not for a while'], ['yes', 'Yeah, I train']])) === 'yes';
-    await say(training ? 'Then we skip the baby steps.' : "That's fine. Nobody starts fit.", 'Give me a second.');
+  // He talks, and the words appear as he says them.
+  const captions = (key: LineKey, where: HTMLElement, alive: () => boolean) => {
+    const from = clock.now();
+    let shown = -1;
+    const timer = clock.every(50, () => {
+      if (!alive()) { clock.clear(timer); return; }
+      const t = (clock.now() - from) / 1000, i = LINES[key].c.filter(([at]) => t >= at).length - 1;
+      if (i !== shown) { shown = i; where.textContent = captionsOn && i >= 0 ? LINES[key].c[i][1] : ''; }
+    });
+    return timer;
+  };
+  const say = async (key: LineKey, gap = 260, where = cap) => {
+    const id = run;
+    sound.speak(key);
+    const timer = captions(key, where, () => id === run);
+    try { await wait(LINES[key].d * 1000); } finally { clock.clear(timer); }
+    if (gap) await wait(gap);
+  };
+
+  // Answers. Eight quiet seconds and he gets impatient, once.
+  const choose = <K extends string>(host: HTMLElement, choices: [K, string][], draw: (text: string) => HTMLButtonElement) =>
+    new Promise<{ key: K; text: string; button: HTMLButtonElement }>((resolve) => {
+      host.replaceChildren(...choices.map(([key, text]) => {
+        const button = draw(text);
+        button.type = 'button';
+        button.onclick = () => resolve({ key, text, button });
+        return button;
+      }));
+    });
+  const impatient = async <T>(answer: Promise<T>, where: HTMLElement) => {
+    const id = run;
+    let waiting = true, talking: number | undefined;
+    const alive = () => waiting && id === run;
+    const timer = clock.after(8000, () => {
+      if (!alive()) return;
+      picture.lean(0.16); sound.speak('nag'); talking = captions('nag', where, alive);
+      clock.after(LINES.nag.d * 1000, () => { if (alive()) { clock.clear(talking); where.textContent = ''; } });
+    });
+    const picked = await answer;
+    waiting = false; clock.clear(timer); clock.clear(talking); sound.hush(); where.textContent = '';
+    return picked;
+  };
+
+  // The phone.
+  const ringing = (line: string) => {
+    onCall = false; $('ringline').textContent = line;
+    picture.show('close', { ...HALF_SEEN, dark: 0.8 }); show('ring'); sound.ringOn();
+  };
+  const connect = async () => {
+    picture.show('close', { ...HALF_SEEN, dark: 0.3 }); show('conn'); picture.load('call');
+    const from = clock.now(), length = 2900;
+    let shown = 366;
+    for (let p = 0; p < 1; p = (clock.now() - from) / length) {
+      const days = Math.max(0, Math.ceil(365 * Math.pow(1 - p, 2.2)));
+      if (days !== shown) {
+        if (Math.random() < 0.6) sound.tick(0.04 + 0.05 * p);
+        shown = days; num.textContent = String(days); $('connline').textContent = days === 1 ? '1 day away' : `${days} days away`;
+      }
+      arc.style.strokeDashoffset = String(DIAL * (1 - p));
+      await wait(33);
+    }
+    num.textContent = '0'; sound.thud();
+    await Promise.race([sound.loaded, wait(5000)]);
+    await wait(0);
+  };
+  const pickUp = (shot: 'call' | 'close', o = {}) => { picture.show(shot, o); show('call'); onCall = true; sound.roomOn(); cap.textContent = ''; };
+  const whatStoppedYou = async () => {
+    picture.lean(0.13);
+    await say('r3', 0);
+    const { key } = await impatient(choose(ask, REASONS, (t) => el('button', '', t)), cap);
+    ask.replaceChildren(); why = key; funnelHit('call_answer'); sound.tick(0.1);
+    cut('call'); await wait(420);
+    await say(ABOUT_WHY[key], 380);
+    cut('close', { lean: 0.05 }); await wait(260);
+    await say('b1', 250);
+    log();
+  };
+  const firstCall = async () => {
+    await connect();
+    answeredAt = clock.now(); tear(0.5, 0.25); pickUp('call', { dark: 0.75 });
+    await wait(750);
+    await say('h1', 500); picture.dark(1);
+    await say('h2', 480);
+    await say('h3', 300); cut('close'); await wait(150);
+    await say('h4', 420); picture.lean(0.1);
+    await say('h5', 520);
+    tear(0.35, 0.22); cut('call'); await wait(200); tear(1.2, 0.1);
+    await say('h6', 0); tear(0.7, 0.3); await wait(260);
+    // The line drops. The clock shows how long they have really stayed.
+    sound.roomOff(); picture.show('close', { ...HALF_SEEN, dark: 0.22 }); show('conn'); $('connline').textContent = 'Reconnecting'; sound.hangUpTone();
+    const fraction = el('small');
+    num.replaceChildren('', fraction);
+    for (const from = clock.now(); clock.now() - from < 2600;) {
+      const s = talked();
+      num.firstChild!.textContent = String(Math.floor(s)); fraction.textContent = `.${String(Math.floor((s % 1) * 1000)).padStart(3, '0')}`;
+      arc.style.strokeDashoffset = String(DIAL * (1 - (s % 4) / 4));
+      await wait(33);
+    }
+    tear(0.4, 0.25); pickUp('close'); await wait(350);
+    await say('r1', 420); await say('r2', 480);
+    await whatStoppedYou();
+  };
+  const secondCall = async () => {
+    await connect();
+    answeredAt ??= clock.now(); tear(0.5, 0.25); pickUp('close', { lean: 0.08 });
+    await wait(600);
+    await say('hung', 450);
+    await whatStoppedYou();
+  };
+  const ended = (title: string, line: string, canCallBack: boolean) => {
+    onCall = false; sound.roomOff(); picture.show(picture.shot, { dark: 0.12 });
+    $('endtitle').textContent = title; $('endline').textContent = line; $('callback').hidden = !canCallBack; show('end');
+  };
+
+  $('start').onclick = () => {
+    sound.open(); picture.load('close');
+    play(async () => { sound.thud(); picture.show('back', { dark: 0 }); show(''); await wait(900); ringing('One year from now'); });
+  };
+  $('skip').onclick = () => { voiceOn = false; log(); };
+  $('answer').onclick = () => play(hangUps ? secondCall : firstCall);
+  $('decline').onclick = () => {
+    declines++;
+    play(async () => {
+      ended(declines < 2 ? 'You declined.' : 'Declined. Again.', '', false);
+      await wait(700); picture.dark(0.35);
+      if (declines < 2) { await say('dec', 900, $('endline')); ringing('Still one year from now'); } else { await say('dec2', 500, $('endline')); log(); }
+    });
+  };
+  $('hangup').onclick = () => {
+    hangUps++;
+    const length = mmss(talked());
+    play(async () => {
+      sound.thud(); sound.hangUpTone(); ended('You hung up on yourself.', length, true);
+      if (hangUps < 2) { await wait(4200); ringing("He's calling back"); } else { await wait(1300); await say('hung2', 0, $('endline')); $('endline').textContent = ''; }
+    });
+  };
+  $('callback').onclick = () => play(secondCall);
+  $('sound').onclick = () => { voiceOn = !voiceOn; sound.mute(!voiceOn); $('sound').setAttribute('aria-pressed', String(voiceOn)); };
+  $('captions').onclick = () => { captionsOn = !captionsOn; $('captions').setAttribute('aria-pressed', String(captionsOn)); if (!captionsOn) cap.textContent = ''; };
+
+  // The training log he sends: every day ticked but the first.
+  const goodbye = (said: HTMLElement) => {
+    if (!cam.classList.contains('gone')) { tear(0.25, 0.2); sound.hangUpTone(); }
+    onCall = false; sound.roomOff(); cam.classList.add('gone');
+    said.textContent = answeredAt === null ? '' : `Call ended ${mmss(talked())}`; answeredAt = null;
+  };
+  /** Leaving for the program: nothing keeps talking behind the next page. */
+  const leave = () => { funnelHit('call_start'); run++; asleep = true; hush(); sound.roomOff(); sound.pause(); cam.classList.add('gone'); };
+  const log = () => play(async () => {
+    const sheet = $('sheet'), page = sheet.parentElement!, talks = sound.opened && voiceOn;
+    onCall = true; if (talks) sound.roomOn();
+    if (talks) picture.show('close');
+    cam.classList.toggle('gone', !talks);
+    const name = el('p', 'n', 'Name'), days = el('ul', 'days'), rows = el('div'), question = el('div'), said = el('p'), dayOne = el('li', 'me', 'Day 1');
+    name.append(el('span', 'pen', 'YOU'));
+    for (const d of [365, 364, 363]) { const li = el('li', '', `Day ${d}`); li.append(el('span', 'pen', 'done')); days.append(li); }
+    dayOne.append(el('span', '', 'not started')); days.append(dayOne);
+    said.id = 'said'; said.setAttribute('aria-live', 'polite');
+    sheet.replaceChildren(el('p', 'br', 'Warfare Fitness'), el('h2', '', 'Training log'), name, days, rows, question, said);
+    show('log'); page.scrollTop = 0; tear(0.12, 0.08);
+
+    const write = (label: string, value: string) => { const r = el('p', 'f', label); r.append(el('span', 'pen w', value)); rows.append(r); };
+    const react = async (key: LineKey) => {
+      if (voiceOn) await say(key, 200, said);
+      else { said.textContent = LINES[key].c.map(([, words]) => words).join(' '); await wait(1500); }
+      said.textContent = '';
+    };
+    const askFor = async <K extends string>(title: string, label: string, choices: [K, string][]) => {
+      const box = el('div', 'q'), list = el('div');
+      box.append(el('h3', '', title), list); question.replaceChildren(box);
+      requestAnimationFrame(() => page.scrollTo({ top: page.scrollHeight, behavior: still ? 'auto' : 'smooth' }));
+      const answer = choose(list, choices, (t) => { const b = el('button'); b.append(el('i'), t); return b; });
+      const { key, text, button } = await (voiceOn ? impatient(answer, said) : answer);
+      button.classList.add('on'); list.querySelectorAll('button').forEach((b) => { b.disabled = true; }); sound.tick(0.08);
+      await wait(520);
+      question.replaceChildren(); write(label, text);
+      return key;
+    };
+
+    await wait(700);
+    if (why) write('What stopped you', { time: 'No time', plan: 'No plan', quit: 'I quit' }[why]);
+    else {
+      why = await askFor('What stopped you last time?', 'What stopped you', REASONS);
+      funnelHit('call_answer'); await react(ABOUT_WHY[why]);
+    }
+    const goal = await askFor<CallGoal>('What do you want?', 'Goal', [['fat', 'Lose fat'], ['muscle', 'Build muscle'], ['fit', 'Get fit again']]);
+    await react(({ fat: 'gf', muscle: 'gm', fit: 'gg' } as const)[goal]);
+    const place = await askFor<CallPlace>('Where are you training?', 'Where', [['home', 'At home'], ['gym', 'At a gym']]);
+    await react(place === 'home' ? 'ph' : 'pg');
+    const training = (await askFor('Are you training right now?', 'Training now', [['no', 'Not for a while'], ['yes', 'Yeah, I train']])) === 'yes';
+    await react(training ? 'ly' : 'ln');
+
     const program = matchCall({ why, goal, place, training }, opts.open);
     funnelHit('call_match');
-    if (program) { await say('This one. This is where you start.'); card(program); } else { await say('Pick one of these. Just start.'); seeAll('See every program'); }
-    await wait(700);
-    const next = await ask(program ? [['more', 'Show me the others'], ['no', 'Not today']] : [['no', 'Not today']], 'no');
-    if (next === 'more') { await say('Fussy. I remember that about us.'); seeAll('See every program'); }
-    else await say("Yeah. That's what I said.", "I'll call again on Monday. You know I will.");
-    await ask([['again', 'Play it again']], 'again');
-    run++; ring('Still one year from now');
-  };
-  $('note').onclick = () => {
-    $('note').classList.remove('on'); feed.replaceChildren(); replies.replaceChildren(); run++; show('msg');
-    chat().catch((e) => { if (e !== STOPPED) throw e; });
-  };
+    const link = (cls: string, text: string, href: string) => { const a = el('a', cls, text); a.href = href; a.onclick = leave; return a; };
+    const card = el('div', 'card'), words = el('div'), more = el('div', 'more'), no = el('button', '', 'Not today');
+    if (program) {
+      const art = el('img'); art.alt = ''; art.src = `/call/${program.slug}.jpg`;
+      words.append(el('b', '', program.name), el('p', '', program.line), el('p', 'm', program.meta), link('go', 'Start day one', `/free-plan/${program.slug}`), el('p', 'hint', `Free for ${opts.days} days. No account, no card.`));
+      card.append(art, words); more.append(link('', 'Show me the others', opts.chooser));
+    } else {
+      words.append(el('b', '', 'Pick your day one'), el('p', 'm', 'Choose the program that suits you.'), link('go', 'See every program', opts.chooser));
+      card.append(words);
+    }
+    no.type = 'button'; more.append(no);
+    days.remove(); rows.remove(); question.replaceWith(card, more); page.scrollTop = 0; sound.thud();
+    no.onclick = () => {
+      no.remove(); asleep = false;
+      play(async () => {
+        if (sound.opened && voiceOn) { sound.resume(); cam.classList.remove('gone'); picture.dark(1); }
+        await react('not'); goodbye(said);
+      });
+    };
+    await react('end');
+    if (voiceOn) await react('b2');
+    goodbye(said);
+  });
 
-  // The picture: slow drift, flicker and grain. It tears when the signal drops.
-  const cv = $<HTMLCanvasElement>('cv'), g = cv.getContext('2d'), grain = document.createElement('canvas'), gc = grain.getContext('2d');
-  grain.width = grain.height = 160;
-  const img: Record<string, HTMLImageElement> = {};
-  for (const k of ['back', 'call']) { img[k] = new Image(); img[k].src = `/call/${k}.jpg`; }
-  let last = 0, fade = 1, cur = '', frame = 0;
-  const draw = (now: number) => {
-    frame = requestAnimationFrame(draw);
-    if (!g || !gc || now - last < 33 || $('msg').classList.contains('on')) return;
-    last = now;
-    const W = (cv.width = Math.min(720, cv.clientWidth * 1.5) | 0), H = (cv.height = (W * cv.clientHeight) / Math.max(1, cv.clientWidth) | 0), t = still ? 0 : now / 1000;
-    if (scene !== cur) { cur = scene; fade = 0; }
-    fade = Math.min(1, fade + 0.07); g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-    const pic = img[scene]; if (!pic?.complete || !pic.width || !W || !H) return;
-    const k = Math.max(W / pic.width, H / pic.height) * (1.07 + 0.012 * Math.sin(t * 1.4)), w = pic.width * k, h = pic.height * k;
-    g.globalAlpha = fade * (0.9 + 0.1 * Math.sin(t * 7) * Math.sin(t * 3.1));
-    g.drawImage(pic, (W - w) / 2 + Math.sin(t * 0.9) * W * 0.008, (H - h) / 2 + Math.cos(t * 1.1) * W * 0.008, w, h);
-    g.globalAlpha = 1;
-    const torn = now < glitch && !still;
-    if (torn) for (let i = 0; i < 14; i++) { const y = (Math.random() * H) | 0, hh = 4 + Math.random() * H * 0.07; g.drawImage(cv, 0, y, W, hh, (Math.random() - 0.5) * W * 0.3, y, W, hh); }
-    const d = gc.createImageData(160, 160);
-    for (let i = 0; i < d.data.length; i += 4) { d.data[i] = d.data[i + 1] = d.data[i + 2] = Math.random() * 255; d.data[i + 3] = torn ? 70 : 18; }
-    gc.putImageData(d, 0, 0); g.imageSmoothingEnabled = false;
-    for (let x = 0; x < W; x += 320) for (let y = 0; y < H; y += 320) g.drawImage(grain, x, y, 320, 320);
-    g.imageSmoothingEnabled = true;
+  // Hidden tab: the whole call holds its breath. A tap also wakes the sound,
+  // because an iPhone will not restart it on its own after a real call.
+  const onVisibility = () => {
+    if (document.hidden) { clock.pause(); sound.pause(); } else { clock.resume(); if (!asleep) sound.resume(); }
   };
-  frame = requestAnimationFrame(draw);
+  const onTap = () => { if (!asleep && !gone) sound.resume(); };
+  document.addEventListener('visibilitychange', onVisibility);
+  window.addEventListener('pagehide', sound.pause);
+  root.addEventListener('click', onTap);
 
-  return () => { dead = true; run++; ringOff(); cancelAnimationFrame(frame); skip?.(); void ac?.close().catch(() => {}); };
+  return () => {
+    gone = true; run++; hush(); clock.stop(); picture.stop(); sound.close();
+    document.removeEventListener('visibilitychange', onVisibility);
+    window.removeEventListener('pagehide', sound.pause);
+    root.removeEventListener('click', onTap);
+  };
 }

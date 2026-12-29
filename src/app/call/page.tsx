@@ -6,9 +6,10 @@ import { CallClient } from './CallClient';
 export const dynamic = 'force-dynamic';
 
 /**
- * warfarefitness.com/call: the phone rings, the caller is you one year from
- * now, the line drops and he texts instead. Three answers end on one of the
- * free week programs. The link for bios and Stories. Not for search results.
+ * warfarefitness.com/call: the phone rings and the caller is you, one year
+ * from now. He talks, the line drops, he comes back, then sends a training log
+ * whose answers end on one of the free week programs. The link for bios and
+ * Stories. Not for search results.
  */
 export const metadata: Metadata = {
   title: 'Missed call from you | Warfare Fitness',
