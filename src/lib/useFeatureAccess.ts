@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { getMembershipConfig, getMembershipPlans } from './firestore';
+import { getMembershipConfig, getMembershipPlans, peekMembershipConfig, peekMembershipPlans } from './firestore';
 import { useAuth } from '@/contexts/AuthContext';
 import { isInFreeTrial, hasActiveSubscription, subscriptionGrantsAccess } from './membership';
 import type { MembershipConfig, MembershipPlan } from '@/types';
@@ -55,9 +55,13 @@ export interface FeatureAccess {
  */
 export function useFeatureAccess(feature?: string, programId?: string): FeatureAccess {
   const { profile } = useAuth();
-  const [config, setConfig] = useState<MembershipConfig | null>(null);
-  const [plans, setPlans] = useState<MembershipPlan[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const [config, setConfig] = useState<MembershipConfig | null>(() => peekMembershipConfig());
+  const [plans, setPlans] = useState<MembershipPlan[]>(() => peekMembershipPlans() ?? []);
+  const [fresh, setFresh] = useState(false);
+  // The answer from the last launch, so a page opens without waiting for the
+  // database. Only ever used to let someone in: a lock waits for the fresh
+  // read below, so nobody is shown a paywall from an old copy.
+  const [remembered] = useState(() => peekMembershipConfig() !== null && peekMembershipPlans() !== null);
 
   useEffect(() => {
     Promise.all([
@@ -65,7 +69,7 @@ export function useFeatureAccess(feature?: string, programId?: string): FeatureA
       getMembershipPlans().catch(() => []),
     ])
       .then(([cfg, mp]) => { setConfig(cfg); setPlans(mp); })
-      .finally(() => setLoaded(true));
+      .finally(() => setFresh(true));
   }, []);
 
   const hasMembership = hasActiveSubscription(profile);
@@ -113,6 +117,8 @@ export function useFeatureAccess(feature?: string, programId?: string): FeatureA
 
   const tasted = !!(feature && profile?.aiTaste?.[feature]);
   const tasteAvailable = isLocked && !hasMembership && !!feature && !tasted;
+
+  const loaded = fresh || (remembered && !!profile && !isLocked && !otherProgramsLocked);
 
   return { loaded, config, plans, hasMembership, inTrial, isLocked, otherProgramsLocked, tasted, tasteAvailable, switchesLeft, switchNeeded };
 }

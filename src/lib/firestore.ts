@@ -2076,13 +2076,25 @@ export async function saveExerciseTaxonomy(taxonomy: ExerciseTaxonomy) {
 // a 1:1 coaching application (manually reviewed), these are instant
 // self-serve subscriptions.
 // ---------------------------------------------------------------------------
+const MEMBERSHIP_PLANS_KEY = 'wf:membership-plans:v1';
+
+/** Synchronous: the plans from the last launch, or null. */
+export function peekMembershipPlans(): MembershipPlan[] | null {
+  try {
+    const kept = JSON.parse(localStorage.getItem(MEMBERSHIP_PLANS_KEY) ?? 'null') as unknown;
+    return Array.isArray(kept) ? (kept as MembershipPlan[]) : null;
+  } catch { return null; }
+}
+
 export async function getMembershipPlans(): Promise<MembershipPlan[]> {
   if (membershipPlansCache && Date.now() - membershipPlansCache.at < CONFIG_TTL_MS) {
     return membershipPlansCache.promise;
   }
   const promise = (async () => {
     const snap = await getDoc(doc(db, 'config', 'membershipPlans'));
-    return (snap.data()?.plans as MembershipPlan[]) ?? [];
+    const plans = (snap.data()?.plans as MembershipPlan[]) ?? [];
+    try { localStorage.setItem(MEMBERSHIP_PLANS_KEY, JSON.stringify(plans)); } catch { /* private mode, or on the server */ }
+    return plans;
   })();
   promise.catch(() => { membershipPlansCache = null; });
   membershipPlansCache = { at: Date.now(), promise };
@@ -2656,11 +2668,24 @@ export function channelScopeFor(
   return trainerId ?? undefined;
 }
 
+const CHANNELS_KEY = 'wf:channels';
+const visibleChannels = (all: Channel[], trainerId?: string) => all.filter((c) => !trainerId || c.trainerId === trainerId || !c.trainerId).sort(compareChannels);
+
+/** The channel list as last seen on this device, to show at once while a fresh one loads. */
+export function lastChannels(uid: string | undefined, trainerId?: string): Channel[] {
+  try {
+    const kept = JSON.parse(localStorage.getItem(CHANNELS_KEY) ?? 'null') as { uid: string; all: Channel[] } | null;
+    return uid && kept?.uid === uid && Array.isArray(kept.all) ? visibleChannels(kept.all, trainerId) : [];
+  } catch { return []; }
+}
+
+export function keepChannels(uid: string | undefined, all: Channel[]) {
+  try { if (uid) localStorage.setItem(CHANNELS_KEY, JSON.stringify({ uid, all })); } catch { /* storage full or blocked */ }
+}
+
 export async function getChannels(trainerId?: string): Promise<Channel[]> {
   const all = await fetchAllChannels();
-  return all
-    .filter((c) => !trainerId || c.trainerId === trainerId || !c.trainerId)
-    .sort(compareChannels);
+  return visibleChannels(all, trainerId);
 }
 
 /** Admin order first, then the rest by name. */

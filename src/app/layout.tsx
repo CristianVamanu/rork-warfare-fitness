@@ -26,10 +26,14 @@ import { NativeStatusColour } from '@/components/ui/NativeStatusColour';
 // changes when an admin edits it, not per request: cache it for a minute.
 // A failed read is remembered too, briefly, and answered with the last good
 // branding: see lib/staleCache for what an outage used to do to every page.
-const getBranding = staleCache(() => getSystemConfig() as Promise<Record<string, unknown> | null>, { ttlMs: 60_000, errorTtlMs: 15_000 });
 
 // The default theme set in Admin. Read for every page, so remembered for a while.
-const getDefaults = staleCache(getLandingSettings, { ttlMs: 30_000, errorTtlMs: 15_000 });
+// The old copy is shown while a new one is read, so no visitor waits for the database.
+const getDefaults = staleCache(getLandingSettings, { ttlMs: 30_000, errorTtlMs: 15_000, staleForMs: 12 * 60 * 60_000 });
+
+// Branding comes from the same read, through the Admin SDK. It used the browser SDK, whose
+// idle connection drops on a server: the next page then sat through its 3 second timeout.
+const getBranding = async () => (await getDefaults())?.system ?? null;
 
 export async function generateMetadata(): Promise<Metadata> {
   const cfg = await getBranding();

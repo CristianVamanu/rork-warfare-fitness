@@ -4,7 +4,7 @@ export const dynamic = 'force-dynamic';
 import { useState, useEffect } from 'react';
 import { Hash, ChevronRight, Users, Clock, Lightbulb } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { getChannels, channelScopeFor } from '@/lib/firestore';
+import { getChannels, lastChannels, keepChannels, channelScopeFor } from '@/lib/firestore';
 import { Header } from '@/components/layout/Header';
 import { Card } from '@/components/ui/Card';
 import { Skeleton } from '@/components/ui/Skeleton';
@@ -27,11 +27,13 @@ export default function CommunityPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const kept = lastChannels(user?.uid, effectiveTrainerId);
+    if (kept.length) { setChannels(kept); setLoading(false); }
     getChannels(effectiveTrainerId)
-      .then(setChannels)
+      .then((list) => { setChannels(list); keepChannels(user?.uid, list); })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [effectiveTrainerId]);
+  }, [effectiveTrainerId, user?.uid]);
 
   return (
     <div>
