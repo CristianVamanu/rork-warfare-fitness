@@ -71,7 +71,7 @@ const api=async(path,tok)=>{ const r=await fetch('http://localhost:3000'+path,{h
   r=await api('/api/exercise-library',tm);
   const v=(r.json.videos||[]).find(x=>x.id==='xl-1');
   ok('exercise library: signed-in member gets it, with the fields the app reads', r.status===200 && v && v.name==='Zz Test Press' && v.videoUrl && v.thumbnailUrl && Array.isArray(v.aliases), JSON.stringify(v||r.json).slice(0,160));
-  const names=r.json.videos.map(x=>x.name); ok('exercise library is sorted by name', JSON.stringify(names)===JSON.stringify([...names].sort((a,b)=>a<b?-1:a>b?1:0)));
+  const names=r.json.videos.map(x=>x.name); ok('exercise library is sorted by name', JSON.stringify(names)===JSON.stringify([...names].sort((a,b)=>a.localeCompare(b))));
   // in the app
   const b=await chromium.launch(); const p=await open(b,me,null);
   let libCalls=0; p.on('request',q=>{ if(/api\/exercise-library/.test(q.url())) libCalls++; });

@@ -18,6 +18,8 @@ async function run(label, withPlans){
   await p.addInitScript((email)=>{ if(!localStorage.getItem('seeded')){ localStorage.setItem('seeded','1'); localStorage.setItem('wf_onboarding_draft',JSON.stringify({step:12,goal:'lose-fat',experience:'beginner',trainingDays:3,equipment:'home',equipmentItems:[],limitations:'',sex:'male',age:'30',heightCm:'175',weightKg:'80',targetWeightKg:'75',weightUnit:'kg',heightUnit:'cm',medicalHistory:{},name:'Test Person',email,trainingFor:null,bodyType:null,problemAreas:[],blocker:null,priority:null,avoidAreas:[],sessionMinutes:60})); } },email);
   await p.goto('http://localhost:3000/onboarding',{waitUntil:'domcontentloaded'}); await p.waitForSelector('[data-testid=program-brief] h1',{timeout:60000}); await p.waitForTimeout(400); await p.locator('button:has-text("Continue")').last().click();  await p.waitForTimeout(9000);
   const cont=p.locator('button:has-text("Continue"), button:has-text("See my"), button:has-text("Show")').last(); if(await cont.count()) await cont.click().catch(()=>{});
+  // The chosen program can be started as it is, or adjusted first ("Make it yours").
+  await p.getByRole('button',{name:'Start as it is'}).click({timeout:20000}).catch(()=>{});
   await p.waitForSelector('#reveal-password',{timeout:60000});
   await p.waitForTimeout(3000);
   let txt=await p.evaluate(()=>document.body.innerText);

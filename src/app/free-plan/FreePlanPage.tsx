@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { PublicHeader } from '@/components/landing/PublicHeader';
 import { getSystemConfig } from '@/lib/firestore';
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
+import { staleCache } from '@/lib/staleCache';
 import { freePlanConfig, findOffer, offerCopy, offerPath, type FreePlanConfig } from '@/lib/freePlan';
 import { MOCK_PROGRAMS } from '@/lib/programs';
 import { FreePlanClient } from './FreePlanClient';
@@ -26,7 +27,7 @@ type Loaded = {
   copy: { headline: string; subheadline: string };
 };
 
-async function load(programId: string | undefined): Promise<Loaded | null> {
+async function read(programId: string | undefined): Promise<Loaded | null> {
   const cfg = (await getSystemConfig().catch(() => null)) as Record<string, unknown> | null;
   const plan = freePlanConfig(cfg as { freePlan?: Record<string, unknown> } | null);
   const offer = findOffer(plan, programId);
@@ -42,6 +43,25 @@ async function load(programId: string | undefined): Promise<Loaded | null> {
   if (!program) return null;
 
   return { cfg, plan, offer, program, copy: offerCopy(offer, program, plan.days) };
+}
+
+/**
+ * Every ad and every /call visitor lands here, usually after a quiet spell, and
+ * the title and the page each need the same reads. They are kept for a minute
+ * and refreshed behind the visitor after that. Only offers that exist are kept,
+ * so made-up addresses cannot fill the memory.
+ */
+const kept = new Map<string, () => Promise<Loaded | null>>();
+async function load(programId: string | undefined): Promise<Loaded | null> {
+  const key = programId ?? '';
+  const cached = kept.get(key);
+  if (cached) { const data = await cached(); if (data) return data; kept.delete(key); }
+  const get = staleCache(() => read(programId), { ttlMs: 60_000, errorTtlMs: 5_000, staleForMs: 12 * 60 * 60_000 });
+  const pending = get();
+  if (kept.size < 100) kept.set(key, get);
+  const data = await pending;
+  if (!data && kept.get(key) === get) kept.delete(key);
+  return data;
 }
 
 export async function freePlanMetadata(programId?: string): Promise<Metadata> {

@@ -38,4 +38,16 @@ describe('staleCache', () => {
     const c = setup([null]);
     expect(await c.get()).toBeNull(); c.tick(30_000); expect(await c.get()).toBeNull(); expect(c.calls()).toBe(1);
   });
+  it('with staleForMs, hands out the old value at once and refreshes behind it', async () => {
+    let t = 0, calls = 0; let release: (v: unknown) => void = () => {};
+    const get = staleCache(() => { calls++; return calls === 1 ? Promise.resolve('old') : new Promise((r) => { release = r; }); }, { ttlMs: 60_000, errorTtlMs: 5_000, staleForMs: 3_600_000, now: () => t });
+    expect(await get()).toBe('old');
+    t = 70_000; expect(await get()).toBe('old'); expect(await get()).toBe('old'); expect(calls).toBe(2);
+    release('new'); await new Promise((r) => setTimeout(r)); expect(await get()).toBe('new'); expect(calls).toBe(2);
+  });
+  it('with staleForMs, a value older than the limit is waited for, not shown', async () => {
+    let t = 0, calls = 0;
+    const get = staleCache(async () => ++calls, { ttlMs: 60_000, errorTtlMs: 5_000, staleForMs: 600_000, now: () => t });
+    expect(await get()).toBe(1); t = 700_000; expect(await get()).toBe(2);
+  });
 });

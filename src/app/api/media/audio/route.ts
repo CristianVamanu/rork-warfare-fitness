@@ -40,13 +40,22 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Audio not reachable' }, { status: 502 });
   }
 
+  // Sound only. Anyone can own a bucket on r2.dev, and passing their file's own
+  // type through would let them show a web page of theirs on our address.
+  const type = (upstream.headers.get('content-type') || '').toLowerCase();
+  const sound = /^(audio\/|video\/mp4|application\/ogg)/.test(type);
+  if (!sound && type && !/^(application|binary)\/octet-stream/.test(type)) {
+    await upstream.body?.cancel().catch(() => {});
+    return NextResponse.json({ error: 'Not an audio file' }, { status: 415 });
+  }
+
   const out = new Headers();
   for (const h of ['content-type', 'content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified']) {
     const v = upstream.headers.get(h);
     if (v) out.set(h, v);
   }
   if (!out.has('accept-ranges')) out.set('accept-ranges', 'bytes');
-  if (!out.has('content-type')) out.set('content-type', 'audio/mpeg');
+  if (!sound) out.set('content-type', 'audio/mpeg');
   out.set('cache-control', 'public, max-age=86400, immutable');
   return new NextResponse(upstream.body, { status: upstream.status, headers: out });
 }

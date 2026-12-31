@@ -46,6 +46,8 @@ async function run(label, mode, steps){
   const calls=()=>p.evaluate(()=>window.__calls.map(c=>({m:c.m,t:c.t,pkg:c.pkg,focused:c.focused})));
   ok('plans are asked for during the quiz, before the offer screen', (await calls()).some(c=>c.m==='getOfferings'));
   const cont=p.locator('button:has-text("Continue"), button:has-text("See my"), button:has-text("Show")').last(); if(await cont.count()) await cont.click().catch(()=>{});
+  // The chosen program can be started as it is, or adjusted first ("Make it yours").
+  await p.getByRole('button',{name:'Start as it is'}).click({timeout:20000}).catch(()=>{});
   await p.waitForSelector('#reveal-password',{timeout:60000});
   const main=p.locator('#reveal-cta > button').first();
   await p.waitForFunction(()=>/19\.99/.test(document.body.innerText),null,{timeout:8000}).catch(()=>{});
