@@ -76,7 +76,7 @@ export default function ChallengesPage() {
     <div className="min-h-screen pb-24">
       {/* The packs are fetched with the page, not after the list arrives. */}
       {PACK_COLOR_IDS.map((c) => <link key={c} rel="preload" as="image" href={`/ripz/${c}_blank_sm.webp`} />)}
-      <Header title="Community" />
+      <Header title="Community" plain />
       <div className="px-4 pt-4 max-w-2xl mx-auto w-full">
         <CommunityTabs active="challenges" />
       </div>

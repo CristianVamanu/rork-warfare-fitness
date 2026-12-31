@@ -119,7 +119,7 @@ export default function PRWallPage() {
     <div className="min-h-screen pb-24">
       {/* No back arrow: the PR Wall is one of Community's two views, not a
           sub-page of it, and the switcher below is what moves between them. */}
-      <Header title="Community" />
+      <Header title="Community" plain />
       <div className="px-4 pt-4 max-w-2xl mx-auto w-full">
         <CommunityTabs active="prs" />
       </div>

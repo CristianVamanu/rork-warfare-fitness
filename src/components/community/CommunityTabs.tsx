@@ -37,9 +37,8 @@ export function CommunityTabs({ active }: { active: 'channels' | 'prs' | 'challe
           aria-selected={active === t.key}
           aria-current={active === t.key ? 'page' : undefined}
           className={`h-9 px-4 rounded-full text-xs sm:text-sm font-semibold transition-all flex items-center ${
-            active === t.key ? 'bg-accent text-black shadow-glow-sm' : 'text-text-secondary hover:text-white backdrop-blur-xl'
+            active === t.key ? 'bg-accent text-black' : 'cm-tab'
           }`}
-          style={active === t.key ? undefined : { backgroundColor: 'var(--card-glass-bg)', border: '1px solid var(--card-glass-border)' }}
         >
           {t.label}
         </Link>

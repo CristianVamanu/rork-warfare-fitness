@@ -21,9 +21,11 @@ interface HeaderProps {
   overlay?: boolean;
   /** Replaces the Back button's history.back(), for screens with steps of their own. */
   onBack?: () => void;
+  /** Community: a quiet charcoal ground with an underlined title, in place of the grid and the framed one. */
+  plain?: boolean;
 }
 
-export function Header({ title, showActions = true, rightElement, showBack = false, overlay = false, onBack }: HeaderProps) {
+export function Header({ title, showActions = true, rightElement, showBack = false, overlay = false, onBack, plain = false }: HeaderProps) {
   const { profile } = useAuth();
   const router = useRouter();
   // Shared conversations/notifications/branding data lives in
@@ -39,6 +41,8 @@ export function Header({ title, showActions = true, rightElement, showBack = fal
   React.useEffect(() => { setLogoErrored(false); }, [logoUrl]);
 
   return (
+    <>
+    {plain && <div className="cm-ground" aria-hidden />}
     <header
       // Transparent instead of an opaque --header-bg fill — lets
       // AppBackground's grid/orbs show through instead of the header
@@ -46,7 +50,7 @@ export function Header({ title, showActions = true, rightElement, showBack = fal
       // sticky + backdrop-blur, so scrolled content underneath stays
       // legible (frosted-glass, not a hard-edged bar) without a border
       // to draw a line between "header" and "background."
-      className={overlay ? 'wf-overlay-head absolute inset-x-0 top-0 z-30' : 'sticky top-0 z-30 backdrop-blur-xl'}
+      className={overlay ? 'wf-overlay-head absolute inset-x-0 top-0 z-30' : `sticky top-0 z-30 backdrop-blur-xl ${plain ? 'cm-head' : ''}`}
     >
       <div className={`flex items-center justify-between px-4 ${overlay ? 'pt-3 pb-3 pl-5' : 'py-3'} max-w-lg md:max-w-2xl lg:max-w-4xl mx-auto`}>
         {title ? (
@@ -148,5 +152,6 @@ export function Header({ title, showActions = true, rightElement, showBack = fal
         </div>
       </div>
     </header>
+    </>
   );
 }
