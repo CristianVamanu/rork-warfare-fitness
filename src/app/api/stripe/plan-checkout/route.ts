@@ -374,7 +374,9 @@ export async function POST(req: NextRequest) {
     // reverse. The page keys off which one comes back.
     return embedded
       ? NextResponse.json({ clientSecret: session.client_secret })
-      : NextResponse.json({ url: session.url });
+      // The hosted page returns without a session id, so say now whether this
+      // is a trial (ad reporting only, see lib/sale).
+      : NextResponse.json({ url: session.url, trial: !!trialPeriodDays });
   } catch (err) {
     console.error('[plan-checkout] Stripe error:', err instanceof Error ? err.message : err);
     const msg = 'Could not start checkout right now. Try again in a moment.';

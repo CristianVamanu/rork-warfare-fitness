@@ -1,5 +1,7 @@
 import type { User } from 'firebase/auth';
 import { getIdToken } from 'firebase/auth';
+import { trackEvent } from './analytics';
+import { rememberSale } from './sale';
 import { checkoutPagePath } from './checkoutMode';
 import { redirectToNativeMembershipNotice } from './native/billing';
 
@@ -32,8 +34,9 @@ export async function startHostedPlanCheckout(user: User, planId: string, period
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ userEmail: user.email, planId, periodMonths }),
     });
-    const data = await res.json() as { url?: string; error?: string };
+    const data = await res.json() as { url?: string; trial?: boolean; error?: string };
     if (data.url) {
+      if (typeof data.trial === 'boolean') rememberSale('1', { trial: data.trial });
       window.location.href = data.url;
       return null;
     }
@@ -178,6 +181,7 @@ export async function startCoachingCheckout(user: User, planId: string): Promise
     });
     const data = await res.json() as { url?: string; error?: string };
     if (data.url) {
+      trackEvent('InitiateCheckout');
       window.location.href = data.url;
       return null;
     }

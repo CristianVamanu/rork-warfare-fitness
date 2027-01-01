@@ -14,6 +14,7 @@ import { BrandSplash } from '@/components/ui/BrandSplash';
 import { Button } from '@/components/ui/Button';
 import { getSystemConfig } from '@/lib/firestore';
 import { startHostedPlanCheckout } from '@/lib/checkout';
+import { trackEvent } from '@/lib/analytics';
 import { parseCheckoutParams, rememberCheckoutIntent } from '@/lib/checkoutMode';
 
 /**
@@ -72,6 +73,9 @@ export function CheckoutClient() {
         body: JSON.stringify({ userEmail: user.email, planId, periodMonths: months, embedded: true }),
       });
       const data = await res.json().catch(() => ({})) as { clientSecret?: string; url?: string; error?: string };
+      // Once per visit to this page: the promise is memoised, and a checkout
+      // the server refused (already a member) was never started.
+      if (data.clientSecret || data.url) trackEvent('InitiateCheckout');
       if (data.clientSecret) return data.clientSecret;
       // A server still on hosted mode answers with a URL — honour it.
       if (data.url) { window.location.href = data.url; return new Promise<string>(() => {}); }

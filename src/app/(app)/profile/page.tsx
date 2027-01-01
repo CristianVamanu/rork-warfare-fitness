@@ -16,7 +16,7 @@ import {
 } from '@/lib/firestore';
 import { startCoachingCheckout, startPlanCheckout, openBillingPortal, confirmAndChangePlan } from '@/lib/checkout';
 import { nativeBillingBlocked } from '@/lib/native/billing';
-import { trackEvent } from '@/lib/analytics';
+import { reportSale } from '@/lib/sale';
 import { compressImage } from '@/lib/imageCompress';
 import { uploadUserContent, resolveStorageProvider } from '@/lib/uploadVideo';
 import { getSystemConfig } from '@/lib/firestore';
@@ -56,13 +56,13 @@ function SubscribeSuccessHandler({ onSuccess }: { onSuccess: () => void }) {
     if (subscribed === '1') {
       if (announceOnce('1')) {
         toast.success('Membership activated! Welcome aboard 🎉');
-        trackEvent('Purchase');
+        reportSale('1');
       }
       onSuccess();
     } else if (subscribed === 'coaching') {
       if (announceOnce('coaching')) {
         toast.success('Coaching plan activated! Your coach has been told and will be in touch 🎉');
-        trackEvent('Purchase');
+        reportSale('coaching');
       }
       onSuccess();
     }

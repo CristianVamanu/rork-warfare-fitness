@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { useSearchParams } from 'next/navigation';
 import toast from 'react-hot-toast';
-import { trackEvent } from '@/lib/analytics';
+import { reportSale } from '@/lib/sale';
 import { announceOnce } from '@/lib/purchaseNotice';
 
 /**
@@ -36,7 +36,7 @@ export function SubscribeSuccess({ onSuccess }: { onSuccess: () => void }) {
     if (subscribed === '1') {
       if (announceOnce('1')) {
         toast.success('Payment received — unlocking your membership now 🎉', { duration: 6000 });
-        trackEvent('Purchase');
+        reportSale('1');
       }
       // onSuccess refreshes the profile and is safe to repeat — it is how
       // the screen picks up the webhook's write, which may still be in
@@ -45,7 +45,7 @@ export function SubscribeSuccess({ onSuccess }: { onSuccess: () => void }) {
     } else if (subscribed === 'coaching') {
       if (announceOnce('coaching')) {
         toast.success('Payment received. Your coach has been told and will be in touch 🎉', { duration: 6000 });
-        trackEvent('Purchase');
+        reportSale('coaching');
       }
       onSuccess();
     }

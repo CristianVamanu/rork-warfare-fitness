@@ -21,6 +21,7 @@ import { getAdminApp, getAdminDb } from '@/lib/firebase-admin';
 import { grantFromCheckoutSession, fieldFromMetadata } from '@/lib/stripeMembership';
 import { confirmedFromRecord } from '@/lib/confirmedMembership';
 import { subscriptionGrantsAccess } from '@/lib/membership';
+import { saleFromSession } from '@/lib/sale';
 
 export async function GET(req: NextRequest) {
   const authCheck = await verifyAuthed(req);
@@ -68,6 +69,7 @@ export async function GET(req: NextRequest) {
       paymentStatus: session.payment_status, // 'paid' | 'unpaid' | 'no_payment_required'
       kind: session.metadata?.kind ?? null,
       granted,
+      sale: saleFromSession(session),         // for ad reporting only
       ...(confirmed ? { confirmed } : {}),
     });
   } catch (err) {

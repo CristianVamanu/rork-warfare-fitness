@@ -1,5 +1,5 @@
 /**
- * Product + ad analytics — Google Analytics 4, with Meta Pixel for the four
+ * Product + ad analytics — Google Analytics 4, with Meta Pixel for the five
  * ad-conversion events only.
  *
  * Both scripts only load when their env var is actually set (see
@@ -33,6 +33,7 @@ declare global {
 const META_EVENT: Record<string, string> = {
   Lead: 'Lead',
   CompleteRegistration: 'CompleteRegistration',
+  StartTrial: 'StartTrial',
   Purchase: 'Purchase',
   InitiateCheckout: 'InitiateCheckout',
 };
@@ -40,6 +41,7 @@ const GA_EVENT = {
   // Ad conversions (mirrored to Meta above)
   Lead: 'generate_lead',
   CompleteRegistration: 'sign_up',
+  StartTrial: 'start_trial',
   Purchase: 'purchase',
   InitiateCheckout: 'begin_checkout',
   // Product funnel (GA4 only)
@@ -62,6 +64,22 @@ const GA_EVENT = {
 
 export type AnalyticsEvent = keyof typeof GA_EVENT;
 
+/**
+ * Runs `send` now if the script is there, otherwise waits for it.
+ *
+ * The pixel and GA4 mount after the page does, so an event fired on arrival
+ * (back from checkout, opening checkout) ran before they existed and was
+ * silently lost. Only waits when the visitor has accepted cookies; anyone
+ * else never gets the scripts, and nothing is kept for them.
+ */
+function whenLoaded(which: 'fbq' | 'gtag', send: (fn: (...args: unknown[]) => void) => void, tries = 40) {
+  const fn = window[which];
+  if (fn) { try { send(fn); } catch { /* never break the page */ } return; }
+  let accepted = false;
+  try { accepted = localStorage.getItem('cookieConsent') === 'accepted'; } catch { /* blocked storage */ }
+  if (accepted && tries > 0) setTimeout(() => whenLoaded(which, send, tries - 1), 250);
+}
+
 export function trackEvent(name: AnalyticsEvent, params?: Record<string, unknown>) {
   try {
     if (typeof window === 'undefined') return;
@@ -70,7 +88,7 @@ export function trackEvent(name: AnalyticsEvent, params?: Record<string, unknown
     // pixel is configured. See lib/funnel.
     const fs: FunnelStep | null = name === 'OnboardingStep' && typeof params?.step === 'number' ? `q${params.step}` as FunnelStep
       : name === 'OnboardingRevealViewed' ? 'reveal' : name === 'OnboardingStartPressed' ? 'start'
-      : name === 'CompleteRegistration' ? 'account' : name === 'Purchase' ? 'paid' : name === 'Lead' ? 'lead' : null;
+      : name === 'CompleteRegistration' ? 'account' : name === 'Purchase' || name === 'StartTrial' ? 'paid' : name === 'Lead' ? 'lead' : null;
     if (fs) {
       // A quiz resumed from a saved draft opens on the question the person
       // left, so reaching q11 in this session never passed q7 in it. Count
@@ -83,8 +101,8 @@ export function trackEvent(name: AnalyticsEvent, params?: Record<string, unknown
       funnelHit(fs);
     }
     const meta = META_EVENT[name];
-    if (meta) window.fbq?.('track', meta, params);
-    window.gtag?.('event', GA_EVENT[name], params);
+    if (meta) whenLoaded('fbq', (fbq) => fbq('track', meta, params));
+    whenLoaded('gtag', (gtag) => gtag('event', GA_EVENT[name], params));
   } catch {
     // Never let a broken/blocked analytics script break the real user flow.
   }

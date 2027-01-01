@@ -12,6 +12,7 @@ import { z } from 'zod';
 import toast from 'react-hot-toast';
 import { Mail, Lock, User, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { signUp } from '@/lib/auth';
+import { trackEvent } from '@/lib/analytics';
 import { authErrorMessage } from '@/lib/authErrors';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -52,6 +53,8 @@ export default function RegisterPage() {
     setLoading(true);
     try {
       await signUp(data.email, data.password, data.name, data.weightUnit);
+      // The quiz that follows finds them signed in and skips its own report.
+      trackEvent('CompleteRegistration');
       // Straight into the same onboarding quiz the landing page funnels
       // into (goal/experience/program/etc) instead of dumping the user on
       // an empty dashboard with no program, no goals, nothing — sex/age
